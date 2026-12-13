@@ -1,7 +1,7 @@
 /* M5 test: Target and Staging Finder.
    The staging list, the jump path and the fuel per leg are checked against an INDEPENDENT calculation written here
    (different algorithm for the path: exact search over (jumps, distance); fuel by hand from the brief's formula), not against the page's own code. */
-const { chromium, serve, open, check, summary, LOGO_MOCK, PRICES_MOCK, PRICES } = require('./harness');
+const { setView, chromium, serve, open, check, summary, LOGO_MOCK, PRICES_MOCK, PRICES } = require('./harness');
 const fs = require('fs'), path = require('path');
 
 const ROOT = path.join(__dirname, '..');
@@ -67,10 +67,14 @@ async function until(page, fn, arg, ms = 8000) {
   while (Date.now() - t0 < ms) { try { const v = await page.evaluate(fn, arg); if (v) return v; } catch (_) { /* navigating */ } await sleep(50); }
   return false;
 }
+const tab = (page, sub) => page.click('#subtabs [data-sub="' + sub + '"]'); /* M6: origin and ship are under Range, target under Route */
 async function scenario(page, { ship, jdc, origin, target }) {
+  await tab(page, 'range');
   await page.selectOption('#shipSel', String(ship));
   await page.$eval('#jdc', (e, v) => { e.value = v; e.dispatchEvent(new Event('input')); }, jdc);
+  await tab(page, 'range');
   await page.fill('#origin', origin); await page.press('#origin', 'Enter');
+  await tab(page, 'route');
   await page.fill('#target', target); await page.press('#target', 'Enter');
   await sleep(60);
   return page.evaluate(() => {
@@ -91,7 +95,7 @@ async function goTo(page, name) { await page.fill('#q', name); await page.press(
   console.log('Staging and path, every ship class (independent check)');
   let c = await boot(), page = c.page, log = c.log;
   await page.evaluate(() => { document.getElementById('fuelBox').open = true; });
-  await page.selectOption('#jfcSel', '5');
+  await tab(page, 'range'); await page.selectOption('#jfcSel', '5');
   const pairs = [['Y-2ANO', 'Jita'], ['Amamake', 'Y-2ANO'], ['Hykkota', 'Serpentis Prime']];
   const times = [];
   for (let si = 0; si < SHIP.length; si++) {
@@ -130,7 +134,7 @@ async function goTo(page, name) { await page.fill('#q', name); await page.press(
   /* ============ B. fuel per leg (hand-worked formula) ============ */
   console.log('Fuel per leg');
   for (const [si, jfc, jfs] of [[0, 5, 5], [0, 0, 5], [6, 5, 5], [6, 3, 4], [4, 5, 5]]) {
-    await page.selectOption('#shipSel', String(si)); await page.selectOption('#jfcSel', String(jfc)); if (SHIP[si][0] === 'jf') await page.selectOption('#jfsSel', String(jfs));
+    await tab(page, 'range'); await page.selectOption('#shipSel', String(si)); await tab(page, 'range'); await page.selectOption('#jfcSel', String(jfc)); if (SHIP[si][0] === 'jf') await page.selectOption('#jfsSel', String(jfs));
     const on = 'Y-2ANO', tn = 'Amamake';
     const got = await scenario(page, { ship: si, jdc: 5, origin: on, target: tn });
     const units = got.legs.map((l) => unitsOf(l, si, jfc, jfs)), tot = units.reduce((a, b) => a + b, 0);
@@ -139,11 +143,11 @@ async function goTo(page, name) { await page.fill('#q', name); await page.press(
     const line = await page.textContent('.tgo .tgf');
     check(SHIP[si][0] + ', Jump Fuel Conservation ' + jfc + (SHIP[si][0] === 'jf' ? ', Jump Freighters ' + jfs : '') + ': each leg and the total', rows.length === units.length && rows.every((r, k) => r === wantRows[k]) && line === 'Fuel: ' + nfmt(tot) + ' Helium Isotopes ≈ ' + iskFmt(tot * HE) + ' ISK', line + ' | ' + rows[0]);
   }
-  await page.selectOption('#jfcSel', '5');
+  await tab(page, 'range'); await page.selectOption('#jfcSel', '5');
 
   /* ============ C. special cases ============ */
   console.log('Special cases');
-  await page.selectOption('#shipSel', '0'); await page.$eval('#jdc', (e) => { e.value = 5; e.dispatchEvent(new Event('input')); });
+  await tab(page, 'range'); await page.selectOption('#shipSel', '0'); await page.$eval('#jdc', (e) => { e.value = 5; e.dispatchEvent(new Event('input')); });
   let got = await scenario(page, { ship: 0, jdc: 5, origin: 'Y-2ANO', target: 'LBGI-2' });
   let txt = await page.textContent('#tgtOut');
   check('target inside your range: one direct jump, no staging list', got.status === 'direct' && got.legs.length === 1 && Math.abs(got.legs[0] - dist(IDX['Y-2ANO'], IDX['LBGI-2'])) < 1e-9 && /In range: one jump of 0\.88 ly/.test(txt) && !/Staging systems/.test(txt), txt.slice(0, 120));
@@ -165,23 +169,23 @@ async function goTo(page, name) { await page.fill('#q', name); await page.press(
   got = await scenario(page, { ship: 4, jdc: 0, origin: 'Y-2ANO', target: 'Oijanen' });
   txt = await page.textContent('#tgtOut');
   check('a system that jumps of 3 ly cannot reach: plain "No jump route" message, nothing drawn as a route', refC.status === 'cut' && got.status === 'cut' && got.path.length === 0 && /No jump route/.test(txt) && !/Route ·/.test(txt), txt.slice(0, 140));
-  check('...the page still works afterwards (longer range finds a route again)', await (async () => { await page.$eval('#jdc', (e) => { e.value = 5; e.dispatchEvent(new Event('input')); }); await sleep(100); return (await page.evaluate(() => window.__nbo.target.res().status)) === 'multi'; })());
+  check('...the page still works afterwards (longer range finds a route again)', await (async () => { await tab(page, 'range'); await page.$eval('#jdc', (e) => { e.value = 5; e.dispatchEvent(new Event('input')); }); await sleep(100); return (await page.evaluate(() => window.__nbo.target.res().status)) === 'multi'; })());
   /* origin = target */
-  await page.selectOption('#shipSel', '0');
-  await page.fill('#origin', 'Y-2ANO'); await page.press('#origin', 'Enter');
+  await tab(page, 'range'); await page.selectOption('#shipSel', '0');
+  await tab(page, 'range'); await page.fill('#origin', 'Y-2ANO'); await page.press('#origin', 'Enter');
   const tBefore = await page.evaluate(() => window.__nbo.target.TG.t);
-  await page.fill('#target', 'Y-2ANO'); await page.press('#target', 'Enter'); await sleep(100);
+  await tab(page, 'route'); await page.fill('#target', 'Y-2ANO'); await page.press('#target', 'Enter'); await sleep(100);
   check('setting the target to your own origin is refused with a message, the old target and box stay', /That is your origin/.test(await page.textContent('#msg')) && (await page.evaluate(() => window.__nbo.target.TG.t)) === tBefore && (await page.inputValue('#target')) === 'Oijanen');
-  await page.fill('#target', 'Hentogaira'); await page.press('#target', 'Enter');
-  await page.fill('#origin', 'Hentogaira'); await page.press('#origin', 'Enter'); await sleep(100);
+  await tab(page, 'route'); await page.fill('#target', 'Hentogaira'); await page.press('#target', 'Enter');
+  await tab(page, 'range'); await page.fill('#origin', 'Hentogaira'); await page.press('#origin', 'Enter'); await sleep(100);
   check('moving your origin onto the target says "already here"', /already here/.test(await page.textContent('#tgtOut')) && (await page.evaluate(() => window.__nbo.target.res().status)) === 'here');
-  await page.fill('#origin', 'Y-2ANO'); await page.press('#origin', 'Enter'); await sleep(100);
+  await tab(page, 'range'); await page.fill('#origin', 'Y-2ANO'); await page.press('#origin', 'Enter'); await sleep(100);
   check('...and moving away brings the route back', (await page.evaluate(() => window.__nbo.target.res().status)) === 'multi' || (await page.evaluate(() => window.__nbo.target.res().status)) === 'high');
   /* no origin */
-  await page.fill('#origin', ''); await page.press('#origin', 'Enter'); await sleep(100);
+  await tab(page, 'range'); await page.fill('#origin', ''); await page.press('#origin', 'Enter'); await sleep(100);
   check('no origin: target stays and asks for an origin', /Set an origin/.test(await page.textContent('#tgtOut')) && (await page.evaluate(() => window.__nbo.target.res().status)) === 'noOrigin');
   /* origin change recomputes */
-  await page.fill('#origin', 'Amamake'); await page.press('#origin', 'Enter'); await sleep(100);
+  await tab(page, 'range'); await page.fill('#origin', 'Amamake'); await page.press('#origin', 'Enter'); await sleep(100);
   const r2 = refScenario(IDX['Amamake'], IDX['Hentogaira'], 0, 5);
   check('changing the origin recalculates the route', (await page.evaluate(() => window.__nbo.target.res().legs.length)) === (r2.path ? r2.path.hops : 0) && (await page.evaluate(() => window.__nbo.target.res().stage.length)) === r2.stage.length);
 
@@ -195,14 +199,14 @@ async function goTo(page, name) { await page.fill('#q', name); await page.press(
   check('each row shows the two legs, the total and the gates to the target', await page.$$eval('.tgo ol.tgl:not(.lg) .rw', (els) => els.every((e) => /^\d+\.\d\d \+ \d+\.\d\d ly · \d+ gate jumps? to target$/.test(e.querySelector('.rg').textContent) && /ly$/.test(e.querySelector('.ds').textContent) && /units/.test(e.querySelector('.fu').textContent))));
   const row0 = await page.textContent('.tgo ol.tgl:not(.lg) .rw .rg'), b0 = refP.byTotal[0];
   check('...row 1 numbers equal the independent calculation', row0 === b0.leg.toFixed(2) + ' + ' + b0.rem.toFixed(2) + ' ly · ' + b0.gates + ' gate jumps to target', row0);
-  await page.click('.tgo [data-sort="close"]'); await sleep(80);
+  await tab(page, 'route'); await page.click('.tgo [data-sort="close"]'); await sleep(80);
   nm = await rowNames();
   check('"Closest to target" re-sorts by distance left to the target', nm.every((n, k) => n === S[refP.byClose[k].v][1]) && (await page.getAttribute('.tgo [data-sort="close"]', 'aria-pressed')) === 'true', nm.slice(0, 3).join(', '));
-  await page.click('.tgo [data-sort="total"]'); await sleep(80);
+  await tab(page, 'route'); await page.click('.tgo [data-sort="total"]'); await sleep(80);
   check('"Total distance" puts it back', (await rowNames())[0] === S[refP.byTotal[0].v][1]);
   const more = await page.textContent('.tgo [data-more]');
   check('"Show more" is offered with the count left', new RegExp('Show more \\(' + (refP.stage.length - 8) + ' left\\)').test(more), more);
-  await page.click('.tgo [data-more]'); await sleep(80);
+  await tab(page, 'route'); await page.click('.tgo [data-more]'); await sleep(80);
   check('...and shows more rows', (await rowNames()).length === Math.min(33, refP.stage.length));
   await page.evaluate(() => { document.querySelector('.tgo ol.tgl:not(.lg) .rw').click(); });
   await until(page, () => window.__nbo.settled(), null, 5000); await sleep(100);
@@ -217,7 +221,7 @@ async function goTo(page, name) { await page.fill('#q', name); await page.press(
 
   /* ============ E. setting the target: card, pick, search, clear ============ */
   console.log('Setting the target');
-  await page.click('#tgtClear'); await sleep(100);
+  await tab(page, 'route'); await page.click('#tgtClear'); await sleep(100);
   check('Clear removes the target, the box and the marks', (await page.evaluate(() => window.__nbo.target.TG.t)) === -1 && !(await page.isVisible('#tgtOut')) && !(await page.isVisible('#tgtClear')) && (await page.inputValue('#target')) === '');
   await goTo(page, 'Hykkota'); let p = await sysAt(page, 'Hykkota');
   await page.mouse.click(p.x, p.y); await sleep(200);
@@ -235,25 +239,25 @@ async function goTo(page, name) { await page.fill('#q', name); await page.press(
   check('the card of your own origin has no target button', !(await page.isVisible('#tipTarget')) && !(await page.isVisible('#tip .ta')));
   await page.keyboard.press('Escape');
   /* pick on map */
-  await page.click('#tgtPick'); await sleep(100);
+  await tab(page, 'route'); await page.click('#tgtPick'); await sleep(100);
   check('"Pick on map" for the target: message and pressed', /make it your target/.test(await page.textContent('#msg')) && (await page.getAttribute('#tgtPick', 'aria-pressed')) === 'true');
   await page.keyboard.press('Escape'); await sleep(80);
   check('Esc cancels picking', (await page.getAttribute('#tgtPick', 'aria-pressed')) === 'false');
-  await page.click('#tgtPick'); await goTo(page, 'Amamake'); p = await sysAt(page, 'Amamake'); await page.mouse.click(p.x, p.y); await sleep(250);
+  await tab(page, 'route'); await page.click('#tgtPick'); await goTo(page, 'Amamake'); p = await sysAt(page, 'Amamake'); await page.mouse.click(p.x, p.y); await sleep(250);
   check('clicking a system while picking sets the target', (await page.evaluate(() => window.__nbo.target.TG.t === window.__nbo.idx('Amamake'))) && (await page.getAttribute('#tgtPick', 'aria-pressed')) === 'false');
-  await page.click('#pickBtn'); await sleep(50);
-  await page.click('#tgtPick'); await sleep(50);
+  await tab(page, 'range'); await page.click('#pickBtn'); await sleep(50);
+  await tab(page, 'route'); await page.click('#tgtPick'); await sleep(50);
   check('only one pick mode at a time', (await page.getAttribute('#pickBtn', 'aria-pressed')) === 'false' && (await page.getAttribute('#tgtPick', 'aria-pressed')) === 'true');
   await page.keyboard.press('Escape');
-  await page.fill('#target', 'Nowhere'); await page.press('#target', 'Enter'); await sleep(100);
+  await tab(page, 'route'); await page.fill('#target', 'Nowhere'); await page.press('#target', 'Enter'); await sleep(100);
   check('an unknown system name is refused', /No system found/.test(await page.textContent('#msg')));
-  await page.fill('#target', ''); await page.press('#target', 'Enter'); await sleep(100);
+  await tab(page, 'route'); await page.fill('#target', ''); await page.press('#target', 'Enter'); await sleep(100);
   check('an empty search box clears the target', (await page.evaluate(() => window.__nbo.target.TG.t)) === -1);
 
   /* ============ F. what is drawn on the map ============ */
   console.log('Map marks');
-  await page.fill('#origin', 'Y-2ANO'); await page.press('#origin', 'Enter');
-  await page.fill('#target', 'Amamake'); await page.press('#target', 'Enter');
+  await tab(page, 'range'); await page.fill('#origin', 'Y-2ANO'); await page.press('#origin', 'Enter');
+  await tab(page, 'route'); await page.fill('#target', 'Amamake'); await page.press('#target', 'Enter');
   await until(page, () => window.__nbo.settled(), null, 5000); await sleep(300);
   const marks = await page.evaluate(() => {
     const cv = document.getElementById('cFx'), g = cv.getContext('2d'), nb = window.__nbo, r = nb.target.res();
@@ -269,12 +273,12 @@ async function goTo(page, name) { await page.fill('#q', name); await page.press(
   check('the jump path is drawn (gold dashed legs, numbered landings)', marks.pathLine && (marks.nPath < 3 || marks.landing));
   check('the midpoint marker is drawn halfway between origin and target', marks.mid);
   await shot(page, 'NBO-M5-map2d.jpg');
-  await page.click('#m3d'); await until(page, () => window.__nbo.settled() && window.__nbo.M.t >= 1, null, 5000); await sleep(300);
+  await setView(page, '3d'); await until(page, () => window.__nbo.settled() && window.__nbo.M.t >= 1, null, 5000); await sleep(300);
   await page.evaluate(() => window.__nbo.target.fit()); await until(page, () => window.__nbo.settled(), null, 5000); await sleep(300);
   await shot(page, 'NBO-M5-map3d.jpg');
   const sane3d = await page.evaluate(() => { const r = window.__nbo.target.res(), nb = window.__nbo; const a = nb.screen(r.o), b = nb.screen(r.t); return Math.hypot(a.x - b.x, a.y - b.y) > 20; });
   check('true space: origin and target are both in view after "fit"', await page.evaluate(() => { const r = window.__nbo.target.res(), nb = window.__nbo, M = nb.M; return [r.o, r.t].every((i) => { const s = nb.screen(i); return s.x > 0 && s.x < M.W && s.y > 0 && s.y < M.H; }); }) && sane3d);
-  await page.click('#m2d'); await sleep(900);
+  await setView(page, '2d'); await sleep(900);
   check('no page errors in the target runs', realErrors(log).length === 0 && log.external.length === 0, realErrors(log).concat(log.external).join(' | '));
   await c.ctx.close();
 
@@ -285,14 +289,14 @@ async function goTo(page, name) { await page.fill('#q', name); await page.press(
   await scenario(page, { ship: 0, jdc: 5, origin: 'Y-2ANO', target: 'Amamake' });
   await until(page, () => /512/.test(document.getElementById('priceIn').value));
   const f1 = await page.textContent('.tgo .tgf');
-  await page.selectOption('#isoSel', '2'); await sleep(100);
+  await tab(page, 'range'); await page.selectOption('#isoSel', '2'); await sleep(100);
   const f2 = await page.textContent('.tgo .tgf');
   check('changing the isotope updates the route fuel (Helium → Oxygen price)', /Helium Isotopes ≈/.test(f1) && /Oxygen Isotopes ≈/.test(f2) && f1 !== f2, f1 + ' | ' + f2);
-  await page.fill('#priceIn', ''); await page.press('#priceIn', 'Enter');
-  await page.selectOption('#shipSel', '3'); await sleep(100);
+  await tab(page, 'range'); await page.fill('#priceIn', ''); await page.press('#priceIn', 'Enter');
+  await tab(page, 'range'); await page.selectOption('#shipSel', '3'); await sleep(100);
   const ref3 = refScenario(IDX['Y-2ANO'], IDX['Amamake'], 3, 5);
   check('changing ship class recalculates the route (Supercarrier 6.0 ly)', (await page.evaluate(() => window.__nbo.target.res().legs.length)) === ref3.path.hops);
-  await page.$eval('#jdc', (e) => { e.value = 2; e.dispatchEvent(new Event('input')); }); await sleep(100);
+  await tab(page, 'range'); await page.$eval('#jdc', (e) => { e.value = 2; e.dispatchEvent(new Event('input')); }); await sleep(100);
   const ref4 = refScenario(IDX['Y-2ANO'], IDX['Amamake'], 3, 2);
   check('moving the Jump Drive Calibration slider recalculates it (Supercarrier JDC II)', (await page.evaluate(() => window.__nbo.target.res().legs.length)) === ref4.path.hops && (await page.evaluate(() => window.__nbo.target.res().legs.every((l) => l <= 4.2 + 1e-9))));
   await c.ctx.close();
@@ -311,7 +315,7 @@ async function goTo(page, name) { await page.fill('#q', name); await page.press(
   check('phone: tap a system, card with both buttons fits on screen', await (async () => { const r = await page.evaluate(() => { const e = document.getElementById('tip').getBoundingClientRect(); return { x: e.x, y: e.y, w: e.width, h: e.height }; }); return (await page.isVisible('#tipTarget')) && (await page.isVisible('#tipOrigin')) && r.x >= 0 && r.x + r.w <= 390 && r.y >= 0 && r.y + r.h <= 844; })());
   await shot(page, 'NBO-M5-phone-card.jpg');
   await page.tap('#tipTarget'); await sleep(300);
-  check('phone: tapping "Set as target" sets it and points you to the Jump range panel', (await page.evaluate(() => window.__nbo.target.TG.t === window.__nbo.idx('Amamake'))) && /Open Jump range/.test(await page.textContent('#msg')));
+  check('phone: tapping "Set as target" sets it and points you to the Jump range panel', (await page.evaluate(() => window.__nbo.target.TG.t === window.__nbo.idx('Amamake'))) && /Open the panel/.test(await page.textContent('#msg')));
   await page.tap('#rpHead'); await sleep(250);
   check('phone: panel shows the target block, no sideways scroll', (await page.isVisible('#tgtOut')) && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.getElementById('rpBody').scrollWidth <= document.getElementById('rpBody').clientWidth + 1));
   await page.evaluate(() => { document.getElementById('tgtOut').scrollIntoView(); }); await sleep(150);

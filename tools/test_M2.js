@@ -1,6 +1,6 @@
 /* M2 acceptance test: jump range checked against an independent calculation from data/universe.json.
    Run: node tools/test_M2.js */
-const { chromium, serve, open, check, summary, LOGO_MOCK, PRICES_MOCK } = require('./harness');
+const { setView, chromium, serve, open, check, summary, LOGO_MOCK, PRICES_MOCK } = require('./harness');
 const path = require('path'), fs = require('fs');
 const SHOTS = process.env.SHOTS || path.join(__dirname, '..', 'dist', 'shots2');
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -119,7 +119,7 @@ const idx = (n) => byName.get(n.toLowerCase());
     /* 6b. screenshots: 2D glow and true-space circle */
     await page.click('#rpZoom'); await settle(page); await sleep(200);
     await page.screenshot({ path: path.join(SHOTS, '1-desktop-2D-range-glow.png') });
-    await page.click('#m3d'); await settle(page); await page.click('#rpZoom'); await settle(page); await sleep(250);
+    await setView(page, '3d'); await settle(page); await page.click('#rpZoom'); await settle(page); await sleep(250);
     await page.screenshot({ path: path.join(SHOTS, '2-desktop-true-space-circle.png') });
     const circ = await page.evaluate(() => {
       const M = __nbo.M, o = __nbo.screen(__nbo.RG.origin), R = __nbo.RG.range * M.scale * M.dpr, cv = document.getElementById('cMain'), c = cv.getContext('2d');
@@ -128,7 +128,7 @@ const idx = (n) => byName.get(n.toLowerCase());
       return hits;
     });
     check('true-space mode draws the range circle (pixels found along the circle)', circ > 20, circ + ' of 120 sample points on the circle');
-    await page.click('#m2d'); await settle(page);
+    await setView(page, '2d'); await settle(page);
 
     /* 7. tooltip shows distance and in/out of range */
     const nearIn = exp1.inR[3], far = S.findIndex((s, i) => dist(o1, i) > 25 && s[3] < 0.45);

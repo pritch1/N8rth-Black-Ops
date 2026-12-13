@@ -14,6 +14,9 @@ const DIM_COL = '#46525f';                /* ...and the greyed systems themselve
 const FONT = '11px Bahnschrift,"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif';
 const REGION_FONT_PX = (px) => px + 'px "NBO Nord",Bahnschrift,"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif';
 
+/* ---------- layers (switched in the Layers tool) ---------- */
+const LY = { gates: true, labels: true, glow: true, regions: true, pins: true };
+
 /* ---------- positions (blend t: 0 = 2D schematic, 1 = true space) ---------- */
 const curX = new Float32Array(N), curY = new Float32Array(N);
 const SX = new Float32Array(N), SY = new Float32Array(N);
@@ -141,7 +144,7 @@ function draw() {
 
   /* stargate lines: same-region, then cross-region */
   ctx.lineWidth = s < 30 ? 0.8 : s < 120 ? 1.1 : 1.6;
-  for (const pass of [2, 0, 1]) { /* 2 = faint lines to greyed systems, drawn first so they sit underneath */
+  for (const pass of LY.gates ? [2, 0, 1] : []) { /* 2 = faint lines to greyed systems, drawn first so they sit underneath */
     ctx.strokeStyle = pass === 2 ? GATE_DIM : pass ? CROSS_COL : GATE_COL;
     ctx.beginPath();
     for (let k = 0; k < G; k++) {
@@ -156,11 +159,11 @@ function draw() {
 
   /* M2: glow on reachable systems (green; with the overlay one colour per class group) */
   RG.glowCount = 0;
-  if (hasO) {
+  if (hasO) for (let i = 0; i < N; i++) if (RG.inR[i]) RG.glowCount++;
+  if (hasO && LY.glow) {
     ctx.globalCompositeOperation = 'lighter';
     const gs = r * 3.4 + 5;
     for (let i = 0; i < N; i++) {
-      if (RG.inR[i]) RG.glowCount++;
       const col = RG.all ? (RG.tier[i] >= 0 ? GROUPS[RG.tier[i]].col : null) : (RG.inR[i] ? '#3ddc84' : null);
       if (!col) continue;
       const x = SX[i], y = SY[i];
@@ -212,7 +215,7 @@ function draw() {
 
   /* region names (fade out as you zoom in) */
   occ.clear();
-  if (s < REGION_GONE) {
+  if (LY.regions && s < REGION_GONE) {
     const a = s <= REGION_FULL ? 1 : 1 - (s - REGION_FULL) / (REGION_GONE - REGION_FULL), t = M.t;
     ctx.font = REGION_FONT_PX(W < 500 ? 11 : 13); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     if ('letterSpacing' in ctx) ctx.letterSpacing = '1.5px';
@@ -230,7 +233,7 @@ function draw() {
   }
 
   /* system names */
-  if (s >= LABEL_MIN) {
+  if (LY.labels && s >= LABEL_MIN) {
     ctx.font = FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(5,8,13,0.85)'; ctx.fillStyle = 'rgba(214,226,238,0.92)';
     let shown = 0;
@@ -278,6 +281,7 @@ function drawFx(now) {
     }
   } else pulses.length = 0;
   drawTarget(); /* M5: target, midpoint, staging marks, jump path (target.js) */
+  drawPins(); /* pinned systems as stars (shell.js) */
   drawMe(now); /* M3: my location ring, pulses, portrait pin / edge arrow (me.js) */
 }
 
@@ -339,7 +343,7 @@ function zoomAt(px, py, factor) {
 }
 function focusSystem(i) {
   if (tipSticky) hideTip();
-  finishAnims(); M.fitted = false; M.marker = i; pulses.length = 0; pulses.push(performance.now());
+  select(i); finishAnims(); M.fitted = false; M.marker = i; pulses.length = 0; pulses.push(performance.now());
   animateTo({ cx: curX[i], cy: curY[i], scale: clamp(Math.max(M.scale, 80), 80, 200) }, 650);
   invalidateFx();
 }
@@ -356,7 +360,7 @@ function resize() {
 
 /* ---------- pointer input: mouse drag, wheel, touch pan + pinch, hover / tap ---------- */
 const ptrs = new Map();
-let gest = null;
+let gest = null, pressTimer = 0;
 const rel = (e) => { const rc = stage.getBoundingClientRect(); return { x: e.clientX - rc.left, y: e.clientY - rc.top }; };
 function hitRadius(e) { return e.pointerType === 'touch' ? 22 : 11; }
 function hitTest(p, e) {
@@ -382,8 +386,12 @@ function bindInput() {
     finishAnims(); clearMsgFocus();
     const p = rel(e); ptrs.set(e.pointerId, p);
     try { stage.setPointerCapture(e.pointerId); } catch (_) { /* not fatal */ }
+    clearTimeout(pressTimer);
     if (ptrs.size === 1) gest = { type: 'pan', sx: p.x, sy: p.y, lx: p.x, ly: p.y, t0: performance.now(), moved: false };
     else if (ptrs.size === 2) { const pi = pinchInfo(); gest = { type: 'pinch', d: pi.d, mx: pi.mx, my: pi.my, moved: true }; }
+    if (ptrs.size === 1 && e.pointerType === 'touch') { /* long press = right-click */
+      const g = gest; pressTimer = setTimeout(() => { if (gest === g && !g.moved) { const i = hitTest(p, e); if (i >= 0) { g.moved = true; openCtx(i, p.x, p.y); } } }, 550);
+    }
   });
   stage.addEventListener('pointermove', (e) => {
     const p = rel(e);
@@ -391,7 +399,7 @@ function bindInput() {
     ptrs.set(e.pointerId, p);
     if (!gest) return;
     if (gest.type === 'pan' && ptrs.size === 1) {
-      if (!gest.moved && Math.hypot(p.x - gest.sx, p.y - gest.sy) > 5) { gest.moved = true; stage.classList.add('drag'); hideTip(); M.hover = -1; }
+      if (!gest.moved && Math.hypot(p.x - gest.sx, p.y - gest.sy) > 5) { gest.moved = true; clearTimeout(pressTimer); stage.classList.add('drag'); hideTip(); M.hover = -1; }
       if (gest.moved) {
         M.cx -= (p.x - gest.lx) / M.scale; M.cy += (p.y - gest.ly) / M.scale; M.fitted = false; clampCam(); invalidate();
       }
@@ -407,9 +415,11 @@ function bindInput() {
     const p = rel(e), g = gest;
     if (!ptrs.has(e.pointerId)) return;
     ptrs.delete(e.pointerId);
+    clearTimeout(pressTimer);
     stage.classList.remove('drag');
     if (g && g.type === 'pan' && !g.moved && e.type === 'pointerup' && performance.now() - g.t0 < 600) {
       const i = hitTest(p, e);
+      onMapClick();
       if (RG.pick) pickAt(i);
       else if (TG.pick) pickTargetAt(i);
       else if (i >= 0) { M.hover = i; stage.classList.add('over'); showTip(i, toScreenX(curX[i]), toScreenY(curY[i]), true); invalidateFx(); } /* click or tap: system card with "Set as origin" */
@@ -425,8 +435,13 @@ function bindInput() {
     e.preventDefault(); finishAnims();
     const p = rel(e), k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
     zoomAt(p.x, p.y, Math.exp(-e.deltaY * k * 0.0016));
-    hideTip(); M.hover = -1;
+    hideTip(); closeCtx(); M.hover = -1;
   }, { passive: false });
-  stage.addEventListener('contextmenu', (e) => e.preventDefault());
+  stage.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    const p = rel(e), i = hitTest(p, e);
+    clearTimeout(pressTimer); if (gest) gest.moved = true;
+    if (i >= 0) openCtx(i, p.x, p.y); else closeCtx();
+  });
 }
 function clearMsgFocus() { if (document.activeElement && document.activeElement.id === 'q') document.activeElement.blur(); }

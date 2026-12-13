@@ -22,16 +22,15 @@
       <h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1>
       <button id="verBtn" class="chip" type="button" aria-haspopup="dialog" title="Version history">v{{VERSION}}</button>
     </div>
+    <nav id="tabs" class="tabs" aria-label="Main sections">
+      <button type="button" data-tab="blops" aria-pressed="true">BLOPS</button><button type="button" data-tab="hunters" aria-pressed="false">HUNTERS</button><button type="button" data-tab="pulse" aria-pressed="false">PULSE</button>
+    </nav>
     <div class="controls">
       <label class="search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke-width="2" stroke-linecap="round"/></svg>
         <input id="q" type="search" list="sysList" placeholder="Search system…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search for a solar system">
       </label>
       <datalist id="sysList"></datalist>
-      <div class="seg" role="group" aria-label="Map projection">
-        <button id="m2d" type="button" aria-pressed="true" title="2D schematic (default): clean layout, not to scale"><span class="long">2D schematic</span><span class="short">2D</span></button>
-        <button id="m3d" type="button" aria-pressed="false" title="True space: real positions seen from above"><span class="long">True space</span><span class="short">3D</span></button>
-      </div>
       <button id="fitBtn" class="btn" type="button" title="Fit the whole universe in view">Fit</button>
       <button id="acctBtn" class="btn acct" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="acct" aria-label="Log in with EVE" title="EVE login">
         <img id="acctImg" class="pimg" alt="" width="24" height="24" decoding="async" referrerpolicy="no-referrer"><span class="mi" aria-hidden="true"></span>
@@ -76,16 +75,33 @@
     <div id="msg" role="status" aria-live="polite"></div>
     <div id="fatal" hidden></div>
   </main>
+    <div id="tools" role="toolbar" aria-label="Map tools"></div>
+    <div id="wins">
+      <section class="win" id="win-me" data-win="me" aria-label="Me" hidden><div class="wh"><h2>Me</h2><button type="button" class="wx" aria-label="Close Me">✕</button></div><div class="wb"><div id="meTxt"></div><label id="meFollowRow" class="chk"><input id="meFollow" type="checkbox"> Origin follows my location</label><div class="row"><button id="meGo" class="btn sm" type="button">Back to my location</button><button id="meLogin" class="btn sm" type="button">Log in with EVE</button></div></div></section>
+      <section class="win" id="win-view" data-win="view" aria-label="2D/3D" hidden><div class="wh"><h2>2D/3D</h2><button type="button" class="wx" aria-label="Close 2D/3D">✕</button></div><div class="wb"><div class="seg" role="group" aria-label="Map projection"><button id="m2d" type="button" aria-pressed="true" title="2D schematic (default): clean layout, not to scale">2D schematic</button><button id="m3d" type="button" aria-pressed="false" title="True space: real positions seen from above">True space</button></div></div></section>
+      <section class="win" id="win-layers" data-win="layers" aria-label="Layers" hidden><div class="wh"><h2>Layers</h2><button type="button" class="wx" aria-label="Close Layers">✕</button></div><div class="wb"><label class="chk"><input type="checkbox" data-layer="gates" checked> Stargate lines</label><label class="chk"><input type="checkbox" data-layer="labels" checked> System names</label><label class="chk"><input type="checkbox" data-layer="glow" checked> Range glow</label><label class="chk"><input type="checkbox" data-layer="regions" checked> Region names</label><label class="chk"><input type="checkbox" data-layer="pins" checked> Pin stars</label></div></section>
+      <section class="win" id="win-kills" data-win="kills" aria-label="Kills" hidden><div class="wh"><h2>Kills</h2><button type="button" class="wx" aria-label="Close Kills">✕</button></div><div class="wb"><p class="soon">Kill activity on the map is not built yet. It arrives in a later version.</p></div></section>
+      <section class="win" id="win-system" data-win="system" aria-label="System" hidden><div class="wh"><h2>System</h2><button type="button" class="wx" aria-label="Close System">✕</button></div><div class="wb"><div id="sysBody"></div></div></section>
+      <section class="win" id="win-links" data-win="links" aria-label="Links" hidden><div class="wh"><h2>Links</h2><button type="button" class="wx" aria-label="Close Links">✕</button></div><div class="wb"><p class="soon">Links are not built yet. They arrive in a later version.</p></div></section>
+      <section class="win" id="win-pin" data-win="pin" aria-label="Pins" hidden><div class="wh"><h2>Pins</h2><button type="button" class="wx" aria-label="Close Pins">✕</button></div><div class="wb"><div id="pinBody"></div></div></section>
+      <section class="win" id="win-settings" data-win="settings" aria-label="Settings" hidden><div class="wh"><h2>Settings</h2><button type="button" class="wx" aria-label="Close Settings">✕</button></div><div class="wb"><p class="soon">No settings yet. To change how a tool closes, click the small TOGGLE / STAY / ONCE badge under it.</p></div></section>
+    </div>
+    <div id="strip"><button id="hud" type="button"></button><ul id="pins" aria-label="Pinned systems"></ul></div>
+    <div id="ctx" role="menu" hidden></div>
     <button id="locBtn" class="fab" type="button" hidden aria-label="Back to my location" title="Back to my location">
       <span class="av"><img class="pimg" alt="" width="28" height="28" decoding="async" referrerpolicy="no-referrer"><span class="mi" aria-hidden="true"></span></span><span class="fl">My location</span>
     </button>
     <div id="mePin" class="pin" hidden aria-hidden="true"><img class="pimg" alt="" decoding="async" referrerpolicy="no-referrer"><span class="mi"></span></div>
     <button id="meEdge" class="edge" type="button" hidden aria-label="Show where I am" title="Back to my location"><span class="ea"></span><span class="av"><img class="pimg" alt="" decoding="async" referrerpolicy="no-referrer"><span class="mi" aria-hidden="true"></span></span></button>
     <section id="rangePanel" class="panel" aria-label="Jump range">
+      <nav id="subtabs" class="subtabs" aria-label="BLOPS sections">
+        <button type="button" data-sub="range" aria-pressed="true">Range</button><button type="button" data-sub="route" aria-pressed="false">Route</button><button type="button" data-sub="fleet" aria-pressed="false">Fleet</button><button type="button" data-sub="timers" aria-pressed="false">Timers</button><button type="button" data-sub="intel" aria-pressed="false">Intel</button>
+      </nav>
       <button id="rpHead" class="ph" type="button" aria-expanded="true" aria-controls="rpBody">
-        <span class="pt">Jump range</span><span id="rpSum" class="sum"></span><span class="chev" aria-hidden="true"></span>
+        <span id="rpTitle" class="pt">Jump range</span><span id="rpSum" class="sum"></span><span class="chev" aria-hidden="true"></span>
       </button>
       <div id="rpBody" class="pb">
+      <div class="sp" data-page="range">
         <div class="fld"><label for="origin">Origin</label>
           <div class="row">
             <input id="origin" type="search" list="sysList" placeholder="Search origin system…" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -109,13 +125,6 @@
               <div id="perLyNote" class="sub"></div></div>
           </div>
         </details>
-        <details id="tgtBox" class="fbox tbox" open><summary>Target and staging</summary>
-          <div class="fb">
-            <div class="fld"><label for="target">Target (where you want to get to)</label>
-              <div class="row"><input id="target" type="search" list="sysList" placeholder="Search target system…" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="tgtPick" class="btn sm" type="button" aria-pressed="false" title="Then click a system on the map">Pick on map</button><button id="tgtClear" class="btn sm" type="button" hidden>Clear</button></div></div>
-            <div id="tgtOut" class="tgo" hidden></div>
-          </div>
-        </details>
         <label class="chk"><input id="hideOut" type="checkbox"> Grey out systems out of range</label>
         <label class="chk"><input id="allCls" type="checkbox"> Show all classes' ranges</label>
         <div id="rpCount" class="cnt" aria-live="polite"></div>
@@ -124,6 +133,22 @@
         <ol id="rpList"></ol>
         <button id="rpMore" class="btn sm more" type="button" hidden></button>
         <div id="legend" class="legend"></div>
+      </div>
+      <div class="sp" data-page="route" hidden>
+        <div class="from"><span id="routeFrom"></span><button id="routeEdit" class="btn sm" type="button">Change in Range</button></div>
+        <details id="tgtBox" class="fbox tbox" open><summary>Target and staging</summary>
+          <div class="fb">
+            <div class="fld"><label for="target">Target (where you want to get to)</label>
+              <div class="row"><input id="target" type="search" list="sysList" placeholder="Search target system…" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="tgtPick" class="btn sm" type="button" aria-pressed="false" title="Then click a system on the map">Pick on map</button><button id="tgtClear" class="btn sm" type="button" hidden>Clear</button></div></div>
+            <div id="tgtOut" class="tgo" hidden></div>
+          </div>
+        </details>
+      </div>
+      <div class="sp" data-page="fleet" hidden><p class="soon"><b>Fleet</b> is not built yet. It arrives in a later version.</p></div>
+      <div class="sp" data-page="timers" hidden><p class="soon"><b>Timers</b> is not built yet. It arrives in a later version.</p></div>
+      <div class="sp" data-page="intel" hidden><p class="soon"><b>Intel</b> is not built yet. It arrives in a later version.</p></div>
+      <div class="sp" data-page="hunters" hidden><p class="soon"><b>HUNTERS</b> is not built yet. It arrives in a later version.</p></div>
+      <div class="sp" data-page="pulse" hidden><p class="soon"><b>PULSE</b> is not built yet. It arrives in a later version.</p></div>
       </div>
     </section>
   </div>

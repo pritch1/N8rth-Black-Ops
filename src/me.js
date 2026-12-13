@@ -70,6 +70,7 @@ function renderAcct() {
   meEl.fab.classList.toggle('nofix', LG.loc.sys < 0);
   meEl.followRow.hidden = !inn; meEl.follow.checked = LG.follow;
   if (!inn) { meHide(); meEl.fab.classList.remove('pulse'); LG.off = false; }
+  renderShell();
   invalidateFx();
 }
 
@@ -91,6 +92,7 @@ function setFollow(on, auto) {
   if (!auto) store.set('nbo.follow', on ? '1' : '0');
   if (auto) flash('Follow my location is off: you chose your own origin');
   else if (on && LG.loc.sys >= 0) setOrigin(LG.loc.sys, 'follow');
+  renderShell();
 }
 
 /* ---------- FX: ring, pulses, stem; DOM portrait pin / edge arrow follow the map ---------- */
@@ -125,7 +127,9 @@ function drawMe(now) {
     const cx0 = (v.l + v.r) / 2, cy0 = (v.t + v.b) / 2, hw = (v.r - v.l) / 2 - 30, hh = (v.b - v.t) / 2 - 30;
     const dx = x - cx0, dy = y - cy0, k = Math.min(hw / (Math.abs(dx) || 1e-6), hh / (Math.abs(dy) || 1e-6));
     let ex = cx0 + dx * k, ey = cy0 + dy * k;
-    if (ex > M.W - 120 && ey < 78) ey = 78; /* keep clear of the Back to my location button */
+    /* keep clear of the tools bar, HUD and Back to my location button */
+    if (window.innerWidth <= 700) ey = Math.max(ey, 122);
+    else { if (ex > M.W - 560 && ey < 68) ey = 68; if (ex > M.W - 200 && ey > M.H - 100) ey = M.H - 100; }
     meEl.edge.style.transform = 'translate(' + (ex - 18).toFixed(1) + 'px,' + (ey - 18).toFixed(1) + 'px)';
     meEl.edge.style.setProperty('--a', Math.atan2(dy, dx).toFixed(3) + 'rad');
     if (!edgeVis) { meEl.edge.hidden = false; edgeVis = true; }

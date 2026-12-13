@@ -1,7 +1,7 @@
 /* M3 test: EVE login (PKCE), location polling, portrait marker, Back to my location.
    Everything outside the page is MOCKED: EVE login (authorize + token), ESI location, the portrait image.
    Nothing here talks to the real EVE servers, so the live checks in the M3 gate message stay open until you do them in the game. */
-const { chromium, serve, open, check, summary, LOGO_MOCK, PRICES } = require('./harness');
+const { setView, chromium, serve, open, check, summary, LOGO_MOCK, PRICES } = require('./harness');
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 
 const ROOT = path.join(__dirname, '..');
@@ -55,6 +55,7 @@ async function handle(S, route, rq) {
     return true;
   }
   if (/^https:\/\/esi\.evetech\.net\/(latest\/)?markets\/prices/.test(u)) { S.prices++; await route.fulfill({ status: 200, headers: J, body: JSON.stringify(PRICES) }); return true; }
+  if (/^https:\/\/esi\.evetech\.net\/universe\/system_(jumps|kills)/.test(u)) { await route.fulfill({ status: 200, headers: J, body: '[]' }); return true; } /* M6 HUD */
   if (/^https:\/\/esi\.evetech\.net\//.test(u)) {
     if (m === 'OPTIONS') { await route.fulfill({ status: 204, headers: CORS }); return true; }
     S.esi.push({ url: u, auth: rq.headers().authorization || '', t: Date.now() });
@@ -208,13 +209,13 @@ async function dragMap(page, dx, dy) {
   await page.click('#locBtn');
   check('from the whole-universe view, locate zooms in (about 60 px/ly or more) and centres you', (await centred(page, 'Jita')).ok && (await page.evaluate(() => window.__nbo.M.scale)) >= 59.9);
   /* true space */
-  await page.click('#m3d'); await settle(page);
+  await setView(page, '3d'); await settle(page);
   await dragMap(page, -600, 300); await sleep(200);
   check('true space: off-screen shows the arrow too', (await me(page)).off && !!(await rect(page, '#meEdge')));
   await page.click('#locBtn');
   check('true space: Back to my location centres you', (await centred(page, 'Jita')).ok, JSON.stringify(await centred(page, 'Jita')));
   await shot(page, 'NBO-M3-truespace.jpg');
-  await page.click('#m2d'); await settle(page);
+  await setView(page, '2d'); await settle(page);
   /* closed panel: centre of the whole map */
   await page.click('#rpHead'); await settle(page);
   await dragMap(page, -500, 100); await page.click('#locBtn');
@@ -384,7 +385,7 @@ async function dragMap(page, dx, dy) {
   await loginUi(page); await fast(page);
   await sleep(400); await settle(page); await sleep(300);
   await shot(page, 'NBO-M3-desktop-range.jpg');
-  await page.click('#m3d'); await settle(page); await sleep(300);
+  await setView(page, '3d'); await settle(page); await sleep(300);
   await shot(page, 'NBO-M3-desktop-range-3d.jpg');
   await c.ctx.close();
 

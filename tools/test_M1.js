@@ -1,5 +1,5 @@
 /* M1 acceptance test (headless Chromium, no real network). Run: node tools/test_M1.js */
-const { chromium, serve, open, check, summary, LOGO_MOCK } = require('./harness');
+const { setView, chromium, serve, open, check, summary, LOGO_MOCK } = require('./harness');
 const path = require('path'), fs = require('fs');
 const SHOTS = process.env.SHOTS || path.join(__dirname, '..', 'dist', 'shots');
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -83,14 +83,14 @@ const settle = (page) => page.waitForFunction(() => window.__nbo.settled(), null
 
     /* projection toggle: zoomed view keeps the focus system, fitted view stays fitted */
     await page.fill('#q', 'Jita'); await page.press('#q', 'Enter'); await settle(page);
-    await page.click('#m3d'); await settle(page); await sleep(100);
+    await setView(page, '3d'); await settle(page); await sleep(100);
     const t3 = await page.evaluate(() => { const i = __nbo.idx('Jita'), s = __nbo.screen(i); return { mode: __nbo.M.mode, t: __nbo.M.t, dx: s.x - __nbo.M.W / 2, dy: s.y - __nbo.M.H / 2, pressed: document.getElementById('m3d').getAttribute('aria-pressed') }; });
     check('true-space toggle works, Jita stays centred', t3.mode === '3d' && t3.t === 1 && t3.pressed === 'true' && Math.abs(t3.dx) < 2 && Math.abs(t3.dy) < 2, 'offset ' + t3.dx.toFixed(1) + ',' + t3.dy.toFixed(1) + ' px');
     await page.click('#fitBtn'); await settle(page); await sleep(150);
     check('Fit returns to the whole universe (3D)', await page.evaluate(() => __nbo.allInView()));
     await page.screenshot({ path: path.join(SHOTS, '3-desktop-true-space-universe.png') });
     const o3 = await orient('3D');
-    await page.click('#m2d'); await settle(page); await sleep(150);
+    await setView(page, '2d'); await settle(page); await sleep(150);
     check('toggling back from fitted view stays fitted (2D)', await page.evaluate(() => __nbo.M.mode === '2d' && __nbo.allInView()));
 
     /* logo home button + Nordic font */
