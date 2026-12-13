@@ -1,0 +1,50 @@
+/* main: boot + test hook (M1) */
+function showFatal(text) { const f = $('fatal'); f.textContent = text; f.hidden = false; }
+try {
+  bindUi();
+  bindFuel();
+  bindRange();
+  bindTarget();
+  bindLogin();
+  bindMe();
+  setBlend(0);
+  buildGrid();
+  bindInput();
+  new ResizeObserver(resize).observe(stage);
+  resize();
+  initLogin().catch((e) => setStatus('bad', 'The login could not start.', String(e && e.message || e), 'login')); /* coming back from EVE, or restoring a saved login (async; never blocks the map) */
+  if (document.fonts && document.fonts.load) document.fonts.load('13px "NBO Nord"', 'NØRTH').then(() => { widthCache.clear(); invalidate(); }).catch(() => {});
+  /* test hook (read-only helpers used by tools/test_M1.js) */
+  window.__nbo = {
+    version: VERSION, M, N, G, R,
+    find: findSystem, RG,
+    applyRange: (o, ship, jdc) => { RG.origin = o; RG.ship = ship; RG.jdc = jdc; rpEl.ship.value = ship; rpEl.jdc.value = jdc; rpEl.origin.value = o >= 0 ? sName[o] : ''; refreshRange(); },
+    rangeSet: () => RG.list.slice().sort((a, b) => a - b),
+    visCount: () => { let c = 0; for (let i = 0; i < N; i++) c += RG.vis[i]; return c; },
+    idx: (name) => nameIdx.get(String(name).toLowerCase()),
+    name: (i) => sName[i],
+    screen: (i) => ({ x: toScreenX(curX[i]), y: toScreenY(curY[i]) }),
+    world: (i) => ({ x: curX[i], y: curY[i] }),
+    settled: () => !cam && !modeAnim,
+    regionCenter: (name) => {
+      const r = REGIONS.indexOf(name); let x = 0, y = 0, c = 0;
+      for (let i = 0; i < N; i++) if (sReg[i] === r) { x += toScreenX(curX[i]); y += toScreenY(curY[i]); c++; }
+      return c ? { x: x / c, y: y / c } : null;
+    },
+    allInView: () => { for (let i = 0; i < N; i++) { const x = toScreenX(curX[i]), y = toScreenY(curY[i]); if (x < 0 || x > M.W || y < 0 || y > M.H) return false; } return true; },
+    /* M3 helpers (tests only) */
+    me: () => ({
+      state: LG.state, name: LG.name, id: LG.id, sys: LG.loc.sys >= 0 ? sName[LG.loc.sys] : null, kind: LG.loc.kind, msg: LG.msg, route: LG.route, polls: LG.polls,
+      verified: LG.verified, setup: LG.setup, admin: isAdmin(), follow: LG.follow, off: LG.off, stopped: LG.stopped, fails: LG.fails, clientId: LG.clientId, callback: LG.callback, pollMs: LG.pollMs, hasAccess: !!LG.at, hasRefresh: !!LG.rt,
+    }),
+    fuel: { units: fuelUnits, raw: fuelRaw, FU, perLy: perLyOf, price: isoPrice, text: fuelText, short: fuelShort },
+    target: { set: (i) => setTarget(i, 'quiet'), clear: () => setTarget(-1, 'quiet'), res: () => TG.res, TG, tdist, gateHops, setSort: (k) => { TG.sort = k; if (TG.res) sortStage(TG.res); renderTarget(); invalidateFx(); }, fit: fitToTarget },
+    setPollMs: (ms) => { LG.pollMs = ms; },
+    pollNow,
+    expireAccess: () => { LG.atExp = 0; },
+    benchDraw: (n) => { const t = performance.now(); for (let k = 0; k < n; k++) { draw(); ctx.getImageData(0, 0, 1, 1); } return (performance.now() - t) / n; }, /* getImageData forces the canvas to finish drawing */
+  };
+} catch (err) {
+  showFatal('The map could not start: ' + (err && err.message ? err.message : err) + '. Try reloading the page.');
+  throw err;
+}
