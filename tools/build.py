@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Merge src/ parts + data into one self-contained dist/index.html.
+
+  python3 -I tools/build.py          build dist/index.html
+  python3 -I tools/build.py --zip    also write dist/NORTH-BLACK-OPS-site-v<version>.zip (G5 only)
+"""
+import base64, json, os, re, sys, zipfile
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+CSS = ["core.css"]
+JS = ["core.js", "map.js", "range.js", "fuel.js","target.js", "login.js", "me.js", "ui.js", "main.js"]
+
+
+def read(*p):
+    with open(os.path.join(ROOT, *p), encoding="utf-8") as f:
+        return f.read()
+
+
+def safe_json(obj):
+    s = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+    return s.replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+
+
+def changelog():
+    rows = []
+    for line in read("CHANGELOG.md").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        v, d, t = [x.strip() for x in line.split("|", 2)]
+        rows.append({"v": v, "d": d, "t": t})
+    return rows
+
+
+def main():
+    version = read("VERSION").strip()
+    log = changelog()
+    assert re.fullmatch(r"0\.\d+\.\d+|1\.\d+\.\d+", version), version
+    assert log and log[0]["v"] == version, "top CHANGELOG line must be the current version"
+    parts = {
+        "VERSION": version,
+        "FONT_NORD": base64.b64encode(open(os.path.join(ROOT, "src", "fonts", "GermaniaOne-subset.woff2"), "rb").read()).decode(),
+        "CSS": "\n".join(read("src", f) for f in CSS),
+        "JS": "(function(){'use strict';\n" + "\n".join(read("src", f) for f in JS) + "\n})();",
+        "DATA": json.dumps(json.load(open(os.path.join(ROOT, "data", "universe.json"), encoding="utf-8")),
+                           ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c"),
+        "CHANGELOG": safe_json(log),
+        "CONFIG": safe_json(json.load(open(os.path.join(ROOT, "data", "config.json"), encoding="utf-8"))),
+    }
+    parts["CSS"] = parts["CSS"].replace("{{FONT_NORD}}", parts["FONT_NORD"])
+    html = re.sub(r"\{\{(\w+)\}\}", lambda m: parts[m.group(1)], read("src", "template.html"))
+    os.makedirs(os.path.join(ROOT, "dist"), exist_ok=True)
+    out = os.path.join(ROOT, "dist", "index.html")
+    with open(out, "w", encoding="utf-8") as f:
+        f.write(html)
+    print("built dist/index.html  v%s  %.0f KB" % (version, os.path.getsize(out) / 1024))
+    if "--zip" in sys.argv:
+        z = os.path.join(ROOT, "dist", "NORTH-BLACK-OPS-site-v%s.zip" % version)
+        with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.write(out, "index.html")
+            zf.write(os.path.join(ROOT, "src", "fonts", "OFL-GermaniaOne.txt"), "OFL-GermaniaOne.txt")
+            for extra in ("CHANGELOG.md", "README.md"):
+                if os.path.exists(os.path.join(ROOT, extra)):
+                    zf.write(os.path.join(ROOT, extra), extra)
+        print("wrote", os.path.relpath(z, ROOT))
+
+
+if __name__ == "__main__":
+    main()
