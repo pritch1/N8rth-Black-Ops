@@ -89,6 +89,7 @@ function renderPanel() {
   renderLegend();
   renderFuel();
   renderTarget();
+  renderShell();
   if (has) ensurePrices();
 }
 function refreshRange() { computeRange(); computeTarget(); renderPanel(); invalidate(); }
@@ -146,7 +147,7 @@ function bindRange() {
   rpEl.more.addEventListener('click', () => { rpShown += 25; renderPanel(); });
   rpEl.list.addEventListener('click', (e) => { const b = e.target.closest('.rw'); if (b) focusSystem(+b.dataset.i); });
   rpEl.head.addEventListener('click', () => {
-    const open = rpEl.body.hidden; rpEl.body.hidden = !open; rpEl.head.setAttribute('aria-expanded', String(open));
+    setPanelOpen(rpEl.body.hidden);
   });
   const fromInput = () => {
     const t = rpEl.origin.value.trim();

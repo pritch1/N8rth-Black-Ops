@@ -60,4 +60,9 @@ const PRICES = [{ type_id: 34, average_price: 5.5, adjusted_price: 5.1 }, { type
   { type_id: 17887, average_price: 650.25, adjusted_price: 640 }, { type_id: 17889, average_price: 120, adjusted_price: 118 }];
 const PRICES_MOCK = { match: /esi\.evetech\.net\/(latest\/)?markets\/prices/, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: PRICES };
 
-module.exports = { chromium, serve, open, check, summary, LOGO_MOCK, PRICES_MOCK, PRICES };
+/* M6: the 2D / true space switch moved into the "2D/3D" tool on the map tools bar */
+async function setView(page, mode) {
+  await page.click('[data-tool="view"] .tb'); await page.click(mode === '3d' ? '#m3d' : '#m2d'); await page.click('[data-tool="view"] .tb');
+}
+
+module.exports = { setView, chromium, serve, open, check, summary, LOGO_MOCK, PRICES_MOCK, PRICES };

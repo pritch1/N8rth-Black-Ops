@@ -122,8 +122,9 @@ function setTarget(i, how) {
   if (TG.pick) setPickTarget(false);
   if (i >= 0 && i === RG.origin) { flash('That is your origin. Pick a different system as the target.'); tgEl.input.value = TG.t >= 0 ? sName[TG.t] : ''; renderTarget(); return; }
   TG.t = i; TG.shown = 8;
+  if (i >= 0 && (how === 'card' || how === 'pick')) showSub('route');
   computeTarget(); renderPanel(); invalidateFx();
-  if (i >= 0 && how !== 'quiet') { fitToTarget(); if (how === 'card' || how === 'pick') flash('Target: ' + sName[i] + (rpEl.body.hidden ? '. Open Jump range to see the route.' : '')); }
+  if (i >= 0 && how !== 'quiet') { fitToTarget(); if (how === 'card' || how === 'pick') flash('Target: ' + sName[i] + (rpEl.body.hidden ? '. Open the panel to see the route.' : '')); }
   if (i < 0 && how === 'card') flash('Target cleared');
 }
 function setPickTarget(on) {

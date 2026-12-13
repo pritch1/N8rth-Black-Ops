@@ -3,7 +3,7 @@ const tip = $('tip'), msgEl = $('msg'), qEl = $('q');
 let tipSticky = false; /* true while the click/tap system card (with "Set as origin") is open */
 
 function showTip(i, x, y, sticky) {
-  tipSticky = !!sticky; tip.classList.toggle('sticky', tipSticky); tip.dataset.i = i;
+  tipSticky = !!sticky; if (tipSticky) select(i); tip.classList.toggle('sticky', tipSticky); tip.dataset.i = i;
   const ta = tip.querySelector('.ta'); ta.hidden = !tipSticky || (RG.origin === i && TG.t !== i);
   $('tipOrigin').hidden = RG.origin === i; $('tipTarget').hidden = RG.origin === i; $('tipTarget').textContent = TG.t === i ? 'Clear target' : 'Set as target';
   tip.querySelector('.tn').textContent = sName[i];
@@ -112,7 +112,7 @@ function bindUi() {
   $('hist').addEventListener('click', (e) => { if (e.target === $('hist')) closeHistory(); });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    if (!$('hist').hidden) closeHistory(); else if (acctOpen()) { closeAcct(); meEl.btn.focus(); } else if (RG.pick) setPick(false); else if (TG.pick) setPickTarget(false); else { hideTip(); clearMarker(); }
+    if (!$('hist').hidden) closeHistory(); else if (ctxOpen()) closeCtx(); else if (acctOpen()) { closeAcct(); meEl.btn.focus(); } else if (RG.pick) setPick(false); else if (TG.pick) setPickTarget(false); else { closeOnce(); hideTip(); clearMarker(); }
   });
   updateModeUi();
 }
