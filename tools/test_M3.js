@@ -308,7 +308,7 @@ async function dragMap(page, dx, dy) {
   await loginUi(page); await fast(page); await sleep(500);
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
   await sleep(400); const nh = S.esi.length; await sleep(1000);
-  check('a hidden tab stops asking ESI', S.esi.length === nh);
+  check('a hidden tab slows down to one check per 30 s but keeps checking (v0.16.1)', S.esi.length === nh && await page.evaluate(() => __nbo.pollTimer()));
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
   check('coming back to the tab asks again at once', await until(page, (n) => 1, null) && (await sleep(300), S.esi.length > nh));
   /* refresh token rejected */

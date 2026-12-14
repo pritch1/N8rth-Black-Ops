@@ -7,8 +7,9 @@
 const CH = {
   cfg: { chan: 'intel.WOMP', alert: true, n: 5 },
   msgs: [], rep: new Map(), mode: '', dir: null, file: null, fname: '', off: 0, enc: '', timer: 0, scanAt: 0, err: '', alerted: new Set(), hopsFrom: -1, hops: null,
+  watch: new Map(), checkedAt: 0, lastLineAt: 0, /* v0.16.1: every live log of the channel (one per character and session) -> { h, off, enc } */
 };
-const CH_FADE = 15 * 60000, CH_MAX = 200, CH_POLL = 2000, CH_SCAN = 30000;
+const CH_FADE = 15 * 60000, CH_MAX = 200, CH_POLL = 2000, CH_SCAN = 20000;
 const CH_LINE = /^\s*\[\s*(\d{4})\.(\d\d)\.(\d\d)\s+(\d\d):(\d\d):(\d\d)\s*\]\s*(.+?)\s+>\s?(.*)$/;
 const CH_CLEAR = /\b(clr|clear|cleared)\b/i;
 function saveChat() { store.set('nbo.chat', JSON.stringify(CH.cfg)); }
@@ -85,49 +86,51 @@ function chAlert(m) {
 }
 
 /* ---------- reading the log ---------- */
-function chDecode(buf) { /* -> { text, enc } ; EVE writes UTF-16 LE with a BOM */
-  const b = new Uint8Array(buf);
-  if (CH.enc === 'utf-16le' || (b[0] === 0xff && b[1] === 0xfe)) return { text: new TextDecoder('utf-16le').decode(b), enc: 'utf-16le' };
-  return { text: new TextDecoder('utf-8').decode(b), enc: 'utf-8' };
-}
-async function chReadFile(f, fromStart) { /* read new complete lines from CH.off; first read shows the last ~32 KB */
-  if (fromStart || f.size < CH.off) { CH.off = 0; CH.enc = ''; }
-  if (!CH.enc) { const head = new Uint8Array(await f.slice(0, 2).arrayBuffer()); CH.enc = head[0] === 0xff && head[1] === 0xfe ? 'utf-16le' : 'utf-8'; }
-  let start = CH.off, quiet = false;
-  if (start === 0) { quiet = true; start = Math.max(0, f.size - 32768); if (CH.enc === 'utf-16le') start -= start % 2; }
-  if (f.size <= start) { CH.off = f.size; return 0; }
-  const { text } = chDecode(await f.slice(start).arrayBuffer());
-  const last = text.lastIndexOf('\n'); if (last < 0) { if (CH.off === 0) CH.off = start; return 0; }
+async function chReadFile(f, fromStart, st) { /* read new complete lines from st.off (st = one file's state); the first read shows the last ~32 KB */
+  st = st || { off: 0, enc: '', started: false };
+  if (fromStart || f.size < st.off) { st.off = 0; st.enc = ''; st.started = false; }
+  if (!st.enc) { const head = new Uint8Array(await f.slice(0, 2).arrayBuffer()); st.enc = head[0] === 0xff && head[1] === 0xfe ? 'utf-16le' : 'utf-8'; }
+  let start = st.off, quiet = false;
+  if (!st.started) { quiet = true; st.started = true; start = Math.max(0, f.size - 32768); if (st.enc === 'utf-16le') start -= start % 2; }
+  if (f.size <= start) { st.off = start; return 0; }
+  const b = new Uint8Array(await f.slice(start).arrayBuffer()), text = new TextDecoder(st.enc).decode(b);
+  const last = text.lastIndexOf('\n'); if (last < 0) { st.off = start; return 0; }
   const done = text.slice(0, last + 1);
-  CH.off = start + (CH.enc === 'utf-16le' ? done.length * 2 : new TextEncoder().encode(done).length);
+  st.off = start + (st.enc === 'utf-16le' ? done.length * 2 : new TextEncoder().encode(done).length);
   const lines = done.split(/\r?\n/);
   if (start > 0 && quiet) lines.shift(); /* the first line may be cut */
-  return chAdd(lines, quiet);
+  const n = chAdd(lines, quiet); if (n) CH.lastLineAt = Date.now();
+  return n;
 }
-async function chNewest() { /* newest file of the channel in the watched folder */
-  const pre = CH.cfg.chan.toLowerCase() + '_';
-  let best = null, bt = -1;
+/* v0.16.1: EVE writes one file per character and session: <channel>_<YYYYMMDD>_<HHMMSS>[_<charID>].txt. The live one is kept open by
+   EVE, and Windows may not update its "last changed" time until EVE closes it, so files are picked by the time in their NAME:
+   the newest session of each character, started in the last 24 hours. All of them are read; duplicate lines are dropped. */
+function chLogTime(name) { const m = /_(\d{8})_(\d{6})(?:_(\d+))?\.txt$/i.exec(name); return m ? { t: Date.UTC(+m[1].slice(0, 4), +m[1].slice(4, 6) - 1, +m[1].slice(6), +m[2].slice(0, 2), +m[2].slice(2, 4), +m[2].slice(4)), who: m[3] || '' } : null; }
+async function chLive() {
+  const pre = CH.cfg.chan.toLowerCase() + '_', best = new Map();
   for await (const h of CH.dir.values()) {
     if (h.kind !== 'file') continue;
     const n = h.name.toLowerCase(); if (!n.startsWith(pre) || !n.endsWith('.txt')) continue;
-    const f = await h.getFile(); if (f.lastModified > bt) { bt = f.lastModified; best = h; }
+    const lt = chLogTime(h.name); if (!lt || Date.now() - lt.t > 24 * 3600000) continue;
+    const b = best.get(lt.who); if (!b || lt.t > b.t) best.set(lt.who, { t: lt.t, h });
   }
-  return best;
+  return [...best.values()].sort((a, b) => b.t - a.t).slice(0, 6).map((x) => x.h);
 }
 async function chTick() {
   clearTimeout(CH.timer); CH.timer = 0;
   if (!CH.mode) return;
   try {
     if (CH.mode === 'dir') {
-      if (!CH.file || Date.now() - CH.scanAt > CH_SCAN) {
+      if (!CH.watch.size || Date.now() - CH.scanAt > CH_SCAN) {
         CH.scanAt = Date.now();
-        const h = await chNewest();
-        if (!h) { CH.err = 'No "' + CH.cfg.chan + '" log in that folder yet. Open the channel in EVE (EVE writes the file when you join it), or check the channel name.'; renderChatStat(); }
-        else if (!CH.file || h.name !== CH.fname) { CH.file = h; CH.fname = h.name; CH.off = 0; CH.enc = ''; CH.err = ''; }
+        const live = await chLive(), keep = new Map();
+        for (const h of live) keep.set(h.name, CH.watch.get(h.name) || { h, off: 0, enc: '', started: false });
+        CH.watch = keep; CH.fname = live.length ? live[0].name : '';
+        CH.err = live.length ? '' : 'No "' + CH.cfg.chan + '" log from the last 24 hours in that folder. Open the channel in EVE (EVE writes the file when you join it), or check the channel name.';
       }
-      if (CH.file) { await chReadFile(await CH.file.getFile(), false); CH.err = ''; }
-    } else if (CH.mode === 'handle') await chReadFile(await CH.file.getFile(), false);
-    CH.readAt = Date.now(); renderChatStat();
+      for (const st of CH.watch.values()) { try { await chReadFile(await st.h.getFile(), false, st); } catch (e) { if (e && e.name === 'NotAllowedError') throw e; /* EVE was writing: try again next time */ } }
+    } else if (CH.mode === 'handle') { CH.hs = CH.hs || { h: CH.file, off: 0, enc: '', started: false }; await chReadFile(await CH.file.getFile(), false, CH.hs); }
+    CH.readAt = CH.checkedAt = Date.now(); renderChatStat();
   } catch (e) {
     CH.err = (e && e.name === 'NotAllowedError') ? 'The browser stopped letting this page read the folder. Press "Watch my Chatlogs folder" again.' : 'Could not read the log: ' + (e && e.message || e);
     if (e && e.name === 'NotAllowedError') { CH.mode = ''; renderChat(); return; }
@@ -139,21 +142,21 @@ async function chWatchDir() {
   if (!window.showDirectoryPicker) { CH.err = 'This browser cannot watch a folder. Press "Pick a log file" (then "Read again" when you want new lines), or paste lines.'; renderChatStat(); return; }
   try { CH.dir = await window.showDirectoryPicker({ id: 'nbo-chatlogs', mode: 'read' }); }
   catch (e) { if (e && e.name !== 'AbortError') { CH.err = 'Could not open the folder: ' + (e.message || e); renderChatStat(); } return; }
-  chStop(true); CH.mode = 'dir'; CH.file = null; CH.fname = ''; CH.scanAt = 0; CH.err = '';
+  chStop(true); CH.mode = 'dir'; CH.file = null; CH.fname = ''; CH.scanAt = 0; CH.err = ''; CH.watch = new Map();
   renderChat(); chTick();
 }
 async function chPickFile() {
   if (window.showOpenFilePicker) {
     let h; try { [h] = await window.showOpenFilePicker({ id: 'nbo-chatlogs', types: [{ description: 'EVE chat log', accept: { 'text/plain': ['.txt'] } }] }); }
     catch (e) { if (e && e.name !== 'AbortError') { CH.err = 'Could not open the file: ' + (e.message || e); renderChatStat(); } return; }
-    chStop(true); CH.mode = 'handle'; CH.file = h; CH.fname = h.name; CH.off = 0; CH.enc = ''; CH.err = '';
+    chStop(true); CH.mode = 'handle'; CH.file = h; CH.fname = h.name; CH.hs = null; CH.err = '';
     renderChat(); chTick(); return;
   }
   $('chFileIn').click(); /* other browsers: a one-off read */
 }
 async function chFromInput(f) {
   if (!f) return;
-  chStop(true); CH.mode = ''; CH.snap = f; CH.fname = f.name; CH.off = 0; CH.enc = '';
+  chStop(true); CH.mode = ''; CH.snap = f; CH.fname = f.name;
   try { await chReadFile(f, true); CH.err = ''; CH.readAt = Date.now(); } catch (e) { CH.err = 'Could not read the file: ' + (e && e.message || e); }
   renderChat();
 }
@@ -163,7 +166,8 @@ function chStop(silent) { clearTimeout(CH.timer); CH.timer = 0; CH.mode = ''; if
 const chAgo = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'now' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
 function renderChatStat() {
   const s = $('chStat'); if (!s) return;
-  const t = CH.mode === 'dir' ? 'Watching the Chatlogs folder' + (CH.fname ? ': ' + CH.fname : '') + '.'
+  const tm = (x) => new Date(x).toTimeString().slice(0, 8);
+  const t = CH.mode === 'dir' ? 'Watching the Chatlogs folder: ' + (CH.watch.size ? CH.watch.size + ' live ' + CH.cfg.chan + ' log' + (CH.watch.size === 1 ? '' : 's') + ' (newest ' + CH.fname + ')' : 'no live log yet') + '. Checked ' + (CH.checkedAt ? tm(CH.checkedAt) : '-') + ', last new line ' + (CH.lastLineAt ? tm(CH.lastLineAt) : '-') + '.'
     : CH.mode === 'handle' ? 'Watching ' + CH.fname + ' (pick the new file after EVE starts a new one).'
       : CH.fname ? 'Read ' + CH.fname + (CH.readAt ? ' at ' + new Date(CH.readAt).toTimeString().slice(0, 5) : '') + '. Press "Pick a log file" again for new lines.'
         : 'Not reading a chat log.';
@@ -202,7 +206,7 @@ function drawChat() {
 }
 function bindChat() {
   loadChat();
-  $('chChan').addEventListener('change', () => { const v = $('chChan').value.trim(); if (v) { CH.cfg.chan = v.slice(0, 40); saveChat(); CH.scanAt = 0; CH.file = CH.mode === 'dir' ? null : CH.file; } });
+  $('chChan').addEventListener('change', () => { const v = $('chChan').value.trim(); if (v) { CH.cfg.chan = v.slice(0, 40); saveChat(); CH.scanAt = 0; if (CH.mode === 'dir') CH.watch = new Map(); } });
   $('chAlert').addEventListener('change', () => { CH.cfg.alert = $('chAlert').checked; saveChat(); });
   $('chN').addEventListener('change', () => { const n = Math.round(+$('chN').value); if (n >= 1 && n <= 30) { CH.cfg.n = n; saveChat(); } renderChat(); });
   $('chDir').addEventListener('click', chWatchDir);

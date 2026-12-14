@@ -72,7 +72,29 @@ const ts = (d) => { const p = (n) => String(n).padStart(2, '0'); return d.getUTC
   fs.writeFileSync(lf, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(body.replace(/^﻿/, ''), 'utf16le')]));
   await page.setInputFiles('#chFileIn', lf); await until(() => page.evaluate(() => __nbo.chat.CH.msgs.length === 4));
   check('an EVE log file (UTF-16) is read', await page.evaluate(() => __nbo.chat.CH.msgs.some((m) => m.who === 'Scout Three' && __nbo.name(m.sys[0]) === '9-F0B2')) && /Read intel\.WOMP_/.test(await page.textContent('#chStat')));
-  check('reported systems ring on the map (layer "Intel chat reports" on)', await page.evaluate(() => __nbo.shell.LY.chat === true && __nbo.chat.CH.rep.size === 4));
+  const dirRes = await page.evaluate(async () => { /* v0.16.1: folder watching with several logs, picked by the time in the name */
+    const CH = __nbo.chat.CH, z = (n) => String(n).padStart(2, '0'), d = new Date(), day = d.getUTCFullYear() + z(d.getUTCMonth() + 1) + z(d.getUTCDate());
+    const ts = () => { const x = new Date(); return x.getUTCFullYear() + '.' + z(x.getUTCMonth() + 1) + '.' + z(x.getUTCDate()) + ' ' + z(x.getUTCHours()) + ':' + z(x.getUTCMinutes()) + ':' + z(x.getUTCSeconds()); };
+    const enc = (s) => { const u = new Uint8Array(2 + s.length * 2); u[0] = 0xff; u[1] = 0xfe; for (let i = 0; i < s.length; i++) { u[2 + 2 * i] = s.charCodeAt(i) & 255; u[3 + 2 * i] = s.charCodeAt(i) >> 8; } return u; };
+    const files = { ['intel.WOMP_' + day + '_000100_111.txt']: { text: '[ ' + ts() + ' ] Old > Jita clr\r\n', mod: Date.now() }, /* an earlier session, closed recently: newest "last changed" */
+      ['intel.WOMP_' + day + '_000500_111.txt']: { text: '\r\n Channel Name: intel.WOMP\r\n', mod: Date.now() - 3600000 }, /* the live one: stale "last changed" */
+      ['intel.WOMP_' + day + '_000600_222.txt']: { text: '\r\n Channel Name: intel.WOMP\r\n', mod: Date.now() - 3600000 }, /* a second EVE client */
+      ['intel.WOMP_20200101_000000_111.txt']: { text: 'ancient', mod: Date.now() }, ['local_' + day + '_000500_111.txt']: { text: 'x', mod: Date.now() } };
+    const fh = (name) => ({ kind: 'file', name, getFile: async () => new File([enc(files[name].text)], name, { lastModified: files[name].mod }) });
+    CH.dir = { values: async function* () { for (const n of Object.keys(files)) yield fh(n); } };
+    CH.mode = 'dir'; CH.watch = new Map(); CH.scanAt = 0; const before = CH.msgs.length;
+    await __nbo.chat.tick(); clearTimeout(CH.timer);
+    const watched = [...CH.watch.keys()].sort();
+    files['intel.WOMP_' + day + '_000500_111.txt'].text += '[ ' + ts() + ' ] Live > MJ-5F9 +2 dictor\r\n';
+    await __nbo.chat.tick(); clearTimeout(CH.timer);
+    files['intel.WOMP_' + day + '_000600_222.txt'].text += '[ ' + ts() + ' ] Live > MJ-5F9 +2 dictor\r\n[ ' + ts() + ' ] Other > 9-F0B2 clr\r\n';
+    await __nbo.chat.tick(); clearTimeout(CH.timer); CH.mode = '';
+    return { watched, added: CH.msgs.slice(before).map((m) => m.who + ':' + m.text), stat: document.getElementById('chStat').textContent };
+  });
+  check('folder watching: the newest session of each character is followed (by the time in the file name, not "last changed")', dirRes.watched.length === 2 && dirRes.watched.every((n) => /_000500_111|_000600_222/.test(n)), JSON.stringify(dirRes.watched));
+  check('new lines are read as EVE writes them, from both clients, without repeats', JSON.stringify(dirRes.added) === JSON.stringify(['Live:MJ-5F9 +2 dictor', 'Other:9-F0B2 clr']), JSON.stringify(dirRes.added));
+  check('the status line shows how many logs are watched and when it last checked', /2 live intel\.WOMP logs/.test(dirRes.stat) && /Checked \d\d:\d\d:\d\d, last new line \d\d:\d\d:\d\d/.test(dirRes.stat), dirRes.stat);
+  check('reported systems ring on the map (layer "Intel chat reports" on)', await page.evaluate(() => __nbo.shell.LY.chat === true && __nbo.chat.CH.rep.size >= 4));
   await page.screenshot({ path: path.join(SHOTS, 'intel-chat.jpg'), type: 'jpeg', quality: 80 });
   check('no page errors, no unexpected requests', !realErrors(c.log).length && !c.log.external.length, realErrors(c.log).concat(c.log.external).join(' | '));
   await c.ctx.close();
