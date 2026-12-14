@@ -1,4 +1,4 @@
-# NØRTH-BLACK-OPS: hand-off after M10–M12 previews (14 Dec 2026)
+# NØRTH-BLACK-OPS: hand-off after M13 preview (14 Dec 2026)
 
 ## Where things stand
 - **Live page:** https://pritch1.github.io/N8rth-Black-Ops-Calude/ should show v0.12.0 (Pages publishes `m6-preview`, kept equal to `main`; push `main:m6-preview` after every release). This session could NOT check the live page (sandbox blocks github.io and workers.dev; Chrome was not connected).
@@ -18,6 +18,10 @@
 - 0.12.1: still map for HUNTERS (no animation), portrait pins (`#huPins`), Route button on trouble makers, out-of-range staging suggestion (pinned K/F/O or NPC for Black Ops).
 - 0.12.2: several characters per browser (`nbo.alts`, "+ Add character" = `startLogin('alt')`), share ON / HIDDEN / OFF, Admin "see hidden pilots" override (`?force=1`, audited), Admin role assignment (`setRole`), new default matrix (members see trouble makers only; FC/Admin see all). Relay 0.12.2 deployed (patched in place from the live script).
 
+## M13 PULSE (v0.13.0, built 14 Dec, not signed off)
+- `src/pulse.js`: history in this browser (`nbo.pulse`, per system x UTC hour sums, one counter per hour) recorded hourly after PULSE was opened once (`nbo.pulsecfg.auto`), plus `/api/v1/history` (busiest 150 per hour). Prediction w = n/(n+2) with the assumed shape when n = 0 (labelled). Ratting, third party, camps, hour charts (UTC + local), bubble-camp gates, Ansiblex lines typed as "A » B" (layer `ansiblex`). Test M13 25/25.
+- M14 instruction from the user: no background at all; do not change the colour palette.
+
 ## Open items
 1. D1 `nbo-intelligence` was over its free daily read limit on 14 Dec; reset at 00:00 UTC. `migrate()` first reads `schema`, which was refused, so `kill_min` did not exist yet. After the reset check: `collector_state.schema = 2`, `kill_min` row count, `last_error`, D1 analytics. If `kill_min` is still missing, fix as a patch. Do not drop old tables without asking.
 2. Fatigue `invalid_scope`: EVE app needs `esi-characters.read_fatigue.v1` ticked. Same for the new optional scopes (killmails, ship type, waypoint): each must be ticked on the EVE app before its box is used.
@@ -30,4 +34,4 @@ Stage-gate, preview first, no zip unless asked, short chat, batched questions at
 ## Code map (`src/`, build order)
 core, map, range, fuel, target, login, me, shell, fleet, timers, intel, plan (M10), kills (M11), hunters (M12), ui, main.
 
-## Next: M13 PULSE activity analytics (brief Part 7 + Part 11). `esi_full:<hour>` rows (every system, 14 days) are already collected by the intel worker for it.
+## Next: review suggestions (asked for before M14), then M14 polish (no background, same palette).

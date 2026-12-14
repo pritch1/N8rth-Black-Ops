@@ -6,3 +6,4 @@
 - From the brief: Discord/Slack notifications, Cloudflare relay port, per-region background tints, save/share link, corp themes.
 - Room and role assignment feels clunky and not mobile friendly; revisit after a PC test (noted 14 Dec 2026, "later tonight").
 - Other characters' portraits down the right (admin only?): options given 14 Dec, waiting for the user's choice.
+- M14 instruction (14 Dec 2026): remove the need for a background (no procedural nebula); change nothing in the colour palette.
