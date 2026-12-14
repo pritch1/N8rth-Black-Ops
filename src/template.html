@@ -256,7 +256,7 @@
         <div id="inAvoids" class="ilist"></div>
         <div class="sub">Kill and jump numbers from ESI are hourly hints, not live. A system with no kills is not proven safe.</div>
       </div>
-      <div class="sp" data-page="hunters" hidden><div id="huBody" class="hub" aria-live="polite"></div><div class="sub">Private: only pilots with the room key, an EVE login and an allow rule see anything. Locations live in the relay's memory only; switch to OFF before you log out or close. <button type="button" class="alink" data-about>Privacy</button></div></div>
+      <div class="sp" data-page="hunters" hidden><div id="huBody" class="hub" aria-live="polite"></div><div class="sub">Private: only pilots with the room key, an EVE login and an allow rule see anything. Locations live in the relay's memory only; switch to OFF (or log out) before you close the page. <button type="button" class="alink" data-about>Privacy</button></div></div>
       <div class="sp" data-page="pulse" hidden>
         <div class="fld"><label for="puArea">Area</label><select id="puArea"><option value="near">Near me (10 gate jumps)</option><option value="region">My region</option><option value="all">Everywhere</option></select></div>
         <div class="fld"><label for="puSys">System for the hour charts and its gates</label><div class="row"><input id="puSys" type="search" list="sysList" placeholder="Selected system" autocomplete="off" spellcheck="false"><button id="puSysGo" class="btn sm" type="button">Show</button></div></div>
@@ -291,7 +291,7 @@
         <li>The map works without logging in.</li>
         <li>With a login, your location is read by this page in your browser. It goes to nobody else unless you join a HUNTERS room.</li>
         <li>In a room, sharing is <b>ON</b> until you switch it <b>OFF</b>.</li>
-        <li><b>Closing the page or logging out does not switch it off.</b> Switch to OFF first.</li>
+        <li><b>Closing the page does not switch it off.</b> Switch to OFF, log out or leave the room first.</li>
       </ul>
 
       <h3>Without a login</h3>
@@ -329,8 +329,8 @@
       <ul>
         <li>OFF removes you from the room at once and nothing more is sent.</li>
         <li>Each extra character on this browser has its own switch. Set every one to OFF.</li>
-        <li>If you close the page, log out or press "Leave the room on this browser" while ON or HIDDEN, your last position can stay in the room, marked "not reporting" (hidden pilots stay hidden). It is forgotten after the room has been quiet for a few minutes.</li>
-        <li>After logging out, extra characters keep reporting while the page stays open.</li>
+        <li><b>Log out</b> and <b>Leave the room on this browser</b> also take you and every extra character on this browser out of the room at once. After Log out, logging in again rejoins with sharing as it was. After Leave, sharing stays OFF.</li>
+        <li>If you close the page while ON or HIDDEN, your last position stays in the room, marked "not reporting" (hidden pilots stay hidden). It is forgotten once nobody in the room has been online for a few minutes.</li>
       </ul>
 
       <h3>What the servers keep, and for how long</h3>

@@ -68,7 +68,7 @@ const J = { 'access-control-allow-origin': '*', 'content-type': 'application/jso
     await p3.click('#foot [data-about]');
     check(label + ': the footer "Privacy" link opens the page', await p3.isVisible('#about'));
     const t = await p3.textContent('#aboutBody');
-    check(label + ': it covers sharing, FC/Admin, HIDDEN and its audited override, OFF, and what is kept', /sharing is ON until you switch it OFF/.test(t) && /FC and Admin see everyone/.test(t) && /See hidden pilots/.test(t) && /audit trail/.test(t) && /You are not told on screen/.test(t) && /logging out does not switch it off/.test(t) && /memory only, never on disk/.test(t) && /last 200 admin actions/.test(t) && /7 days/.test(t) && /14 days/.test(t));
+    check(label + ': it covers sharing, FC/Admin, HIDDEN and its audited override, OFF, and what is kept', /sharing is ON until you switch it OFF/.test(t) && /FC and Admin see everyone/.test(t) && /See hidden pilots/.test(t) && /audit trail/.test(t) && /You are not told on screen/.test(t) && /Closing the page does not switch it off/.test(t) && /memory only, never on disk/.test(t) && /last 200 admin actions/.test(t) && /7 days/.test(t) && /14 days/.test(t));
     const box = await p3.evaluate(() => { const b = document.getElementById('aboutBody'), d = b.parentElement.getBoundingClientRect(); return { wide: b.scrollWidth - b.clientWidth, l: d.left, r: d.right, w: innerWidth, scrolls: b.scrollHeight > b.clientHeight }; });
     check(label + ': it fits the screen and scrolls', box.wide <= 1 && box.l >= 0 && box.r <= box.w && box.scrolls, JSON.stringify(box));
     await p3.screenshot({ path: path.join(SHOTS, 'about-' + label + '.jpg'), type: 'jpeg', quality: 80 });

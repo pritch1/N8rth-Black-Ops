@@ -31,7 +31,7 @@ It is one HTML file (`index.html`). The map works on its own; login and the two 
 1. Open the live page and press **Log in with EVE**.
 2. For HUNTERS: open the **HUNTERS** tab, type the **Room name** and **Room key** your Admin gave you, press **Join**.
 3. Sharing is now **ON**. Press **Share my location** to switch it **OFF**.
-4. **Switch to OFF before you log out or close the page** (each extra character too).
+4. **Switch to OFF (or log out) before you close the page.** Closing the page alone leaves your last position in the room.
 
 ### EVE permissions
 
@@ -118,14 +118,13 @@ The full text is in the page (**Privacy** at the bottom). In short:
 - **HIDDEN** hides you from members and FCs. A room Admin can still see you; that is written to the audit trail, and you are not told on screen.
 - The relay keeps locations in memory only. It stores room settings, member names and an audit trail (no locations).
 - The relay receives your short-lived EVE login pass with each request, checks it and does not store it.
-- Closing the page or logging out is not OFF.
+- Log out and "Leave the room on this browser" remove you and your extra characters at once. Closing the page does not.
 
 ---
 
 ## Known limits
 
 - **Not yet checked in the live game:** fleet read, structure search and import, ship type following, Ansiblex rules, two-pilot room use, intel chat folder watching. Use `TEST-CHECKLIST.md`.
-- **Known faults (v0.16.2):** "Leave the room on this browser" and **Log out** do not remove you from the room, and extra characters keep reporting after Log out. Switch to OFF first.
 - ESI kill and jump numbers are hourly. A quiet system is not proven safe.
 - The page cannot type into EVE chat.
 - The intel server's public addresses have no rate limit of their own, so heavy outside traffic could use up the daily allowance.

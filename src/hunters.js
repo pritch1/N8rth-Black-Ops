@@ -30,8 +30,8 @@ function loadHu() {
 }
 
 /* ---------- relay calls ---------- */
-async function huCall(path, body, method, alt) {
-  const tok = alt ? await altToken(alt, false) : await ensureToken(false);
+async function huCall(path, body, method, alt, tokNow) {
+  const tok = tokNow || (alt ? await altToken(alt, false) : await ensureToken(false)); /* v0.16.2: tokNow = a token kept from just before log out */
   const r = await fetch(huUrl() + '/r/' + encodeURIComponent(huRoom()) + '/' + path, {
     method: method || (body ? 'POST' : 'GET'), cache: 'no-store',
     headers: { Authorization: 'Bearer ' + tok, 'X-Room-Key': HU.key, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
@@ -67,12 +67,12 @@ const huGap = () => (document.hidden ? 30000 : 10000);
 async function huPoll() {
   if (HU.polling) { HU.again = true; return; }
   HU.polling = true;
-  try { await huPoll0(); } finally { HU.polling = false; }
+  try { await (HU.pollP = huPoll0()); } finally { HU.polling = false; HU.pollP = null; }
   if (HU.again) { HU.again = false; huPoll(); }
 }
 async function huPoll0() {
   clearTimeout(HU.pollT); HU.pollT = 0;
-  if (HU.cfg.demo || LG.state !== 'in' || !huReady()) return;
+  if (HU.cfg.demo || HU.leaving || LG.state !== 'in' || !huReady()) return;
   try {
     let body = {};
     if (HU.cfg.share !== 'off') body = { report: { role: HU.cfg.role, system: LG.loc.sys >= 0 ? DATA.systems[LG.loc.sys][0] : 0, ship: HU.ship || 0, note: HU.cfg.note || '', hidden: HU.cfg.share === 'hidden' } };
@@ -88,12 +88,48 @@ async function huPoll0() {
     if (first) { altTick(); if (LG.hasShip) huShip(); }
     huAfterRoster();
   } catch (e) { HU.err = 'The relay could not be reached (' + (e && e.message || e) + '). Trying again.'; if (HU.st === 'joining') HU.st = 'error'; renderHunters(); }
-  HU.pollT = setTimeout(huPoll, huGap());
+  if (!HU.leaving) HU.pollT = setTimeout(huPoll, huGap());
 }
-function huReport() { huPoll(); } /* report now (after a switch or role change) */
+function huReport() { huPoll(); }
+/* v0.16.2: take every character on this browser out of the room and stop reporting. Waits for requests already on their way (so
+   they cannot put a pilot back after the leave) and sends the leaves while the room key and the logins are still here.
+   Returns true if the relay accepted every leave that was sent. */
+async function huLeaveAll(mainTok) {
+  HU.leaving = true; HU.again = false; huStop();
+  try {
+    if (HU.pollP) { try { await HU.pollP; } catch (_) { /* finished */ } }
+    for (let t = 0; HU.alts.some((a) => a.busy) && t < 50; t++) await new Promise((r) => setTimeout(r, 100));
+    huStop();
+    if (HU.cfg.demo || !huRoom() || HU.key.length < 8) return true;
+    const jobs = [];
+    if (HU.cfg.share !== 'off') jobs.push(huCall('leave', {}, 'POST', null, mainTok));
+    for (const a of HU.alts) if (a.share !== 'off') jobs.push(huCall('leave', {}, 'POST', a));
+    const res = await Promise.all(jobs.map((p) => p.then((r) => r.s === 200, () => false)));
+    return res.every(Boolean);
+  } finally { HU.leaving = false; HU.roster = []; HU.lines = []; HU.me = null; HU.whoSees = null; invalidateFx(); }
+}
+async function huLeaveRoom() { /* the "Leave the room on this browser" button: leaves, then forgets the key; OFF is remembered */
+  const ok = await huLeaveAll();
+  HU.cfg.share = 'off'; for (const a of HU.alts) a.share = 'off'; saveAlts();
+  HU.cfg.joined = false; HU.key = ''; saveHu(); HU.st = 'setup';
+  flash(ok ? 'You left the room. Nothing more is sent.' : 'Left on this browser, but the relay could not be told: your last position shows as "not reporting" until the room goes quiet.');
+  renderHunters(); renderToolsChip();
+}
+/* called by login.js after Log out (or an expired login). tok/rt: the main login from just before it was cleared */
+async function huLoggedOut(tok, rt, cid) {
+  if (HU.cfg.demo || (HU.st !== 'in' && HU.st !== 'joining')) { huStop(); return; }
+  if (!tok && rt) { try { tok = (await tokenCall({ grant_type: 'refresh_token', refresh_token: rt, client_id: cid })).access_token; } catch (_) { tok = ''; } }
+  const ok = await huLeaveAll(tok || 'none');
+  HU.st = 'idle';
+  if (!ok) flash('Logged out, but the relay could not be told: your last position shows as "not reporting" until the room goes quiet.');
+  renderHunters(); renderToolsChip();
+}
+function huLoginChanged() { /* v0.16.2: back in after a log out: rejoin the room you were in (sharing as you left it) */
+  if (LG.state === 'in' && HU.cfg.joined && !HU.cfg.demo && HU.st !== 'in' && HU.st !== 'joining' && !HU.polling && !HU.leaving) huJoin();
+} /* report now (after a switch or role change) */
 function altTick() {
   clearTimeout(HU.altT); HU.altT = 0;
-  if (HU.cfg.demo || HU.st !== 'in') return;
+  if (HU.cfg.demo || HU.st !== 'in' || HU.leaving || LG.state !== 'in') return; /* v0.16.2: extra characters stop when you log out */
   for (const a of HU.alts) altReport(a);
   if (HU.alts.length) HU.altT = setTimeout(altTick, document.hidden ? 60000 : 20000);
 }
@@ -107,7 +143,7 @@ async function setShare(state) {
   if (!SHARE_TXT[state]) state = 'on';
   HU.cfg.share = state; saveHu();
   if (HU.cfg.demo) { if (HU.demo) HU.demo.meOn = state !== 'off'; demoRoster(); renderHunters(); renderToolsChip(); return; }
-  if (state === 'off') { HU.roster = HU.roster.filter((e) => !e.me); try { await huCall('leave', {}); } catch (_) { /* the relay greys it anyway */ } flash('Sharing OFF: you were removed from the room at once.'); }
+  if (state === 'off') { HU.roster = HU.roster.filter((e) => !e.me); if (HU.pollP) { try { await HU.pollP; } catch (_) { /* done */ } } /* v0.16.2: a report on its way must not land after the leave */ try { await huCall('leave', {}); } catch (_) { /* the relay greys it anyway */ } flash('Sharing OFF: you were removed from the room at once.'); }
   else { huReport(); flash(state === 'hidden' ? 'HIDDEN: your location still goes to the room, but nobody sees it. Admins can switch on "see hidden pilots".' : 'Sharing ON as ' + (HU.cfg.role === 'hunter' ? 'HUNTER' : 'TROUBLE MAKER') + '.'); }
   renderHunters(); renderToolsChip(); huPoll();
 }
@@ -273,7 +309,7 @@ async function altReturn(code, rec) { /* called by login.js when EVE sends us ba
 }
 function restoreId() { try { const o = JSON.parse(store.get('nbo.auth') || 'null'); return o ? +o.id : 0; } catch (_) { return 0; } }
 async function altReport(a) {
-  if (a.share === 'off' || a.busy) return;
+  if (a.share === 'off' || a.busy || HU.leaving || LG.state !== 'in') return;
   a.busy = true;
   try {
     const tok = await altToken(a, false);
@@ -395,7 +431,7 @@ function renderHuFixed(inRoom) {
   an.type = 'text'; an.inputMode = 'numeric'; an.value = HU.cfg.alertN; an.id = 'huAlertN'; an.className = 'num'; an.addEventListener('change', () => { const v = +an.value; if (Number.isInteger(v) && v >= 1 && v <= 30) { HU.cfg.alertN = v; saveHu(); HU.near.clear(); } an.value = HU.cfg.alertN; });
   al.append(lab, an, huMk('span', 'sub', 'jumps')); box.append(al);
   if (!HU.cfg.demo) {
-    const lv = huBtn('Leave the room on this browser', () => { setShare('off'); for (const a of HU.alts) setAltShare(a, 'off'); HU.cfg.joined = false; HU.key = ''; saveHu(); huStop(); HU.st = 'setup'; HU.roster = []; HU.lines = []; renderHunters(); invalidateFx(); renderToolsChip(); });
+    const lv = huBtn('Leave the room on this browser', huLeaveRoom); lv.id = 'huLeave';
     box.append(lv);
   }
   if (HU.me && HU.me.admin && !HU.cfg.demo) huAdminPanel(box);
@@ -581,6 +617,6 @@ function bindHunters() {
   $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab="hunters"]'); if (b && HU.st !== 'in' && HU.st !== 'joining' && !HU.pollT && !HU.polling) huJoin(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && HU.st === 'in' && !HU.cfg.demo) { huPoll(); altTick(); } });
   if (HU.cfg.demo) demoStart();
-  else if (HU.cfg.joined) { let n = 0; const tryJoin = () => { if (LG.state === 'in') huJoin(); else if (++n < 15) setTimeout(tryJoin, 2000); }; setTimeout(tryJoin, 500); } /* re-join after a reload */
+  else if (HU.cfg.joined) { let n = 0; const tryJoin = () => { if (HU.st === 'in' || HU.st === 'joining' || HU.polling) return; if (LG.state === 'in') huJoin(); else if (++n < 15) setTimeout(tryJoin, 2000); }; setTimeout(tryJoin, 500); } /* re-join after a reload */
   renderHunters(); renderToolsChip();
 }

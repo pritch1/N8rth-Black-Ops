@@ -52,8 +52,10 @@ const txt = (page, sel) => page.textContent(sel);
   }, N1[1]);
   const nowH = await page.evaluate(() => { const P = __nbo.pulse; return null; });
   check('prediction = w x average + (1-w) x current-scaled, w = n/(n+2)', pr.p.n === 2 && !pr.p.assumed && pr.p.v > 250 && pr.p.v < 500 + 400 * 1.2, JSON.stringify(pr.p));
-  await page.evaluate(() => __nbo.pulse.render());
-  check('rankings show their data source and sample count', /Source: 2 hourly samples recorded in this browser/.test(await txt(page, '#puStat')) && /samples\)/.test(await txt(page, '#puRat')));
+  /* v0.16.2: samples in every hour, so the busiest hour always has a sample count (before, the check failed near midnight UTC,
+     when the assumed shape beat hour 19) */
+  await page.evaluate(() => { __nbo.pulse.PU.n.fill(2); __nbo.pulse.render(); });
+  check('rankings show their data source and sample count', /Source: 48 hourly samples recorded in this browser/.test(await txt(page, '#puStat')) && /2 samples\)/.test(await txt(page, '#puRat')), (await txt(page, '#puRat')).slice(0, 120));
 
   console.log('Rankings');
   const rat = await page.evaluate(() => __nbo.pulse.ratting().map((r) => __nbo.name(r.i)));
