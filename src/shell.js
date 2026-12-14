@@ -228,7 +228,7 @@ function bindShell() {
   }
   for (const c of document.querySelectorAll('[data-layer]')) {
     c.checked = LY[c.dataset.layer];
-    c.addEventListener('change', () => { LY[c.dataset.layer] = c.checked; store.set('nbo.layers', JSON.stringify(LY)); invalidate(); });
+    c.addEventListener('change', () => { LY[c.dataset.layer] = c.checked; for (const x of document.querySelectorAll('[data-layer="' + c.dataset.layer + '"]')) x.checked = c.checked; store.set('nbo.layers', JSON.stringify(LY)); invalidate(); });
   }
   $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { UI.tab = b.dataset.tab; setPanelOpen(true); renderTabs(); } });
   $('subtabs').addEventListener('click', (e) => { const b = e.target.closest('[data-sub]'); if (b) { setPanelOpen(true); showSub(b.dataset.sub); } });

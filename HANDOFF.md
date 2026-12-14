@@ -1,8 +1,8 @@
-# NØRTH-BLACK-OPS: hand-off after M13 preview (14 Dec 2026)
+# NØRTH-BLACK-OPS: hand-off after M14 preview (14 Dec 2026)
 
 ## Where things stand
 - **Live page:** https://pritch1.github.io/N8rth-Black-Ops-Calude/ should show v0.12.0 (Pages publishes `main` since 14 Dec). This session could NOT check the live page (sandbox blocks github.io and workers.dev; Chrome was not connected).
-- **Milestones:** M1–M9 signed off (M9 sign-off branch `m9-signed-off`; tag push was refused by the proxy). **M10, M11, M12 built and pushed, none signed off yet.** Branches `m10-preview`, `m11-preview`, `m12-preview`.
+- **Milestones:** M1–M13 signed off (M10–M13 on 14 Dec, branch `m13-signed-off`); **M14 built, not signed off**. Earlier: M1–M9 signed off (M9 sign-off branch `m9-signed-off`; tag push was refused by the proxy). **M10, M11, M12 built and pushed, none signed off yet.** Branches `m10-preview`, `m11-preview`, `m12-preview`.
 - **Tests (all green 14 Dec):** M1 34, M2 32, M3 103, M4 74, M5 79, M6 61 (HUNTERS placeholder check replaced), M7 27, M8 46, M9 35, M10 36, M11 40, M12 56 (v0.12.3), worker 16, relay 42.
   - `python3 -I tools/build.py`, then `node tools/test_Mx.js` one at a time; `cd worker && node test_worker.mjs`; `cd relay && node test_relay.mjs`.
   - M6 and M9 tests gained mocks for `/api/v1/summary` and `/history` (M11 now reads them when Kills / Intel are opened).
@@ -39,4 +39,7 @@ Stage-gate, preview first, no zip unless asked, short chat, batched questions at
 ## Code map (`src/`, build order)
 core, map, range, fuel, target, login, me, shell, fleet, timers, intel, plan (M10), kills (M11), hunters (M12), ui, main.
 
-## Next: review suggestions (asked for before M14), then M14 polish (no background, same palette).
+## M14 (v0.14.0)
+- No background canvas (`#cBg` removed; `#stage` CSS radial gradient in the same two colours). Keyboard on the map (arrows, + / -, 0), reduced motion (no glides/pulses), h3.sh small caps, Links window = line switches + "Edit Ansiblex bridges", Settings lists keys, 30 px tap targets on touch, plan hop text wraps on phones. Test M14 18/18; all M1–M13 green.
+
+## Next: M15 Routing extras (brief Part 7): Ansiblex as free hops, stargate route planner with camp warnings, ship type from ESI, fleet composition from ESI.
