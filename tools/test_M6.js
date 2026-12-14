@@ -40,9 +40,10 @@ const inkCount = (page) => page.evaluate(() => { const c = document.getElementBy
   check('starts on Range with the range controls', await page.isVisible('#origin') && !(await page.isVisible('#target')));
   await page.click('[data-sub="route"]'); check('Route holds target and staging', await page.isVisible('#target') && !(await page.isVisible('#origin')) && /No origin/.test(await page.textContent('#routeFrom')));
   await page.click('#routeEdit'); check('"Change in Range" goes back to Range', await page.isVisible('#origin'));
-  for (const s of ['intel']) /* Fleet is built in M7 */ { await page.click('[data-sub="' + s + '"]'); check(s + ' is a labelled placeholder', /not built yet/.test(await page.textContent('[data-page="' + s + '"]')) && await page.isVisible('[data-page="' + s + '"]')); }
+  await page.click('[data-sub="timers"]'); /* Fleet (M7), Timers (M8), Intel (M9) are built; opening Intel would start network intel, see test_M9 */
+  for (const s of []) { await page.click('[data-sub="' + s + '"]'); check(s + ' is a labelled placeholder', /not built yet/.test(await page.textContent('[data-page="' + s + '"]')) && await page.isVisible('[data-page="' + s + '"]')); }
   for (const t of ['hunters', 'pulse']) { await page.click('[data-tab="' + t + '"]'); check(t.toUpperCase() + ' is a labelled placeholder, sub-tabs hidden', /not built yet/.test(await page.textContent('[data-page="' + t + '"]')) && !(await page.isVisible('#subtabs'))); }
-  await page.click('[data-tab="blops"]'); check('BLOPS returns to the sub-tab you left', await page.isVisible('[data-page="intel"]'));
+  await page.click('[data-tab="blops"]'); check('BLOPS returns to the sub-tab you left', await page.isVisible('[data-page="timers"]'));
   await page.click('[data-sub="range"]');
 
   console.log('Tool modes (all 8 tools, all 3 modes)');
@@ -110,7 +111,7 @@ const inkCount = (page) => page.evaluate(() => { const c = document.getElementBy
   const menu = async () => { p = await at(page, 'Amamake'); await page.mouse.click(p.x, p.y, { button: 'right' }); await sleep(100); };
   const item = async (label) => { await menu(); await page.click('#ctx button:text-is("' + label + '")'); await sleep(150); await settle(page); };
   await menu();
-  check('menu: Inspect, Pin, Set origin, Set target, Centre', (await page.$$eval('#ctx button', (b) => b.map((x) => x.textContent).join())) === 'Inspect,Pin,Set origin,Set target,Centre');
+  check('menu: Inspect, Pin, Set origin, Set target, Mark…, Avoid, Centre', (await page.$$eval('#ctx button', (b) => b.map((x) => x.textContent).join())) === 'Inspect,Pin,Set origin,Set target,Mark…,Avoid,Centre');
   await shot(page, 'NBO-M6-menu.jpg');
   await page.keyboard.press('Escape'); check('Esc closes the menu', !(await page.isVisible('#ctx')));
   await item('Inspect'); check('Inspect opens the System panel', await isOpen(page, 'system') && /Amamake/.test(await page.textContent('#sysBody')));
