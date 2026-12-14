@@ -1,7 +1,7 @@
 # NØRTH-BLACK-OPS: hand-off after M13 preview (14 Dec 2026)
 
 ## Where things stand
-- **Live page:** https://pritch1.github.io/N8rth-Black-Ops-Calude/ should show v0.12.0 (Pages publishes `m6-preview`, kept equal to `main`; push `main:m6-preview` after every release). This session could NOT check the live page (sandbox blocks github.io and workers.dev; Chrome was not connected).
+- **Live page:** https://pritch1.github.io/N8rth-Black-Ops-Calude/ should show v0.12.0 (Pages publishes `main` since 14 Dec). This session could NOT check the live page (sandbox blocks github.io and workers.dev; Chrome was not connected).
 - **Milestones:** M1–M9 signed off (M9 sign-off branch `m9-signed-off`; tag push was refused by the proxy). **M10, M11, M12 built and pushed, none signed off yet.** Branches `m10-preview`, `m11-preview`, `m12-preview`.
 - **Tests (all green 14 Dec):** M1 34, M2 32, M3 103, M4 74, M5 79, M6 61 (HUNTERS placeholder check replaced), M7 27, M8 46, M9 35, M10 36, M11 40, M12 56 (v0.12.3), worker 16, relay 42.
   - `python3 -I tools/build.py`, then `node tools/test_Mx.js` one at a time; `cd worker && node test_worker.mjs`; `cd relay && node test_relay.mjs`.
@@ -24,8 +24,8 @@
 
 ## v0.13.1 (14 Dec)
 - HUNTERS: one POST `/r/{room}/sync` (report + roster) every 10 s, 30 s when the tab is hidden; alts every 20/60 s; relay STALE 75 s. Relay 0.13.1 deployed (live script patched in place). Jump route page title; staging list in a fold (closed on phones).
-- Pages source is still `m6-preview`: the proxy blocks the GitHub Pages API, so the user switches it to `main` by hand (then stop pushing `m6-preview`).
-- Mock-up only (not built): timing switch "Fastest arrival / Low blue (default)" in the safe route box.
+- GitHub Pages now publishes from `main` / root (user switched it 14 Dec). Push `main` only; `m6-preview` is no longer used.
+- v0.13.2: timing switch built (Fastest arrival / Low blue default; extra waits only at start and safe stops).
 
 ## Open items
 1. D1 `nbo-intelligence` was over its free daily read limit on 14 Dec; reset at 00:00 UTC. `migrate()` first reads `schema`, which was refused, so `kill_min` did not exist yet. After the reset check: `collector_state.schema = 2`, `kill_min` row count, `last_error`, D1 analytics. If `kill_min` is still missing, fix as a patch. Do not drop old tables without asking.

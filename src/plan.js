@@ -8,7 +8,7 @@
    jumps <= fastest + extra jumps allowed. Harbours only = every landing before the destination must be a harbour.
    Timing: "jump when blue <= T" policies are simulated (Part 10 fatigue rules, 1 min per hop); the one with the earliest time to be fresh
    again (arrival + blue left above 10 min) is chosen, so blue stays low. All maths in true 3D ly. */
-const PL = { mode: 'balanced', extra: 2, res: null, ms: 0, adj: null, adjKey: '' };
+const PL = { mode: 'balanced', extra: 2, aim: 'low', res: null, ms: 0, adj: null, adjKey: '' };
 const PL_W = [6, 10, 16, 26, 42, 70, 120, 300, 800];
 const PL_TIER = {
   harbour: ['Harbour', 0, '#6fe0ff'], npc: ['NPC station', 3, '#9fc3dc'], friendly: ['Friendly, no Keepstar', 8, '#8fd3ff'], quiet: ['Quiet', 8, '#7dffb0'],
@@ -100,26 +100,32 @@ function plDijkstra(o, goal, adj, W, pen, bad) {
 }
 
 /* ---------- timing optimiser ---------- */
-function plTiming(legs, hull, blue0, red0) {
+/* v0.13.2: safe[k] = may you wait at the system you jump FROM on leg k (your start, a harbour, or an NPC station for Black Ops).
+   Elsewhere you only wait for red to clear. 'fast' picks the earliest arrival; 'low' (default) the earliest time to be fresh again
+   (arrival + blue above 10 min), so blue stays low, with the extra waiting done in safe stops. */
+function plTiming(legs, hull, blue0, red0, safe, aim) {
   const TH = [Infinity, 120, 90, 60, 45, 30, 20, 15, 10, 0];
   let best = null, quick = null;
   for (const T of TH) {
     let t = 0, blue = blue0, red = red0; const hops = [];
-    for (const ly of legs) {
-      const wait = Math.max(red, blue > T ? blue - T : 0);
+    legs.forEach((ly, k) => {
+      const ok = !safe || safe[k] !== false;
+      const wait = Math.max(red, ok && blue > T ? blue - T : 0);
       t += wait; blue = Math.max(0, blue - wait);
       const a = fatigueAfter(blue, ly, hull);
-      hops.push({ wait, ly, blue: a.blue, red: a.red, at: t });
+      hops.push({ wait, ly, blue: a.blue, red: a.red, at: t, safe: ok });
       blue = Math.max(0, a.blue - 1); red = Math.max(0, a.red - 1); t += 1; /* 1 min per hop: align, jump, cyno */
-    }
+    });
     const arrive = t, blueEnd = blue, fresh = arrive + Math.max(0, blueEnd - 10);
     const r = { T, hops, arrive, blueEnd, fresh, waits: hops.reduce((x, h) => x + h.wait, 0) };
     if (!best || fresh < best.fresh - 1e-9 || (Math.abs(fresh - best.fresh) < 1e-9 && arrive < best.arrive)) best = r;
-    if (!quick || arrive < quick.arrive - 1e-9) quick = r;
+    if (!quick || arrive < quick.arrive - 1e-9 || (Math.abs(arrive - quick.arrive) < 1e-9 && blueEnd < quick.blueEnd)) quick = r;
   }
-  best.quick = quick;
-  return best;
+  const pick = aim === 'fast' ? quick : best;
+  pick.quick = quick; pick.low = best; pick.aim = aim === 'fast' ? 'fast' : 'low';
+  return pick;
 }
+const plSafe = (res) => res.legs.map((_, k) => k === 0 || ['harbour', 'npc'].includes(res.cls[k - 1].k));
 
 /* ---------- the plan ----------
    res = { status: none|noOrigin|here|ok|noHarbours|noHarbourRoute|cut, mode, path[], legs[], cls[], fastJumps, W, soft (passes flagged systems),
@@ -164,7 +170,8 @@ function computePlan() {
   }
   res.status = 'ok'; res.path = path;
   for (let k = 1; k < path.length; k++) { res.legs.push(tdist(path[k - 1], path[k])); res.cls.push(C[path[k]]); if (k < path.length - 1 && soft[path[k]]) res.soft++; }
-  res.timing = plTiming(res.legs, plHull(), blueMin(), redMin());
+  res.safe = plSafe(res);
+  res.timing = plTiming(res.legs, plHull(), blueMin(), redMin(), res.safe, PL.aim);
   finishPlan(res, t0);
 }
 function finishPlan(res, t0) { res.ms = performance.now() - t0; PL.ms = res.ms; }
@@ -195,9 +202,12 @@ function renderPlan() {
   if (res.soft) st('tgs warn', 'No route avoids every camp, gang or hunter zone: ' + res.soft + ' landing' + (res.soft === 1 ? '' : 's') + ' below ' + (res.soft === 1 ? 'is' : 'are') + ' flagged.');
   if (res.high) st('tgs warn', 'High-sec target: land at ' + sName[res.goal] + ', then ' + gatesWord(res.gates) + ' to ' + sName[TG.t] + '.');
   if (tm) {
-    const pol = tm.T === Infinity ? 'jump as soon as red clears' : 'jump when blue is ' + fmtDur(tm.T) + ' or less';
-    st('tgf', 'Time: ' + fmtDur(tm.arrive) + ' to arrive (' + fmtDur(tm.waits) + ' waiting; ' + pol + '). Blue on arrival ' + fmtDur(tm.blueEnd) + '.');
-    if (tm.quick && tm.quick.arrive < tm.arrive - 0.5) st('sub', 'Rushing would arrive in ' + fmtDur(tm.quick.arrive) + ' but with ' + fmtDur(tm.quick.blueEnd) + ' blue.');
+    const pol = tm.T === Infinity ? 'jump as soon as red clears' : 'in safe stops, jump when blue is ' + fmtDur(tm.T) + ' or less';
+    const safeN = res.safe.slice(1).filter(Boolean).length;
+    st('tgf', (tm.aim === 'fast' ? 'Fastest arrival: ' : 'Low blue: ') + fmtDur(tm.arrive) + ' to arrive (' + fmtDur(tm.waits) + ' waiting; ' + pol + '). Blue on arrival ' + fmtDur(tm.blueEnd) + '.');
+    const other = tm.aim === 'fast' ? tm.low : tm.quick;
+    if (other && (Math.abs(other.arrive - tm.arrive) > 0.5 || Math.abs(other.blueEnd - tm.blueEnd) > 0.5)) st('sub', (tm.aim === 'fast' ? 'Low blue would arrive in ' : 'Fastest arrival would be ') + fmtDur(other.arrive) + ' with ' + fmtDur(other.blueEnd) + ' blue.');
+    if (tm.aim === 'low') st('sub', safeN ? 'Extra waits only at your start and in safe stops (' + safeN + ' on this route: harbours' + (plShip() === 'blops' ? ' and NPC stations' : '') + '); elsewhere you only wait for red.' : 'No harbour' + (plShip() === 'blops' ? ' or NPC station' : '') + ' on this route: extra waits happen at your start only.');
     const b0 = blueMin(), r0 = redMin();
     st('sub', 'Starting timers from Timers: blue ' + (b0 > 0 ? fmtDur(b0) : 'clear') + ', red ' + (r0 > 0 ? fmtDur(r0) : 'clear') + (plHull() ? ' · hull bonus ' + plHull() * 100 + '%' : '') + '.');
   }
@@ -213,7 +223,7 @@ function renderPlan() {
     if (last) info.append(document.createTextNode(' destination'));
     if (c.why.length) info.append(document.createTextNode(' ' + c.why.join(', ')));
     b.append(info);
-    if (h) b.append(tgMk('span', 'fu', (h.wait > 0.01 ? 'wait ' + fmtDur(h.wait) + ', then ' : '') + 'jump → blue ' + fmtDur(h.blue) + ', red ' + fmtDur(h.red)));
+    if (h) b.append(tgMk('span', 'fu', (h.wait > 0.01 ? 'wait ' + fmtDur(h.wait) + (k === 0 ? ' at your start' : h.safe ? ' here (safe stop)' : ' (red only)') + ', then ' : '') + 'jump → blue ' + fmtDur(h.blue) + ', red ' + fmtDur(h.red)));
     li.append(b); ol.append(li);
   });
   out.append(ol);
@@ -237,13 +247,16 @@ function drawPlan() {
 }
 
 /* ---------- wiring ---------- */
-function savePlan() { store.set('nbo.plan', JSON.stringify({ mode: PL.mode, extra: PL.extra })); }
+function savePlan() { store.set('nbo.plan', JSON.stringify({ mode: PL.mode, extra: PL.extra, aim: PL.aim })); }
 function replan() { computePlan(); renderPlan(); invalidateFx(); }
 function bindPlan() {
   const o = readJson('nbo.plan');
   if (o && PL_MODES[o.mode]) PL.mode = o.mode;
   if (o && Number.isInteger(o.extra) && o.extra >= 0 && o.extra <= 6) PL.extra = o.extra;
+  if (o && (o.aim === 'fast' || o.aim === 'low')) PL.aim = o.aim;
   plEl.mode.value = PL.mode; plEl.extra.value = PL.extra;
+  const aimBtns = [...document.querySelectorAll('#plAim [data-aim]')], aimShow = () => aimBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.aim === PL.aim)));
+  aimBtns.forEach((b) => b.addEventListener('click', () => { PL.aim = b.dataset.aim; aimShow(); savePlan(); replan(); })); aimShow();
   plEl.mode.addEventListener('change', () => { PL.mode = PL_MODES[plEl.mode.value] ? plEl.mode.value : 'balanced'; savePlan(); replan(); });
   plEl.extra.addEventListener('input', () => { PL.extra = clamp(+plEl.extra.value | 0, 0, 6); savePlan(); replan(); });
   plEl.out.addEventListener('click', (e) => {
