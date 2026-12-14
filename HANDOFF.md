@@ -2,8 +2,8 @@
 
 ## Where things stand
 - **Live page:** https://pritch1.github.io/N8rth-Black-Ops-Calude/ publishes from `main` / root (switched by the user 14 Dec). Push `main` only. The sandbox cannot open github.io or workers.dev: ask the user to read the version in the header.
-- **Repo:** `pritch1/N8rth-Black-Ops-Calude` (add_repo with access push; clone; work from the clone). `main` = v0.14.0. Tag pushes are refused by the proxy: sign-offs are branches (`m9-signed-off`, `m13-signed-off`).
-- **Milestones:** M1–M13 signed off. **M14 (Look and feel, v0.14.0) built, not signed off**: the user tests live at home. Next reply is `SIGN-OFF M14` or `FIX <what>`.
+- **Repo:** `pritch1/N8rth-Black-Ops-Calude` (add_repo with access push; clone; work from the clone). `main` = v0.14.0. Tag pushes are refused by the proxy: sign-offs are branches (`m9-signed-off`, `m13-signed-off`, `m14-signed-off`).
+- **Milestones:** M1–M14 signed off (M14 Look and feel, v0.14.0, signed off 14 Dec 19:08). M15 next, after the Gate 0 model check.
 - **Roadmap:** `ROADMAP.md` (rewritten 14 Dec) replaces brief Part 7 from M15: M15 Routing extras + one permissions screen; M16 Hardening + privacy page, server status, GitHub Actions, in-game checklist; **M17 Ops (new)**; then the task-and-tweak phase; version 2 only after that. Never 1.0.0.
 - **Tests (all green 14 Dec):** M1 34, M2 32, M3 103, M4 74, M5 79, M6 61, M7 27, M8 46, M9 35, M10 40, M11 40, M12 57, M13 25, M14 18, worker 16, relay 45.
   - `python3 -I tools/build.py`, then `node tools/test_Mx.js` one at a time (under ~4 min each); `cd worker && node test_worker.mjs`; `cd relay && node test_relay.mjs`.
@@ -34,4 +34,4 @@ core, map, range, fuel, target, login, me, shell, fleet, timers, intel (M9), pla
 Stage-gate; preview first; no zip unless asked; short chat; files not pastes; questions only at gates, batched; plain steps max 5 with exact button names; never call untested things tested; stay 0.x; every release: version in header/title/history, CHANGELOG line, tests green, push `main`, ask the user to confirm the live version.
 
 ## Next
-Wait for `SIGN-OFF M14` / `FIX`. Then M15 (ROADMAP.md).
+M15 (ROADMAP.md), after Gate 0.
