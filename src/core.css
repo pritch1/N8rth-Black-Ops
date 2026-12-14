@@ -319,3 +319,20 @@ h1 i{font-style:normal;color:var(--accent);opacity:.75}
   #msg{top:112px;width:max-content}
   #note{display:block}
 }
+
+/* Fleet bridge and conduit fuel (M7) */
+#dscan{width:100%;resize:vertical;min-height:70px;max-height:220px;padding:6px 8px;border-radius:7px;border:1px solid var(--line2);background:#0a111b;color:var(--text);font:12px var(--mono)}
+#dscan:focus{border-color:var(--accent)}
+.pb select{width:100%}
+.btn.pri{background:#13324a;border-color:var(--accent);color:#fff;font-weight:600}
+.grow{flex:1;min-width:0}
+.flo{display:flex;flex-direction:column;gap:6px;font-size:12.5px}
+.flo .warn{color:var(--amber)}.flo .ok{color:#7dffb0}
+.flo table{width:100%;border-collapse:collapse;font-size:12px}
+.flo th{color:var(--muted);font:600 10.5px var(--mono);text-transform:uppercase;letter-spacing:.04em;text-align:right;padding:2px 4px}
+.flo th:first-child,.flo td:first-child{text-align:left}
+.flo td{padding:4px;border-top:1px solid var(--line);text-align:right;font-family:var(--mono)}
+.flo td:first-child{font-family:var(--font);font-weight:600}
+.flo td.fx{grid-column:1 / -1}
+.flo .flag{display:block;color:var(--amber);font:11px var(--font);font-weight:400}
+.flo .tot{font-size:13px}.flo .tot b{font:700 15px var(--mono);color:#7dffb0}

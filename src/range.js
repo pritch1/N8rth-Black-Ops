@@ -90,6 +90,7 @@ function renderPanel() {
   renderFuel();
   renderTarget();
   renderShell();
+  renderFleet();
   if (has) ensurePrices();
 }
 function refreshRange() { computeRange(); computeTarget(); renderPanel(); invalidate(); }

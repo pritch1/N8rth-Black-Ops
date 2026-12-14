@@ -8,7 +8,7 @@ import base64, json, os, re, sys, zipfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 CSS = ["core.css"]
-JS = ["core.js", "map.js", "range.js", "fuel.js","target.js", "login.js", "me.js", "shell.js", "ui.js", "main.js"]
+JS = ["core.js", "map.js", "range.js", "fuel.js","target.js", "login.js", "me.js", "shell.js", "fleet.js", "ui.js", "main.js"]
 
 
 def read(*p):
@@ -44,6 +44,7 @@ def main():
         "DATA": json.dumps(json.load(open(os.path.join(ROOT, "data", "universe.json"), encoding="utf-8")),
                            ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c"),
         "CHANGELOG": safe_json(log),
+        "SHIPS": json.dumps(json.load(open(os.path.join(ROOT, "data", "ships.json"), encoding="utf-8")), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c"),
         "CONFIG": safe_json(json.load(open(os.path.join(ROOT, "data", "config.json"), encoding="utf-8"))),
     }
     parts["CSS"] = parts["CSS"].replace("{{FONT_NORD}}", parts["FONT_NORD"])
