@@ -42,3 +42,17 @@ Parked items to settle there (PARKING-LOT.md): room and role assignment UX on ph
 
 ## Later: version 2 (next generation, still 0.x)
 See the Claude doc "NØRTH-BLACK-OPS: lessons and a version 2 proposal": server-first collector with 30-day history, full op planner, ratter profiles, group stats, push notifications, phone-first redesign.
+
+## Model and effort guide (recommendation, 14 Dec 2026)
+Claude cannot switch its own model or effort: you pick them in the model menu when you start (or continue) a chat. Your plan may not offer every model.
+
+| Work | Model | Effort | Why |
+| --- | --- | --- | --- |
+| M15 Routing extras | Opus | High | Route maths (Ansiblex hops in the planners) and new EVE permissions touch many modules |
+| M16 Hardening: security review of relay and access control | Opus | High | Mistakes here leak pilots' locations |
+| M16 Hardening: README, CHANGELOG, privacy page text, checklist | Sonnet | Medium | Writing and tidying, low risk |
+| M17 Ops | Opus | High | Relay changes, Discord, phone app, several features at once |
+| Task-and-tweak fixes (one bug, one screen) | Sonnet | Medium | Small, well-tested changes |
+| Tiny text or colour tweaks, database checks, hand-off notes | Sonnet | Low | Quick and cheap; Haiku is not advised: the code base is large and the tests must stay green |
+
+Rule of thumb: anything touching the relay, login or route maths → Opus. One screen or one bug → Sonnet. If a Sonnet chat gets stuck twice on the same thing, move that item to Opus.
