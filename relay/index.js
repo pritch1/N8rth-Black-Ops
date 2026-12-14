@@ -7,14 +7,14 @@
    - Anything without a valid login + key gets the same 404. Only the tool's own web address may call it from a browser.
    - 0.12.2: a pilot can be HIDDEN (still reporting, seen by nobody but themself; an Admin can switch on "see hidden pilots", which is
      written to the audit trail). Admins can assign (lock) a pilot's role. */
-const VERSION = "0.12.2";
+const VERSION = "0.13.1";
 const ORIGINS = ["https://pritch1.github.io"];
 const JWKS_URL = "https://login.eveonline.com/oauth/jwks";
 const ISSUERS = ["login.eveonline.com", "https://login.eveonline.com"];
 const ESI = "https://esi.evetech.net/latest";
 const UA = "NORTH-BLACK-OPS-relay/" + VERSION + " (+https://github.com/pritch1/N8rth-Black-Ops-Calude)";
-const STALE_MS = 30000;            /* a pilot who has not reported for 30 s is shown greyed as "not reporting" (never removed) */
-const VIEWER_MS = 20000;           /* someone who polled the roster in the last 20 s counts as "can see me now" */
+const STALE_MS = 75000;            /* a pilot who has not reported for 75 s is shown greyed as "not reporting" (never removed) */
+const VIEWER_MS = 40000;           /* someone who polled the roster in the last 40 s counts as "can see me now" */
 const ROLES = ["hunter", "trouble"];
 const DEFAULT_MATRIX = { hunter: { hunters: false, trouble: true }, trouble: { hunters: false, trouble: false } }; /* 0.12.2 (user): only FC and Admin see everyone; hunters see trouble makers */
 
@@ -83,7 +83,7 @@ async function handle(request, env, fetcher = fetch) {
   const url = new URL(request.url);
   if (url.pathname === "/health") return json(request, { ok: true, service: "nbo-relay", version: VERSION });
   if (!originOk(request)) return json(request, { error: "forbidden" }, 403);
-  const m = /^\/r\/([a-z0-9-]{3,40})\/(report|roster|leave|create|admin|me)$/.exec(url.pathname);
+  const m = /^\/r\/([a-z0-9-]{3,40})\/(report|roster|sync|leave|create|admin|me)$/.exec(url.pathname);
   if (!m) return nothing(request);
   const auth = request.headers.get("Authorization") || "", tok = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   const who = tok ? await verifyToken(tok, env, fetcher) : null;
@@ -156,13 +156,15 @@ export class Room {
     if (this.cfg.names[who.id] !== who.name) { this.cfg.names[who.id] = who.name; await this.save(); }
     const now = Date.now();
     if (path === "leave") { this.roster.delete(who.id); return this.out({ ok: true }); }
-    if (path === "report") {
+    /* 0.13.1 "sync" = report (if body.report) + roster in ONE request: halves the Cloudflare free-plan request use */
+    if (path === "report" || (path === "sync" && body.report && typeof body.report === "object")) {
+      if (path === "sync") body = body.report;
       const role = ROLES.includes(body.role) ? body.role : "hunter", sys = Number.isSafeInteger(+body.system) && +body.system > 0 ? +body.system : 0;
       const lock = (this.cfg.roleLock || {})[who.id];
       this.roster.set(who.id, { id: who.id, name: who.name, role: lock || role, locked: !!lock, hidden: body.hidden === true, sys, ship: Number.isSafeInteger(+body.ship) && +body.ship > 0 ? +body.ship : 0, note: String(body.note || "").slice(0, 80), at: now });
-      return this.out({ ok: true });
+      if (path === "report") return this.out({ ok: true });
     }
-    if (path === "roster" || path === "me") {
+    if (path === "roster" || path === "me" || path === "sync") {
       const mine = this.roster.get(who.id), myRole = mine ? mine.role : (ROLES.includes(new URL(request.url).searchParams.get("role")) ? new URL(request.url).searchParams.get("role") : "hunter");
       const v = this.view(who, myRole), force = this.isAdmin(who) && new URL(request.url).searchParams.get("force") === "1";
       if (force && (!this.forceAt || now - (this.forceAt.get(who.id) || 0) > 600000)) { (this.forceAt = this.forceAt || new Map()).set(who.id, now); this.audit(who, "used \"see hidden pilots\""); await this.save(); }

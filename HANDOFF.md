@@ -22,6 +22,11 @@
 - `src/pulse.js`: history in this browser (`nbo.pulse`, per system x UTC hour sums, one counter per hour) recorded hourly after PULSE was opened once (`nbo.pulsecfg.auto`), plus `/api/v1/history` (busiest 150 per hour). Prediction w = n/(n+2) with the assumed shape when n = 0 (labelled). Ratting, third party, camps, hour charts (UTC + local), bubble-camp gates, Ansiblex lines typed as "A » B" (layer `ansiblex`). Test M13 25/25.
 - M14 instruction from the user: no background at all; do not change the colour palette.
 
+## v0.13.1 (14 Dec)
+- HUNTERS: one POST `/r/{room}/sync` (report + roster) every 10 s, 30 s when the tab is hidden; alts every 20/60 s; relay STALE 75 s. Relay 0.13.1 deployed (live script patched in place). Jump route page title; staging list in a fold (closed on phones).
+- Pages source is still `m6-preview`: the proxy blocks the GitHub Pages API, so the user switches it to `main` by hand (then stop pushing `m6-preview`).
+- Mock-up only (not built): timing switch "Fastest arrival / Low blue (default)" in the safe route box.
+
 ## Open items
 1. D1 `nbo-intelligence` was over its free daily read limit on 14 Dec; reset at 00:00 UTC. `migrate()` first reads `schema`, which was refused, so `kill_min` did not exist yet. After the reset check: `collector_state.schema = 2`, `kill_min` row count, `last_error`, D1 analytics. If `kill_min` is still missing, fix as a patch. Do not drop old tables without asking.
 2. Fatigue `invalid_scope`: EVE app needs `esi-characters.read_fatigue.v1` ticked. Same for the new optional scopes (killmails, ship type, waypoint): each must be ticked on the EVE app before its box is used.

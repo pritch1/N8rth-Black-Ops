@@ -161,7 +161,7 @@ const jumpsWord = (n) => n + ' jump' + (n === 1 ? '' : 's');
 const gatesWord = (n) => n + ' gate jump' + (n === 1 ? '' : 's');
 
 function renderTarget() {
-  const t = TG.t, out = tgEl.out, res = TG.res;
+  let out = tgEl.out; const t = TG.t, res = TG.res;
   tgEl.clear.hidden = t < 0;
   if (document.activeElement !== tgEl.input) tgEl.input.value = t >= 0 ? sName[t] : '';
   out.textContent = '';
@@ -194,7 +194,11 @@ function renderTarget() {
     out.append(ol);
   }
   if (res.stage.length) {
-    out.append(tgMk('h3', '', 'Staging systems'));
+    /* v0.13.1: staging folds away (closed by default on a phone) so the jump route and safe route stay near the top */
+    if (TG.stageOpen === undefined) TG.stageOpen = window.innerWidth > 700;
+    const det = tgMk('details', 'stg'); det.open = TG.stageOpen; det.addEventListener('toggle', () => { TG.stageOpen = det.open; });
+    det.append(tgMk('summary', '', 'Staging systems (' + res.stage.length + ')'));
+    const host = out; out = det; host.append(det);
     const row = tgMk('div', 'row'), mkSort = (key, label) => { const b = tgMk('button', 'btn sm', label); b.type = 'button'; b.dataset.sort = key; b.setAttribute('aria-pressed', String(TG.sort === key)); return b; };
     row.append(mkSort('total', 'Total distance'), mkSort('close', 'Closest to target'));
     out.append(row);
