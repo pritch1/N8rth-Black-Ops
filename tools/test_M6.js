@@ -14,7 +14,7 @@ const J = { 'access-control-allow-origin': '*', 'content-type': 'application/jso
 const act = (p, rows) => ({ match: new RegExp('esi\\.evetech\\.net/universe/' + p), headers: J, body: rows });
 const ACT = [act('system_jumps', [{ system_id: ID.Amamake, ship_jumps: 41 }, { system_id: ID.Jita, ship_jumps: 999 }]),
   act('system_kills', [{ system_id: ID.Amamake, ship_kills: 7, pod_kills: 3, npc_kills: 12 }])];
-const MOCKS = [LOGO_MOCK, PRICES_MOCK, ...ACT, { match: /workers\.dev\/api\/v1\/summary/, headers: J, body: { ok: true, killmails: [] } }, { match: /workers\.dev\/api\/v1\/history/, headers: J, body: { history: [] } }, { match: /sovereignty\/map/, headers: J, body: [] }]; /* v0.15.1: PULSE reads the sov map to leave blue space out */ /* M11: opening the Kills window reads live killmails */
+const MOCKS = [LOGO_MOCK, PRICES_MOCK, ...ACT, { match: /workers\.dev\/api\/v1\/summary/, headers: J, body: { ok: true, killmails: [] } }, { match: /workers\.dev\/api\/v1\/history/, headers: J, body: { history: [] } }, { match: /sovereignty\/map/, headers: J, body: [] }, { match: /workers\.dev\/(api\/v1\/)?health/, headers: J, body: { ok: true, version: "0.16.0" } }]; /* M16: Settings checks the servers */ /* v0.15.1: PULSE reads the sov map to leave blue space out */ /* M11: opening the Kills window reads live killmails */
 const TOOLS = ['me', 'view', 'layers', 'kills', 'system', 'links', 'pin', 'settings'];
 const settle = async (page) => { for (let n = 0; n < 100; n++) { if (await page.evaluate(() => __nbo.settled())) break; await sleep(50); } await sleep(120); };
 const goTo = async (page, name) => { await page.fill('#q', name); await page.press('#q', 'Enter'); await settle(page); };

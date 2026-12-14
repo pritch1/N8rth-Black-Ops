@@ -51,6 +51,7 @@ function openTool(id) {
   UI.open.add(id);
   $('wins').append($('win-' + id)); /* newest at the bottom of the stack */
   renderTools(); renderShell();
+  if (id === 'settings') statusCheck(false); /* M16: server status, only when Settings opens */
   $('win-' + id).scrollIntoView({ block: 'nearest' });
 }
 function closeTool(id) { UI.open.delete(id); renderTools(); }

@@ -165,5 +165,20 @@ check('CORS answers only the tool\'s address', (await call('/health')).h.get('ac
 check('character lookups are cached', esiCalls <= 6, String(esiCalls));
 console.log('Stays awake (0.15.2)');
 { const room = rooms.get('northerners'); check('every request arms the keep-awake timer, so Cloudflare does not hibernate the room and drop the roster', !!room.keep); clearTimeout(room.keep); for (const r of rooms.values()) clearTimeout(r.keep); }
+console.log('Security review (0.16.0)');
+{
+  let x = await call('/r/lockroom/create', { tok: T.admin, key: 'short', body: {} });
+  check('a room key under 8 characters cannot create a room', x.s === 404);
+  x = await call('/r/lockroom/create', { tok: T.admin, key: 'lock room key 1', body: {} }); check('(room created with a proper key)', x.s === 200);
+  for (let i = 0; i < 10; i++) x = await call('/r/lockroom/sync', { tok: T.hunt, key: 'guess-' + i, body: {} });
+  x = await call('/r/lockroom/sync', { tok: T.hunt, key: 'lock room key 1', body: {} });
+  check('10 wrong room keys lock that pilot out: the right key is refused for 15 minutes', x.s === 404);
+  x = await call('/r/lockroom/sync', { tok: T.admin, key: 'lock room key 1', body: {} }); check('...other pilots are not affected', x.s === 200);
+  x = await call('/r/lockroom/admin', { tok: T.admin, key: 'lock room key 1' });
+  check('...and the lock-out is written to the audit trail once', x.j.audit.filter((e) => /locked out for 15 minutes/.test(e.what)).length === 1);
+  const big = await handle(new Request('https://relay.example/r/lockroom/sync', { method: 'POST', headers: { Origin: ORIGIN, Authorization: 'Bearer ' + T.admin, 'X-Room-Key': 'lock room key 1', 'Content-Length': '5000' }, body: 'x'.repeat(10) }), env);
+  check('a body announced over 4000 bytes is refused before it is read', big.status === 413);
+  for (const r of rooms.values()) clearTimeout(r.keep);
+}
 console.log('\n' + pass + ' passed, ' + fails + ' failed');
 process.exit(fails ? 1 : 0);

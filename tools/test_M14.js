@@ -12,7 +12,7 @@ const ratio = (a, b) => { const x = Lum(a), y = Lum(b); return (Math.max(x, y) +
 (async () => {
   const { srv, url } = await serve();
   const browser = await chromium.launch();
-  let c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK] }), page = c.page;
+  let c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK, { match: /workers\.dev\/(api\/v1\/)?(health|summary)/, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: { ok: true, version: '0.16.0' } }] }), page = c.page;
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await sleep(400);
   console.log('No background');
   check('no background canvas any more', (await page.$('#cBg')) === null && (await page.$$('#stage canvas')).length === 2);
@@ -53,7 +53,7 @@ const ratio = (a, b) => { const x = Lum(a), y = Lum(b); return (Math.max(x, y) +
   await c.ctx.close();
 
   console.log('Reduced motion');
-  c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK] }); page = c.page;
+  c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK, { match: /workers\.dev\/(api\/v1\/)?(health|summary)/, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: { ok: true, version: '0.16.0' } }] }); page = c.page;
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await sleep(300);
   await page.fill('#q', 'Jita').catch(() => {});
@@ -65,7 +65,7 @@ const ratio = (a, b) => { const x = Lum(a), y = Lum(b); return (Math.max(x, y) +
   await c.ctx.close();
 
   console.log('Phone: every tab');
-  c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], viewport: { width: 390, height: 844 }, mobile: true, touch: true }); page = c.page;
+  c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK, { match: /workers\.dev\/(api\/v1\/)?(health|summary)/, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: { ok: true, version: '0.16.0' } }], viewport: { width: 390, height: 844 }, mobile: true, touch: true }); page = c.page;
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await sleep(300);
   await page.evaluate(() => { __nbo.applyRange(__nbo.idx('Kuharah'), 0, 5); __nbo.target.set(__nbo.idx('MC6O-F')); });
   const noSide = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1 && document.getElementById('rpBody').scrollWidth <= document.getElementById('rpBody').clientWidth + 1);

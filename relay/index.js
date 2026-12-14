@@ -9,13 +9,17 @@
      written to the audit trail). Admins can assign (lock) a pilot's role.
    - 0.15.2: Cloudflare hibernates an idle Durable Object after 10 s without requests and drops its memory, so pilots vanished
      between polls ("appears, then disappears"). A pending timer stops hibernation: every request re-arms a 90 s keep-awake timer.
-     Locations still never touch storage; when nobody has called for 90 s the room may sleep and forget them, as before. */
-const VERSION = "0.15.2";
+     Locations still never touch storage; when nobody has called for 90 s the room may sleep and forget them, as before.
+   - 0.16.0 (M16 security review): 10 wrong room keys from one pilot in 15 minutes lock that pilot out of the room for 15 minutes
+     (written to the audit trail once); room keys must be 8-100 characters on the server too; oversized bodies are refused before
+     they are read. */
+const VERSION = "0.16.0";
 const ORIGINS = ["https://pritch1.github.io"];
 const JWKS_URL = "https://login.eveonline.com/oauth/jwks";
 const ISSUERS = ["login.eveonline.com", "https://login.eveonline.com"];
 const ESI = "https://esi.evetech.net/latest";
 const UA = "NORTH-BLACK-OPS-relay/" + VERSION + " (+https://github.com/pritch1/N8rth-Black-Ops-Calude)";
+const BAD_KEY_MAX = 10, BAD_KEY_MS = 15 * 60000; /* 0.16.0: wrong-key lock */
 const KEEP_MS = 90000;             /* 0.15.2: keep the room awake this long after the last request (memory-only roster) */
 const STALE_MS = 75000;            /* a pilot who has not reported for 75 s is shown greyed as "not reporting" (never removed) */
 const VIEWER_MS = 40000;           /* someone who polled the roster in the last 40 s counts as "can see me now" */
@@ -93,7 +97,8 @@ async function handle(request, env, fetcher = fetch) {
   const who = tok ? await verifyToken(tok, env, fetcher) : null;
   if (!who) return nothing(request);
   let info; try { info = await charInfo(who.id, fetcher); } catch (_) { return json(request, { error: "eve_unreachable" }, 503); }
-  const key = request.headers.get("X-Room-Key") || "";
+  const raw = request.headers.get("X-Room-Key") || "", key = raw.length >= 8 && raw.length <= 100 ? raw : ""; /* 0.16.0: same rule as the page */
+  if (+(request.headers.get("Content-Length") || 0) > 4000) return json(request, { error: "too_big" }, 413);
   const stub = env.ROOMS.get(env.ROOMS.idFromName(m[1]));
   const body = request.method === "POST" ? await request.text() : "";
   if (body.length > 4000) return json(request, { error: "too_big" }, 413);
@@ -111,6 +116,7 @@ export class Room {
     this.rate = new Map();     /* charId -> [timestamps] */
     this.cfg = null;
     this.keep = 0;             /* 0.15.2: keep-awake timer */
+    this.badKeys = new Map();  /* 0.16.0: charId -> [times of wrong keys] (memory only) */
   }
   keepAwake() { clearTimeout(this.keep); this.keep = setTimeout(() => { this.keep = 0; }, KEEP_MS); }
   async load() {
@@ -159,7 +165,15 @@ export class Room {
       await this.save();
       return this.out({ ok: true, created: true });
     }
-    if (!this.cfg || !keyHash || keyHash !== this.cfg.keyHash || !this.allowed(who)) return this.out({ error: "not_found" }, 404);
+    if (!this.cfg) return this.out({ error: "not_found" }, 404);
+    const bad = (this.badKeys.get(who.id) || []).filter((t) => Date.now() - t < BAD_KEY_MS);
+    if (bad.length >= BAD_KEY_MAX) return this.out({ error: "not_found" }, 404); /* locked: the right key does not help either */
+    if (!keyHash || keyHash !== this.cfg.keyHash) {
+      bad.push(Date.now()); this.badKeys.set(who.id, bad); if (this.badKeys.size > 500) this.badKeys.delete(this.badKeys.keys().next().value);
+      if (bad.length === BAD_KEY_MAX) { this.audit(who, "locked out for 15 minutes after " + BAD_KEY_MAX + " wrong room keys"); await this.save(); }
+      return this.out({ error: "not_found" }, 404);
+    }
+    if (!this.allowed(who)) return this.out({ error: "not_found" }, 404);
     if (this.cfg.names[who.id] !== who.name) { this.cfg.names[who.id] = who.name; await this.save(); }
     const now = Date.now();
     if (path === "leave") { this.roster.delete(who.id); return this.out({ ok: true }); }
