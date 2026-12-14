@@ -53,6 +53,7 @@
       <div class="row"><button id="locBtn2" class="btn" type="button">Back to my location</button><button id="logoutBtn" class="btn" type="button">Log out</button></div>
       <p class="pp sm">Permission in use: read your location. Nothing is posted in the game.</p>
     </div>
+    <label id="fatRow" class="chk sm"><input id="fatChk" type="checkbox"> Also read my jump fatigue for the Timers window (takes effect at your next login)</label>
     <div id="acctMsg" class="amsg" role="status" hidden></div>
     <details id="adv"><summary>Advanced (admins)</summary>
       <div class="advb">
@@ -86,6 +87,31 @@
       <section class="win" id="win-pin" data-win="pin" aria-label="Pins" hidden><div class="wh"><h2>Pins</h2><button type="button" class="wx" aria-label="Close Pins">✕</button></div><div class="wb"><div id="pinBody"></div></div></section>
       <section class="win" id="win-settings" data-win="settings" aria-label="Settings" hidden><div class="wh"><h2>Settings</h2><button type="button" class="wx" aria-label="Close Settings">✕</button></div><div class="wb"><p class="soon">No settings yet. To change how a tool closes, click the small TOGGLE / STAY / ONCE badge under it.</p></div></section>
     </div>
+    <section id="timerWin" class="tw" aria-label="Jump timers" hidden>
+      <div id="twHead" class="wh"><h2>Jump timers</h2><button id="twX" type="button" class="wx" aria-label="Close timers">✕</button></div>
+      <div class="wb">
+        <div class="tgg"><div class="tl"><span>Blue · jump fatigue</span><b id="gBlueT">—</b></div><div class="tb2"><i id="gBlueB"></i></div></div>
+        <div class="tgg red"><div class="tl"><span>Red · jump activation</span><b id="gRedT">—</b></div><div class="tb2"><i id="gRedB"></i></div></div>
+        <div id="twSrc" class="sub"></div>
+        <div class="row"><button id="twRead" class="btn sm" type="button" hidden>Read from EVE now</button></div>
+        <label class="chk"><input id="twAlert" type="checkbox" checked> Alert when blue drops under 10 minutes</label>
+        <div class="row"><label class="chk"><input id="twSound" type="checkbox" checked> Sound</label><button id="twNotify" class="btn sm" type="button">Allow notifications</button></div>
+        <details id="twCalcBox" open><summary>I just jumped</summary>
+          <div class="fb">
+            <div class="row"><div class="fld grow"><label for="twLy">Jump distance (ly)</label><input id="twLy" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="6"></div>
+              <div class="fld grow"><label for="twHull">Ship</label><select id="twHull"><option value="0.75">Black Ops (−75%)</option><option value="0.9">Jump Freighter / Freighter (−90%)</option><option value="0">Other (no bonus)</option></select></div></div>
+            <button id="twJumped" class="btn sm pri" type="button">I just jumped</button>
+            <div id="twCalc" class="sub"></div>
+          </div></details>
+        <details id="twManBox"><summary>Set by hand</summary>
+          <div class="fb">
+            <div class="row"><div class="fld grow"><label for="twBlueIn">Blue (min, or h:mm)</label><input id="twBlueIn" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. 25 or 1:30"></div>
+              <div class="fld grow"><label for="twRedIn">Red (min)</label><input id="twRedIn" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. 2.5"></div></div>
+            <div class="row"><button id="twSet" class="btn sm" type="button">Set</button><button id="twClear" class="btn sm" type="button">Clear both</button></div>
+          </div></details>
+        <div class="fld"><label for="twFleet">Tell the fleet</label><textarea id="twFleet" rows="2" readonly></textarea><button id="twCopy" class="btn sm" type="button">Copy</button></div>
+      </div>
+    </section>
     <div id="strip"><button id="hud" type="button"></button><ul id="pins" aria-label="Pinned systems"></ul></div>
     <div id="ctx" role="menu" hidden></div>
     <button id="locBtn" class="fab" type="button" hidden aria-label="Back to my location" title="Back to my location">
@@ -154,7 +180,10 @@
         <div class="row"><div class="fld grow"><label for="flFlat" id="flFlatL">Conduit fuel per ly</label><input id="flFlat" type="text" inputmode="numeric" autocomplete="off" spellcheck="false"></div><div class="fld grow"><label for="flCap">Passengers per conduit</label><input id="flCap" type="text" inputmode="numeric" autocomplete="off" spellcheck="false"></div></div>
         <div id="flOut" class="flo" aria-live="polite"></div>
       </div>
-      <div class="sp" data-page="timers" hidden><p class="soon"><b>Timers</b> is not built yet. It arrives in a later version.</p></div>
+      <div class="sp" data-page="timers" hidden>
+        <div id="tmSum" class="sub" aria-live="polite">No timers running.</div>
+        <button id="tmOpen" class="btn pri" type="button">Open timers window</button>
+      </div>
       <div class="sp" data-page="intel" hidden><p class="soon"><b>Intel</b> is not built yet. It arrives in a later version.</p></div>
       <div class="sp" data-page="hunters" hidden><p class="soon"><b>HUNTERS</b> is not built yet. It arrives in a later version.</p></div>
       <div class="sp" data-page="pulse" hidden><p class="soon"><b>PULSE</b> is not built yet. It arrives in a later version.</p></div>

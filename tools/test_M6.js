@@ -40,7 +40,7 @@ const inkCount = (page) => page.evaluate(() => { const c = document.getElementBy
   check('starts on Range with the range controls', await page.isVisible('#origin') && !(await page.isVisible('#target')));
   await page.click('[data-sub="route"]'); check('Route holds target and staging', await page.isVisible('#target') && !(await page.isVisible('#origin')) && /No origin/.test(await page.textContent('#routeFrom')));
   await page.click('#routeEdit'); check('"Change in Range" goes back to Range', await page.isVisible('#origin'));
-  for (const s of ['timers', 'intel']) /* Fleet is built in M7 */ { await page.click('[data-sub="' + s + '"]'); check(s + ' is a labelled placeholder', /not built yet/.test(await page.textContent('[data-page="' + s + '"]')) && await page.isVisible('[data-page="' + s + '"]')); }
+  for (const s of ['intel']) /* Fleet is built in M7 */ { await page.click('[data-sub="' + s + '"]'); check(s + ' is a labelled placeholder', /not built yet/.test(await page.textContent('[data-page="' + s + '"]')) && await page.isVisible('[data-page="' + s + '"]')); }
   for (const t of ['hunters', 'pulse']) { await page.click('[data-tab="' + t + '"]'); check(t.toUpperCase() + ' is a labelled placeholder, sub-tabs hidden', /not built yet/.test(await page.textContent('[data-page="' + t + '"]')) && !(await page.isVisible('#subtabs'))); }
   await page.click('[data-tab="blops"]'); check('BLOPS returns to the sub-tab you left', await page.isVisible('[data-page="intel"]'));
   await page.click('[data-sub="range"]');
