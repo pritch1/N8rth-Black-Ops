@@ -182,7 +182,7 @@ const login = async (page, url) => {
   await page.click('#huAdmin summary'); await until(async () => /Allow rules/.test(await txt(page)));
   t = await txt(page);
   check('admin panel: rules, FC, matrix, key, audit (no locations)', /Corporation The Northerners/.test(t) && /Grant FC/.test(t) && /Trouble makers see hunters/.test(t) && /Rotate key/.test(t) && /created the room/.test(t));
-  await page.selectOption('#huFcPick', '2'); await page.click('#huBody >> text=Grant FC'); await until(async () => R.adminOps.length >= 1);
+  await page.selectOption('#huRolePick', '2'); await page.click('#huFcGrant'); await until(async () => R.adminOps.length >= 1);
   check('Grant FC sends grantFC for the picked pilot', R.adminOps[0].op === 'grantFC' && R.adminOps[0].id === 2, JSON.stringify(R.adminOps[0]));
   await page.click('#huBody >> text=Revoke all FC now'); await until(async () => R.adminOps.length >= 2);
   check('"Revoke all FC now" works', R.adminOps[1].op === 'revokeAllFC');

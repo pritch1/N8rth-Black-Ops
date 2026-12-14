@@ -100,10 +100,12 @@ function puArea() {
 const puIn = (A, i) => !sHigh[i] && (!A.set || A.set[i]);
 
 /* ---------- ratting hotspots: high NPC kills, discounted when ships die ---------- */
-function puRatting(A, limit = 10) {
-  const out = [];
+function puRatting(A, limit = 10) { /* v0.15.1: blue space (your alliance's and blue alliances' sov) is left out: those ratters are friends */
+  const out = [], blues = blueAlliances();
+  PU.ratBlue = 0;
   for (let i = 0; i < N; i++) {
     if (!puIn(A, i)) continue;
+    const sa = sovOf(i); if (sa && blues.has(sa)) { if (puCurrent(i, 0)) PU.ratBlue++; continue; }
     const npc = puCurrent(i, 0), dead = puCurrent(i, 1) + puCurrent(i, 2);
     const hist = PU.sums.get(i) || (puServer() && puServer().sums.get(i));
     if (!npc && !hist) continue;
@@ -134,14 +136,21 @@ function puThird(A) {
   return out.sort((a, b) => (a.src === b.src ? 0 : a.src === 'live feed' ? -1 : 1)).slice(0, 10);
 }
 
-/* ---------- Ansiblex: lines "A » B" (also ">", "->", "<->") ---------- */
+/* ---------- Ansiblex: lines "A » B" (also ">", "->", "<->", "—", "-") ----------
+   v0.15.1: null-sec names contain "-" (1DQ1-A), so a plain "-" no longer splits first: try » <-> -> > — first, then every "-" until
+   both sides are real systems. Text after " - " on the right (the bridge's own name, as EVE shows it) is ignored. */
+function ansiSplitLine(line) {
+  const ok = (x, y) => { const a = findExact(x.trim()), b = findExact(y.trim().replace(/\s+-\s+.*$/, '')); return a >= 0 && b >= 0 && a !== b ? [a, b] : null; };
+  for (const sep of ['»', '<->', '->', '>', '—']) { const k = line.indexOf(sep); if (k > 0) { const r = ok(line.slice(0, k), line.slice(k + sep.length)); if (r) return r; } }
+  for (let k = line.indexOf('-'); k > 0; k = line.indexOf('-', k + 1)) { const r = ok(line.slice(0, k), line.slice(k + 1)); if (r) return r; }
+  return null;
+}
 function parseAnsi() {
   PU.ansi = []; const bad = [];
   for (const raw of String(PU.cfg.ansi || '').split(/\n+/)) {
     const line = raw.trim(); if (!line) continue;
-    const m = /^(.+?)\s*(?:»|<->|->|>|—|-)\s*(.+)$/.exec(line);
-    const a = m ? findExact(m[1]) : -1, b = m ? findExact(m[2]) : -1;
-    if (a >= 0 && b >= 0 && a !== b) PU.ansi.push([a, b]); else bad.push(line);
+    const p = ansiSplitLine(line);
+    if (p) PU.ansi.push(p); else bad.push(line);
   }
   PU.ansiBad = bad;
   PU.ansiEdge = null;
@@ -228,7 +237,10 @@ function renderPulse() {
   box.append(el('h3', 'sh', 'Ratting hotspots (likely hunting grounds)'));
   const rat = el('div', 'kbb'); rat.id = 'puRat';
   const R = puRatting(A);
-  if (!R.length) rat.append(el('p', 'soon', ACT.at ? 'No NPC kills in this area.' : 'Waiting for ESI.'));
+  if (!IN.sov) { loadSov(); box.append(el('div', 'sub', 'Loading the sovereignty map to leave blue space out…')); }
+  else if (!blueAlliances().size) box.append(el('div', 'sub warnl', 'Log in (or have an Admin add blues in Intel) so blue space can be left out.'));
+  else if (PU.ratBlue) box.append(el('div', 'sub', PU.ratBlue + ' blue sov system' + (PU.ratBlue === 1 ? '' : 's') + ' with ratting left out (friends).'));
+  if (!R.length) rat.append(el('p', 'soon', ACT.at ? 'No NPC kills outside blue space in this area.' : 'Waiting for ESI.'));
   for (const r of R) puRow(rat, r.i, sName[r.i] + ' · ' + r.npc + ' NPCs last hour', 'Busiest ratting hour ' + hh(r.best) + ' UTC (' + localH(r.best) + ' local, about ' + Math.round(r.bv) + ' NPCs, ' + (r.assumed ? 'assumed shape' : r.n + ' samples') + ')' + (r.dead ? ' · ' + r.dead + ' ships/pods lost' : ''));
   box.append(rat);
   /* third party */
@@ -270,9 +282,16 @@ function renderPulse() {
 
 /* ---------- map: Ansiblex lines, the chosen bubble gate ---------- */
 function drawPulse() {
-  if (LY.ansiblex && PU.ansi.length) {
-    fxc.save(); fxc.setLineDash([4, 4]);
-    for (const [a, b] of PU.ansi) { fxc.beginPath(); fxc.moveTo(toScreenX(curX[a]), toScreenY(curY[a])); fxc.lineTo(toScreenX(curX[b]), toScreenY(curY[b])); fxc.strokeStyle = 'rgba(199,146,234,0.85)'; fxc.lineWidth = 1.8; fxc.stroke(); }
+  if (LY.ansiblex && PU.ansi.length) { /* v0.15.1: easier to see: dark edge, violet line, a small diamond at each end */
+    fxc.save();
+    for (const [a, b] of PU.ansi) {
+      const x1 = toScreenX(curX[a]), y1 = toScreenY(curY[a]), x2 = toScreenX(curX[b]), y2 = toScreenY(curY[b]);
+      fxc.beginPath(); fxc.moveTo(x1, y1); fxc.lineTo(x2, y2);
+      fxc.setLineDash([]); fxc.strokeStyle = 'rgba(7,11,18,0.8)'; fxc.lineWidth = 4.5; fxc.stroke();
+      fxc.setLineDash([7, 4]); fxc.strokeStyle = 'rgba(199,146,234,0.95)'; fxc.lineWidth = 2.2; fxc.stroke();
+      fxc.setLineDash([]); fxc.fillStyle = 'rgba(199,146,234,0.95)';
+      for (const [x, y] of [[x1, y1], [x2, y2]]) { fxc.beginPath(); fxc.moveTo(x, y - 4.5); fxc.lineTo(x + 4.5, y); fxc.lineTo(x, y + 4.5); fxc.lineTo(x - 4.5, y); fxc.closePath(); fxc.fill(); }
+    }
     fxc.restore();
   }
   if (PU.bubble && UI.tab === 'pulse') {

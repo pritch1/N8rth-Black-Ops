@@ -70,6 +70,7 @@ function renderAcct() {
   meEl.fab.classList.toggle('nofix', LG.loc.sys < 0);
   meEl.followRow.hidden = !inn; meEl.follow.checked = LG.follow;
   renderPerms(); renderShipFollow();
+  if (meEl.lastState !== LG.state + LG.verified) { meEl.lastState = LG.state + LG.verified; renderHunters(); renderIntel(); } /* v0.15.1: HUNTERS showed "log in first" (fields locked) after you had logged in */
   if (!inn) { meHide(); meEl.fab.classList.remove('pulse'); LG.off = false; }
   renderShell();
   invalidateFx();

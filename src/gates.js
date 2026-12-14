@@ -30,6 +30,17 @@ function ansiChanged() { /* called by pulse.js after the bridges change */
    Search your structures for " » " (Ansiblex names look like "1DQ1-A » T5ZI-S - Name"), then read each one; only type 35841 counts.
    EVE only shows structures your character may use. Stops early if ESI's error allowance runs low (403s count against it). */
 const GT_IMP = { busy: false };
+/* v0.15.1: only bridges owned by YOUR alliance (since the September 2026 update only the owner alliance can use them).
+   Owner = the structure's owner corporation -> its alliance (public ESI). Your alliance: from Intel (after login) or public ESI. */
+const ANSI_CORP = new Map();
+async function ansiOwnAlliance() {
+  if (IN.cfg.own && IN.cfg.own.char === LG.id && IN.cfg.own.alliance) return IN.cfg.own.alliance;
+  const c = await esiJson('/characters/' + LG.id, { headers: { Accept: 'application/json' } }); return +c.alliance_id || 0;
+}
+async function ansiCorpAlliance(corp) {
+  if (!ANSI_CORP.has(corp)) ANSI_CORP.set(corp, esiJson('/corporations/' + corp, { headers: { Accept: 'application/json' } }).then((c) => +c.alliance_id || 0).catch(() => -1));
+  return ANSI_CORP.get(corp);
+}
 function ansiNameSplit(name) { const m = /^(.+?)\s*»\s*(.+?)(?:\s+-\s+.*)?$/.exec(String(name || '').trim()); return m ? [m[1].trim(), m[2].trim()] : null; }
 async function ansiImport() {
   const msg = $('puAnsiMsg'), say = (t) => { msg.textContent = t; };
@@ -45,8 +56,10 @@ async function ansiImport() {
       else if (r.status === 403) { say('EVE refused the search (403): the Structures permission is missing on this login.'); return; }
     }
     if (!ids.length) { say('EVE found no structures named like an Ansiblex that your character can see. Type them by hand.'); return; }
-    const have = new Set(PU.ansi.map(([a, b]) => (a < b ? a + ':' + b : b + ':' + a))), lines = [];
-    let seen = 0, denied = 0, stop = false;
+    let own = 0; try { own = await ansiOwnAlliance(); } catch (_) { own = 0; }
+    if (!own) { say('Could not find your alliance (EVE did not answer, or your character is not in one), so nothing was imported.'); return; }
+    const have = new Set(PU.ansi.map(([a, b]) => (a < b ? a + ':' + b : b + ':' + a))), lines = [], foreign = new Set();
+    let seen = 0, denied = 0, stop = false, other = 0, unknown = 0;
     for (let k = 0; k < ids.length && !stop; k += 5) {
       const part = await Promise.all(ids.slice(k, k + 5).map((id) => esiAuth('/universe/structures/' + id).catch(() => ({ status: 0, json: null }))));
       for (const r of part) {
@@ -54,17 +67,25 @@ async function ansiImport() {
         if (r.json.type_id !== undefined && +r.json.type_id !== ANSI_TYPE) continue;
         const nm = ansiNameSplit(r.json.name); if (!nm) continue;
         const a = findExact(nm[0]), b = findExact(nm[1]); if (a < 0 || b < 0 || a === b) continue;
-        seen++;
         const key = a < b ? a + ':' + b : b + ':' + a;
+        const al = r.json.owner_id ? await ansiCorpAlliance(+r.json.owner_id) : -1;
+        if (al < 0) { unknown++; continue; }
+        if (al !== own) { other++; foreign.add(key); continue; }
+        seen++;
         if (!have.has(key)) { have.add(key); lines.push(sName[a] + ' » ' + sName[b]); }
       }
       say('Reading structures… ' + Math.min(ids.length, k + 5) + ' of ' + ids.length);
     }
-    if (lines.length) {
-      PU.cfg.ansi = (String(PU.cfg.ansi || '').trim() + '\n' + lines.join('\n')).trim().slice(0, 4000);
+    let removed = 0; /* drop lines for bridges now known to belong to another alliance (earlier imports) */
+    const keep = String(PU.cfg.ansi || '').split(/\n+/).filter((ln) => { const p = ansiSplitLine(ln.trim()); if (!p) return true; const [a, b] = p, k = a < b ? a + ':' + b : b + ':' + a; if (foreign.has(k)) { removed++; return false; } return true; });
+    if (lines.length || removed) {
+      PU.cfg.ansi = (keep.join('\n').trim() + '\n' + lines.join('\n')).trim().slice(0, 4000);
       $('puAnsi').value = PU.cfg.ansi; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg)); parseAnsi();
     }
-    say('Found ' + seen + ' Ansiblex bridge' + (seen === 1 ? '' : 's') + ' (' + lines.length + ' new, added to the list)' + (denied ? '; ' + denied + ' structure' + (denied === 1 ? '' : 's') + ' could not be read' + (stop ? ' (stopped early to stay inside ESI\'s error allowance)' : '') : '') + '. Experimental: check the list.');
+    say('Found ' + seen + ' Ansiblex bridge' + (seen === 1 ? '' : 's') + ' of your alliance (' + lines.length + ' new, added to the list)' +
+      (other ? '; ' + other + ' of other alliances skipped' + (removed ? ' (' + removed + ' removed from the list)' : '') : '') +
+      (unknown ? '; ' + unknown + ' with an unknown owner skipped' : '') +
+      (denied ? '; ' + denied + ' structure' + (denied === 1 ? '' : 's') + ' could not be read' + (stop ? ' (stopped early to stay inside ESI\'s error allowance)' : '') : '') + '. Experimental: check the list.');
   } catch (e) { say('Could not reach EVE (ESI): ' + (e && e.message || e) + '.'); }
   finally { GT_IMP.busy = false; $('puAnsiImp').disabled = false; }
 }

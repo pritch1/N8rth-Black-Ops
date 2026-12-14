@@ -104,6 +104,8 @@ const flagsOf = (page) => page.evaluate(() => Object.fromEntries(__nbo.intel.fla
   await page.fill('#inHarbSys', C[1]); await page.selectOption('#inHarbKind', 'K'); await page.click('#inHarbAdd');
   await page.fill('#inHarbSys', B[1]); await page.selectOption('#inHarbKind', 'F'); await page.click('#inHarbAdd');
   check('Keepstar and Fortizar pins are kept apart', /Keepstar · /.test(await page.textContent('#inHarbs')) && /Fortizar · /.test(await page.textContent('#inHarbs')) && await page.evaluate(([k, f]) => { const h = __nbo.intel.IN.cfg.harb; return h.length === 2 && h[0].kind === 'K' && h[1].kind === 'F'; }, [C[1], B[1]]));
+  check('blues: only an Admin adds them (v0.15.1)', await page.isHidden('#inBlueEdit') && await page.isVisible('#inBlueNo'));
+  await page.evaluate(() => __nbo.setup(true));
   await page.fill('#inBlueName', 'Nobody Here'); await page.click('#inBlueAdd'); await sleep(200);
   check('unknown blue name: plain message', /No alliance or corporation called/.test(await page.textContent('#msg')));
   await page.fill('#inBlueName', 'Test Alliance'); await page.click('#inBlueAdd'); await until(async () => /Test Alliance \(alliance\)/.test(await page.textContent('#inBlues')));

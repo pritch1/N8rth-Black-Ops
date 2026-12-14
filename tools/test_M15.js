@@ -88,8 +88,12 @@ const until = async (fn, ms = 6000) => { const t0 = Date.now(); while (Date.now(
     if (/characters\/90000001\/ship/.test(u)) { S.shipCalls++; await f({ ship_type_id: S.ship, ship_name: 'x' }); return true; }
     if (/characters\/90000001\/fleet\?/.test(u)) { if (S.fleet === 200) await f({ fleet_id: 4242, role: 'fleet_commander', squad_id: 1, wing_id: 1 }); else await f({ error: 'not in fleet' }, S.fleet); return true; }
     if (/fleets\/4242\/members/.test(u)) { if (S.members === 200) await f(MEMBERS); else await f({ error: 'not boss' }, S.members); return true; }
-    if (/characters\/90000001\/search/.test(u)) { await f({ structure: [1, 2, 3] }); return true; }
-    if (/universe\/structures\/1\b/.test(u)) { S.structs++; await f({ name: 'Amamake » Tama - Line', solar_system_id: ID.Amamake, type_id: 35841 }); return true; }
+    if (/characters\/90000001\/search/.test(u)) { await f({ structure: [1, 2, 3, 4] }); return true; }
+    if (/characters\/90000001\?/.test(u)) { await f({ alliance_id: 99001, corporation_id: 1001, name: 'Test Pilot' }); return true; }
+    if (/corporations\/1001\?/.test(u)) { await f({ alliance_id: 99001, name: 'Our Corp' }); return true; }
+    if (/corporations\/2002\?/.test(u)) { await f({ alliance_id: 99002, name: 'Their Corp' }); return true; }
+    if (/universe\/structures\/1\b/.test(u)) { S.structs++; await f({ name: 'Amamake » Tama - Line', solar_system_id: ID.Amamake, type_id: 35841, owner_id: 1001 }); return true; }
+    if (/universe\/structures\/4\b/.test(u)) { S.structs++; await f({ name: '1DQ1-A » T5ZI-S - Not ours', solar_system_id: ID['1DQ1-A'], type_id: 35841, owner_id: 2002 }); return true; }
     if (/universe\/structures\/2\b/.test(u)) { S.structs++; await f({ error: 'forbidden' }, 403); return true; }
     if (/universe\/structures\/3\b/.test(u)) { S.structs++; await f({ name: 'Amamake - Keepstar', solar_system_id: ID.Amamake, type_id: 35834 }); return true; }
     if (/images\.evetech\.net\/characters/.test(u)) { await route.fulfill({ status: 200, headers: { 'content-type': 'image/png' }, body: fs.readFileSync(path.join(__dirname, 'mock_logo.png')) }); return true; }
@@ -111,7 +115,7 @@ const until = async (fn, ms = 6000) => { const t0 = Date.now(); while (Date.now(
   await c.ctx.close();
 
   S.scopes = ['esi-location.read_location.v1', 'esi-location.read_ship_type.v1', 'esi-fleets.read_fleet.v1', 'esi-search.search_structures.v1', 'esi-universe.read_structures.v1'];
-  const ACT_MOCKS = [{ match: /universe\/system_(jumps|kills)/, headers: J, body: [] }, { match: /workers\.dev\/api\/v1\/history/, headers: J, body: { hours: [] } }];
+  const ACT_MOCKS = [{ match: /universe\/system_(jumps|kills)/, headers: J, body: [] }, { match: /workers\.dev\/api\/v1\/history/, headers: J, body: { hours: [] } }, { match: /sovereignty\/map/, headers: J, body: [] }];
   c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK, ...ACT_MOCKS], handle }); page = c.page;
   await c.ctx.addInitScript((cid) => { localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'r', id: 90000001, name: 'Test Pilot', cid })); for (const k of ['nbo.ship', 'nbo.fleetperm', 'nbo.struct']) localStorage.setItem(k, '1'); }, CFG.clientId);
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo && __nbo.me().sys === 'Amamake');
@@ -143,10 +147,11 @@ const until = async (fn, ms = 6000) => { const t0 = Date.now(); while (Date.now(
 
   await page.click('#tabs [data-tab="pulse"]'); await sleep(200);
   await page.evaluate(() => { document.getElementById('puAnsi').closest('details').open = true; });
+  await page.evaluate(() => __nbo.gates.setAnsi('1DQ1-A » T5ZI-S')); /* an earlier import of another alliance's bridge */
   await page.click('#puAnsiImp');
   await until(() => page.evaluate(() => /Found/.test(document.getElementById('puAnsiMsg').textContent)));
   const imp = await page.evaluate(() => ({ msg: document.getElementById('puAnsiMsg').textContent, n: __nbo.pulse.ansi().length, txt: document.getElementById('puAnsi').value }));
-  check('Ansiblex import: the Ansiblex is added, a Keepstar is skipped, a refused structure is counted', imp.n === 1 && /Amamake » Tama/.test(imp.txt) && /Found 1 Ansiblex bridge \(1 new/.test(imp.msg) && /1 structure could not be read/.test(imp.msg) && S.structs === 3, JSON.stringify(imp));
+  check('Ansiblex import: ours added, another alliance\'s skipped and removed from the list, a Keepstar skipped, a refused one counted', imp.n === 1 && /Amamake » Tama/.test(imp.txt) && !/1DQ1-A/.test(imp.txt) && /Found 1 Ansiblex bridge of your alliance \(1 new/.test(imp.msg) && /1 of other alliances skipped \(1 removed from the list\)/.test(imp.msg) && /1 structure could not be read/.test(imp.msg) && S.structs === 4, JSON.stringify(imp));
   await page.click('#puAnsiImp');
   await until(() => page.evaluate(() => /0 new/.test(document.getElementById('puAnsiMsg').textContent)));
   check('importing again adds nothing twice', (await page.evaluate(() => __nbo.pulse.ansi().length)) === 1);

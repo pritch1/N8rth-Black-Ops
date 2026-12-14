@@ -41,12 +41,21 @@ async function huCall(path, body, method, alt) {
   return { s: r.status, j };
 }
 function huStop() { clearTimeout(HU.pollT); clearTimeout(HU.repT); clearTimeout(HU.altT); clearTimeout(HU.shipT); clearTimeout(HU.demoT); HU.pollT = HU.repT = HU.shipT = HU.demoT = 0; }
-function huReady() { return !!(huUrl() && /^[a-z0-9-]{3,40}$/.test(huRoom()) && HU.key.length >= 8); }
+function huReady() { return !huWhyNot(); }
+/* v0.15.1: say exactly what is missing (before, a room name with a space or a short key gave "log in" / "type your room name") */
+const huClean = (t) => String(t || '').trim().toLowerCase().replace(/\s+/g, '-');
+function huWhyNot() {
+  if (LG.state !== 'in') return 'Log in with EVE first (button at the top right).';
+  if (!huUrl()) return 'No relay address is set on this copy of the page.';
+  if (!/^[a-z0-9-]{3,40}$/.test(huRoom())) return 'Room name: 3 to 40 letters, digits or "-" (no spaces or other signs). "' + (HU.cfg.room || '') + '" does not fit.';
+  if (HU.key.length < 8) return 'Room key: 8 or more characters (yours has ' + HU.key.length + ').';
+  return '';
+}
 async function huJoin() {
   huStop(); HU.err = '';
   if (HU.cfg.demo) { demoStart(); return; }
   if (LG.state !== 'in') { HU.st = 'no-login'; renderHunters(); return; }
-  if (!huReady()) { HU.st = 'setup'; renderHunters(); return; }
+  if (!huReady()) { HU.st = 'setup'; HU.err = huWhyNot(); renderHunters(); return; }
   HU.st = 'joining'; renderHunters();
   await huPoll();
 }
@@ -217,12 +226,12 @@ async function huResolve(kind, text) { /* name or numeric ID -> ID */
   } catch (_) { return 0; }
 }
 async function huCreate() {
-  if (LG.state !== 'in' || !huReady()) { flash('Log in, then type a room name and a key of 8 or more characters.'); return; }
+  if (!huReady()) { HU.err = huWhyNot(); flash(HU.err); renderHunters(); return; }
   try {
     const { s } = await huCall('create', {});
     if (s === 200) { flash('Room "' + huRoom() + '" created. You are its Admin. Share the room name and key privately.'); huJoin(); }
-    else flash('Could not create the room: it may already exist, or your corporation may not be allowed to create rooms.');
-  } catch (_) { flash('The relay could not be reached.'); }
+    else { HU.err = s === 404 ? 'Could not create "' + huRoom() + '": the name may already be taken (then press Join with its key), or your corporation is not allowed to create rooms. The relay does not say which.' : 'Could not create the room (HTTP ' + s + ').'; flash(HU.err); renderHunters(); }
+  } catch (_) { HU.err = 'The relay could not be reached.'; flash(HU.err); renderHunters(); }
 }
 
 /* ---------- extra characters on this browser (v0.12.2) ----------
@@ -331,7 +340,7 @@ function renderHunters(full) {
   dm.append(dc, document.createTextNode(' Demo mode (simulated pilots, no server, no login)')); box.append(dm);
   if (HU.cfg.demo) st('tgs warn', 'DEMO: these pilots are not real.');
   else if (LG.state !== 'in') { st('tgs', 'HUNTERS is private. Log in with EVE first; then join your room with its name and key.'); huSetup(box, false); return; }
-  else if (HU.st === 'setup' || HU.st === 'idle') { st('tgs', 'Type your room name and key, then press Join.'); huSetup(box, true); return; }
+  else if (HU.st === 'setup' || HU.st === 'idle') { st('tgs', 'Type your room name and key, then press Join (or Create room).'); if (HU.err) st('tgs warn', HU.err); huSetup(box, true); return; }
   else if (HU.st === 'denied') { st('tgs warn', 'Not admitted. Either the room name or key is wrong, the room does not exist, or you are not on its allow list. (The relay does not say which.)'); huSetup(box, true); return; }
   else if (HU.st === 'joining') { st('tgs', 'Joining…'); return; }
   else if (HU.st === 'error') { st('tgs warn', HU.err); huSetup(box, true); return; }
@@ -389,7 +398,8 @@ function huSetup(box, enabled) {
   const fld = (label, id, val, type) => { const f = huMk('div', 'fld'), l = huMk('label', '', label), i = huMk('input'); l.htmlFor = id; i.id = id; i.type = type || 'text'; i.value = val; i.autocomplete = 'off'; i.spellcheck = false; i.disabled = !enabled; f.append(l, i); fb.append(f); return i; };
   const room = fld('Room name (letters, digits, -)', 'huRoom', HU.cfg.room), key = fld('Room key (8+ characters; kept only in this browser)', 'huKey', HU.key, 'password');
   const row = huMk('div', 'row');
-  const jb = huBtn('Join', () => { HU.cfg.room = room.value.trim().toLowerCase(); HU.key = key.value; saveHu(); huJoin(); }, 'pri'), cb = huBtn('Create room', () => { HU.cfg.room = room.value.trim().toLowerCase(); HU.key = key.value; saveHu(); huCreate(); });
+  const take = () => { HU.cfg.room = huClean(room.value); room.value = HU.cfg.room; HU.key = key.value; HU.err = ''; saveHu(); };
+  const jb = huBtn('Join', () => { take(); huJoin(); }, 'pri'), cb = huBtn('Create room', () => { take(); huCreate(); });
   jb.id = 'huJoin'; cb.id = 'huCreate'; jb.disabled = cb.disabled = !enabled; row.append(jb, cb);
   fb.append(row, huMk('div', 'sub', 'Rooms are private and not listed anywhere. Only pilots with the key, an EVE login and an allow rule get in. Creating a room needs an allowed corporation; you become its Admin.'));
   if (isAdmin()) { const u = fld('Relay address (admins)', 'huUrl', HU.cfg.url || CONFIG.relayUrl || ''); u.addEventListener('change', () => { if (/^https:\/\/\S+$/.test(u.value.trim())) { HU.cfg.url = u.value.trim(); saveHu(); } }); }
@@ -426,18 +436,25 @@ function huAdminPanel(box) {
   ar.append(ak, an, huBtn('Allow', async () => { const id = await huResolve(ak.value, an.value); if (!id) { flash('No ' + ak.value + ' found for "' + an.value + '".'); return; } if (await huAdmin('addRule', { kind: ak.value, value: id, name: an.value.trim() })) an.value = ''; }, 'pri'));
   ar.lastChild.id = 'huRuleAdd';
   fb.append(ar);
-  fb.append(huMk('h3', 'sh', 'FC'));
-  const fr = huMk('div', 'row'), fs = huMk('select'); fs.id = 'huFcPick';
-  for (const m of A.members) { const o = huMk('option', '', m.name + (A.fcs.some((x) => x.id === m.id) ? ' (FC)' : '') + (A.admins.some((x) => x.id === m.id) ? ' (Admin)' : '')); o.value = m.id; fs.append(o); }
-  fr.append(fs, huBtn('Grant FC', () => huAdmin('grantFC', { id: +fs.value })), huBtn('Revoke', () => huAdmin('revokeFC', { id: +fs.value })));
-  fb.append(fr, huMk('div', 'sub', 'FCs now: ' + (A.fcs.map((x) => x.name).join(', ') || 'none') + ' · Admins: ' + A.admins.map((x) => x.name).join(', ')));
-  fb.append(huBtn('Revoke all FC now', () => huAdmin('revokeAllFC'), 'warn'));
-  fb.append(huMk('h3', 'sh', 'Assign a role'));
-  const rr = huMk('div', 'row'), rp = huMk('select'); rp.id = 'huRolePick';
-  for (const m of A.members) { const o = huMk('option', '', m.name + (m.role ? ' (' + (m.role === 'hunter' ? 'HUNTER' : 'TROUBLE') + ')' : '')); o.value = m.id; rp.append(o); }
-  rr.append(rp, huBtn('Hunter', () => huAdmin('setRole', { id: +rp.value, role: 'hunter' })), huBtn('Trouble maker', () => huAdmin('setRole', { id: +rp.value, role: 'trouble' })), huBtn('Let them choose', () => huAdmin('setRole', { id: +rp.value, role: '' })));
+  /* v0.15.1: one "Grant roles" section: pick a pilot, then Hunter / Trouble maker / FC / Admin */
+  fb.append(huMk('h3', 'sh', 'Grant roles'));
+  if (!A.members.length) fb.append(huMk('div', 'sub', 'Pilots appear here once they have joined the room.'));
+  const isFc = (id) => A.fcs.some((x) => x.id === id), isAd = (id) => A.admins.some((x) => x.id === id);
+  const tags = (m) => [m.role === 'hunter' ? 'HUNTER' : m.role === 'trouble' ? 'TROUBLE MAKER' : '', isFc(m.id) ? 'FC' : '', isAd(m.id) ? 'ADMIN' : ''].filter(Boolean).join(' · ');
+  const pr = huMk('div', 'row'), rp = huMk('select'); rp.id = 'huRolePick'; rp.setAttribute('aria-label', 'Pilot');
+  for (const m of A.members) { const t = tags(m), o = huMk('option', '', m.name + (t ? ' (' + t + ')' : '')); o.value = m.id; rp.append(o); }
+  if (HU.rolePick && A.members.some((m) => m.id === HU.rolePick)) rp.value = HU.rolePick;
+  rp.addEventListener('change', () => { HU.rolePick = +rp.value; });
+  pr.append(rp); fb.append(pr);
+  const pick = () => { HU.rolePick = +rp.value; return HU.rolePick; };
+  const rr = huMk('div', 'row');
+  rr.append(huBtn('Hunter', () => huAdmin('setRole', { id: pick(), role: 'hunter' })), huBtn('Trouble maker', () => huAdmin('setRole', { id: pick(), role: 'trouble' })), huBtn('Let them choose', () => huAdmin('setRole', { id: pick(), role: '' })));
   [...rr.querySelectorAll('button')].forEach((b, k) => { b.id = ['huRoleH', 'huRoleT', 'huRoleFree'][k]; });
-  fb.append(rr, huMk('div', 'sub', 'An assigned role cannot be changed by the pilot.'));
+  const gr = huMk('div', 'row');
+  gr.append(huBtn('Grant FC', () => huAdmin('grantFC', { id: pick() })), huBtn('Revoke FC', () => huAdmin('revokeFC', { id: pick() })), huBtn('Make Admin', () => huAdmin('grantAdmin', { id: pick() })), huBtn('Remove Admin', () => huAdmin('revokeAdmin', { id: pick() })));
+  [...gr.querySelectorAll('button')].forEach((b, k) => { b.id = ['huFcGrant', 'huFcRevoke', 'huAdGrant', 'huAdRevoke'][k]; });
+  fb.append(rr, gr, huMk('div', 'sub', 'Hunter / Trouble maker: the pilot cannot change it. FC sees everyone shared. Admin runs this panel. Now: ' + (A.members.map((m) => { const t = tags(m); return t ? m.name + ' ' + t : ''; }).filter(Boolean).join(', ') || 'no roles granted') + '.'));
+  fb.append(huBtn('Revoke all FC now', () => huAdmin('revokeAllFC'), 'warn'));
   fb.append(huMk('h3', 'sh', 'Room key'));
   const kr = huMk('div', 'row'), ki = huMk('input'); ki.type = 'password'; ki.placeholder = 'New key (8+ characters)'; ki.id = 'huNewKey';
   kr.append(ki, huBtn('Rotate key', async () => { const k = ki.value; if (k.length < 8) { flash('The new key needs 8 or more characters.'); return; } await huAdmin('rotateKey', { key: k }); }));
