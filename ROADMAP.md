@@ -1,6 +1,6 @@
 # NØRTH-BLACK-OPS roadmap (rewritten 14 Dec 2026)
 
-Replaces brief Part 7 from M15 onwards. M1–M14 are unchanged (all signed off; M14 on 14 Dec).
+Replaces brief Part 7 from M15 onwards. M1–M14 are unchanged (all signed off; M14 on 14 Dec). M15 built as v0.15.0, awaiting the user's live test.
 The rest of the brief still applies: stage-gate, preview first, no zip unless asked, short chat, never call untested things tested.
 **Version rule: stay 0.x alpha. Never 1.0.0.** After M17 comes the task-and-tweak phase. "Version 2" (next generation) is looked at only after that.
 

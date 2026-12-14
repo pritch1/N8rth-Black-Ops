@@ -3,6 +3,18 @@ const SSO = { auth: 'https://login.eveonline.com/v2/oauth/authorize', token: 'ht
 const SCOPE_FAT = 'esi-characters.read_fatigue.v1';
 const SCOPE_KM = 'esi-killmails.read_killmails.v1'; /* optional (M11): My stats reads your recent killmails */
 const SCOPE_SHIP = 'esi-location.read_ship_type.v1', SCOPE_WP = 'esi-ui.write_waypoint.v1'; /* optional (M12): ship shown to your room; set autopilot waypoints */ /* optional, chosen by a tick box in the login box (M8) */
+const SCOPE_FLEET = 'esi-fleets.read_fleet.v1', SCOPE_STRUCT = 'esi-search.search_structures.v1 esi-universe.read_structures.v1'; /* optional (M15): fleet list; Ansiblex import (two EVE scopes, one tick) */
+/* M15: every optional permission in one list (login box). Order = order in the scope string. key -> LG.want<Key> / LG.has<Key> */
+const PERMS = [
+  { key: 'Fat', box: 'fatChk', st: 'nbo.fatigue', scope: SCOPE_FAT, name: 'Jump fatigue', why: 'your blue timer in the Timers window and the route timing' },
+  { key: 'Km', box: 'kmChk', st: 'nbo.killmails', scope: SCOPE_KM, name: 'Killmails', why: 'your recent kills and losses in My stats' },
+  { key: 'Ship', box: 'shipChk', st: 'nbo.ship', scope: SCOPE_SHIP, name: 'Ship type', why: 'the ship class follows the ship you fly; HUNTERS shows it to your room' },
+  { key: 'Wp', box: 'wpChk', st: 'nbo.wp', scope: SCOPE_WP, name: 'Waypoints', why: 'set your autopilot destination in the game from this page' },
+  { key: 'Fleet', box: 'fleetChk', st: 'nbo.fleetperm', scope: SCOPE_FLEET, name: 'Fleet', why: 'read your fleet into the Fleet tab (EVE gives the list to the fleet boss only)' },
+  { key: 'Struct', box: 'structChk', st: 'nbo.struct', scope: SCOPE_STRUCT, name: 'Structures', why: 'find the Ansiblex bridges you can see in the game (experimental)' },
+];
+const permGranted = (scopes, p) => p.scope.split(' ').every((x) => scopes.includes(x));
+const permScopes = () => PERMS.filter((p) => LG['want' + p.key]).map((p) => ' ' + p.scope).join('');
 const ESI_BASE = 'https://esi.evetech.net';
 const POLL_MS = 6000;
 const idById = new Map();
@@ -24,6 +36,7 @@ const LG = {
   clientId: '', callback: '',
   follow: true,                 /* origin follows my location */
   wantFat: false, hasFat: false, wantKm: false, hasKm: false, wantShip: false, hasShip: false, wantWp: false, hasWp: false, /* wantFat = the tick box; hasFat = the current login was granted the fatigue permission */
+  wantFleet: false, hasFleet: false, wantStruct: false, hasStruct: false, ship: 0, shipT: 0, shipGen: -1, /* M15; ship = type ID you fly (Ship type permission) */
   loc: { sys: -1, kind: 'none', at: 0, id: 0 }, /* kind: none | ok | wh | abyss | other */
   msg: null,                    /* { level: info|warn|bad, text, more, src } */
   verified: false, setup: false, /* verified = name/ID read from a token received in this page session */
@@ -111,7 +124,7 @@ async function tokenCall(params) {
 function applyTokens(j, clientId) {
   let who;
   try { who = readIdentity(j.access_token, clientId); } catch (e) { const x = new Error(e.message); x.kind = 'jwt'; throw x; }
-  LG.hasFat = who.scopes.includes(SCOPE_FAT); LG.hasKm = who.scopes.includes(SCOPE_KM); LG.hasShip = who.scopes.includes(SCOPE_SHIP); LG.hasWp = who.scopes.includes(SCOPE_WP);
+  for (const p of PERMS) LG['has' + p.key] = permGranted(who.scopes, p);
   if (!who.scopes.includes(SSO.scope)) { const x = new Error('scope'); x.kind = 'scope'; throw x; }
   const ttl = (+j.expires_in || 1200) * 1000, until = Date.now() + ttl;
   LG.at = j.access_token; LG.atExp = Math.min(until, who.exp || until) - 30000;
@@ -156,7 +169,7 @@ async function startLogin(mode) { /* mode 'alt' (v0.12.2): add another character
     if (!a && !b) { setStatus('bad', 'Your browser is blocking site storage.', 'The login cannot finish after EVE sends you back. Allow site data for this page and try again.', 'login'); return; }
     if (mode !== 'alt') LG.state = 'busy';
     setStatus('info', mode === 'alt' ? 'Sending you to EVE to add a character… (pick the character on EVE\'s page; for another EVE account, log out there first)' : 'Sending you to EVE to log in…', adminOr('If EVE says "redirect URL does not match", the callback address in Advanced must be identical to the one on your EVE app, including the final "/".', 'If EVE says "redirect URL does not match", ' + ASK.toLowerCase().replace('tell', 'tell')), 'login');
-    const q = ['response_type=code', 'redirect_uri=' + enc(LG.callback), 'client_id=' + enc(LG.clientId), 'scope=' + enc(SSO.scope + (LG.wantFat ? ' ' + SCOPE_FAT : '') + (LG.wantKm ? ' ' + SCOPE_KM : '') + (LG.wantShip ? ' ' + SCOPE_SHIP : '') + (LG.wantWp ? ' ' + SCOPE_WP : '')),
+    const q = ['response_type=code', 'redirect_uri=' + enc(LG.callback), 'client_id=' + enc(LG.clientId), 'scope=' + enc(SSO.scope + permScopes()),
       'state=' + enc(state), 'code_challenge=' + enc(challenge), 'code_challenge_method=S256'].join('&');
     location.assign(SSO.auth + '?' + q);
   } catch (e) {
@@ -178,7 +191,7 @@ async function handleReturn() {
   const fail = (t, m) => { LG.state = 'out'; setStatus('bad', t, m, 'login'); openAcct(); return true; };
   if (err) {
     if (err === 'access_denied') return fail('Login cancelled at EVE.', 'Nothing was changed. Press "Log in with EVE" to try again.');
-    if (err === 'invalid_scope') { const ex = [LG.wantFat ? SCOPE_FAT : '', LG.wantKm ? SCOPE_KM : '', LG.wantShip ? SCOPE_SHIP : '', LG.wantWp ? SCOPE_WP : ''].filter(Boolean); return fail(ex.length ? 'EVE says this app does not have one of the permissions you ticked.' : 'EVE says this app does not have the location permission.', adminOr('On developers.eveonline.com open your application, tick esi-location.read_location.v1' + (ex.length ? ' and ' + ex.join(' and ') : '') + ' under scopes, save, then log in again.', 'The EVE app behind this page is missing a permission' + (ex.length ? ' (untick the extra boxes in this login box and log in again)' : '') + '. ' + ASK)); }
+    if (err === 'invalid_scope') { const ex = permScopes().trim().split(' ').filter(Boolean); return fail(ex.length ? 'EVE says this app does not have one of the permissions you ticked.' : 'EVE says this app does not have the location permission.', adminOr('On developers.eveonline.com open your application, tick esi-location.read_location.v1' + (ex.length ? ' and ' + ex.join(' and ') : '') + ' under scopes, save, then log in again.', 'The EVE app behind this page is missing a permission' + (ex.length ? ' (untick the extra permissions in this login box and log in again)' : '') + '. ' + ASK)); }
     return fail('EVE login error: ' + err + '.', desc);
   }
   if (!rec) return fail('The login could not be matched to this browser.', 'The page may have been reloaded or storage cleared while you were at EVE. Press "Log in with EVE" again.');
@@ -227,7 +240,7 @@ function restoreSession() {
 }
 function logout(reason) {
   LG.gen++; clearTimeout(LG.timer); LG.timer = 0;
-  LG.state = 'out'; LG.at = ''; LG.atExp = 0; LG.rt = ''; LG.id = 0; LG.name = ''; LG.busy = false; LG.stopped = false; LG.verified = false; LG.hasFat = false; LG.hasKm = false; LG.hasShip = false; LG.hasWp = false;
+  LG.state = 'out'; LG.at = ''; LG.atExp = 0; LG.rt = ''; LG.id = 0; LG.name = ''; LG.busy = false; LG.stopped = false; LG.verified = false; for (const p of PERMS) LG['has' + p.key] = false; LG.ship = 0; clearTimeout(LG.shipT); LG.shipT = 0;
   LG.loc = { sys: -1, kind: 'none', at: 0, id: 0 };
   store.del('nbo.auth');
   if (reason === 'expired') setStatus('bad', 'Your EVE login expired.', 'Please log in again.', 'login'); else setStatus('', '');
@@ -303,6 +316,7 @@ async function pollOnce() {
   }
 }
 function onLocation(j) {
+  if (LG.hasShip && LG.shipGen !== LG.gen) { LG.shipGen = LG.gen; shipRead(); } /* M15: start reading the ship you fly */
   const id = j && +j.solar_system_id;
   if (!id) { setStatus('warn', 'EVE sent a location this tool did not understand.', 'Retrying automatically.', 'poll'); return; }
   const idx = idById.get(id), prev = LG.loc.sys, now = Date.now();
@@ -324,16 +338,44 @@ function onLocation(j) {
   renderAcct(); invalidateFx();
 }
 
+/* ---------- M15: any ESI call with your token (one retry with a fresh token on 401) -> { status, json } ---------- */
+async function esiAuth(path, opt) {
+  const url = ESI_BASE + path + (path.includes('?') ? '&' : '?') + 'compatibility_date=' + CONFIG.esiDate;
+  const go = async (force) => fetch(url, { method: (opt && opt.method) || 'GET', headers: { Authorization: 'Bearer ' + await ensureToken(force), Accept: 'application/json' }, cache: 'no-store' });
+  let r = await go(false);
+  if (r.status === 401) r = await go(true);
+  let json = null;
+  try { json = await r.json(); } catch (_) { json = null; }
+  return { status: r.status, json };
+}
+/* ---------- M15: the ship you fly (Ship type permission), every 30 s while the page is visible ---------- */
+async function shipRead() {
+  clearTimeout(LG.shipT); LG.shipT = 0;
+  if (LG.state !== 'in' || !LG.hasShip) return;
+  const gen = LG.gen;
+  if (!document.hidden) {
+    try {
+      const { status, json } = await esiAuth('/characters/' + LG.id + '/ship');
+      if (gen !== LG.gen) return;
+      if (status === 200 && json && +json.ship_type_id) onShip(+json.ship_type_id);
+    } catch (_) { /* keep the last one */ }
+  }
+  if (gen === LG.gen) LG.shipT = setTimeout(shipRead, 30000);
+}
+function onShip(typeId) {
+  const changed = typeId !== LG.ship;
+  LG.ship = typeId;
+  HU.ship = typeId; /* HUNTERS reports it to your room */
+  if (changed) shipFollow(true);
+}
+
 function bindLogin() {
   loadCfg();
   LG.setup = store.get('nbo.setup') === '1';
-  LG.wantFat = store.get('nbo.fatigue') === '1'; $('fatChk').checked = LG.wantFat;
-  $('fatChk').addEventListener('change', () => { LG.wantFat = $('fatChk').checked; if (LG.wantFat) store.set('nbo.fatigue', '1'); else store.del('nbo.fatigue'); });
-  LG.wantKm = store.get('nbo.killmails') === '1'; $('kmChk').checked = LG.wantKm;
-  $('kmChk').addEventListener('change', () => { LG.wantKm = $('kmChk').checked; if (LG.wantKm) store.set('nbo.killmails', '1'); else store.del('nbo.killmails'); });
-  for (const [k, box, want] of [['nbo.ship', 'shipChk', 'wantShip'], ['nbo.wp', 'wpChk', 'wantWp']]) {
-    LG[want] = store.get(k) === '1'; $(box).checked = LG[want];
-    $(box).addEventListener('change', () => { LG[want] = $(box).checked; if (LG[want]) store.set(k, '1'); else store.del(k); });
+  for (const p of PERMS) { /* M15: one permissions list */
+    const want = 'want' + p.key, box = $(p.box);
+    LG[want] = store.get(p.st) === '1'; box.checked = LG[want];
+    box.addEventListener('change', () => { LG[want] = box.checked; if (LG[want]) store.set(p.st, '1'); else store.del(p.st); renderPerms(); });
   }
   const sp = new URLSearchParams(location.search);
   if (sp.has('setup')) {

@@ -424,3 +424,13 @@ h3.sh{margin:8px 0 2px;font:600 11.5px var(--mono);letter-spacing:.06em;text-tra
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 @media (pointer:coarse){.btn.sm{min-height:32px}.kbtabs button{min-height:30px}}
 .tgo .pll .fu{white-space:normal}
+/* M15: one permissions list in the login box */
+.perms{margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;gap:6px}
+.perms legend{padding:0 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.perms .chk{align-items:flex-start;line-height:1.35;color:var(--muted)}
+.perms .chk b{color:var(--text);font-weight:600}
+.perms .chk input{flex:none;margin-top:1px}
+.perms .chk input:disabled{opacity:.7}
+.pst{font-style:normal;font-weight:600;margin-left:4px}
+.pst.ok{color:#3ddc84}.pst.miss{color:var(--amber)}
+#acct{max-height:calc(100dvh - 70px);overflow-y:auto}

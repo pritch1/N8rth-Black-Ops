@@ -10,7 +10,7 @@ const FMODES = [
   { id: 'carconduit', name: 'Carrier / Supercarrier conduit (flat per jump)', ship: 1, bit: 8, factor: 0, flat: 3000 },
 ];
 const FL = { mode: 'bobridge', portal: true, dist: 'max', cap: 30, flat: {}, rows: null, ignored: 0, lines: 0 }; /* rows: [{s, n}] from the last read */
-const flEl = { text: $('dscan'), read: $('dsRead'), clear: $('dsClear'), mode: $('flMode'), portal: $('flPortal'), dist: $('flDist'), flat: $('flFlat'), flatL: $('flFlatL'), cap: $('flCap'), out: $('flOut') };
+const flEl = { esi: $('flEsi'), text: $('dscan'), read: $('dsRead'), clear: $('dsClear'), mode: $('flMode'), portal: $('flPortal'), dist: $('flDist'), flat: $('flFlat'), flatL: $('flFlatL'), cap: $('flCap'), out: $('flOut') };
 const fmode = () => FMODES.find((m) => m.id === FL.mode) || FMODES[0];
 const flatOf = (m) => (FL.flat[m.id] > 0 ? FL.flat[m.id] : m.flat);
 
@@ -39,7 +39,7 @@ function parseScan(text) {
 /* ---------- maths ---------- */
 function fleetDist(m) {
   const max = rangeOf(SHIPS[m.ship].base, RG.jdc);
-  if (FL.dist === 'route' && TG.res && TG.res.legs.length) return { ly: TG.res.legs[0], src: 'first jump of your route' };
+  if (FL.dist === 'route' && TG.res && TG.res.legs.length) { const k = TG.res.legs.findIndex((_, j) => !(TG.res.ans && TG.res.ans[j])); if (k >= 0) return { ly: TG.res.legs[k], src: 'first jump of your route' }; }
   return { ly: max, src: FL.dist === 'route' ? 'maximum range (no route yet)' : 'maximum range' };
 }
 function fleetCalc(rows, m, ly) {
@@ -91,6 +91,31 @@ function renderFleet() {
   if (m.id === 'titan') add('sub', 'Titan fuel per ly (3,000) is an assumption. Strontium for the portal is not included.');
   if (m.flat) add('sub', 'Jump Fuel Conservation on conduits is an assumption; check in the game.');
 }
+/* ---------- M15: fleet composition from EVE (Fleet permission). EVE gives the member list to the fleet boss only. ---------- */
+const FLE = { busy: false };
+async function fleetRead() {
+  const say = (t) => { $('flEsiMsg').textContent = t; };
+  if (FLE.busy) return;
+  if (LG.state !== 'in') { say('Log in with EVE first (with the Fleet permission).'); return; }
+  if (!LG.hasFleet) { say('Tick "Fleet" under EVE permissions in the login box (and on your EVE app), then log in again.'); return; }
+  FLE.busy = true; flEl.esi.disabled = true; say('Asking EVE for your fleet…');
+  try {
+    const f = await esiAuth('/characters/' + LG.id + '/fleet');
+    if (f.status === 404) { say('EVE says you are not in a fleet.'); return; }
+    if (f.status === 403) { say('EVE refused (403): this login does not have the Fleet permission.'); return; }
+    if (f.status !== 200 || !f.json || !f.json.fleet_id) { say('EVE could not answer (HTTP ' + f.status + '). Try again in a minute.'); return; }
+    const m = await esiAuth('/fleets/' + f.json.fleet_id + '/members');
+    if (m.status === 403 || m.status === 404) { say('EVE gives the member list only to the fleet boss. Ask the boss to press this button (or make you boss), or paste a d-scan above.'); return; }
+    if (m.status !== 200 || !Array.isArray(m.json)) { say('EVE could not send the member list (HTTP ' + m.status + '). Try again in a minute.'); return; }
+    const by = new Map(), sys = new Map();
+    for (const x of m.json) { by.set(+x.ship_type_id, (by.get(+x.ship_type_id) || 0) + 1); sys.set(+x.solar_system_id, (sys.get(+x.solar_system_id) || 0) + 1); }
+    flEl.text.value = [...by].sort((a, b) => b[1] - a[1]).map(([t, n]) => n + ' x ' + (SDB.id.has(t) ? SDB.id.get(t)[1] : 'type ' + t)).join('\n');
+    const r = parseScan(flEl.text.value); FL.rows = r.rows; FL.ignored = r.ignored; FL.lines = r.lines; renderFleet();
+    const where = [...sys].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, n]) => { const i = idById.get(id); return n + ' in ' + (i === undefined ? 'system ' + id : sName[i]); });
+    say('Read ' + m.json.length + ' pilot' + (m.json.length === 1 ? '' : 's') + ' from your fleet at ' + new Date().toTimeString().slice(0, 5) + ' (' + where.join(', ') + (sys.size > 3 ? ', …' : '') + '). The ship list above is editable.');
+  } catch (e) { say('Could not reach EVE (ESI): ' + (e && e.message || e) + '.'); }
+  finally { FLE.busy = false; flEl.esi.disabled = false; }
+}
 function saveFleet() { store.set('nbo.fleet', JSON.stringify({ mode: FL.mode, portal: FL.portal, dist: FL.dist, cap: FL.cap, flat: FL.flat })); }
 function bindFleet() {
   const o = readJson('nbo.fleet');
@@ -107,7 +132,8 @@ function bindFleet() {
     const r = parseScan(flEl.text.value); FL.rows = r.rows; FL.ignored = r.ignored; FL.lines = r.lines; renderFleet();
     if (!r.rows.length) flash(flEl.text.value.trim() ? 'No ships found in that text' : 'Paste a d-scan first');
   });
-  flEl.clear.addEventListener('click', () => { flEl.text.value = ''; FL.rows = null; renderFleet(); });
+  flEl.clear.addEventListener('click', () => { flEl.text.value = ''; FL.rows = null; $('flEsiMsg').textContent = ''; renderFleet(); });
+  flEl.esi.addEventListener('click', fleetRead);
   flEl.mode.addEventListener('change', () => { FL.mode = flEl.mode.value; changed(); });
   flEl.portal.addEventListener('change', () => { FL.portal = flEl.portal.checked; changed(); });
   flEl.dist.addEventListener('change', () => { FL.dist = flEl.dist.value; changed(); });

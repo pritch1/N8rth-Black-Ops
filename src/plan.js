@@ -74,8 +74,8 @@ function plClass(i, cx) { /* { k: tier key, pen, hard (never land), soft (avoid 
 
 /* ---------- Dijkstra over the jump graph (binary heap) ----------
    cost(v) = W + penalty(v) + 0.001 x ly ; a landing that `bad(v)` rejects is skipped (the goal never is). */
-function plDijkstra(o, goal, adj, W, pen, bad) {
-  const dist = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), done = new Uint8Array(N);
+function plDijkstra(o, goal, adj, W, pen, bad, ax) { /* M15: ax = Ansiblex hops (Map system -> [systems]); a hop costs W/4 + penalty, no ly */
+  const dist = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), done = new Uint8Array(N), via = ax ? new Uint8Array(N) : null;
   const hc = [], hv = [];
   const push = (c, v) => { let n = hc.length; hc.push(c); hv.push(v); while (n > 0) { const p = (n - 1) >> 1; if (hc[p] <= hc[n]) break; [hc[p], hc[n]] = [hc[n], hc[p]]; [hv[p], hv[n]] = [hv[n], hv[p]]; n = p; } };
   const pop = () => {
@@ -91,25 +91,33 @@ function plDijkstra(o, goal, adj, W, pen, bad) {
     for (let e = adj.S[u]; e < adj.S[u + 1]; e++) {
       const v = adj.L[e]; if (done[v] || (v !== goal && bad(v))) continue;
       const nc = c + W + (v === goal ? 0 : pen[v]) + 0.001 * adj.D[e];
-      if (nc < dist[v]) { dist[v] = nc; prev[v] = u; push(nc, v); }
+      if (nc < dist[v]) { dist[v] = nc; prev[v] = u; if (via) via[v] = 0; push(nc, v); }
     }
+    if (ax) { const l = ax.get(u); if (l) for (const v of l) {
+      if (done[v] || (v !== goal && bad(v))) continue;
+      const nc = c + 0.25 * W + (v === goal ? 0 : pen[v]);
+      if (nc < dist[v]) { dist[v] = nc; prev[v] = u; via[v] = 1; push(nc, v); }
+    } }
   }
   if (dist[goal] === Infinity) return null;
   const path = []; for (let v = goal; v >= 0; v = prev[v]) path.push(v);
-  return path.reverse();
+  path.reverse();
+  if (ax) path.ans = path.slice(1).map((v) => via[v] === 1);
+  return path;
 }
 
 /* ---------- timing optimiser ---------- */
 /* v0.13.2: safe[k] = may you wait at the system you jump FROM on leg k (your start, a harbour, or an NPC station for Black Ops).
    Elsewhere you only wait for red to clear. 'fast' picks the earliest arrival; 'low' (default) the earliest time to be fresh again
    (arrival + blue above 10 min), so blue stays low, with the extra waiting done in safe stops. */
-function plTiming(legs, hull, blue0, red0, safe, aim) {
+function plTiming(legs, hull, blue0, red0, safe, aim, ans) { /* M15: ans[k] = leg k is an Ansiblex hop: no fatigue, no wait (red assumed not to block), 1 min */
   const TH = [Infinity, 120, 90, 60, 45, 30, 20, 15, 10, 0];
   let best = null, quick = null;
   for (const T of TH) {
     let t = 0, blue = blue0, red = red0; const hops = [];
     legs.forEach((ly, k) => {
       const ok = !safe || safe[k] !== false;
+      if (ans && ans[k]) { hops.push({ wait: 0, ly, blue, red, at: t, safe: ok, ansi: true }); blue = Math.max(0, blue - 1); red = Math.max(0, red - 1); t += 1; return; }
       const wait = Math.max(red, ok && blue > T ? blue - T : 0);
       t += wait; blue = Math.max(0, blue - wait);
       const a = fatigueAfter(blue, ly, hull);
@@ -146,32 +154,34 @@ function computePlan() {
   const lim = RG.range + 1e-9, adj = plAdj(lim), cx = plContext();
   const C = new Array(N), pen = new Float64Array(N), hard = new Uint8Array(N), soft = new Uint8Array(N);
   for (let i = 0; i < N; i++) { const c = plClass(i, cx); C[i] = c; pen[i] = c.pen; hard[i] = c.hard ? 1 : 0; soft[i] = c.soft ? 1 : 0; }
-  const fast = plDijkstra(o, goal, adj, 1000, new Float64Array(N), (v) => sHigh[v] || cx.jam.has(v));
+  const ax = ansiForJump(), drv = (p) => driveJumps(p.ans, p.length - 1);
+  const fast = plDijkstra(o, goal, adj, 1000, new Float64Array(N), (v) => sHigh[v] || cx.jam.has(v), ax);
   if (!fast) { res.status = 'cut'; return; }
-  res.fastJumps = fast.length - 1;
+  res.fastJumps = drv(fast);
   let path = null;
   if (PL.mode === 'fastest') path = fast;
   else if (PL.mode === 'harbour') {
     let any = false; for (let i = 0; i < N; i++) if (C[i].k === 'harbour' && !hard[i]) { any = true; break; }
     if (!any) { res.status = 'noHarbours'; finishPlan(res, t0); return; }
-    path = plDijkstra(o, goal, adj, 1, pen, (v) => C[v].k !== 'harbour' || hard[v] || soft[v]);
-    if (!path) path = plDijkstra(o, goal, adj, 1, pen, (v) => C[v].k !== 'harbour' || hard[v]);
+    path = plDijkstra(o, goal, adj, 1, pen, (v) => C[v].k !== 'harbour' || hard[v] || soft[v], ax);
+    if (!path) path = plDijkstra(o, goal, adj, 1, pen, (v) => C[v].k !== 'harbour' || hard[v], ax);
     if (!path) { res.status = 'noHarbourRoute'; finishPlan(res, t0); return; }
   } else {
     const allow = res.fastJumps + PL.extra;
     for (const strict of [true, false]) {
       const bad = strict ? (v) => hard[v] || soft[v] : (v) => hard[v];
       let last = null;
-      for (const W of PL_W) { const p = plDijkstra(o, goal, adj, W, pen, bad); if (!p) break; last = p; res.W = W; if (p.length - 1 <= allow) break; }
+      for (const W of PL_W) { const p = plDijkstra(o, goal, adj, W, pen, bad, ax); if (!p) break; last = p; res.W = W; if (drv(p) <= allow) break; }
       if (last) { path = last; break; }
     }
     if (!path) { path = fast; res.W = 1000; }
-    res.over = Math.max(0, path.length - 1 - allow);
+    res.over = Math.max(0, drv(path) - allow);
   }
-  res.status = 'ok'; res.path = path;
-  for (let k = 1; k < path.length; k++) { res.legs.push(tdist(path[k - 1], path[k])); res.cls.push(C[path[k]]); if (k < path.length - 1 && soft[path[k]]) res.soft++; }
+  res.status = 'ok'; res.path = path; res.ans = []; res.hops = 0;
+  for (let k = 1; k < path.length; k++) { res.legs.push(tdist(path[k - 1], path[k])); res.ans.push(!!(path.ans && path.ans[k - 1])); res.cls.push(C[path[k]]); if (k < path.length - 1 && soft[path[k]]) res.soft++; }
+  res.hops = res.ans.filter(Boolean).length;
   res.safe = plSafe(res);
-  res.timing = plTiming(res.legs, plHull(), blueMin(), redMin(), res.safe, PL.aim);
+  res.timing = plTiming(res.legs, plHull(), blueMin(), redMin(), res.safe, PL.aim, res.ans);
   finishPlan(res, t0);
 }
 function finishPlan(res, t0) { res.ms = performance.now() - t0; PL.ms = res.ms; }
@@ -195,11 +205,13 @@ function renderPlan() {
   if (res.status === 'cut') { st('tgs warn', 'No jump route: with jumps of up to ' + ly1(RG.range) + ' ly the target is cut off from your origin.'); return; }
   if (res.status === 'noHarbours') { st('tgs warn', 'Harbours only: you have no harbours yet, so there is no route. Add blues (your sov counts) or pin Keepstars/Fortizars in BLOPS > Intel, or use Balanced.'); return; }
   if (res.status === 'noHarbourRoute') { st('tgs warn', 'Harbours only: no route lands only in harbours' + (plShip() === 'super' || plShip() === 'titan' ? ' (supers and titans need a Keepstar)' : '') + ' with ' + ly1(RG.range) + ' ly jumps. Use Balanced, or add harbours.'); return; }
-  const n = res.legs.length, tot = res.legs.reduce((x, y) => x + y, 0), tm = res.timing, f = legFuel(res.legs);
-  const head = PL_MODES[res.mode] + ': ' + jumpsWord(n) + ', ' + ly2(tot) + ' ly' + (res.mode !== 'fastest' ? ' (fastest is ' + jumpsWord(res.fastJumps) + ')' : '');
+  const n = res.legs.length - res.hops, tot = res.legs.reduce((x, y, k) => x + (res.ans[k] ? 0 : y), 0), tm = res.timing, f = legFuel(res.legs, res.ans);
+  const head = PL_MODES[res.mode] + ': ' + jumpsWord(n) + (res.hops ? ' + ' + hopsWord(res.hops) : '') + ', ' + ly2(tot) + ' ly' + (res.mode !== 'fastest' ? ' (fastest is ' + jumpsWord(res.fastJumps) + ')' : '');
   st('tgs ok', head);
   if (res.over) st('tgs warn', 'This is ' + (n - res.fastJumps) + ' more than the fastest route, over the ' + PL.extra + ' extra you allow: no safer route fits. Raise the slider or accept the risk.');
   if (res.soft) st('tgs warn', 'No route avoids every camp, gang or hunter zone: ' + res.soft + ' landing' + (res.soft === 1 ? '' : 's') + ' below ' + (res.soft === 1 ? 'is' : 'are') + ' flagged.');
+  if (ansiNote()) st('sub', ansiNote());
+  if (res.hops) st('sub', 'Ansiblex hops burn none of your fuel and give no fatigue (CCP, September 2026 update); they are assumed to work while red runs. Check in the game.');
   if (res.high) st('tgs warn', 'High-sec target: land at ' + sName[res.goal] + ', then ' + gatesWord(res.gates) + ' to ' + sName[TG.t] + '.');
   if (tm) {
     const pol = tm.T === Infinity ? 'jump as soon as red clears' : 'in safe stops, jump when blue is ' + fmtDur(tm.T) + ' or less';
@@ -219,11 +231,13 @@ function renderPlan() {
     const nm = tgMk('span', 'n'); nm.append(tgMk('span', 'k', String(k + 1)), document.createTextNode(sName[to]));
     b.append(nm, tgMk('span', 'ds', ly2(d) + ' ly'));
     const info = tgMk('span', 'rg');
+    if (res.ans[k]) { const ac = tgMk('span', 'plc', 'Ansiblex'); ac.style.color = '#c792ea'; ac.style.borderColor = '#c792ea88'; info.append(ac, document.createTextNode(' ')); }
     info.append(plChip(c.k));
     if (last) info.append(document.createTextNode(' destination'));
     if (c.why.length) info.append(document.createTextNode(' ' + c.why.join(', ')));
     b.append(info);
-    if (h) b.append(tgMk('span', 'fu', (h.wait > 0.01 ? 'wait ' + fmtDur(h.wait) + (k === 0 ? ' at your start' : h.safe ? ' here (safe stop)' : ' (red only)') + ', then ' : '') + 'jump → blue ' + fmtDur(h.blue) + ', red ' + fmtDur(h.red)));
+    if (h && h.ansi) b.append(tgMk('span', 'fu', 'Ansiblex hop (no fuel, no fatigue) → blue ' + fmtDur(h.blue) + ', red ' + fmtDur(h.red)));
+    else if (h) b.append(tgMk('span', 'fu', (h.wait > 0.01 ? 'wait ' + fmtDur(h.wait) + (k === 0 ? ' at your start' : h.safe ? ' here (safe stop)' : ' (red only)') + ', then ' : '') + 'jump → blue ' + fmtDur(h.blue) + ', red ' + fmtDur(h.red)));
     li.append(b); ol.append(li);
   });
   out.append(ol);
@@ -234,10 +248,12 @@ function renderPlan() {
 function drawPlan() {
   if (!plShown()) return;
   const res = PL.res, r = Math.min(7, 1 + M.scale * 0.05);
-  fxc.save(); fxc.beginPath();
-  res.path.forEach((p, k) => { const x = toScreenX(curX[p]), y = toScreenY(curY[p]); if (k) fxc.lineTo(x, y); else fxc.moveTo(x, y); });
-  fxc.strokeStyle = 'rgba(7,11,18,0.8)'; fxc.lineWidth = 5; fxc.stroke();
-  fxc.strokeStyle = PL_COL; fxc.lineWidth = 2.4; fxc.stroke(); fxc.restore();
+  for (let k = 1; k < res.path.length; k++) { /* M15: Ansiblex hops dashed violet */
+    const a = res.path[k - 1], b = res.path[k], an = res.ans && res.ans[k - 1];
+    fxc.save(); if (an) fxc.setLineDash([7, 4]); fxc.beginPath(); fxc.moveTo(toScreenX(curX[a]), toScreenY(curY[a])); fxc.lineTo(toScreenX(curX[b]), toScreenY(curY[b]));
+    fxc.strokeStyle = 'rgba(7,11,18,0.8)'; fxc.lineWidth = 5; fxc.stroke();
+    fxc.strokeStyle = an ? ANSI_COL : PL_COL; fxc.lineWidth = 2.4; fxc.stroke(); fxc.restore();
+  }
   for (let k = 1; k < res.path.length; k++) {
     const p = res.path[k], x = toScreenX(curX[p]), y = toScreenY(curY[p]), rr = Math.max(8, r + 5), col = PL_TIER[res.cls[k - 1].k][2];
     fxc.beginPath(); fxc.arc(x, y, rr, 0, 6.2832); fxc.fillStyle = 'rgba(7,11,18,0.85)'; fxc.fill(); fxc.strokeStyle = col; fxc.lineWidth = 2; fxc.stroke();

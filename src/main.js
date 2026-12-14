@@ -12,6 +12,7 @@ try {
   bindTimers();
   bindIntel();
   bindPlan();
+  bindGates();
   bindKills();
   bindHunters();
   bindPulse();
@@ -55,6 +56,7 @@ try {
     plan: { PL, compute: computePlan, res: () => PL.res, cls: (n) => plClass(sName.indexOf(n), plContext()), timing: plTiming, set: (mode, extra) => { if (mode) PL.mode = mode; if (extra !== undefined) PL.extra = extra; plEl.mode.value = PL.mode; plEl.extra.value = PL.extra; replan(); }, names: () => PL.res ? PL.res.path.map((i) => sName[i]) : [] },
     timers: { TM, calc: fatigueAfter, setEnds: (b, r) => setEnds(b, r, 'test'), tick: tmTick, fetch: fatigueRead, fmt: fmtDur, text: fleetText },
     fleet: { parse: parseScan, calc: fleetCalc, FL, SDB },
+    gates: { GT, compute: computeGates, res: () => GT.res, render: renderGates, ansiOk, ansiAdj, setAnsi: (text) => { PU.cfg.ansi = text; $('puAnsi').value = text; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg)); parseAnsi(); }, shipRead, shipClass: shipClassOf, fleetRead, ansiImport, nameSplit: ansiNameSplit }, /* M15 */
     shell: { UI, LY, pins: () => PINS.map((i) => sName[i]), hud: () => hudSys(), ctx: openCtx, ACT },
     setPollMs: (ms) => { LG.pollMs = ms; },
     pollNow,

@@ -145,6 +145,7 @@ function parseAnsi() {
   }
   PU.ansiBad = bad;
   PU.ansiEdge = null;
+  if (PU.bound) ansiChanged(); /* M15: routes use the bridges */
 }
 function findExact(t) { const i = nameIdx.get(String(t).trim().toLowerCase()); return i === undefined ? -1 : i; }
 function ansiFactors() { /* edge key "a:b" (a<b) -> factor */
@@ -297,6 +298,7 @@ function puStart() {
 }
 function bindPulse() {
   loadPulse();
+  PU.bound = true; if (PU.ansi.length) ansiChanged(); /* M15: routes computed before the bridges were loaded */
   $('tabs').addEventListener('click', (e) => { if (e.target.closest('[data-tab="pulse"]')) puStart(); });
   $('puArea').addEventListener('change', () => { PU.cfg.area = $('puArea').value; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg)); renderPulse(); });
   const pick = () => { const i = findSystem($('puSys').value); if (i < 0) { flash('No system found'); return; } PU.sys = i; renderPulse(); };

@@ -44,20 +44,25 @@
   <section id="acct" class="pop" role="dialog" aria-label="EVE login" hidden>
     <div id="acctOut">
       <h2>EVE login</h2>
-      <p class="pp">Log in to see where your character is on the map. Only one permission is asked: <b>read your location</b>. Nothing is posted in the game, and your login stays in this browser.</p>
+      <p class="pp">Log in to see where your character is on the map. EVE always asks for <b>your location</b>; the extras below are your choice. Nothing is posted in the game, and your login stays in this browser.</p>
       <button id="loginBtn" class="btn pri" type="button">Log in with EVE</button>
     </div>
     <div id="acctIn" hidden>
       <div class="who"><span class="av"><img id="whoImg" class="pimg" alt="" width="48" height="48" decoding="async" referrerpolicy="no-referrer"><span class="mi" aria-hidden="true"></span></span>
         <div class="wi"><b id="whoName"></b><div id="whoRole" class="role" hidden>Role: admin</div><div id="whoWhere"></div><div id="whoAgo" class="ago"></div></div></div>
       <div class="row"><button id="locBtn2" class="btn" type="button">Back to my location</button><button id="logoutBtn" class="btn" type="button">Log out</button><button id="whoStats" class="btn" type="button">My stats</button></div>
-      <p class="pp sm">Permission in use: read your location. Nothing is posted in the game.</p>
+      <p id="permUse" class="pp sm">Permission in use: read your location. Nothing is posted in the game.</p>
     </div>
-    <label id="fatRow" class="chk sm"><input id="fatChk" type="checkbox"> Also read my jump fatigue for the Timers window (takes effect at your next login)</label>
-    <label id="kmRow" class="chk sm"><input id="kmChk" type="checkbox"> Also read my recent killmails for My stats (takes effect at your next login)</label>
-    <label id="shipRow" class="chk sm"><input id="shipChk" type="checkbox"> Also read my ship type for HUNTERS (next login)</label>
-    <label id="wpRow" class="chk sm"><input id="wpChk" type="checkbox"> Also let HUNTERS set autopilot waypoints (next login)</label>
-    <p class="pp sm warnl">Extra boxes only work if the same permission is ticked on the EVE app first. If EVE then shows "invalid_scope", untick them and log in again.</p>
+    <fieldset id="perms" class="perms"><legend>EVE permissions</legend>
+      <label class="chk sm"><input type="checkbox" checked disabled> <span><b>Location</b> · your system on the map (always asked)</span></label>
+      <label id="fatRow" class="chk sm"><input id="fatChk" type="checkbox"> <span><b>Jump fatigue</b> · your blue timer in the Timers window and the route timing <i class="pst" data-perm="Fat"></i></span></label>
+      <label id="kmRow" class="chk sm"><input id="kmChk" type="checkbox"> <span><b>Killmails</b> · your recent kills and losses in My stats <i class="pst" data-perm="Km"></i></span></label>
+      <label id="shipRow" class="chk sm"><input id="shipChk" type="checkbox"> <span><b>Ship type</b> · the ship class follows the ship you fly; HUNTERS shows it to your room <i class="pst" data-perm="Ship"></i></span></label>
+      <label id="wpRow" class="chk sm"><input id="wpChk" type="checkbox"> <span><b>Waypoints</b> · set your autopilot destination in the game from this page <i class="pst" data-perm="Wp"></i></span></label>
+      <label id="fleetRow" class="chk sm"><input id="fleetChk" type="checkbox"> <span><b>Fleet</b> · read your fleet into the Fleet tab (EVE gives the list to the fleet boss only) <i class="pst" data-perm="Fleet"></i></span></label>
+      <label id="structRow" class="chk sm"><input id="structChk" type="checkbox"> <span><b>Structures</b> · find the Ansiblex bridges you can see in the game (experimental) <i class="pst" data-perm="Struct"></i></span></label>
+      <p class="pp sm warnl">Each extra must be ticked on the EVE app first (developers.eveonline.com), or EVE says "invalid_scope". New ticks take effect at your next login. Nothing is ever posted in the game.</p>
+    </fieldset>
     <div id="acctMsg" class="amsg" role="status" hidden></div>
     <details id="adv"><summary>Advanced (admins)</summary>
       <div class="advb">
@@ -140,6 +145,8 @@
           </div></div>
         <label id="followRow" class="chk" hidden><input id="followChk" type="checkbox"> Follow my location (origin moves with you)</label>
         <div class="fld"><label for="shipSel">Ship class</label><select id="shipSel"></select></div>
+        <label id="shipFollowRow" class="chk" hidden><input id="shipFollowChk" type="checkbox"> Follow the ship I fly</label>
+        <div id="shipNow" class="sub" hidden></div>
         <div class="fld"><label for="jdc">Jump Drive Calibration <output id="jdcOut"></output></label>
           <div class="row"><input id="jdc" type="range" min="0" max="5" step="1" value="5"><span id="rangeBig" class="rbig"></span></div></div>
         <div id="fuelMax" class="fm"></div>
@@ -182,11 +189,20 @@
             <div id="plOut" class="tgo" aria-live="polite"></div>
           </div>
         </details>
+        <details id="gtBox" class="fbox tbox"><summary>Gate route (stargates)</summary>
+          <div class="fb">
+            <div class="row"><div class="fld grow"><label for="gtMode">Route</label><select id="gtMode"><option value="short">Shortest</option><option value="safer">Safer (around camps and kills)</option></select></div>
+              <div class="fld grow"><label for="gtHull">Flying</label><select id="gtHull"><option value="sub">Subcap or Black Ops</option><option value="class">The ship class in Range</option></select></div></div>
+            <label class="chk"><input id="gtAnsi" type="checkbox" checked> Use Ansiblex bridges</label>
+            <div id="gtOut" class="tgo" aria-live="polite"></div>
+          </div>
+        </details>
       </div>
       <div class="sp" data-page="fleet" hidden>
         <div class="fld"><label for="dscan">Paste your d-scan or fleet list</label>
           <textarea id="dscan" rows="5" spellcheck="false" autocomplete="off" placeholder="Paste d-scan here (select all in the d-scan window, Ctrl+C), or type lines like: 3 x Manticore"></textarea>
-          <div class="row"><button id="dsRead" class="btn sm pri" type="button">Read it</button><button id="dsClear" class="btn sm" type="button">Clear</button></div></div>
+          <div class="row"><button id="dsRead" class="btn sm pri" type="button">Read it</button><button id="dsClear" class="btn sm" type="button">Clear</button><button id="flEsi" class="btn sm" type="button" title="Needs the Fleet permission (login box); EVE gives the list to the fleet boss only">Read my fleet from EVE</button></div>
+          <div id="flEsiMsg" class="sub" aria-live="polite"></div></div>
         <div class="fld"><label for="flMode">How the fleet moves</label><select id="flMode"></select></div>
         <label class="chk"><input id="flPortal" type="checkbox" checked> I am the bridger (portal generator fitted)</label>
         <div class="fld"><label for="flDist">Jump distance</label><select id="flDist"><option value="max">The bridging ship's maximum range</option><option value="route">The first jump of my route</option></select></div>
@@ -236,8 +252,9 @@
         <details class="fbox"><summary>Ansiblex bridges</summary><div class="fb">
           <label for="puAnsi" class="sub">One bridge per line, like: 1DQ1-A » T5ZI-S</label>
           <textarea id="puAnsi" rows="4" spellcheck="false" autocomplete="off" placeholder="1DQ1-A » T5ZI-S"></textarea>
-          <div class="row"><button id="puAnsiSave" class="btn sm pri" type="button">Save bridges</button><span id="puAnsiMsg" class="sub"></span></div>
-          <div class="sub">Ansiblex locations are not public, so they are typed here (kept in this browser). Used for bubble-camp estimates and drawn on the map.</div></div></details>
+          <div class="row"><button id="puAnsiSave" class="btn sm pri" type="button">Save bridges</button><button id="puAnsiImp" class="btn sm" type="button" title="Needs the Structures permission (login box)">Import from EVE (experimental)</button></div>
+          <div id="puAnsiMsg" class="sub" aria-live="polite"></div>
+          <div class="sub">Ansiblex locations are not public, so they are typed here or imported from what your character can see in the game (kept in this browser). Used in the jump and gate routes (Black Ops, Jump Freighters and subcaps only), for bubble-camp estimates, and drawn on the map.</div></div></details>
         <div class="sub">PULSE numbers are heuristics from public hourly data: likely, never certain.</div>
       </div>
       </div>
