@@ -61,9 +61,10 @@ try {
     fleet: { parse: parseScan, calc: fleetCalc, FL, SDB },
     gates: { GT, compute: computeGates, res: () => GT.res, render: renderGates, ansiOk, ansiAdj, setAnsi: (text) => { PU.cfg.ansi = text; $('puAnsi').value = text; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg)); parseAnsi(); }, shipRead, shipClass: shipClassOf, fleetRead, ansiImport, nameSplit: ansiNameSplit }, /* M15 */
     shell: { UI, LY, pins: () => PINS.map((i) => sName[i]), hud: () => hudSys(), ctx: openCtx, ACT },
-    chat: { CH, add: (text) => chAdd(String(text).split(/\n/), false), systems: (t) => chSystems(t).map((i) => sName[i]), parse: chParseLine }, /* v0.15.1 */
+    chat: { CH, add: (text) => chAdd(String(text).split(/\n/), false), systems: (t) => chSystems(t).map((i) => sName[i]), parse: chParseLine, tick: chTick }, /* v0.15.1 */
     intelSov: (pairs, own) => { IN.sov = new Map(pairs.map(([n, a]) => [DATA.systems[nameIdx.get(n.toLowerCase())][0], a])); IN.sovAt = Date.now(); IN.cfg.own = { char: 1, alliance: own, corp: 0, name: 'test' }; },
     setPollMs: (ms) => { LG.pollMs = ms; },
+    pollTimer: () => !!LG.timer, /* v0.16.1 */
     pollNow,
     expireAccess: () => { LG.atExp = 0; },
     benchDraw: (n) => { const t = performance.now(); for (let k = 0; k < n; k++) { draw(); ctx.getImageData(0, 0, 1, 1); } return (performance.now() - t) / n; }, /* getImageData forces the canvas to finish drawing */

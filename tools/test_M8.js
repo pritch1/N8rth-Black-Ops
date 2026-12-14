@@ -145,6 +145,14 @@ const near = (a, b, t = 0.01) => Math.abs(a - b) <= t;
   check('after a jump the fatigue is read again and the window pops up with the new blue (about 25:00)', await page.isVisible('#timerWin') && S.calls.length > n0 && /^2[45]:\d\d$/.test(await page.textContent('#gBlueT')), await page.textContent('#gBlueT'));
   check('...and the fleet text names the system', /In Jita\./.test(await page.inputValue('#twFleet')));
   await shot(page, 'NBO-M8-desktop-jump-popup.jpg');
+  { /* v0.16.1: EVE in front (page hidden): the jump is still noticed (one check per 30 s) and the window opens by itself */
+    await page.click('#twX');
+    await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+    S.exp = Date.now() + 40 * 60000; S.sys = ID.Amarr; const n1 = S.calls.length;
+    await until(() => page.isVisible('#timerWin'), 40000);
+    check('page hidden (EVE in front): a jump is still noticed and the timers window is open when you look back', await page.isVisible('#timerWin') && S.calls.length > n1 && /^(39|40):\d\d$/.test(await page.textContent('#gBlueT')), await page.textContent('#gBlueT'));
+    await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  }
   S.status = 403; await page.click('#twRead'); await sleep(300);
   check('403 from ESI: plain message about the missing permission, page keeps working', /did not allow reading your jump fatigue/.test(await page.textContent('#twSrc')) && !realErrors(c.log).length, realErrors(c.log).join(' | '));
   S.status = 404; await page.click('#twRead'); await sleep(300);

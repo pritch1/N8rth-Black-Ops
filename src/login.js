@@ -266,10 +266,12 @@ async function esiGet(tok) {
   }
   return last;
 }
+const HIDDEN_POLL_MS = 30000; /* v0.16.1: while the page is hidden (EVE in front), keep checking every 30 s so a jump is noticed and the
+   timers window is already open when you look back (before, polling stopped while hidden) */
 function schedule(ms) {
   clearTimeout(LG.timer); LG.timer = 0;
-  if (LG.state !== 'in' || LG.stopped || document.hidden) return;
-  LG.timer = setTimeout(pollOnce, ms);
+  if (LG.state !== 'in' || LG.stopped) return;
+  LG.timer = setTimeout(pollOnce, document.hidden ? Math.max(ms, HIDDEN_POLL_MS) : ms);
 }
 function pollNow() { if (LG.state === 'in' && !LG.stopped) { clearTimeout(LG.timer); LG.timer = 0; pollOnce(); } }
 async function pollOnce() {
@@ -382,7 +384,7 @@ function bindLogin() {
     LG.setup = true; store.set('nbo.setup', '1'); sp.delete('setup');
     try { history.replaceState(null, '', location.pathname + (sp.toString() ? '?' + sp : '') + location.hash); } catch (_) { /* not fatal */ }
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) pollNow(); else clearTimeout(LG.timer); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pollNow(); else if (LG.state === 'in' && !LG.stopped && !LG.busy) schedule(HIDDEN_POLL_MS); });
   window.addEventListener('online', () => { if (LG.state === 'in') { LG.fails = 0; pollNow(); } });
 }
 async function initLogin() {
