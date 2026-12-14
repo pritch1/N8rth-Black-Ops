@@ -21,7 +21,7 @@ const TM = at(2), HA = at(1), HB = at(5), HC = at(8);
 /* the fake room */
 const R = { altReports: [], altLeaves: 0, exists: true, admitted: true, admin: true, roster: new Map(), reports: [], leaves: 0, adminOps: [], scopes: [] };
 R.roster.set(2, { id: 2, name: 'Hunter Two', role: 'hunter', sys: HB[0], at: Date.now() });
-R.roster.set(3, { id: 3, name: 'Hunter Three', role: 'hunter', sys: HC[0], at: Date.now() - 60000 });
+R.roster.set(3, { id: 3, name: 'Hunter Three', role: 'hunter', sys: HC[0], at: Date.now() - 120000 });
 R.roster.set(4, { id: 4, name: 'Trouble Four', role: 'trouble', sys: TM[0], at: Date.now() });
 const calls = [];
 const handle = async (route, rq) => {
@@ -33,13 +33,14 @@ const handle = async (route, rq) => {
     if (!auth.startsWith('Bearer ') || key !== 'secret-key-1' || !R.exists || !R.admitted) { await f({ error: 'not_found' }, 404); return true; }
     const body = rq.postData() ? JSON.parse(rq.postData()) : {};
     const sub = JSON.parse(Buffer.from(auth.slice(7).split('.')[1], 'base64url').toString()).sub;
-    if (/90000002/.test(sub)) { if (m[2] === 'report') R.altReports.push(body); if (m[2] === 'leave') R.altLeaves++; await f({ ok: true }); return true; }
+    if (/90000002/.test(sub)) { if (m[2] === 'report') R.altReports.push(body); if (m[2] === 'sync' && body.report) R.altReports.push(body.report); if (m[2] === 'leave') R.altLeaves++; await f({ ok: true }); return true; }
     if (m[2] === 'report') { R.reports.push(body); R.roster.set(1, { id: 1, name: 'Test Pilot', role: body.role, sys: body.system, at: Date.now(), ship: body.ship }); await f({ ok: true }); return true; }
     if (m[2] === 'leave') { R.leaves++; R.roster.delete(1); await f({ ok: true }); return true; }
     if (m[2] === 'admin' && rq.method() === 'GET') { await f({ ok: true, rules: [{ id: 1, kind: 'corp', value: 98335809, name: 'The Northerners', on: true }], admins: [{ id: 1, name: 'Test Pilot' }], fcs: [], members: [{ id: 1, name: 'Test Pilot' }, { id: 2, name: 'Hunter Two' }], settings: { fcSeeAll: true, matrix: { hunter: { hunters: true, trouble: true }, trouble: { hunters: true, trouble: false } } }, audit: [{ at: Date.now(), by: 1, byName: 'Test Pilot', what: 'created the room' }] }); return true; }
     if (m[2] === 'admin') { R.adminOps.push(body); await f({ ok: true }); return true; }
-    if (m[2] === 'roster') {
-      const now = Date.now(), list = [...R.roster.values()].map((e) => ({ ...e, stale: now - e.at > 30000, me: e.id === 1 }));
+    if (m[2] === 'sync' && body.report) { R.reports.push(body.report); R.roster.set(1, { id: 1, name: 'Test Pilot', role: body.report.role, sys: body.report.system, at: Date.now(), ship: body.report.ship }); }
+    if (m[2] === 'roster' || m[2] === 'sync') {
+      const now = Date.now(), list = [...R.roster.values()].map((e) => ({ ...e, stale: now - e.at > 75000, me: e.id === 1 })); R.syncs = (R.syncs || 0) + 1;
       await f({ ok: true, now, me: { id: 1, name: 'Test Pilot', admin: R.admin, fc: false, sharing: R.roster.has(1), role: 'hunter', view: { hunters: true, trouble: 'all', all: true } }, whoSees: { count: 3, kinds: ['Hunter', 'Admin'], fcView: true }, roster: list }); return true;
     }
     await f({ error: 'not_found' }, 404); return true;
@@ -104,7 +105,9 @@ const login = async (page, url) => {
   await page.fill('#huKey', 'secret-key-1'); await page.click('#huJoin');
   await until(async () => R.reports.length > 0 && /Trouble Four/.test(await txt(page)));
   check('sharing is ON by default after admission: a report is sent at once as HUNTER', R.reports.length >= 1 && R.reports[0].role === 'hunter' && R.reports[0].system === O[0], JSON.stringify(R.reports[0]));
-  check('the EVE token and room key go with every call', calls.some((x) => /POST \/r\/northerners\/report/.test(x)));
+  check('one request reports and reads the roster (sync)', calls.some((x) => /POST \/r\/northerners\/sync/.test(x)) && !calls.some((x) => /\/r\/northerners\/(report|roster)/.test(x)));
+  const s0 = R.syncs; await sleep(10500);
+  check('about one request every 10 s while visible', R.syncs - s0 >= 1 && R.syncs - s0 <= 2, String(R.syncs - s0));
   t = await txt(page);
   check('"Who can see me" is shown', /Who can see me now: 3 pilots \(Hunter, Admin\)/.test(t), t.slice(0, 220));
   const HT = hops(S.indexOf(TM)), jB = HT.get(S.indexOf(HB)), jC = HT.get(S.indexOf(HC));
@@ -113,9 +116,9 @@ const login = async (page, url) => {
   const ln = await page.evaluate(() => __nbo.hunters.lines());
   check('link lines follow the real gate path (jumps = gate path length)', ln.some((l) => l.jumps === jB) && ln.some((l) => l.jumps === jC) && ln.every((l) => l.to === TM[1]), JSON.stringify(ln));
   const cols = await page.evaluate(() => [1, 3, 4, 6, 7].map((j) => j));
-  check('stale hunter (60 s without a report) is greyed', (await page.$$('#huBody .hur.stale')).length === 1);
+  check('stale hunter (over 75 s without a report) is greyed', (await page.$$('#huBody .hur.stale')).length === 1);
   check('alert: a trouble maker within 5 jumps is announced once', /Trouble maker Trouble Four in/.test(t));
-  await page.waitForTimeout(5600);
+  await page.waitForTimeout(10600);
   check('...and not repeated on the next roster poll', ((await txt(page)).match(/Trouble maker Trouble Four in/g) || []).length === 1);
   check('the share chip shows SHARING ON', /^SHARING ON$/.test(await page.textContent('#shareChip')));
   check('hunter rows say IN or OUT of jump range', /(IN jump range|OUT of jump range|high-sec: cannot jump in)/.test(await txt(page)));
@@ -187,7 +190,7 @@ const login = async (page, url) => {
   check('"FC/Admin see everything" switch is sent', R.adminOps[2].op === 'setting' && R.adminOps[2].fcSeeAll === false);
   await sleep(800); await page.fill('#huRuleName', 'Fraternity.'); await page.click('#huRuleAdd'); await until(async () => R.adminOps.length >= 4);
   check('an alliance allow rule is added by name (resolved to its ID)', R.adminOps[3].op === 'addRule' && R.adminOps[3].kind === 'alliance' && R.adminOps[3].value === 99003581);
-  await sleep(800); await page.check('#huForce'); await until(async () => calls.some((x) => /roster\?role=\w+&force=1/.test(x)));
+  await sleep(800); await page.check('#huForce'); await until(async () => calls.some((x) => /sync\?role=\w+&force=1/.test(x)));
   check('Admin "see hidden pilots" override asks the relay for hidden pilots', calls.some((x) => /force=1/.test(x)));
   await sleep(800); await page.selectOption('#huRolePick', '2'); await page.click('#huRoleT'); await until(async () => R.adminOps.some((o) => o.op === 'setRole'));
   check('Admin can assign a role', R.adminOps.some((o) => o.op === 'setRole' && o.id === 2 && o.role === 'trouble'));

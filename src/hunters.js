@@ -40,7 +40,7 @@ async function huCall(path, body, method, alt) {
   let j = null; try { j = await r.json(); } catch (_) { /* empty */ }
   return { s: r.status, j };
 }
-function huStop() { clearTimeout(HU.pollT); clearTimeout(HU.repT); clearTimeout(HU.shipT); clearTimeout(HU.demoT); HU.pollT = HU.repT = HU.shipT = HU.demoT = 0; }
+function huStop() { clearTimeout(HU.pollT); clearTimeout(HU.repT); clearTimeout(HU.altT); clearTimeout(HU.shipT); clearTimeout(HU.demoT); HU.pollT = HU.repT = HU.shipT = HU.demoT = 0; }
 function huReady() { return !!(huUrl() && /^[a-z0-9-]{3,40}$/.test(huRoom()) && HU.key.length >= 8); }
 async function huJoin() {
   huStop(); HU.err = '';
@@ -50,34 +50,35 @@ async function huJoin() {
   HU.st = 'joining'; renderHunters();
   await huPoll();
 }
+/* v0.13.1: one "sync" request every 10 s (30 s while this tab is hidden) both reports you and reads the roster, to stay well inside
+   Cloudflare's free daily request allowance. Extra characters report every 20 s (60 s hidden). */
+const huGap = () => (document.hidden ? 30000 : 10000);
 async function huPoll() {
   clearTimeout(HU.pollT); HU.pollT = 0;
   if (HU.cfg.demo || LG.state !== 'in' || !huReady()) return;
   try {
-    const { s, j } = await huCall('roster?role=' + HU.cfg.role + (HU.force && HU.me && HU.me.admin ? '&force=1' : ''));
+    let body = {};
+    if (HU.cfg.share !== 'off') body = { report: { role: HU.cfg.role, system: LG.loc.sys >= 0 ? DATA.systems[LG.loc.sys][0] : 0, ship: HU.ship || 0, note: HU.cfg.note || '', hidden: HU.cfg.share === 'hidden' } };
+    const { s, j } = await huCall('sync?role=' + HU.cfg.role + (HU.force && HU.me && HU.me.admin ? '&force=1' : ''), body);
     if (s === 404) { HU.st = 'denied'; HU.roster = []; HU.lines = []; HU.me = null; huStop(); renderHunters(); invalidateFx(); renderToolsChip(); return; }
     if (s === 429) { HU.pollT = setTimeout(huPoll, 15000); return; }
     if (s !== 200 || !j || !j.ok) throw new Error('relay answered ' + s);
     const first = HU.st !== 'in';
     HU.st = 'in'; HU.err = ''; HU.me = j.me; HU.whoSees = j.whoSees; HU.roster = Array.isArray(j.roster) ? j.roster : []; HU.at = Date.now(); HU.skew = Date.now() - (+j.now || Date.now());
+    if (body.report) HU.reports = (HU.reports || 0) + 1;
     if (!HU.cfg.joined) { HU.cfg.joined = true; saveHu(); }
     if (j.me && j.me.roleLock && j.me.roleLock !== HU.cfg.role) { HU.cfg.role = j.me.roleLock; saveHu(); } /* role assigned by an Admin */
-    if (first) huReport(); /* sharing starts automatically (ON by default) with the last role; extra characters too */
-    if (first && LG.hasShip) huShip();
+    if (first) { altTick(); if (LG.hasShip) huShip(); }
     huAfterRoster();
   } catch (e) { HU.err = 'The relay could not be reached (' + (e && e.message || e) + '). Trying again.'; if (HU.st === 'joining') HU.st = 'error'; renderHunters(); }
-  HU.pollT = setTimeout(huPoll, 5000);
+  HU.pollT = setTimeout(huPoll, huGap());
 }
-async function huReport() {
-  clearTimeout(HU.repT); HU.repT = 0;
+function huReport() { huPoll(); } /* report now (after a switch or role change) */
+function altTick() {
+  clearTimeout(HU.altT); HU.altT = 0;
   if (HU.cfg.demo || HU.st !== 'in') return;
-  if (HU.cfg.share !== 'off') {
-    const sys = LG.loc.sys >= 0 ? DATA.systems[LG.loc.sys][0] : 0;
-    try { const { s } = await huCall('report', { role: HU.cfg.role, system: sys, ship: HU.ship || 0, note: HU.cfg.note || '', hidden: HU.cfg.share === 'hidden' }); if (s === 404) { HU.st = 'denied'; renderHunters(); return; } }
-    catch (_) { /* next try */ }
-  }
-  for (const a of HU.alts) altReport(a); /* v0.12.2: every extra character reports as its own pilot */
-  HU.repT = setTimeout(huReport, 6000);
+  for (const a of HU.alts) altReport(a);
+  if (HU.alts.length) HU.altT = setTimeout(altTick, document.hidden ? 60000 : 20000);
 }
 async function huShip() { /* optional permission: the ship you fly, shown to your room */
   clearTimeout(HU.shipT); HU.shipT = 0;
@@ -560,6 +561,7 @@ function bindHunters() {
   const chip = document.createElement('button'); chip.type = 'button'; chip.id = 'shareChip'; chip.className = 'schip'; chip.hidden = true;
   chip.addEventListener('click', () => setShare(nextShare(HU.cfg.share))); $('tools').append(chip);
   $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab="hunters"]'); if (b && HU.st !== 'in' && !HU.pollT) huJoin(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && HU.st === 'in' && !HU.cfg.demo) { huPoll(); altTick(); } });
   if (HU.cfg.demo) demoStart();
   else if (HU.cfg.joined) { let n = 0; const tryJoin = () => { if (LG.state === 'in') huJoin(); else if (++n < 15) setTimeout(tryJoin, 2000); }; setTimeout(tryJoin, 500); } /* re-join after a reload */
   renderHunters(); renderToolsChip();

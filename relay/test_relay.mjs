@@ -100,6 +100,14 @@ await call('/r/northerners/report', { tok: T.hunt, key: KEY, body: { role: 'hunt
 r = await call('/r/northerners/roster', { tok: T.hunt, key: KEY });
 check('clearing it lets the pilot choose again', r.j.me.roleLock === null && r.j.roster.find((e) => e.me).role === 'hunter');
 
+console.log('One-call sync (0.13.1)');
+r = await call('/r/northerners/sync', { tok: T.tm, key: KEY, body: { report: { role: 'trouble', system: 30000077 } } });
+check('sync reports and returns the roster in one request', r.s === 200 && r.j.roster.some((e) => e.me && e.sys === 30000077));
+r = await call('/r/northerners/sync', { tok: T.tm, key: KEY, body: {} });
+check('sync without a report only reads (OFF pilots)', r.s === 200 && r.j.roster.some((e) => e.me && e.sys === 30000077));
+r = await call('/r/northerners/sync', { tok: T.out, key: KEY, body: { report: { role: 'hunter', system: 1 } } });
+check('sync still refuses outsiders', r.s === 404);
+
 console.log('OFF removes at once');
 await call('/r/northerners/leave', { tok: T.hunt, key: KEY, body: {} });
 r = await call('/r/northerners/roster', { tok: T.tm, key: KEY });
