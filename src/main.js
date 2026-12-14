@@ -14,6 +14,7 @@ try {
   bindChat();
   bindPlan();
   bindGates();
+  bindStatus();
   bindKills();
   bindHunters();
   bindPulse();

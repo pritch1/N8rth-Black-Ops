@@ -1,8 +1,10 @@
 /* NØRTH-BLACK-OPS intel collector (Cloudflare Worker + D1). Alpha. Unofficial fan tool. Not affiliated with CCP hf.
    Designed for the Cloudflare FREE plan: 5M D1 rows read/day, 100k rows written/day, 10 ms CPU per run.
    Budget (approx.): writes ~4.5k/day, reads ~40k/day from cron + 1 row per API call (cached 30 s per isolate).
-   The old tables (killmails, archive_queue, esi_snapshots) are left untouched and are never queried. */
-const VERSION = "0.11.0";
+   The old tables (killmails, archive_queue, esi_snapshots) are left untouched and are never queried.
+   0.16.0 (M16): the collector counts its own D1 rows read/written per UTC day ("usage:YYYY-MM-DD", one upsert per run) and the
+   summary shows them for the page's server status panel; report token compared in constant time; 500s no longer echo errors. */
+const VERSION = "0.16.0";
 const SCHEMA = "2";
 const USER_AGENT = "NORTH-BLACK-OPS-collector/" + VERSION + " (+https://github.com/pritch1/N8rth-Black-Ops-Calude)";
 const ORIGINS = ["https://pritch1.github.io"];
@@ -138,13 +140,15 @@ async function refreshIntel(db, minute) {
   const now = Date.now();
   const rows = (await db.prepare("SELECT data FROM kill_min WHERE minute>=? ORDER BY minute").bind(minute - INTEL_WINDOW_MIN).all()).results || [];
   const { intel, recent } = buildIntel(rows, now);
-  const status = await stateGet(db, "r2z2_status"), esiAt = await stateGet(db, "esi_last_sample"), lastErr = await stateGet(db, "last_error");
-  const summary = { ok: true, version: VERSION, generatedAt: now, killsLastHour: intel.killsAnalysed, collector: { r2z2: status ? JSON.parse(status) : null, esiSampledAt: esiAt ? +esiAt : null, lastError: lastErr || null }, killmails: recent };
+  const status = await stateGet(db, "r2z2_status"), esiAt = await stateGet(db, "esi_last_sample"), lastErr = await stateGet(db, "last_error"), use = await stateGet(db, usageKey(now));
+  const summary = { ok: true, version: VERSION, generatedAt: now, killsLastHour: intel.killsAnalysed, collector: { r2z2: status ? JSON.parse(status) : null, esiSampledAt: esiAt ? +esiAt : null, lastError: lastErr || null,
+    usageToday: use ? { day: new Date(now).toISOString().slice(0, 10), ...JSON.parse(use), freeReads: 5000000, freeWrites: 100000 } : null }, killmails: recent };
   await db.batch([stateStmt(db, "intel_cache", JSON.stringify(intel)), stateStmt(db, "summary_cache", JSON.stringify(summary))]);
 }
 async function prune(db, minute) {
   await db.prepare("DELETE FROM kill_min WHERE minute<?").bind(minute - KEEP_MIN).run();
   await db.prepare("DELETE FROM intel_reports WHERE expires_at<?").bind(Date.now() - 86400000).run();
+  await db.prepare("DELETE FROM collector_state WHERE key>='usage:' AND key<?").bind(usageKey(Date.now() - 14 * 86400000)).run(); /* keep 14 days */
 }
 
 /* ---------- hourly ESI snapshot (kills, jumps, sov) for history ---------- */
@@ -171,7 +175,8 @@ async function collectEsi(db) {
 /* ---------- API (each call reads at most one row, or the history rows; cached 30 s per isolate) ---------- */
 const memo = new Map();
 async function cached(key, ms, fn) { const m = memo.get(key); if (m && Date.now() - m.at < ms) return m.v; const v = await fn(); memo.set(key, { at: Date.now(), v }); return v; }
-async function authorized(request, env) { const a = request.headers.get("Authorization") || ""; const t = a.toLowerCase().startsWith("bearer ") ? a.slice(7) : ""; return !!env.INTEL_REPORT_TOKEN && t.length > 0 && t === env.INTEL_REPORT_TOKEN; }
+function sameText(a, b) { /* constant-time for equal lengths */ a = String(a); b = String(b); let d = a.length ^ b.length; for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0); return d === 0; }
+async function authorized(request, env) { const a = request.headers.get("Authorization") || ""; const t = a.toLowerCase().startsWith("bearer ") ? a.slice(7) : ""; return !!env.INTEL_REPORT_TOKEN && t.length > 0 && sameText(t, env.INTEL_REPORT_TOKEN); }
 async function reportsApi(request, env) {
   if (!await authorized(request, env)) return { error: "unauthorised" };
   if (request.method === "GET") {
@@ -205,8 +210,26 @@ async function route(request, env) {
   return reply(request, { error: "not_found" }, 404);
 }
 
+/* ---------- 0.16.0: count this collector's own D1 rows (D1 reports rows_read / rows_written per statement) ---------- */
+function metered(db, u) {
+  const add = (m) => { if (m) { u.r += +m.rows_read || 0; u.w += +m.rows_written || 0; } };
+  const wrap = (st) => ({ raw: st, bind: (...a) => wrap(st.bind(...a)),
+    first: async () => { const r = await st.all(); add(r && r.meta); return (r && r.results && r.results[0]) || null; },
+    all: async () => { const r = await st.all(); add(r && r.meta); return r; },
+    run: async () => { const r = await st.run(); add(r && r.meta); return r; } });
+  return { prepare: (s) => wrap(db.prepare(s)), batch: async (list) => { const rs = await db.batch(list.map((x) => x.raw || x)); for (const r of rs || []) add(r && r.meta); return rs; } };
+}
+const usageKey = (t) => "usage:" + new Date(t).toISOString().slice(0, 10);
+async function saveUsage(db, u) { /* one upsert per run; the upsert itself (about 1 read + 1 write) is counted too */
+  await db.prepare("INSERT INTO collector_state(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=json_object('r',json_extract(value,'$.r')+?,'w',json_extract(value,'$.w')+?,'runs',json_extract(value,'$.runs')+1),updated_at=excluded.updated_at")
+    .bind(usageKey(Date.now()), JSON.stringify({ r: u.r + 1, w: u.w + 1, runs: 1 }), Date.now(), u.r + 1, u.w + 1).run();
+}
 async function cron(env, cronText) {
-  const db = env.DB, minute = Math.floor(Date.now() / 60000);
+  const u = { r: 0, w: 0 }, db = metered(env.DB, u), minute = Math.floor(Date.now() / 60000);
+  try { await cron0(db, cronText, minute); }
+  finally { try { await saveUsage(env.DB, u); } catch (_) { /* D1 unavailable */ } }
+}
+async function cron0(db, cronText, minute) {
   try {
     await migrate(db);
     if (cronText === "0 * * * *") { await collectEsi(db); await prune(db, minute); return; }
@@ -221,6 +244,6 @@ async function cron(env, cronText) {
   }
 }
 export default {
-  async fetch(request, env) { try { return await route(request, env); } catch (e) { return reply(request, { error: "internal_error", message: String(e && e.message || e).slice(0, 200) }, 500); } },
+  async fetch(request, env) { try { return await route(request, env); } catch (e) { return reply(request, { error: "internal_error" }, 500); } },
   async scheduled(controller, env, ctx) { ctx.waitUntil(cron(env, controller.cron)); },
 };

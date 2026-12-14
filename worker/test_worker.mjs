@@ -59,4 +59,15 @@ await W.prune(DB, minute); check('prune removes batches older than 7 days', sq.p
 const big = []; for (let m = 0; m < 120; m++) { const l = []; for (let i = 0; i < 25; i++) l.push([m * 100 + i, Math.floor(Date.now() / 1000) - m * 60, 30000000 + (i % 300), 1, 587, 12.5, 20, Array.from({ length: 20 }, (_, x) => 100 + x + i), [1, 2], 99]); big.push({ data: JSON.stringify(l) }); }
 let t = performance.now(); for (let n = 0; n < 5; n++) W.buildIntel(big, Date.now()); t = (performance.now() - t) / 5;
 check('intel build CPU for 3000 kills is small (target < 10 ms on Cloudflare)', t < 25, t.toFixed(1) + ' ms here');
+/* 0.16.0 (M16) */
+a = await call('/api/v1/reports', { headers: { Authorization: 'Bearer secret-tokeN' } }); check('a token that differs in one letter is refused', a.s === 401);
+const metaDB = { prepare: (q) => { const st = DB.prepare(q); const w = (x) => ({ bind: (...b) => w(x.bind(...b)), first: x.first.bind(x), run: async () => ({ ...(await x.run()), meta: { rows_read: 2, rows_written: 1 } }), all: async () => ({ ...(await x.all()), meta: { rows_read: 3, rows_written: 0 } }), _x: x }); return w(st); },
+  batch: async (l) => { await DB.batch(l.map((x) => x._x || x)); return l.map(() => ({ meta: { rows_read: 1, rows_written: 1 } })); } };
+await W.cron({ DB: metaDB }, '*/1 * * * *'); await W.cron({ DB: metaDB }, '*/1 * * * *');
+const use = JSON.parse(sq.prepare("SELECT value FROM collector_state WHERE key=?").get('usage:' + new Date().toISOString().slice(0, 10)).value);
+check('the collector counts its own D1 rows per day (one upsert per run)', use.runs === 2 && use.r > 2 && use.w > 2, JSON.stringify(use));
+await W.refreshIntel(DB, minute); const sumRow = JSON.parse(sq.prepare("SELECT value FROM collector_state WHERE key='summary_cache'").get().value);
+check('the summary carries today\'s collector use and the free-plan limits', sumRow.collector.usageToday && sumRow.collector.usageToday.runs === 2 && sumRow.collector.usageToday.freeReads === 5000000, JSON.stringify(sumRow.collector.usageToday));
+const bad = await W.default.fetch(new Request('https://x/api/v1/reports', { headers: { Authorization: 'Bearer secret-token' } }), { INTEL_REPORT_TOKEN: 'secret-token', DB: { prepare: () => { throw new Error('secret detail'); } } });
+const bj = await bad.json(); check('a server error does not echo its message', bad.status === 500 && !JSON.stringify(bj).includes('secret detail'), JSON.stringify(bj));
 console.log('\n' + pass + ' passed, ' + fails + ' failed'); process.exit(fails ? 1 : 0);

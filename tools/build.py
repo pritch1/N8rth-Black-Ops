@@ -4,11 +4,12 @@
   python3 -I tools/build.py          build dist/index.html
   python3 -I tools/build.py --zip    also write dist/NORTH-BLACK-OPS-site-v<version>.zip (G5 only)
 """
-import base64, json, os, re, sys, zipfile
+import base64, hashlib, json, os, re, sys, zipfile
+from urllib.parse import urlparse
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 CSS = ["core.css"]
-JS = ["core.js", "map.js", "range.js", "fuel.js","target.js", "login.js", "me.js", "shell.js", "fleet.js", "timers.js", "intel.js", "chat.js", "plan.js", "gates.js", "kills.js", "hunters.js", "pulse.js", "ui.js", "main.js"]
+JS = ["core.js", "map.js", "range.js", "fuel.js","target.js", "login.js", "me.js", "shell.js", "fleet.js", "timers.js", "intel.js", "chat.js", "plan.js", "gates.js", "kills.js", "hunters.js", "status.js", "pulse.js", "ui.js", "main.js"]
 
 
 def read(*p):
@@ -31,6 +32,28 @@ def changelog():
     return rows
 
 
+def csp(html):
+    """M16: Content-Security-Policy. Only this page's own script runs (pinned by its SHA-256); it may talk only to EVE,
+    zKillboard and our two servers (any *.workers.dev too, for an Admin's own relay). JSON <script type> blocks are data."""
+    runs = [m.group(1) for m in re.finditer(r"<script>(.*?)</script>", html, re.S)]
+    assert len(runs) == 1, "expected exactly one executable <script>"
+    digest = base64.b64encode(hashlib.sha256(runs[0].encode("utf-8")).digest()).decode()
+    cfg = json.load(open(os.path.join(ROOT, "data", "config.json"), encoding="utf-8"))
+    own = sorted({"%s://%s" % (urlparse(cfg[k]).scheme, urlparse(cfg[k]).netloc) for k in ("relayUrl", "intelUrl") if cfg.get(k)})
+    connect = ["'self'", "https://esi.evetech.net", "https://login.eveonline.com", "https://zkillboard.com", "https://r2z2.zkillboard.com", "https://*.workers.dev"] + own
+    return "; ".join([
+        "default-src 'none'",
+        "script-src 'sha256-%s'" % digest,
+        "style-src 'unsafe-inline'",
+        "img-src 'self' data: blob: https://images.evetech.net",
+        "font-src data:",
+        "connect-src " + " ".join(dict.fromkeys(connect)),
+        "base-uri 'none'",
+        "form-action 'none'",
+        "object-src 'none'",
+    ])
+
+
 def main():
     version = read("VERSION").strip()
     log = changelog()
@@ -49,6 +72,7 @@ def main():
     }
     parts["CSS"] = parts["CSS"].replace("{{FONT_NORD}}", parts["FONT_NORD"])
     html = re.sub(r"\{\{(\w+)\}\}", lambda m: parts[m.group(1)], read("src", "template.html"))
+    html = html.replace("__CSP__", csp(html), 1)
     os.makedirs(os.path.join(ROOT, "dist"), exist_ok=True)
     out = os.path.join(ROOT, "dist", "index.html")
     with open(out, "w", encoding="utf-8") as f:
