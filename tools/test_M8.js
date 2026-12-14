@@ -159,7 +159,7 @@ const near = (a, b, t = 0.01) => Math.abs(a - b) <= t;
   await c.ctx.addInitScript((cid) => localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'r', id: 90000001, name: 'Test Pilot', cid })), CFG.clientId);
   const nc = S.calls.length;
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo && __nbo.me().sys === 'Amamake'); await page.click('[data-sub="timers"]'); await page.click('#tmOpen'); await sleep(1500);
-  check('logged in without the permission: ESI fatigue is never called, and the window explains how to turn it on', S.calls.length === nc && !(await page.isVisible('#twRead')) && /tick "Also read my jump fatigue"/.test(await page.textContent('#twSrc')));
+  check('logged in without the permission: ESI fatigue is never called, and the window explains how to turn it on', S.calls.length === nc && !(await page.isVisible('#twRead')) && /tick "Jump fatigue"/.test(await page.textContent('#twSrc')));
   await c.ctx.close();
 
   console.log('Storage blocked, phone');

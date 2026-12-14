@@ -278,6 +278,7 @@ function drawFx(now) {
   drawTarget(); /* M5: target, midpoint, staging marks, jump path (target.js) */
   drawPulse(); /* M13: Ansiblex lines, chosen bubble gate (pulse.js) */
   drawPlan(); /* M10: safe jump route (plan.js) */
+  drawGates(); /* M15: gate route (gates.js) */
   drawIntel(); /* M9: harbours, hunter zones, markers, camp/gang flags (intel.js) */
   drawHunters(now); /* M12: hunter -> trouble maker link lines (hunters.js) */
   drawPins(); /* pinned systems as stars (shell.js) */

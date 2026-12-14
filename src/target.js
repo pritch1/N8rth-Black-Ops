@@ -88,25 +88,30 @@ function sortStage(res) {
     : (a, b) => a.total - b.total || a.rem - b.rem || a.i - b.i;
   res.stage.sort(by);
 }
-function computeTarget() { computeTarget0(); computePlan(); }
+function computeTarget() { computeTarget0(); computePlan(); computeGates(); }
+/* M15: with Ansiblex bridges (and a hull that may use them): fewest jump-drive jumps, then shortest ly; a bridge hop counts a quarter jump */
+let ZERO_PEN = null;
+function jumpPathAx(o, goal, lim, ax) { if (!ZERO_PEN) ZERO_PEN = new Float64Array(N); return plDijkstra(o, goal, plAdj(lim), 1000, ZERO_PEN, (v) => !!sHigh[v], ax); }
 function computeTarget0() {
   const t = TG.t, o = RG.origin;
   TG.res = null;
   if (t < 0) return;
   if (TG.ghFor !== t) { TG.gh = gateHops(t); TG.ghFor = t; }
-  const res = { t, o, D: 0, status: 'noOrigin', goal: -1, path: [], legs: [], stage: [], gates: 0 };
+  const res = { t, o, D: 0, status: 'noOrigin', goal: -1, path: [], legs: [], ans: [], hops: 0, stage: [], gates: 0 };
   TG.res = res;
   if (o < 0) return;
   if (o === t) { res.status = 'here'; return; }
   const D = tdist(o, t), lim = RG.range + 1e-9, gh = TG.gh;
   res.D = D;
-  if (!sHigh[t] && D <= lim) { res.status = 'direct'; res.goal = t; res.path = [o, t]; res.legs = [D]; return; }
+  if (!sHigh[t] && D <= lim) { res.status = 'direct'; res.goal = t; res.path = [o, t]; res.legs = [D]; res.ans = [false]; return; }
   res.goal = pickGoal(t, gh);
   res.gates = res.goal >= 0 && gh[res.goal] >= 0 ? gh[res.goal] : 0;
-  const path = res.goal >= 0 ? jumpPath(o, res.goal, lim) : null;
+  const ax = ansiForJump();
+  const path = res.goal >= 0 ? (ax ? jumpPathAx(o, res.goal, lim, ax) : jumpPath(o, res.goal, lim)) : null;
   if (!path) { res.status = 'cut'; res.goal = -1; } else {
     res.path = path; res.status = sHigh[t] ? 'high' : 'multi';
-    for (let k = 0; k + 1 < path.length; k++) res.legs.push(tdist(path[k], path[k + 1]));
+    for (let k = 0; k + 1 < path.length; k++) { res.legs.push(tdist(path[k], path[k + 1])); res.ans.push(!!(path.ans && path.ans[k])); }
+    res.hops = res.ans.filter(Boolean).length;
   }
   /* staging: systems you can jump to now that bring you closer to the target */
   for (const v of RG.list) {
@@ -142,7 +147,7 @@ function fitToTarget() {
   if (t < 0) return;
   if (RG.origin < 0) { focusSystem(t); return; }
   finishAnims();
-  const pts = [t, RG.origin]; if (res) for (const p of res.path) pts.push(p);
+  const pts = [t, RG.origin]; if (res) for (const p of res.path) pts.push(p); if (gtShown()) for (const p of GT.res.path) pts.push(p); /* M15: the open gate route too */
   let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
   for (const i of pts) { if (curX[i] < a) a = curX[i]; if (curX[i] > b) b = curX[i]; if (curY[i] < c) c = curY[i]; if (curY[i] > d) d = curY[i]; }
   const { padL, padB } = viewPads(), pad = 70;
@@ -155,7 +160,7 @@ function fitToTarget() {
 /* ---------- panel ---------- */
 function tgMk(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 const ly1 = (v) => v.toFixed(1), ly2 = (v) => v.toFixed(2);
-function legFuel(legs) { let u = 0; for (const d of legs) u += fuelUnits(d); const p = isoPrice(); return { u, p, isk: p ? u * p : 0 }; }
+function legFuel(legs, ans) { let u = 0; legs.forEach((d, k) => { if (!(ans && ans[k])) u += fuelUnits(d); }); const p = isoPrice(); return { u, p, isk: p ? u * p : 0 }; } /* M15: Ansiblex hops burn no fuel */
 const fuelTotalText = (f) => f.u.toLocaleString('en-GB') + ' ' + ISOTOPES[FU.iso].name + (f.p ? ' ≈ ' + fmtIsk(f.isk) + ' ISK' : '');
 const jumpsWord = (n) => n + ' jump' + (n === 1 ? '' : 's');
 const gatesWord = (n) => n + ' gate jump' + (n === 1 ? '' : 's');
@@ -175,20 +180,22 @@ function renderTarget() {
   if (res.status === 'here') { st('tgs', 'Your origin is the target. You are already here.'); return; }
   const D = res.D, over = D - RG.range;
   if (res.status === 'direct') st('tgs ok', 'In range: one jump of ' + ly2(D) + ' ly (limit ' + ly1(RG.range) + ' ly).');
-  else if (res.status === 'multi') st('tgs', D.toFixed(2) + ' ly away, ' + ly2(Math.max(over, 0)) + ' ly out of range. ' + jumpsWord(res.legs.length) + ' needed.');
+  else if (res.status === 'multi') st('tgs', D.toFixed(2) + ' ly away, ' + ly2(Math.max(over, 0)) + ' ly out of range. ' + jumpsWord(res.legs.length - res.hops) + (res.hops ? ' + ' + hopsWord(res.hops) : '') + ' needed.');
   else if (res.status === 'high') st('tgs warn', 'High-sec: you cannot jump in. ' + (res.legs.length ? 'Land at ' + sName[res.goal] + ', then ' : 'Fly from ' + sName[res.goal] + ': ') + gatesWord(res.gates) + ' to ' + sName[t] + '.');
   else st('tgs warn', 'No jump route: with jumps of up to ' + ly1(RG.range) + ' ly this target is cut off from your origin. Try a longer-range ship or more Jump Drive Calibration.');
   st('tgm', 'Midpoint: ' + ly2(D / 2) + ' ly from each (marked on the map).');
+  if (ansiNote()) st('sub', ansiNote());
 
   if (res.legs.length) {
-    const tot = res.legs.reduce((x, y) => x + y, 0), f = legFuel(res.legs);
-    out.append(tgMk('h3', '', 'Route · ' + jumpsWord(res.legs.length) + ' · ' + ly2(tot) + ' ly'));
+    const tot = res.legs.reduce((x, y, k) => x + (res.ans[k] ? 0 : y), 0), f = legFuel(res.legs, res.ans);
+    out.append(tgMk('h3', '', 'Route · ' + jumpsWord(res.legs.length - res.hops) + (res.hops ? ' + ' + hopsWord(res.hops) : '') + ' · ' + ly2(tot) + ' ly'));
     st('tgf', 'Fuel: ' + fuelTotalText(f));
+    if (res.hops) st('sub', 'Violet = Ansiblex hop: no fuel, no fatigue.');
     const ol = tgMk('ol', 'tgl lg');
     res.legs.forEach((d, k) => {
       const li = tgMk('li'), b = tgMk('button', 'rw'); b.type = 'button'; b.dataset.i = res.path[k + 1];
       const n = tgMk('span', 'n'); n.append(tgMk('span', 'k', String(k + 1)), document.createTextNode(sName[res.path[k]] + ' → ' + sName[res.path[k + 1]]));
-      b.append(n, tgMk('span', 'ds', ly2(d) + ' ly'), tgMk('span', 'fu', fuelShort(d)));
+      b.append(n, tgMk('span', 'ds', ly2(d) + ' ly'), tgMk('span', 'fu', res.ans[k] ? 'Ansiblex (no fuel)' : fuelShort(d)));
       li.append(b); ol.append(li);
     });
     out.append(ol);
@@ -242,9 +249,11 @@ function drawTarget() {
   }
   const pl = plShown(); /* M10: the safe route replaces the plain jump path on the map */
   if (res && res.path.length > 1 && !pl) { /* the jump path, one dashed leg per jump */
-    fxc.save(); fxc.setLineDash([8, 5]); fxc.beginPath();
-    res.path.forEach((p, k) => { const x = toScreenX(curX[p]), y = toScreenY(curY[p]); if (k) fxc.lineTo(x, y); else fxc.moveTo(x, y); });
-    fxc.strokeStyle = 'rgba(255,224,138,0.95)'; fxc.lineWidth = 2.2; fxc.stroke(); fxc.restore();
+    for (let k = 1; k < res.path.length; k++) { /* M15: Ansiblex hops in violet */
+      const a = res.path[k - 1], b = res.path[k], an = res.ans && res.ans[k - 1];
+      fxc.save(); fxc.setLineDash(an ? [4, 4] : [8, 5]); fxc.beginPath(); fxc.moveTo(toScreenX(curX[a]), toScreenY(curY[a])); fxc.lineTo(toScreenX(curX[b]), toScreenY(curY[b]));
+      fxc.strokeStyle = an ? ANSI_COL : 'rgba(255,224,138,0.95)'; fxc.lineWidth = 2.2; fxc.stroke(); fxc.restore();
+    }
   }
   if (res && res.stage.length) { /* the best few staging systems */
     res.stage.slice(0, 5).forEach((s, k) => {

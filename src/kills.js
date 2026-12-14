@@ -292,7 +292,7 @@ function renderStatsInto(box) {
     const k = M0.mails.filter((r) => r.mine === 'kill'), l = M0.mails.filter((r) => r.mine === 'loss');
     kv('Recent killmails (EVE)', k.length + ' kills, ' + l.length + ' losses');
     if (k.concat(l).some((r) => r.isk)) kv('ISK', iskText(k.reduce((a, r) => a + r.isk, 0)) + ' killed · ' + iskText(l.reduce((a, r) => a + r.isk, 0)) + ' lost');
-  } else if (!LG.hasKm) box.append(el('div', 'sub', 'For your recent killmails, tick "Also read my recent killmails" in the login box and log in again.'));
+  } else if (!LG.hasKm) box.append(el('div', 'sub', 'For your recent killmails, tick "Killmails" under EVE permissions in the login box and log in again.'));
   else if (M0.err) box.append(el('div', 'sub warnl', M0.err));
   const z = kbZk('characterID', LG.id);
   box.append(el('div', 'sub', zkLine(z)));

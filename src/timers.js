@@ -67,7 +67,7 @@ function setGauge(txt, bar, left, tot) {
 function srcLine() {
   if (TM.err) return TM.err;
   let s = TM.src ? TM.src + (TM.srcAt ? ' at ' + new Date(TM.srcAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '') + '.' : 'Not set. Use "I just jumped" or "Set by hand".';
-  if (LG.state === 'in' && !LG.hasFat) s += ' To read blue from EVE, tick "Also read my jump fatigue" in the login box and log in again.';
+  if (LG.state === 'in' && !LG.hasFat) s += ' To read blue from EVE, tick "Jump fatigue" under EVE permissions in the login box and log in again.';
   else if (LG.state === 'in' && LG.hasFat) s += ' EVE does not report the red timer; it comes from the calculator or by hand.';
   return s;
 }

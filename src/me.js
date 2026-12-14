@@ -69,9 +69,23 @@ function renderAcct() {
   meEl.fab.hidden = !inn;
   meEl.fab.classList.toggle('nofix', LG.loc.sys < 0);
   meEl.followRow.hidden = !inn; meEl.follow.checked = LG.follow;
+  renderPerms(); renderShipFollow();
   if (!inn) { meHide(); meEl.fab.classList.remove('pulse'); LG.off = false; }
   renderShell();
   invalidateFx();
+}
+
+/* ---------- M15: permissions list: what this login has ---------- */
+function renderPerms() {
+  const inn = LG.state === 'in' && !!LG.at;
+  for (const p of PERMS) {
+    const t = document.querySelector('.pst[data-perm="' + p.key + '"]'); if (!t) continue;
+    const has = LG['has' + p.key], want = LG['want' + p.key];
+    t.className = 'pst' + (inn && has ? ' ok' : inn && want ? ' miss' : '');
+    t.textContent = !inn ? '' : has ? '✓ in use' : want ? 'next login' : '';
+  }
+  const use = PERMS.filter((p) => LG['has' + p.key]).map((p) => p.name.toLowerCase());
+  $('permUse').textContent = 'Permissions in use: location' + (use.length ? ', ' + use.join(', ') : '') + '. Nothing is posted in the game.';
 }
 
 /* ---------- Back to my location ---------- */

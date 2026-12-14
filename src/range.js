@@ -90,6 +90,7 @@ function renderPanel() {
   renderFuel();
   renderTarget();
   renderPlan();
+  renderGates();
   renderShell();
   renderFleet();
   if (has) ensurePrices();
@@ -132,6 +133,36 @@ function fitToRange() {
   animateTo({ cx: (a + b) / 2 - padL / (2 * sc), cy: (c + d) / 2 - padB / (2 * sc), scale: sc }, 650);
 }
 
+/* ---- M15: ship class follows the ship you fly (Ship type permission) ---- */
+const CLASS_OF_GROUP = { 'Black Ops': 'blops', Carrier: 'carrier', Dreadnought: 'dread', Supercarrier: 'super', Titan: 'titan', 'Force Auxiliary': 'fax', 'Jump Freighter': 'jf' };
+function shipClassOf(typeId) { /* { name, group, idx (-1 = no jump class here) } */
+  const s = SDB.id.get(typeId);
+  if (!s) return { name: 'ship type ' + typeId, group: '', idx: -1 };
+  const g = SDB.groups[s[3]] || '', id = CLASS_OF_GROUP[g];
+  return { name: s[1], group: g, idx: id ? SHIPS.findIndex((x) => x.id === id) : -1 };
+}
+function shipFollow(auto) {
+  if (RG.followShip && LG.state === 'in' && LG.ship) {
+    const c = shipClassOf(LG.ship);
+    if (c.idx >= 0 && c.idx !== RG.ship) {
+      RG.ship = c.idx; rpEl.ship.value = c.idx; rpShown = 15; refreshRange();
+      if (auto) flash('Ship class: ' + SHIPS[c.idx].name + ' (you fly a ' + c.name + ')');
+    }
+  }
+  renderShipFollow();
+}
+function renderShipFollow() {
+  const inn = LG.state === 'in', row = $('shipFollowRow'), now = $('shipNow');
+  row.hidden = !inn; now.hidden = !inn; $('shipFollowChk').checked = RG.followShip;
+  if (!inn) return;
+  if (!LG.at) { now.textContent = ''; now.hidden = true; return; }
+  if (!LG.hasShip) { now.textContent = 'To follow the ship you fly, tick "Ship type" under EVE permissions in the login box and log in again.'; return; }
+  if (!LG.ship) { now.textContent = 'Reading your ship from EVE…'; return; }
+  const c = shipClassOf(LG.ship);
+  now.textContent = 'You fly a ' + c.name + (c.group ? ' (' + c.group + ')' : '') + '. ' +
+    (c.group === 'Lancer Dreadnought' ? 'Lancer range (base 4.0 ly) is not a class here; the class is left as you set it.' : c.idx < 0 ? 'No jump drive: the class is left as you set it.' : RG.followShip ? 'The class follows it.' : 'Tick "Follow the ship I fly" to use its class.');
+}
+
 function bindRange() {
   const mk = (s) => { const o = document.createElement('option'); o.value = SHIPS.indexOf(s); o.textContent = s.name + ' · base ' + s.base.toFixed(1) + ' ly'; return o; };
   const og = document.createElement('optgroup'); og.label = 'Optional';
@@ -139,7 +170,13 @@ function bindRange() {
   rpEl.ship.append(og);
   rpEl.ship.value = RG.ship; rpEl.jdc.value = RG.jdc;
 
-  rpEl.ship.addEventListener('change', () => { RG.ship = +rpEl.ship.value; rpShown = 15; refreshRange(); });
+  rpEl.ship.addEventListener('change', () => {
+    RG.ship = +rpEl.ship.value; rpShown = 15;
+    if (RG.followShip && LG.state === 'in' && LG.hasShip && LG.ship) { RG.followShip = false; store.set('nbo.followship', '0'); flash('Follow the ship I fly is off: you chose a class yourself'); }
+    refreshRange(); renderShipFollow();
+  });
+  RG.followShip = store.get('nbo.followship') !== '0';
+  $('shipFollowChk').addEventListener('change', () => { RG.followShip = $('shipFollowChk').checked; store.set('nbo.followship', RG.followShip ? '1' : '0'); shipFollow(false); });
   rpEl.jdc.addEventListener('input', () => { RG.jdc = +rpEl.jdc.value; rpShown = 15; refreshRange(); });
   rpEl.hide.addEventListener('change', () => { RG.hideOut = rpEl.hide.checked; hideTip(); M.hover = -1; refreshRange(); });
   rpEl.all.addEventListener('change', () => { RG.all = rpEl.all.checked; refreshRange(); });

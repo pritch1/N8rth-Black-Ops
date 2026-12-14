@@ -80,15 +80,8 @@ function altTick() {
   for (const a of HU.alts) altReport(a);
   if (HU.alts.length) HU.altT = setTimeout(altTick, document.hidden ? 60000 : 20000);
 }
-async function huShip() { /* optional permission: the ship you fly, shown to your room */
-  clearTimeout(HU.shipT); HU.shipT = 0;
-  if (!LG.hasShip || HU.st !== 'in') return;
-  try {
-    const url = ESI_BASE + '/characters/' + LG.id + '/ship?compatibility_date=' + CONFIG.esiDate;
-    const r = await fetch(url, { headers: { Authorization: 'Bearer ' + await ensureToken(false), Accept: 'application/json' }, cache: 'no-store' });
-    if (r.ok) { const j = await r.json(); HU.ship = +j.ship_type_id || 0; }
-  } catch (_) { /* keep the last one */ }
-  HU.shipT = setTimeout(huShip, 30000);
+function huShip() { /* optional permission: the ship you fly, shown to your room. v0.15.0: read once for the whole page (login.js shipRead) */
+  if (LG.ship) HU.ship = LG.ship; else shipRead();
 }
 /* share: 'on' (seen by those allowed), 'hidden' (still reported, seen by nobody; an Admin can switch on "see hidden pilots"), 'off' (deleted at once) */
 const SHARE_TXT = { on: 'ON', hidden: 'HIDDEN', off: 'OFF' };
@@ -154,7 +147,7 @@ function huAlerts() { /* a trouble maker appearing within N gate jumps of me (or
   HU.near = now;
 }
 async function setWaypoint(sysIdx) {
-  if (!LG.hasWp) { flash('Tick "Also let HUNTERS set autopilot waypoints" in the login box and log in again.'); return; }
+  if (!LG.hasWp) { flash('Tick "Waypoints" under EVE permissions in the login box and log in again.'); return; }
   try {
     const url = ESI_BASE + '/ui/autopilot/waypoint?compatibility_date=' + CONFIG.esiDate + '&add_to_beginning=false&clear_other_waypoints=true&destination_id=' + DATA.systems[sysIdx][0];
     const r = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + await ensureToken(false) } });
