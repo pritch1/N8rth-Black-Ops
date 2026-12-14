@@ -417,3 +417,10 @@ h1 i{font-style:normal;color:var(--accent);opacity:.75}
 .tgo details.stg[open]{display:flex;flex-direction:column;gap:6px}
 .seg.aim{display:flex;gap:4px}.seg.aim .btn{flex:1}.seg.aim .btn[aria-pressed="true"]{border-color:var(--accent);color:#fff;background:#0f2233}
 .fld .lbl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+/* M14 polish: no background canvas (same two colours as before, as CSS), calmer headings, keyboard focus on the map */
+#stage{background:radial-gradient(ellipse 75% 75% at 50% 45%,#0d1522 0,#05080d 100%)}
+#stage:focus{outline:none}#stage:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+h3.sh{margin:8px 0 2px;font:600 11.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+@media (pointer:coarse){.btn.sm{min-height:32px}.kbtabs button{min-height:30px}}
+.tgo .pll .fu{white-space:normal}

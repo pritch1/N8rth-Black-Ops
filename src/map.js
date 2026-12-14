@@ -1,7 +1,8 @@
 /* map: camera, rendering (3 canvas layers), pan / zoom / pinch, hover (M1) */
 const stage = $('stage');
-const cBg = $('cBg'), cMain = $('cMain'), cFx = $('cFx');
-const ctx = cMain.getContext('2d'), fxc = cFx.getContext('2d'), bgc = cBg.getContext('2d');
+const cMain = $('cMain'), cFx = $('cFx'); /* M14: no background canvas; the dark backdrop is plain CSS in the same colours */
+const ctx = cMain.getContext('2d'), fxc = cFx.getContext('2d');
+const REDUCED = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); /* M14: no camera glides or pulses */
 const M = { mode: '2d', t: 0, cx: 0, cy: 0, scale: 8, W: 1, H: 1, dpr: 1, fitted: true, minScale: 2, maxScale: 500, hover: -1, marker: -1, busy: false, lastDrawMs: 0, draws: 0 };
 
 const LABEL_MIN = 26;      /* px per ly: system names appear from here */
@@ -111,13 +112,6 @@ function glowSprite(col) {
   const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, col + 'ff'); gr.addColorStop(0.4, col + '8c'); gr.addColorStop(1, col + '00');
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64); glowSprites.set(col, c); return c;
-}
-
-function drawBg() {
-  bgc.setTransform(M.dpr, 0, 0, M.dpr, 0, 0);
-  const g = bgc.createRadialGradient(M.W * 0.5, M.H * 0.45, 0, M.W * 0.5, M.H * 0.45, Math.max(M.W, M.H) * 0.75);
-  g.addColorStop(0, '#0d1522'); g.addColorStop(1, '#05080d');
-  bgc.fillStyle = g; bgc.fillRect(0, 0, M.W, M.H);
 }
 
 function draw() {
@@ -307,6 +301,7 @@ function frame(now) {
 
 /* ---------- camera animation ---------- */
 function animateTo(tgt, ms) {
+  if (REDUCED) { cam = null; M.cx = tgt.cx; M.cy = tgt.cy; M.scale = tgt.scale; invalidate(); return; }
   cam = { t0: performance.now(), ms, cx0: M.cx, cy0: M.cy, ls0: Math.log(M.scale), cx1: tgt.cx, cy1: tgt.cy, ls1: Math.log(tgt.scale) };
   M.busy = true; kick();
 }
@@ -348,7 +343,7 @@ function zoomAt(px, py, factor) {
 }
 function focusSystem(i) {
   if (tipSticky) hideTip();
-  select(i); finishAnims(); M.fitted = false; M.marker = i; pulses.length = 0; pulses.push(performance.now());
+  select(i); finishAnims(); M.fitted = false; M.marker = i; pulses.length = 0; if (!REDUCED) pulses.push(performance.now());
   animateTo({ cx: curX[i], cy: curY[i], scale: clamp(Math.max(M.scale, 80), 80, 200) }, 650);
   invalidateFx();
 }
@@ -357,8 +352,8 @@ function clearMarker() { if (M.marker >= 0) { M.marker = -1; pulses.length = 0; 
 function resize() {
   const rc = stage.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
   M.W = Math.max(1, Math.round(rc.width)); M.H = Math.max(1, Math.round(rc.height)); M.dpr = dpr;
-  for (const c of [cBg, cMain, cFx]) { c.width = Math.round(M.W * dpr); c.height = Math.round(M.H * dpr); }
-  drawBg(); updateMinScale();
+  for (const c of [cMain, cFx]) { c.width = Math.round(M.W * dpr); c.height = Math.round(M.H * dpr); }
+  updateMinScale();
   if (M.fitted && !modeAnim) { const f = fitTarget(M.t); M.cx = f.cx; M.cy = f.cy; M.scale = f.scale; }
   invalidate();
 }
@@ -436,6 +431,18 @@ function bindInput() {
   stage.addEventListener('pointerup', end);
   stage.addEventListener('pointercancel', end);
   stage.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !ptrs.size) setHover(-1, { x: 0, y: 0 }); });
+  /* M14: keyboard on the map (click it or Tab to it): arrows pan, + and - zoom, 0 fits the universe */
+  stage.addEventListener('keydown', (e) => {
+    if (e.target !== stage || e.altKey || e.ctrlKey || e.metaKey) return;
+    const k = e.key, step = Math.round(Math.min(M.W, M.H) * 0.12);
+    const pan = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[k];
+    if (pan) { finishAnims(); M.cx += pan[0] / M.scale; M.cy -= pan[1] / M.scale; M.fitted = false; clampCam(); invalidate(); }
+    else if (k === '+' || k === '=') zoomAt(M.W / 2, M.H / 2, 1.25);
+    else if (k === '-' || k === '_') zoomAt(M.W / 2, M.H / 2, 0.8);
+    else if (k === '0') fitView(true);
+    else return;
+    e.preventDefault();
+  });
   stage.addEventListener('wheel', (e) => {
     e.preventDefault(); finishAnims();
     const p = rel(e), k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;

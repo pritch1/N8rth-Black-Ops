@@ -303,6 +303,7 @@ function bindPulse() {
   $('puSys').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); pick(); } });
   $('puSysGo').addEventListener('click', pick);
   $('puAnsi').value = PU.cfg.ansi;
+  $('lkAnsi').addEventListener('click', () => { UI.tab = 'pulse'; setPanelOpen(true); renderTabs(); puStart(); const d = $('puAnsi').closest('details'); d.open = true; $('puAnsi').focus(); });
   $('puAnsiSave').addEventListener('click', () => {
     PU.cfg.ansi = $('puAnsi').value.slice(0, 4000); parseAnsi(); store.set('nbo.pulsecfg', JSON.stringify(PU.cfg));
     $('puAnsiMsg').textContent = PU.ansi.length + ' bridge' + (PU.ansi.length === 1 ? '' : 's') + ' saved' + (PU.ansiBad.length ? '; not understood: ' + PU.ansiBad.slice(0, 3).join(' | ') : '') + '.';
