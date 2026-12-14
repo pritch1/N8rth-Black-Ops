@@ -74,6 +74,11 @@ function openHistory() {
 }
 function closeHistory() { if (!$('hist').hidden) { $('hist').hidden = true; $('verBtn').focus(); } }
 
+/* v0.16.2: About and privacy (static text in the page); any [data-about] button opens it */
+let aboutFrom = null;
+function openAbout(from) { aboutFrom = from || null; $('about').hidden = false; $('aboutBody').scrollTop = 0; $('aboutX').focus(); }
+function closeAbout() { if ($('about').hidden) return; $('about').hidden = true; if (aboutFrom && aboutFrom.isConnected) aboutFrom.focus(); }
+
 function bindUi() {
   const dl = $('sysList'), frag = document.createDocumentFragment();
   for (const n of sortedNames) { const o = document.createElement('option'); o.value = n; frag.append(o); }
@@ -107,12 +112,15 @@ function bindUi() {
   const logo = $('logo'), logoFail = () => $('homeBtn').classList.add('nologo');
   logo.addEventListener('error', logoFail);
   if (logo.complete && logo.naturalWidth === 0) logoFail();
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-about]'); if (b) openAbout(b); }, true);
+  $('aboutX').addEventListener('click', closeAbout);
+  $('about').addEventListener('click', (e) => { if (e.target === $('about')) closeAbout(); });
   $('verBtn').addEventListener('click', openHistory);
   $('histX').addEventListener('click', closeHistory);
   $('hist').addEventListener('click', (e) => { if (e.target === $('hist')) closeHistory(); });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    if (!$('hist').hidden) closeHistory(); else if (ctxOpen()) closeCtx(); else if (acctOpen()) { closeAcct(); meEl.btn.focus(); } else if (RG.pick) setPick(false); else if (TG.pick) setPickTarget(false); else { closeOnce(); hideTip(); clearMarker(); }
+    if (!$('about').hidden) closeAbout(); else if (!$('hist').hidden) closeHistory(); else if (ctxOpen()) closeCtx(); else if (acctOpen()) { closeAcct(); meEl.btn.focus(); } else if (RG.pick) setPick(false); else if (TG.pick) setPickTarget(false); else { closeOnce(); hideTip(); clearMarker(); }
   });
   updateModeUi();
 }

@@ -45,7 +45,7 @@
   <section id="acct" class="pop" role="dialog" aria-label="EVE login" hidden>
     <div id="acctOut">
       <h2>EVE login</h2>
-      <p class="pp">Log in to see where your character is on the map. EVE always asks for <b>your location</b>; the extras below are your choice. Nothing is posted in the game, and your login stays in this browser.</p>
+      <p class="pp">Log in to see where your character is on the map. EVE always asks for <b>your location</b>; the extras below are your choice. Nothing is posted in the game. Your login is kept in this browser; HUNTERS sends a short-lived pass to our server to prove who you are. <button type="button" class="alink" data-about>Privacy</button></p>
       <button id="loginBtn" class="btn pri" type="button">Log in with EVE</button>
     </div>
     <div id="acctIn" hidden>
@@ -95,7 +95,7 @@
       <section class="win" id="win-system" data-win="system" aria-label="System" hidden><div class="wh"><h2>System</h2><button type="button" class="wx" aria-label="Close System">✕</button></div><div class="wb"><div id="sysBody"></div></div></section>
       <section class="win" id="win-links" data-win="links" aria-label="Links" hidden><div class="wh"><h2>Links</h2><button type="button" class="wx" aria-label="Close Links">✕</button></div><div class="wb"><label class="chk"><input type="checkbox" data-layer="hunters" checked> Hunter → trouble maker lines</label><label class="chk"><input type="checkbox" data-layer="ansiblex" checked> Ansiblex bridges</label><button id="lkAnsi" class="btn sm" type="button">Edit Ansiblex bridges (PULSE)</button><p class="sub">Hunter lines appear when you are in a HUNTERS room (or Demo). Bridges are typed in PULSE.</p></div></section>
       <section class="win" id="win-pin" data-win="pin" aria-label="Pins" hidden><div class="wh"><h2>Pins</h2><button type="button" class="wx" aria-label="Close Pins">✕</button></div><div class="wb"><div id="pinBody"></div></div></section>
-      <section class="win" id="win-settings" data-win="settings" aria-label="Settings" hidden><div class="wh"><h2>Settings</h2><button type="button" class="wx" aria-label="Close Settings">✕</button></div><div class="wb"><p class="sub">To change how a tool closes, click the small TOGGLE / STAY / ONCE badge under it.</p><div class="kbh">Keyboard</div><p class="sub">Tab moves between controls; Esc closes popups. On the map (click it or Tab to it): arrow keys pan, + and − zoom, 0 shows the whole universe.</p><p class="sub">If your device asks for reduced motion, the map jumps instead of gliding and does not pulse.</p><div class="kbh">Server status</div><div id="stBox" class="stbox" aria-live="polite"></div><button id="stCheck" class="btn sm" type="button">Check now</button><p class="sub">Free Cloudflare plan: 100,000 requests a day for both servers together, and for the intel database 5,000,000 rows read and 100,000 rows written a day. The database numbers are the collector's own count (the page's requests are not in it). Checked only when you open Settings or press Check now.</p></div></section>
+      <section class="win" id="win-settings" data-win="settings" aria-label="Settings" hidden><div class="wh"><h2>Settings</h2><button type="button" class="wx" aria-label="Close Settings">✕</button></div><div class="wb"><p class="sub">To change how a tool closes, click the small TOGGLE / STAY / ONCE badge under it.</p><button type="button" class="btn sm" data-about>About and privacy</button><div class="kbh">Keyboard</div><p class="sub">Tab moves between controls; Esc closes popups. On the map (click it or Tab to it): arrow keys pan, + and − zoom, 0 shows the whole universe.</p><p class="sub">If your device asks for reduced motion, the map jumps instead of gliding and does not pulse.</p><div class="kbh">Server status</div><div id="stBox" class="stbox" aria-live="polite"></div><button id="stCheck" class="btn sm" type="button">Check now</button><p class="sub">Free Cloudflare plan: 100,000 requests a day for both servers together, and for the intel database 5,000,000 rows read and 100,000 rows written a day. The database numbers are the collector's own count (the page's requests are not in it). Checked only when you open Settings or press Check now.</p></div></section>
     </div>
     <section id="timerWin" class="tw" aria-label="Jump timers" hidden>
       <div id="twHead" class="wh"><h2>Jump timers</h2><button id="twX" type="button" class="wx" aria-label="Close timers">✕</button></div>
@@ -256,7 +256,7 @@
         <div id="inAvoids" class="ilist"></div>
         <div class="sub">Kill and jump numbers from ESI are hourly hints, not live. A system with no kills is not proven safe.</div>
       </div>
-      <div class="sp" data-page="hunters" hidden><div id="huBody" class="hub" aria-live="polite"></div><div class="sub">Private: only pilots with the room key, an EVE login and an allow rule see anything. Locations live in the relay's memory only and are deleted when you switch OFF. Unofficial fan tool.</div></div>
+      <div class="sp" data-page="hunters" hidden><div id="huBody" class="hub" aria-live="polite"></div><div class="sub">Private: only pilots with the room key, an EVE login and an allow rule see anything. Locations live in the relay's memory only; switch to OFF before you log out or close. <button type="button" class="alink" data-about>Privacy</button></div></div>
       <div class="sp" data-page="pulse" hidden>
         <div class="fld"><label for="puArea">Area</label><select id="puArea"><option value="near">Near me (10 gate jumps)</option><option value="region">My region</option><option value="all">Everywhere</option></select></div>
         <div class="fld"><label for="puSys">System for the hour charts and its gates</label><div class="row"><input id="puSys" type="search" list="sysList" placeholder="Selected system" autocomplete="off" spellcheck="false"><button id="puSysGo" class="btn sm" type="button">Show</button></div></div>
@@ -272,12 +272,83 @@
       </div>
     </section>
   </div>
-  <footer id="foot"><span class="disc">Unofficial fan tool. Not affiliated with CCP hf.</span><span id="counts"></span></footer>
+  <footer id="foot"><span class="disc">Unofficial fan tool. Not affiliated with CCP hf. <button type="button" class="alink" data-about>Privacy</button></span><span id="counts"></span></footer>
 </div>
 <div id="hist" class="overlay" hidden>
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="histT">
     <div class="dh"><h2 id="histT">Version history</h2><button id="histX" class="btn" type="button" aria-label="Close version history">Close</button></div>
     <ol id="histList"></ol>
+  </div>
+</div>
+<div id="about" class="overlay" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="aboutT">
+    <div class="dh"><h2 id="aboutT">About and privacy</h2><button id="aboutX" class="btn" type="button" aria-label="Close about and privacy">Close</button></div>
+    <div id="aboutBody" class="about" tabindex="0">
+      <p>NØRTH-BLACK-OPS is an unofficial fan tool for EVE Online, still in alpha. It is not affiliated with CCP hf.</p>
+
+      <h3>The short version</h3>
+      <ul>
+        <li>The map works without logging in.</li>
+        <li>With a login, your location is read by this page in your browser. It goes to nobody else unless you join a HUNTERS room.</li>
+        <li>In a room, sharing is <b>ON</b> until you switch it <b>OFF</b>.</li>
+        <li><b>Closing the page or logging out does not switch it off.</b> Switch to OFF first.</li>
+      </ul>
+
+      <h3>Without a login</h3>
+      <p>The page asks EVE (public data), our intel server and zKillboard for kills, jumps and sovereignty. It sends nothing about you. As with any website, the services you connect to (GitHub, which hosts the page, CCP, Cloudflare and zKillboard) can see your internet address.</p>
+
+      <h3>With an EVE login</h3>
+      <ul>
+        <li>EVE always asks for your location. Every other permission is your choice.</li>
+        <li>The login is kept in this browser. Your location is read about every 6 seconds (every 30 while the page is hidden).</li>
+        <li>Fatigue, killmails, fleet, structures and waypoints are used by this page in your browser. Ship type is too, and HUNTERS shows it to your room.</li>
+        <li>My stats and the Kills window ask zKillboard about your character, corporation or alliance by ID number. Portraits come from CCP's image server.</li>
+        <li>Intel chat: your chat log is read in your browser and is never sent. The same goes for a pasted d-scan.</li>
+      </ul>
+
+      <h3>HUNTERS: what is shared</h3>
+      <p>Only if you join a room (room name, room key, EVE login and an allow rule). Once joined, sharing starts by itself, also after a reload, until you choose OFF.</p>
+      <ul>
+        <li>Sent to the room: your character name and ID, role (hunter or trouble maker), solar system, ship type (if you gave that permission), whether you are hidden, and the time.</li>
+        <li>The server also looks up your public corporation and alliance, to check the allow rules.</li>
+        <li>Each request carries your short-lived EVE login pass (about 20 minutes) to prove who you are. The server code checks it and does not store it. The pass holds whatever permissions you ticked.</li>
+      </ul>
+
+      <h3>Who sees it</h3>
+      <ul>
+        <li><b>FC and Admin</b> see everyone who is sharing (an Admin can switch this off).</li>
+        <li>By default <b>hunters</b> see trouble makers but not other hunters, and <b>trouble makers</b> see only their own entry. An Admin can change this.</li>
+        <li>The HUNTERS tab shows how many people can see you now.</li>
+      </ul>
+
+      <h3>HIDDEN, and the Admin override</h3>
+      <p>HIDDEN still sends your location to the server, but members and FCs do not see you.</p>
+      <p><b>A room Admin can still see you</b> by ticking "See hidden pilots". This is written to the room's audit trail with the Admin's name and the time. <b>You are not told on screen</b>, and only Admins can read the audit trail.</p>
+
+      <h3>OFF</h3>
+      <ul>
+        <li>OFF removes you from the room at once and nothing more is sent.</li>
+        <li>Each extra character on this browser has its own switch. Set every one to OFF.</li>
+        <li>If you close the page, log out or press "Leave the room on this browser" while ON or HIDDEN, your last position can stay in the room, marked "not reporting" (hidden pilots stay hidden). It is forgotten after the room has been quiet for a few minutes.</li>
+        <li>After logging out, extra characters keep reporting while the page stays open.</li>
+      </ul>
+
+      <h3>What the servers keep, and for how long</h3>
+      <ul>
+        <li><b>Locations:</b> HUNTERS keeps them in memory only, never on disk. They go when you switch OFF, when the room key is changed, or when the room goes to sleep.</li>
+        <li><b>Room settings</b> (kept until changed, with no automatic expiry): a fingerprint of the room key (not the key), allow rules, Admin, FC and assigned roles, settings, and the name and ID of every pilot who has been admitted.</li>
+        <li><b>Audit trail:</b> the last 200 admin actions and lock-outs, with names. No locations.</li>
+        <li><b>Intel server:</b> public EVE data only. Kill reports for 7 days, hourly system numbers and its own usage counts for 14 days. Older public kill data from an earlier version is still stored and not used. It gets no login from this page.</li>
+        <li>We have not switched on request logging on either server.</li>
+      </ul>
+
+      <h3>Kept in this browser, and how to remove it</h3>
+      <ul>
+        <li>Your EVE logins, the room key, your settings, pins, markers, Ansiblex lines, timers and activity history.</li>
+        <li><b>Log out</b> removes your main login. <b>Remove</b> (HUNTERS) removes an extra character. Clearing this site's data in your browser removes everything.</li>
+        <li>To cancel the permission at CCP: <a href="https://community.eveonline.com/support/third-party-applications/" target="_blank" rel="noopener noreferrer">EVE third-party applications</a>.</li>
+      </ul>
+    </div>
   </div>
 </div>
 <script type="application/json" id="nbo-data">{{DATA}}</script>

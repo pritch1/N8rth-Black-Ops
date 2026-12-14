@@ -60,6 +60,27 @@ const J = { 'access-control-allow-origin': '*', 'content-type': 'application/jso
   await until(() => p2.evaluate(() => /HUNTERS relay/.test(document.getElementById('stBox').textContent)));
   check('a server that is down is shown as "not reachable (HTTP 503)"', /Intel server\s*not reachable \(HTTP 503\)/.test(await p2.textContent('#stBox')) && /HUNTERS relay\s*not reachable \(HTTP 503\)/.test(await p2.textContent('#stBox')));
   await c2.ctx.close();
+
+  console.log('About and privacy (v0.16.2)');
+  for (const [label, viewport] of [['laptop', { width: 1280, height: 800 }], ['phone', { width: 390, height: 780 }]]) {
+    const c3 = await open(browser, { viewport, mocks: MOCKS }), p3 = c3.page;
+    await p3.goto(url, { waitUntil: 'load' }); await p3.waitForFunction(() => window.__nbo); await sleep(300);
+    await p3.click('#foot [data-about]');
+    check(label + ': the footer "Privacy" link opens the page', await p3.isVisible('#about'));
+    const t = await p3.textContent('#aboutBody');
+    check(label + ': it covers sharing, FC/Admin, HIDDEN and its audited override, OFF, and what is kept', /sharing is ON until you switch it OFF/.test(t) && /FC and Admin see everyone/.test(t) && /See hidden pilots/.test(t) && /audit trail/.test(t) && /You are not told on screen/.test(t) && /logging out does not switch it off/.test(t) && /memory only, never on disk/.test(t) && /last 200 admin actions/.test(t) && /7 days/.test(t) && /14 days/.test(t));
+    const box = await p3.evaluate(() => { const b = document.getElementById('aboutBody'), d = b.parentElement.getBoundingClientRect(); return { wide: b.scrollWidth - b.clientWidth, l: d.left, r: d.right, w: innerWidth, scrolls: b.scrollHeight > b.clientHeight }; });
+    check(label + ': it fits the screen and scrolls', box.wide <= 1 && box.l >= 0 && box.r <= box.w && box.scrolls, JSON.stringify(box));
+    await p3.screenshot({ path: path.join(SHOTS, 'about-' + label + '.jpg'), type: 'jpeg', quality: 80 });
+    await p3.keyboard.press('Escape');
+    check(label + ': Esc closes it', await p3.isHidden('#about'));
+    await p3.click('#acctBtn'); await p3.click('#acct [data-about]');
+    check(label + ': it opens from the login box', await p3.isVisible('#about'));
+    await p3.click('#aboutX');
+    check(label + ': "Close" shuts it', await p3.isHidden('#about'));
+    check(label + ': no errors', !c3.log.errors.filter((e) => !/Failed to load resource/.test(e)).length, c3.log.errors.join(' | '));
+    await c3.ctx.close();
+  }
   await browser.close(); srv.close();
   process.exit(summary() ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(1); });
