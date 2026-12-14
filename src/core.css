@@ -415,3 +415,5 @@ h1 i{font-style:normal;color:var(--accent);opacity:.75}
 #puAnsi{width:100%;border-radius:7px;border:1px solid var(--line2);background:#0a111b;padding:6px;font:12px var(--mono);color:inherit}
 .tgo details.stg summary{cursor:pointer;font:600 11.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:6px}
 .tgo details.stg[open]{display:flex;flex-direction:column;gap:6px}
+.seg.aim{display:flex;gap:4px}.seg.aim .btn{flex:1}.seg.aim .btn[aria-pressed="true"]{border-color:var(--accent);color:#fff;background:#0f2233}
+.fld .lbl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}

@@ -115,7 +115,16 @@ const handle = async (route, rq) => {
   check('6 ly Black Ops from zero: blue 25 min, red 2.5 min', Math.abs(tm.a.blue - 25) < 1e-9 && Math.abs(tm.a.red - 2.5) < 1e-9, JSON.stringify(tm.a));
   check('5 ly (no bonus) from 25 min blue: blue 2 h 30, red 6 min', Math.abs(tm.c.blue - 150) < 1e-9 && Math.abs(tm.c.red - 6) < 1e-9, JSON.stringify(tm.c));
   check('optimiser keeps blue lower than rushing, and is never slower to be fresh', tm.b.blue <= tm.b.qBlue && tm.b.fresh <= tm.b.qFresh, JSON.stringify(tm.b));
-  check('panel shows total time, blue on arrival and per-hop waits', /Time: .* to arrive/.test(await page.textContent('#plOut')) && /blue/.test(await page.textContent('#plOut .pll')));
+  check('panel shows total time, blue on arrival and per-hop waits', /(Low blue|Fastest arrival): .* to arrive/.test(await page.textContent('#plOut')) && /blue/.test(await page.textContent('#plOut .pll')));
+  const sf = await page.evaluate(() => { const legs = [8, 8, 8, 8, 8], safe = [true, false, true, false, false];
+    const low = __nbo.plan.timing(legs, 0.75, 0, 0, safe, 'low'), fast = __nbo.plan.timing(legs, 0.75, 0, 0, safe, 'fast');
+    return { low: { arrive: low.arrive, blue: low.blueEnd, hops: low.hops.map((h) => [Math.round(h.wait * 100) / 100, h.safe]) }, fast: { arrive: fast.arrive, blue: fast.blueEnd }, redOnly: low.hops.every((h, k) => h.safe || k === 0 || Math.abs(h.wait - Math.max(0, (k ? low.hops[k - 1].red - 1 : 0))) < 1e-6) }; });
+  check('Low blue: extra waits only at the start and in safe stops; elsewhere only the red timer', sf.redOnly && sf.low.hops.some((h) => h[0] > 3 && h[1]), JSON.stringify(sf.low));
+  check('Fastest arrival arrives no later than Low blue, Low blue ends with less blue', sf.fast.arrive <= sf.low.arrive && sf.low.blue <= sf.fast.blue, JSON.stringify(sf));
+  await page.click('#plAim [data-aim="fast"]');
+  check('the timing switch changes the plan and the text', /Fastest arrival: /.test(await page.textContent('#plOut')) && (await page.evaluate(() => __nbo.plan.res().timing.aim)) === 'fast');
+  await page.click('#plAim [data-aim="low"]');
+  check('Low blue says where the waits happen', /Extra waits only at your start|extra waits happen at your start only/.test(await page.textContent('#plOut')));
 
   console.log('High-sec target');
   const hs = await page.evaluate(() => {
@@ -133,7 +142,7 @@ const handle = async (route, rq) => {
   check('legend explains the safe route', /Safe route/.test(await page.textContent('#legend')));
   await page.selectOption('#plMode', 'balanced'); await page.fill('#plExtra', '4'); await page.dispatchEvent('#plExtra', 'input'); await page.selectOption('#plMode', 'fastest');
   await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await sleep(300);
-  check('mode and extra jumps survive reload', await page.evaluate(() => __nbo.plan.PL.mode === 'fastest' && __nbo.plan.PL.extra === 4));
+  check('mode, extra jumps and timing survive reload', await page.evaluate(() => __nbo.plan.PL.mode === 'fastest' && __nbo.plan.PL.extra === 4 && __nbo.plan.PL.aim === 'low'));
   check('no page errors (laptop)', realErrors(c.log).length === 0, realErrors(c.log).join(' | '));
   await c.ctx.close();
 
