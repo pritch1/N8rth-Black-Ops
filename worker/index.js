@@ -2,7 +2,7 @@
    Designed for the Cloudflare FREE plan: 5M D1 rows read/day, 100k rows written/day, 10 ms CPU per run.
    Budget (approx.): writes ~4.5k/day, reads ~40k/day from cron + 1 row per API call (cached 30 s per isolate).
    The old tables (killmails, archive_queue, esi_snapshots) are left untouched and are never queried. */
-const VERSION = "0.9.0";
+const VERSION = "0.11.0";
 const SCHEMA = "2";
 const USER_AGENT = "NORTH-BLACK-OPS-collector/" + VERSION + " (+https://github.com/pritch1/N8rth-Black-Ops-Calude)";
 const ORIGINS = ["https://pritch1.github.io"];
@@ -44,13 +44,16 @@ async function r2z2(url) {
   if (!r.ok) throw new Error("R2Z2 HTTP " + r.status);
   return r.json();
 }
-/* compact kill: [id, timeSec, system, victimChar, victimShip, iskMillions, attackerCount, [attacker chars], [sides], primaryOrg] */
+/* compact kill: [id, timeSec, system, victimChar, victimShip, iskMillions, attackerCount, [attacker chars], [sides], primaryOrg,
+                  victimCorp, victimAlliance, [attacker ship types], [attacker corps]]  (the last four added in 0.11.0 for the Kills window) */
 function compact(doc) {
   const k = doc && (doc.killmail || doc);
   if (!k || !k.killmail_id || !k.killmail_time || !k.solar_system_id) return null;
   const att = Array.isArray(k.attackers) ? k.attackers : [], v = k.victim || {}, z = doc.zkb || k.zkb || {};
-  const chars = [], sides = new Set(), org = new Map();
+  const chars = [], sides = new Set(), org = new Map(), ships = new Set(), corps = new Set();
   for (const a of att) {
+    if (a.ship_type_id && ships.size < 10) ships.add(+a.ship_type_id);
+    if (a.corporation_id && corps.size < 8) corps.add(+a.corporation_id);
     if (a.character_id && chars.length < MAX_ATT) chars.push(+a.character_id);
     const s = +(a.alliance_id || a.corporation_id || a.faction_id || 0); if (s) sides.add(s);
     const o = +(a.alliance_id || a.corporation_id || 0); if (o) org.set(o, (org.get(o) || 0) + 1);
@@ -58,7 +61,8 @@ function compact(doc) {
   const vs = +(v.alliance_id || v.corporation_id || 0); if (vs) sides.add(vs);
   const prim = [...org.entries()].sort((a, b) => b[1] - a[1])[0];
   return [+k.killmail_id, Math.floor(Date.parse(k.killmail_time) / 1000), +k.solar_system_id, +v.character_id || 0, +v.ship_type_id || 0,
-    Math.round((+z.totalValue || 0) / 1e4) / 100, att.length, chars, [...sides].slice(0, 8), prim ? prim[0] : 0];
+    Math.round((+z.totalValue || 0) / 1e4) / 100, att.length, chars, [...sides].slice(0, 8), prim ? prim[0] : 0,
+    +v.corporation_id || 0, +v.alliance_id || 0, [...ships], [...corps]];
 }
 async function collect(db, minute) {
   let seq = Number(await stateGet(db, "r2z2_sequence"));
@@ -92,7 +96,7 @@ function buildIntel(rows, now) {
       const [id, t, s, vChar, vShip, isk, nAtt, chars, sides, org] = k, at = t * 1000, age = now - at;
       if (age > INTEL_WINDOW_MIN * 60000 || age < -300000) continue;
       total++;
-      if (recent.length < 400) recent.push(k);
+      if (recent.length < 600) recent.push(k);
       let g = sys.get(s);
       if (!g) { g = { s, k60: 0, k10: 0, k5: 0, isk: 0, att60: new Map(), pil10: new Set(), sides10: new Set(), last: at }; sys.set(s, g); }
       g.isk += isk; g.last = Math.max(g.last, at);
@@ -125,7 +129,9 @@ function buildIntel(rows, now) {
   return {
     intel: { generatedAt: now, windowMinutes: INTEL_WINDOW_MIN, killsAnalysed: total, camps: camps.slice(0, 100), fights: fights.slice(0, 50), gangs: gangs.slice(0, 100), source: "zKillboard R2Z2 live feed",
       limitations: ["Killmails are public submissions and incomplete.", "A system-level cluster does not identify a gate or prove a camp.", "Organisation association is inferred from attackers on public killmails.", "A lack of killmails is not evidence of safety."] },
-    recent: recent.slice(0, 50).map((k) => ({ killmail_id: k[0], killmail_time: new Date(k[1] * 1000).toISOString(), solar_system_id: k[2], victim: { character_id: k[3] || null, ship_type_id: k[4] || null }, total_value: Math.round(k[5] * 1e6), attacker_count: k[6] })),
+    recent: recent.slice(0, 200).map((k) => ({ killmail_id: k[0], killmail_time: new Date(k[1] * 1000).toISOString(), solar_system_id: k[2],
+      victim: { character_id: k[3] || null, corporation_id: k[10] || null, alliance_id: k[11] || null, ship_type_id: k[4] || null }, total_value: Math.round(k[5] * 1e6), attacker_count: k[6],
+      attackers: k[7] || [], sides: k[8] || [], attacker_ships: k[12] || [], attacker_corps: k[13] || [] })),
   };
 }
 async function refreshIntel(db, minute) {

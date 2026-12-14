@@ -130,6 +130,7 @@ function renderSystem() {
   if (a) { kv('Jumps, last hour', String(a.jumps)); kv('Ship kills, last hour', String(a.ship)); }
   else kv('Kills and jumps', ACT.failed && !ACT.busy ? 'could not be loaded' : 'loading…');
   intelRows(i, kv);
+  kbSystem(i, box, kv); /* M11 */
   const row = el('div', 'row');
   for (const [label, fn] of actions(i)) if (label !== 'Inspect') row.append(btn('btn sm', label, fn));
   box.append(row);
@@ -201,6 +202,7 @@ function renderShell() {
   $('routeFrom').textContent = RG.origin >= 0 ? 'From ' + sName[RG.origin] + ' · ' + SHIPS[RG.ship].name + ' ' + RG.range.toFixed(1) + ' ly' : 'No origin set yet';
   if (UI.open.has('system')) renderSystem();
   if (UI.open.has('pin')) renderPinWin();
+  if (UI.open.has('kills')) renderKills(); /* M11 */
   if (UI.open.has('me')) {
     const inn = LG.state === 'in';
     $('meTxt').textContent = inn ? LG.name + ': ' + whereText() : 'Log in with EVE to see where you are.';

@@ -31,6 +31,7 @@ const handle = async (route, rq) => {
   if (/universe\/system_kills/.test(u)) { await f(KILLS); return true; }
   if (/universe\/system_jumps/.test(u)) { await f([{ system_id: A[0], ship_jumps: 30 }]); return true; }
   if (/universe\/ids/.test(u)) { const n = JSON.parse(rq.postData() || '[]')[0]; await f(n === 'Test Alliance' ? { alliances: [{ id: 99001, name: 'Test Alliance' }] } : {}); return true; }
+  if (/api\/v1\/(summary|history)/.test(u)) { await f(/summary/.test(u) ? { ok: true, killmails: [] } : { history: [] }); return true; } /* M11: live kills on the map + System panel history */
   if (/api\/v1\/intelligence/.test(u)) { if (W.status !== 200) await f('{"error":"x"}', W.status); else await f({ generatedAt: W.gen(), camps: W.camps, fights: [], gangs: [] }); return true; }
   if (/r2z2\.zkillboard\.com\/ephemeral\/sequence\.json/.test(u)) { if (R.status !== 200) await f('x', R.status); else await f({ sequence: R.seq }); return true; }
   const m = /r2z2\.zkillboard\.com\/ephemeral\/(\d+)\.json/.exec(u);

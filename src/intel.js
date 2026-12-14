@@ -151,6 +151,7 @@ async function feedDirect() { /* zKillboard R2Z2 straight from the browser; camp
     if (r.status === 404) break;
     if (!r.ok) throw new Error('R2Z2 HTTP ' + r.status);
     const doc = await r.json(), k = doc && (doc.killmail || doc); F.seq++;
+    kbPut(kbFromDoc(doc)); /* M11: keep the full killmail for the Kills window */
     if (k && k.solar_system_id) F.kills.push({ t: Date.parse(k.killmail_time) || Date.now(), s: +k.solar_system_id, chars: (k.attackers || []).map((a) => +a.character_id || 0).filter(Boolean).slice(0, 20) });
   }
   const now = Date.now(); F.kills = F.kills.filter((k) => now - k.t < 3600000);
@@ -187,6 +188,7 @@ function startIntel() {
 }
 async function intelTick() {
   if (pruneMarks()) saveIntel();
+  if (LY.kills) kbStart(); /* M11: live kills on the map */
   loadOwn(); loadSov();
   await loadActivity();
   intelChanged();
