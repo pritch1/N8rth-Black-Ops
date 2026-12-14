@@ -15,7 +15,7 @@ const FONT = '11px Bahnschrift,"Segoe UI",system-ui,-apple-system,Roboto,Arial,s
 const REGION_FONT_PX = (px) => px + 'px "NBO Nord",Bahnschrift,"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif';
 
 /* ---------- layers (switched in the Layers tool) ---------- */
-const LY = { gates: true, labels: true, glow: true, regions: true, pins: true, camps: true, harbours: true, zones: true, kills: true };
+const LY = { gates: true, labels: true, glow: true, regions: true, pins: true, camps: true, harbours: true, zones: true, kills: true, hunters: true };
 
 /* ---------- positions (blend t: 0 = 2D schematic, 1 = true space) ---------- */
 const curX = new Float32Array(N), curY = new Float32Array(N);
@@ -284,6 +284,7 @@ function drawFx(now) {
   drawTarget(); /* M5: target, midpoint, staging marks, jump path (target.js) */
   drawPlan(); /* M10: safe jump route (plan.js) */
   drawIntel(); /* M9: harbours, hunter zones, markers, camp/gang flags (intel.js) */
+  drawHunters(now); /* M12: hunter -> trouble maker link lines (hunters.js) */
   drawPins(); /* pinned systems as stars (shell.js) */
   drawMe(now); /* M3: my location ring, pulses, portrait pin / edge arrow (me.js) */
 }
@@ -297,9 +298,9 @@ function frame(now) {
   raf = 0;
   if (modeAnim) stepMode(now); else if (cam) stepCam(now);
   if (dirty) { draw(); dirty = false; fxDirty = true; }
-  const fxAnim = pulses.length || mePulses.length;
+  const fxAnim = pulses.length || mePulses.length || huAnim();
   if (fxDirty || (fxAnim && now - lastFx >= 32)) { drawFx(now); lastFx = now; fxDirty = false; }
-  M.busy = !!(cam || modeAnim || pulses.length || mePulses.length);
+  M.busy = !!(cam || modeAnim || pulses.length || mePulses.length || huAnim());
   if (M.busy) { dirty = !!(cam || modeAnim) || dirty; kick(); }
 }
 

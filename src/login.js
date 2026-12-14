@@ -1,7 +1,8 @@
 /* login: EVE SSO (PKCE), tokens, location polling (M3). No client secret exists anywhere in this page. */
 const SSO = { auth: 'https://login.eveonline.com/v2/oauth/authorize', token: 'https://login.eveonline.com/v2/oauth/token', scope: 'esi-location.read_location.v1' };
 const SCOPE_FAT = 'esi-characters.read_fatigue.v1';
-const SCOPE_KM = 'esi-killmails.read_killmails.v1'; /* optional (M11): My stats reads your recent killmails */ /* optional, chosen by a tick box in the login box (M8) */
+const SCOPE_KM = 'esi-killmails.read_killmails.v1'; /* optional (M11): My stats reads your recent killmails */
+const SCOPE_SHIP = 'esi-location.read_ship_type.v1', SCOPE_WP = 'esi-ui.write_waypoint.v1'; /* optional (M12): ship shown to your room; set autopilot waypoints */ /* optional, chosen by a tick box in the login box (M8) */
 const ESI_BASE = 'https://esi.evetech.net';
 const POLL_MS = 6000;
 const idById = new Map();
@@ -22,7 +23,7 @@ const LG = {
   id: 0, name: '', rt: '', at: '', atExp: 0,   /* refresh token is also kept in localStorage; access token only in memory */
   clientId: '', callback: '',
   follow: true,                 /* origin follows my location */
-  wantFat: false, hasFat: false, wantKm: false, hasKm: false, /* wantFat = the tick box; hasFat = the current login was granted the fatigue permission */
+  wantFat: false, hasFat: false, wantKm: false, hasKm: false, wantShip: false, hasShip: false, wantWp: false, hasWp: false, /* wantFat = the tick box; hasFat = the current login was granted the fatigue permission */
   loc: { sys: -1, kind: 'none', at: 0, id: 0 }, /* kind: none | ok | wh | abyss | other */
   msg: null,                    /* { level: info|warn|bad, text, more, src } */
   verified: false, setup: false, /* verified = name/ID read from a token received in this page session */
@@ -110,7 +111,7 @@ async function tokenCall(params) {
 function applyTokens(j, clientId) {
   let who;
   try { who = readIdentity(j.access_token, clientId); } catch (e) { const x = new Error(e.message); x.kind = 'jwt'; throw x; }
-  LG.hasFat = who.scopes.includes(SCOPE_FAT); LG.hasKm = who.scopes.includes(SCOPE_KM);
+  LG.hasFat = who.scopes.includes(SCOPE_FAT); LG.hasKm = who.scopes.includes(SCOPE_KM); LG.hasShip = who.scopes.includes(SCOPE_SHIP); LG.hasWp = who.scopes.includes(SCOPE_WP);
   if (!who.scopes.includes(SSO.scope)) { const x = new Error('scope'); x.kind = 'scope'; throw x; }
   const ttl = (+j.expires_in || 1200) * 1000, until = Date.now() + ttl;
   LG.at = j.access_token; LG.atExp = Math.min(until, who.exp || until) - 30000;
@@ -155,7 +156,7 @@ async function startLogin() {
     if (!a && !b) { setStatus('bad', 'Your browser is blocking site storage.', 'The login cannot finish after EVE sends you back. Allow site data for this page and try again.', 'login'); return; }
     LG.state = 'busy';
     setStatus('info', 'Sending you to EVE to log in…', adminOr('If EVE says "redirect URL does not match", the callback address in Advanced must be identical to the one on your EVE app, including the final "/".', 'If EVE says "redirect URL does not match", ' + ASK.toLowerCase().replace('tell', 'tell')), 'login');
-    const q = ['response_type=code', 'redirect_uri=' + enc(LG.callback), 'client_id=' + enc(LG.clientId), 'scope=' + enc(SSO.scope + (LG.wantFat ? ' ' + SCOPE_FAT : '') + (LG.wantKm ? ' ' + SCOPE_KM : '')),
+    const q = ['response_type=code', 'redirect_uri=' + enc(LG.callback), 'client_id=' + enc(LG.clientId), 'scope=' + enc(SSO.scope + (LG.wantFat ? ' ' + SCOPE_FAT : '') + (LG.wantKm ? ' ' + SCOPE_KM : '') + (LG.wantShip ? ' ' + SCOPE_SHIP : '') + (LG.wantWp ? ' ' + SCOPE_WP : '')),
       'state=' + enc(state), 'code_challenge=' + enc(challenge), 'code_challenge_method=S256'].join('&');
     location.assign(SSO.auth + '?' + q);
   } catch (e) {
@@ -177,7 +178,7 @@ async function handleReturn() {
   const fail = (t, m) => { LG.state = 'out'; setStatus('bad', t, m, 'login'); openAcct(); return true; };
   if (err) {
     if (err === 'access_denied') return fail('Login cancelled at EVE.', 'Nothing was changed. Press "Log in with EVE" to try again.');
-    if (err === 'invalid_scope') { const ex = [LG.wantFat ? SCOPE_FAT : '', LG.wantKm ? SCOPE_KM : ''].filter(Boolean); return fail(ex.length ? 'EVE says this app does not have one of the permissions you ticked.' : 'EVE says this app does not have the location permission.', adminOr('On developers.eveonline.com open your application, tick esi-location.read_location.v1' + (ex.length ? ' and ' + ex.join(' and ') : '') + ' under scopes, save, then log in again.', 'The EVE app behind this page is missing a permission' + (ex.length ? ' (untick the extra boxes in this login box and log in again)' : '') + '. ' + ASK)); }
+    if (err === 'invalid_scope') { const ex = [LG.wantFat ? SCOPE_FAT : '', LG.wantKm ? SCOPE_KM : '', LG.wantShip ? SCOPE_SHIP : '', LG.wantWp ? SCOPE_WP : ''].filter(Boolean); return fail(ex.length ? 'EVE says this app does not have one of the permissions you ticked.' : 'EVE says this app does not have the location permission.', adminOr('On developers.eveonline.com open your application, tick esi-location.read_location.v1' + (ex.length ? ' and ' + ex.join(' and ') : '') + ' under scopes, save, then log in again.', 'The EVE app behind this page is missing a permission' + (ex.length ? ' (untick the extra boxes in this login box and log in again)' : '') + '. ' + ASK)); }
     return fail('EVE login error: ' + err + '.', desc);
   }
   if (!rec) return fail('The login could not be matched to this browser.', 'The page may have been reloaded or storage cleared while you were at EVE. Press "Log in with EVE" again.');
@@ -225,7 +226,7 @@ function restoreSession() {
 }
 function logout(reason) {
   LG.gen++; clearTimeout(LG.timer); LG.timer = 0;
-  LG.state = 'out'; LG.at = ''; LG.atExp = 0; LG.rt = ''; LG.id = 0; LG.name = ''; LG.busy = false; LG.stopped = false; LG.verified = false; LG.hasFat = false; LG.hasKm = false;
+  LG.state = 'out'; LG.at = ''; LG.atExp = 0; LG.rt = ''; LG.id = 0; LG.name = ''; LG.busy = false; LG.stopped = false; LG.verified = false; LG.hasFat = false; LG.hasKm = false; LG.hasShip = false; LG.hasWp = false;
   LG.loc = { sys: -1, kind: 'none', at: 0, id: 0 };
   store.del('nbo.auth');
   if (reason === 'expired') setStatus('bad', 'Your EVE login expired.', 'Please log in again.', 'login'); else setStatus('', '');
@@ -329,6 +330,10 @@ function bindLogin() {
   $('fatChk').addEventListener('change', () => { LG.wantFat = $('fatChk').checked; if (LG.wantFat) store.set('nbo.fatigue', '1'); else store.del('nbo.fatigue'); });
   LG.wantKm = store.get('nbo.killmails') === '1'; $('kmChk').checked = LG.wantKm;
   $('kmChk').addEventListener('change', () => { LG.wantKm = $('kmChk').checked; if (LG.wantKm) store.set('nbo.killmails', '1'); else store.del('nbo.killmails'); });
+  for (const [k, box, want] of [['nbo.ship', 'shipChk', 'wantShip'], ['nbo.wp', 'wpChk', 'wantWp']]) {
+    LG[want] = store.get(k) === '1'; $(box).checked = LG[want];
+    $(box).addEventListener('change', () => { LG[want] = $(box).checked; if (LG[want]) store.set(k, '1'); else store.del(k); });
+  }
   const sp = new URLSearchParams(location.search);
   if (sp.has('setup')) {
     LG.setup = true; store.set('nbo.setup', '1'); sp.delete('setup');
