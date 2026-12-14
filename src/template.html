@@ -80,7 +80,7 @@
     <div id="wins">
       <section class="win" id="win-me" data-win="me" aria-label="Me" hidden><div class="wh"><h2>Me</h2><button type="button" class="wx" aria-label="Close Me">✕</button></div><div class="wb"><div id="meTxt"></div><label id="meFollowRow" class="chk"><input id="meFollow" type="checkbox"> Origin follows my location</label><div class="row"><button id="meGo" class="btn sm" type="button">Back to my location</button><button id="meLogin" class="btn sm" type="button">Log in with EVE</button></div></div></section>
       <section class="win" id="win-view" data-win="view" aria-label="2D/3D" hidden><div class="wh"><h2>2D/3D</h2><button type="button" class="wx" aria-label="Close 2D/3D">✕</button></div><div class="wb"><div class="seg" role="group" aria-label="Map projection"><button id="m2d" type="button" aria-pressed="true" title="2D schematic (default): clean layout, not to scale">2D schematic</button><button id="m3d" type="button" aria-pressed="false" title="True space: real positions seen from above">True space</button></div></div></section>
-      <section class="win" id="win-layers" data-win="layers" aria-label="Layers" hidden><div class="wh"><h2>Layers</h2><button type="button" class="wx" aria-label="Close Layers">✕</button></div><div class="wb"><label class="chk"><input type="checkbox" data-layer="gates" checked> Stargate lines</label><label class="chk"><input type="checkbox" data-layer="labels" checked> System names</label><label class="chk"><input type="checkbox" data-layer="glow" checked> Range glow</label><label class="chk"><input type="checkbox" data-layer="regions" checked> Region names</label><label class="chk"><input type="checkbox" data-layer="pins" checked> Pin stars</label></div></section>
+      <section class="win" id="win-layers" data-win="layers" aria-label="Layers" hidden><div class="wh"><h2>Layers</h2><button type="button" class="wx" aria-label="Close Layers">✕</button></div><div class="wb"><label class="chk"><input type="checkbox" data-layer="gates" checked> Stargate lines</label><label class="chk"><input type="checkbox" data-layer="labels" checked> System names</label><label class="chk"><input type="checkbox" data-layer="glow" checked> Range glow</label><label class="chk"><input type="checkbox" data-layer="regions" checked> Region names</label><label class="chk"><input type="checkbox" data-layer="pins" checked> Pin stars</label><label class="chk"><input type="checkbox" data-layer="camps" checked> Camps, gangs, fights</label><label class="chk"><input type="checkbox" data-layer="harbours" checked> Harbours (blue sov, Keepstar, Fortizar)</label><label class="chk"><input type="checkbox" data-layer="zones" checked> Hunter zones and markers</label></div></section>
       <section class="win" id="win-kills" data-win="kills" aria-label="Kills" hidden><div class="wh"><h2>Kills</h2><button type="button" class="wx" aria-label="Close Kills">✕</button></div><div class="wb"><p class="soon">Kill activity on the map is not built yet. It arrives in a later version.</p></div></section>
       <section class="win" id="win-system" data-win="system" aria-label="System" hidden><div class="wh"><h2>System</h2><button type="button" class="wx" aria-label="Close System">✕</button></div><div class="wb"><div id="sysBody"></div></div></section>
       <section class="win" id="win-links" data-win="links" aria-label="Links" hidden><div class="wh"><h2>Links</h2><button type="button" class="wx" aria-label="Close Links">✕</button></div><div class="wb"><p class="soon">Links are not built yet. They arrive in a later version.</p></div></section>
@@ -184,7 +184,37 @@
         <div id="tmSum" class="sub" aria-live="polite">No timers running.</div>
         <button id="tmOpen" class="btn pri" type="button">Open timers window</button>
       </div>
-      <div class="sp" data-page="intel" hidden><p class="soon"><b>Intel</b> is not built yet. It arrives in a later version.</p></div>
+      <div class="sp" data-page="intel" hidden>
+        <div id="inStat" class="sub" aria-live="polite"></div>
+        <div id="inFeedErr" class="sub warnl" hidden></div>
+        <label class="chk"><input id="inFeed" type="checkbox" checked> Live kill feed (our server, else zKillboard direct; experimental)</label>
+        <h3 class="sh">Camps and gangs <span id="inFlagN"></span></h3>
+        <div class="row"><div class="fld grow"><label for="inCampShips">Camp: ships ≥</label><input id="inCampShips" type="text" inputmode="numeric"></div><div class="fld grow"><label for="inCampPods">and pods ≥</label><input id="inCampPods" type="text" inputmode="numeric"></div><div class="fld grow"><label for="inGangShips">Gang: ships ≥</label><input id="inGangShips" type="text" inputmode="numeric"></div></div>
+        <div id="inFlags" class="ilist"></div>
+        <button id="inMore" class="btn sm" type="button" hidden>Show more</button>
+        <h3 class="sh">Alerts</h3>
+        <label class="chk"><input id="inAlert" type="checkbox" checked> Tell me about new camps and gangs on my route or in jump range</label>
+        <div id="inAlerts" class="ilist"></div>
+        <h3 class="sh">Markers</h3>
+        <div class="row"><div class="fld grow"><label for="inSys">System</label><input id="inSys" type="text" list="sysList" autocomplete="off" spellcheck="false"></div><div class="fld grow"><label for="inType">What</label><select id="inType"></select></div></div>
+        <div class="row"><button id="inMark" class="btn sm pri" type="button">Add marker</button><div class="fld grow"><label for="inReach">Hunter reach (ly)</label><input id="inReach" type="text" inputmode="decimal"></div></div>
+        <div class="sub">Lancer dreads and capital hunters draw a hunter zone (base 4 ly, about 8 ly at JDC V). Markers expire after 2 hours; cyno jammers stay.</div>
+        <div id="inMarks" class="ilist"></div>
+        <h3 class="sh">Harbours</h3>
+        <div id="inSovN" class="sub"></div>
+        <div class="row"><div class="fld grow"><label for="inHarbSys">System</label><input id="inHarbSys" type="text" list="sysList" autocomplete="off" spellcheck="false"></div><div class="fld grow"><label for="inHarbKind">Structure</label><select id="inHarbKind"><option value="K">Keepstar (supers and titans dock)</option><option value="F">Fortizar (capitals dock)</option><option value="O">Other citadel</option></select></div></div>
+        <div class="row"><button id="inHarbAdd" class="btn sm" type="button">Pin structure</button></div>
+        <div id="inHarbs" class="ilist"></div>
+        <h3 class="sh">Blues</h3>
+        <div id="inOwn" class="sub"></div>
+        <div class="row"><div class="fld grow"><label for="inBlueName">Alliance or corporation (full name)</label><input id="inBlueName" type="text" autocomplete="off" spellcheck="false"></div></div>
+        <div class="row"><button id="inBlueAdd" class="btn sm" type="button">Add blue</button></div>
+        <div id="inBlues" class="ilist"></div>
+        <h3 class="sh">Avoid list</h3>
+        <div class="row"><div class="fld grow"><label for="inAvoidSys">System</label><input id="inAvoidSys" type="text" list="sysList" autocomplete="off" spellcheck="false"></div><button id="inAvoidAdd" class="btn sm" type="button">Avoid</button></div>
+        <div id="inAvoids" class="ilist"></div>
+        <div class="sub">Kill and jump numbers from ESI are hourly hints, not live. A system with no kills is not proven safe.</div>
+      </div>
       <div class="sp" data-page="hunters" hidden><p class="soon"><b>HUNTERS</b> is not built yet. It arrives in a later version.</p></div>
       <div class="sp" data-page="pulse" hidden><p class="soon"><b>PULSE</b> is not built yet. It arrives in a later version.</p></div>
       </div>

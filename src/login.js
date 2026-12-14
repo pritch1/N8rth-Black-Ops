@@ -209,6 +209,7 @@ function beginSession(fresh) {
     closeAcct(); flash('Logged in as ' + LG.name);
   }
   portraitSet();
+  if (IN.started) loadOwn(); /* M9: your alliance becomes blue automatically */
   renderAcct();
   pollNow();
 }

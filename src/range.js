@@ -93,7 +93,7 @@ function renderPanel() {
   renderFleet();
   if (has) ensurePrices();
 }
-function refreshRange() { computeRange(); computeTarget(); renderPanel(); invalidate(); }
+function refreshRange() { computeRange(); computeTarget(); renderPanel(); invalidate(); if (IN.started) intelChanged(); }
 
 /* ---- origin ---- */
 function setOrigin(i, how) {
