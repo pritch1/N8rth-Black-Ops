@@ -1,0 +1,15 @@
+# Record of the live Cloudflare setup (deployed via the Cloudflare API, not wrangler).
+name = "north-black-ops-intel"
+main = "index.js"
+compatibility_date = "2026-12-14"
+workers_dev = true
+
+[triggers]
+crons = ["*/1 * * * *", "0 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nbo-intelligence"
+database_id = "ff342295-adb7-4dd3-af32-e501e676874d"
+
+# Secret (set in the dashboard, never in git): INTEL_REPORT_TOKEN
