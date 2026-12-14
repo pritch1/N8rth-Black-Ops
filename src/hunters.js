@@ -62,7 +62,15 @@ async function huJoin() {
 /* v0.13.1: one "sync" request every 10 s (30 s while this tab is hidden) both reports you and reads the roster, to stay well inside
    Cloudflare's free daily request allowance. Extra characters report every 20 s (60 s hidden). */
 const huGap = () => (document.hidden ? 30000 : 10000);
+/* v0.15.2: one poll at a time. A second call while one is on the way (tab click, switch, role) runs once right after it,
+   instead of starting a second polling loop (the relay saw 3-4x the expected requests). */
 async function huPoll() {
+  if (HU.polling) { HU.again = true; return; }
+  HU.polling = true;
+  try { await huPoll0(); } finally { HU.polling = false; }
+  if (HU.again) { HU.again = false; huPoll(); }
+}
+async function huPoll0() {
   clearTimeout(HU.pollT); HU.pollT = 0;
   if (HU.cfg.demo || LG.state !== 'in' || !huReady()) return;
   try {
@@ -570,7 +578,7 @@ function bindHunters() {
   });
   const chip = document.createElement('button'); chip.type = 'button'; chip.id = 'shareChip'; chip.className = 'schip'; chip.hidden = true;
   chip.addEventListener('click', () => setShare(nextShare(HU.cfg.share))); $('tools').append(chip);
-  $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab="hunters"]'); if (b && HU.st !== 'in' && !HU.pollT) huJoin(); });
+  $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab="hunters"]'); if (b && HU.st !== 'in' && HU.st !== 'joining' && !HU.pollT && !HU.polling) huJoin(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && HU.st === 'in' && !HU.cfg.demo) { huPoll(); altTick(); } });
   if (HU.cfg.demo) demoStart();
   else if (HU.cfg.joined) { let n = 0; const tryJoin = () => { if (LG.state === 'in') huJoin(); else if (++n < 15) setTimeout(tryJoin, 2000); }; setTimeout(tryJoin, 500); } /* re-join after a reload */

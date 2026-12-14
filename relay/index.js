@@ -6,13 +6,17 @@
    - Stored per room (Durable Object storage): key hash, allow rules, roles (Admin/FC), settings, audit trail. Never locations.
    - Anything without a valid login + key gets the same 404. Only the tool's own web address may call it from a browser.
    - 0.12.2: a pilot can be HIDDEN (still reporting, seen by nobody but themself; an Admin can switch on "see hidden pilots", which is
-     written to the audit trail). Admins can assign (lock) a pilot's role. */
-const VERSION = "0.13.1";
+     written to the audit trail). Admins can assign (lock) a pilot's role.
+   - 0.15.2: Cloudflare hibernates an idle Durable Object after 10 s without requests and drops its memory, so pilots vanished
+     between polls ("appears, then disappears"). A pending timer stops hibernation: every request re-arms a 90 s keep-awake timer.
+     Locations still never touch storage; when nobody has called for 90 s the room may sleep and forget them, as before. */
+const VERSION = "0.15.2";
 const ORIGINS = ["https://pritch1.github.io"];
 const JWKS_URL = "https://login.eveonline.com/oauth/jwks";
 const ISSUERS = ["login.eveonline.com", "https://login.eveonline.com"];
 const ESI = "https://esi.evetech.net/latest";
 const UA = "NORTH-BLACK-OPS-relay/" + VERSION + " (+https://github.com/pritch1/N8rth-Black-Ops-Calude)";
+const KEEP_MS = 90000;             /* 0.15.2: keep the room awake this long after the last request (memory-only roster) */
 const STALE_MS = 75000;            /* a pilot who has not reported for 75 s is shown greyed as "not reporting" (never removed) */
 const VIEWER_MS = 40000;           /* someone who polled the roster in the last 40 s counts as "can see me now" */
 const ROLES = ["hunter", "trouble"];
@@ -106,7 +110,9 @@ export class Room {
     this.viewers = new Map();  /* charId -> { at, cls } who polled recently (for "who can see me") */
     this.rate = new Map();     /* charId -> [timestamps] */
     this.cfg = null;
+    this.keep = 0;             /* 0.15.2: keep-awake timer */
   }
+  keepAwake() { clearTimeout(this.keep); this.keep = setTimeout(() => { this.keep = 0; }, KEEP_MS); }
   async load() {
     if (this.cfg) return this.cfg;
     this.cfg = (await this.state.storage.get("cfg")) || null;
@@ -134,6 +140,7 @@ export class Room {
   }
   async fetch(request) {
     const path = new URL(request.url).pathname.slice(1);
+    this.keepAwake();
     let who; try { who = JSON.parse(request.headers.get("X-NBO-Who") || "null"); } catch (_) { who = null; }
     if (!who || !who.id) return this.out({ error: "not_found" }, 404);
     (this.lastWho = this.lastWho || new Map()).set(who.id, who);

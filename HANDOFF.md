@@ -2,16 +2,16 @@
 
 ## Where things stand
 - **Live page:** https://pritch1.github.io/N8rth-Black-Ops-Calude/ publishes from `main` / root (switched by the user 14 Dec). Push `main` only. The sandbox cannot open github.io or workers.dev: ask the user to read the version in the header.
-- **Repo:** `pritch1/N8rth-Black-Ops-Calude` (add_repo with access push; clone; work from the clone). `main` = v0.15.1. Tag pushes are refused by the proxy: sign-offs are branches (`m9-signed-off`, `m13-signed-off`, `m14-signed-off`).
-- **Milestones:** M1–M14 signed off (M14 on 14 Dec 19:08). **M15 (Routing extras) built, not signed off**: v0.15.0, then fix batch v0.15.1 (14 Dec). Next reply is `SIGN-OFF M15` or `FIX <what>`.
+- **Repo:** `pritch1/N8rth-Black-Ops-Calude` (add_repo with access push; clone; work from the clone). `main` = v0.15.2. Tag pushes are refused by the proxy: sign-offs are branches (`m9-signed-off`, `m13-signed-off`, `m14-signed-off`).
+- **Milestones:** M1–M14 signed off (M14 on 14 Dec 19:08). **M15 (Routing extras) built, not signed off**: v0.15.0, then fixes v0.15.1 and v0.15.2 (14 Dec). Next reply is `SIGN-OFF M15` or `FIX <what>`.
 - **Roadmap:** `ROADMAP.md` (rewritten 14 Dec) replaces brief Part 7 from M15: M15 Routing extras + one permissions screen; M16 Hardening + privacy page, server status, GitHub Actions, in-game checklist; **M17 Ops (new)**; then the task-and-tweak phase; version 2 only after that. Never 1.0.0.
-- **Tests (all green 14 Dec):** M1 34, M2 32, M3 103, M4 74, M5 79, M6 61, M7 27, M8 46, M9 36, M10 40, M11 40, M12 57, M13 25, M14 18, M15 35, M15b 19, worker 16, relay 45.
+- **Tests (all green 14 Dec):** M1 34, M2 32, M3 103, M4 74, M5 79, M6 61, M7 27, M8 46, M9 36, M10 40, M11 40, M12 58, M13 25, M14 18, M15 35, M15b 19, worker 16, relay 46.
   - `python3 -I tools/build.py`, then `node tools/test_Mx.js` one at a time (under ~4 min each); `cd worker && node test_worker.mjs`; `cd relay && node test_relay.mjs`.
 - **User feedback:** the user had three other AI builds from the same brief tested with real logins and fed those learnings into this build; they rate this build the best. Real-game checks of THIS build are still pending.
 
 ## Cloudflare (full access given 14 Dec; account dave.pritchard@live.co.uk, subdomain `northblackops`)
 - **Intel worker** `north-black-ops-intel` v0.11.0 (D1 `nbo-intelligence`, crons `*/1` and `0 *`). Source `worker/index.js`. Deploy: multipart PUT with `keep_bindings:["secret_text"]` and the D1 binding.
-- **Relay** `north-black-ops-relay` v0.13.1 (Durable Object `Room`, SQLite-backed, migration tag v1; vars `CREATORS=98335809`, `CLIENT_IDS=b4d97134…`). Source `relay/index.js`. Deploy trick: GET `content/v2` (multipart: take the text between the first blank line and the last boundary), apply string replacements, PUT with the same bindings and no migrations.
+- **Relay** `north-black-ops-relay` v0.15.2 (keep-awake timer: an idle DO hibernates after 10 s and drops the memory-only roster) (Durable Object `Room`, SQLite-backed, migration tag v1; vars `CREATORS=98335809`, `CLIENT_IDS=b4d97134…`). Source `relay/index.js`. Deploy trick: GET `content/v2` (multipart: take the text between the first blank line and the last boundary), apply string replacements, PUT with the same bindings and no migrations.
 - **Open:** D1 was over its daily read limit on 14 Dec, so `migrate()` never created `kill_min`. After 00:00 UTC check `collector_state.schema = 2`, `kill_min` rows, `last_error`, D1 analytics (GraphQL `d1AnalyticsAdaptiveGroups`). Do not drop old tables without asking.
 - Free plan: 100k Worker requests/day per account; HUNTERS uses one `sync` per pilot every 10 s (30 s hidden), extra characters every 20/60 s.
 
