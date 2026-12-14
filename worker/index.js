@@ -1,0 +1,220 @@
+/* NØRTH-BLACK-OPS intel collector (Cloudflare Worker + D1). Alpha. Unofficial fan tool. Not affiliated with CCP hf.
+   Designed for the Cloudflare FREE plan: 5M D1 rows read/day, 100k rows written/day, 10 ms CPU per run.
+   Budget (approx.): writes ~4.5k/day, reads ~40k/day from cron + 1 row per API call (cached 30 s per isolate).
+   The old tables (killmails, archive_queue, esi_snapshots) are left untouched and are never queried. */
+const VERSION = "0.9.0";
+const SCHEMA = "2";
+const USER_AGENT = "NORTH-BLACK-OPS-collector/" + VERSION + " (+https://github.com/pritch1/N8rth-Black-Ops-Calude)";
+const ORIGINS = ["https://pritch1.github.io"];
+const KEEP_MIN = 7 * 24 * 60;      /* keep 7 days of per-minute kill batches */
+const INTEL_WINDOW_MIN = 60;       /* camps / fights / gangs look at the last hour (brief: camp = last hour) */
+const MAX_PACKETS = 30;            /* R2Z2 packets per cron run */
+const MAX_ATT = 20;                /* attacker character ids kept per kill */
+
+function cors(request) {
+  const o = request.headers.get("Origin") || "";
+  const ok = ORIGINS.includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
+  return { "Access-Control-Allow-Origin": ok ? o : ORIGINS[0], "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type,Authorization", "Access-Control-Max-Age": "86400", "Vary": "Origin" };
+}
+function reply(request, data, status = 200, maxAge = 0) {
+  return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": maxAge ? "public, max-age=" + maxAge : "no-store", ...cors(request) } });
+}
+const safeInt = (v, a, b) => { const n = Number(v); return Number.isInteger(n) && n >= a && n <= b ? n : null; };
+async function stateGet(db, key) { const r = await db.prepare("SELECT value FROM collector_state WHERE key=?").bind(key).first(); return r ? r.value : null; }
+function stateStmt(db, key, value) { return db.prepare("INSERT INTO collector_state(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at WHERE collector_state.value IS NOT excluded.value").bind(key, String(value), Date.now()); }
+async function stateSet(db, key, value) { await stateStmt(db, key, value).run(); }
+
+/* ---------- schema (run once; cheap, touches no old rows) ---------- */
+async function migrate(db) {
+  if (await stateGet(db, "schema") === SCHEMA) return false;
+  await db.batch([
+    db.prepare("CREATE TABLE IF NOT EXISTS kill_min (minute INTEGER PRIMARY KEY, n INTEGER NOT NULL, data TEXT NOT NULL)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS intel_reports (id TEXT PRIMARY KEY, type TEXT, system_id INTEGER, system_name TEXT, source TEXT, confidence TEXT, notes TEXT, created_at INTEGER, expires_at INTEGER, visibility TEXT)"),
+    db.prepare("DELETE FROM collector_state WHERE key IN ('r2z2_sequence','archive_next_date','archive_backoff_until')"), /* restart R2Z2 at the live edge; old archive back-fill is off */
+    stateStmt(db, "schema", SCHEMA),
+  ]);
+  return true;
+}
+
+/* ---------- R2Z2 live feed -> one compact row per minute ---------- */
+async function r2z2(url) {
+  const r = await fetch(url, { headers: { Accept: "application/json", "User-Agent": USER_AGENT } });
+  if (r.status === 404) return null;
+  if (r.status === 429) { const e = new Error("R2Z2 429"); e.slow = true; throw e; }
+  if (!r.ok) throw new Error("R2Z2 HTTP " + r.status);
+  return r.json();
+}
+/* compact kill: [id, timeSec, system, victimChar, victimShip, iskMillions, attackerCount, [attacker chars], [sides], primaryOrg] */
+function compact(doc) {
+  const k = doc && (doc.killmail || doc);
+  if (!k || !k.killmail_id || !k.killmail_time || !k.solar_system_id) return null;
+  const att = Array.isArray(k.attackers) ? k.attackers : [], v = k.victim || {}, z = doc.zkb || k.zkb || {};
+  const chars = [], sides = new Set(), org = new Map();
+  for (const a of att) {
+    if (a.character_id && chars.length < MAX_ATT) chars.push(+a.character_id);
+    const s = +(a.alliance_id || a.corporation_id || a.faction_id || 0); if (s) sides.add(s);
+    const o = +(a.alliance_id || a.corporation_id || 0); if (o) org.set(o, (org.get(o) || 0) + 1);
+  }
+  const vs = +(v.alliance_id || v.corporation_id || 0); if (vs) sides.add(vs);
+  const prim = [...org.entries()].sort((a, b) => b[1] - a[1])[0];
+  return [+k.killmail_id, Math.floor(Date.parse(k.killmail_time) / 1000), +k.solar_system_id, +v.character_id || 0, +v.ship_type_id || 0,
+    Math.round((+z.totalValue || 0) / 1e4) / 100, att.length, chars, [...sides].slice(0, 8), prim ? prim[0] : 0];
+}
+async function collect(db, minute) {
+  let seq = Number(await stateGet(db, "r2z2_sequence"));
+  if (!seq) {
+    const p = await r2z2("https://r2z2.zkillboard.com/ephemeral/sequence.json");
+    if (!p || !Number.isSafeInteger(+p.sequence)) throw new Error("R2Z2 sequence pointer unavailable");
+    seq = +p.sequence - 5;
+  }
+  const kills = [];
+  let read = 0;
+  for (let i = 0; i < MAX_PACKETS; i++) {
+    const doc = await r2z2("https://r2z2.zkillboard.com/ephemeral/" + (seq + 1) + ".json");
+    if (!doc) break;
+    seq++; read++;
+    const c = compact(doc); if (c) kills.push(c);
+  }
+  const stmts = [stateStmt(db, "r2z2_sequence", seq)];
+  if (kills.length) stmts.push(db.prepare("INSERT INTO kill_min(minute,n,data) VALUES(?,?,?) ON CONFLICT(minute) DO UPDATE SET n=excluded.n,data=excluded.data").bind(minute, kills.length, JSON.stringify(kills)));
+  if (minute % 15 === 0) stmts.push(stateStmt(db, "r2z2_status", JSON.stringify({ at: Date.now(), read, stored: kills.length, sequence: seq })));
+  await db.batch(stmts);
+  return { read, stored: kills.length, sequence: seq };
+}
+
+/* ---------- intel: built every 5 minutes from the last hour, cached as one row ---------- */
+function buildIntel(rows, now) {
+  const sys = new Map(), orgs = new Map(), recent = [];
+  let total = 0;
+  for (const r of rows) {
+    let list; try { list = JSON.parse(r.data); } catch (_) { continue; }
+    for (const k of list) {
+      const [id, t, s, vChar, vShip, isk, nAtt, chars, sides, org] = k, at = t * 1000, age = now - at;
+      if (age > INTEL_WINDOW_MIN * 60000 || age < -300000) continue;
+      total++;
+      if (recent.length < 400) recent.push(k);
+      let g = sys.get(s);
+      if (!g) { g = { s, k60: 0, k10: 0, k5: 0, isk: 0, att60: new Map(), pil10: new Set(), sides10: new Set(), last: at }; sys.set(s, g); }
+      g.isk += isk; g.last = Math.max(g.last, at);
+      if (age <= 3600000) { g.k60++; for (const c of chars) g.att60.set(c, (g.att60.get(c) || 0) + 1); }
+      if (age <= 600000) { g.k10++; if (vChar) g.pil10.add(vChar); for (const c of chars) g.pil10.add(c); for (const x of sides) g.sides10.add(x); }
+      if (age <= 300000) g.k5++;
+      if (org) {
+        let o = orgs.get(org);
+        if (!o) { o = { org, kills: 0, att: new Set(), trail: new Map(), last: at }; orgs.set(org, o); }
+        o.kills++; o.last = Math.max(o.last, at); for (const c of chars) o.att.add(c);
+        const p = o.trail.get(s) || { systemId: s, kills: 0, lastSeen: at }; p.kills++; p.lastSeen = Math.max(p.lastSeen, at); o.trail.set(s, p);
+      }
+    }
+  }
+  const camps = [], fights = [], gangs = [];
+  for (const g of sys.values()) {
+    const rep = [...g.att60.values()].filter((n) => n >= 2).length;
+    if (g.k60 >= 3 && g.att60.size >= 3 && rep >= 2) camps.push({ systemId: g.s, killmails: g.k60, attackers: g.att60.size, repeatedAttackers: rep, iskMillions: Math.round(g.isk), lastSeen: g.last, classification: "SUSPECTED", gateConfirmed: false });
+    const phase = g.k10 >= 8 && g.pil10.size >= 20 && g.sides10.size >= 2 ? "ACTIVE" : g.k5 >= 3 && g.pil10.size >= 12 && g.sides10.size >= 2 ? "FORMING" : null;
+    if (phase) fights.push({ systemId: g.s, phase, killmails: g.k10, pilots: g.pil10.size, sides: g.sides10.size, recent5: g.k5, lastSeen: g.last });
+  }
+  for (const o of orgs.values()) {
+    if (o.kills >= 2 && o.att.size >= 3 && o.att.size <= 30) {
+      const trail = [...o.trail.values()].sort((a, b) => a.lastSeen - b.lastSeen);
+      gangs.push({ orgId: o.org, killmails: o.kills, attackers: o.att.size, systems: trail.slice(-12), lastSystemId: trail[trail.length - 1].systemId, lastSeen: o.last, classification: "INFERRED ORGANISATION TRAIL" });
+    }
+  }
+  camps.sort((a, b) => b.lastSeen - a.lastSeen); fights.sort((a, b) => b.recent5 - a.recent5 || b.lastSeen - a.lastSeen); gangs.sort((a, b) => b.lastSeen - a.lastSeen);
+  recent.sort((a, b) => b[1] - a[1]);
+  return {
+    intel: { generatedAt: now, windowMinutes: INTEL_WINDOW_MIN, killsAnalysed: total, camps: camps.slice(0, 100), fights: fights.slice(0, 50), gangs: gangs.slice(0, 100), source: "zKillboard R2Z2 live feed",
+      limitations: ["Killmails are public submissions and incomplete.", "A system-level cluster does not identify a gate or prove a camp.", "Organisation association is inferred from attackers on public killmails.", "A lack of killmails is not evidence of safety."] },
+    recent: recent.slice(0, 50).map((k) => ({ killmail_id: k[0], killmail_time: new Date(k[1] * 1000).toISOString(), solar_system_id: k[2], victim: { character_id: k[3] || null, ship_type_id: k[4] || null }, total_value: Math.round(k[5] * 1e6), attacker_count: k[6] })),
+  };
+}
+async function refreshIntel(db, minute) {
+  const now = Date.now();
+  const rows = (await db.prepare("SELECT data FROM kill_min WHERE minute>=? ORDER BY minute").bind(minute - INTEL_WINDOW_MIN).all()).results || [];
+  const { intel, recent } = buildIntel(rows, now);
+  const status = await stateGet(db, "r2z2_status"), esiAt = await stateGet(db, "esi_last_sample"), lastErr = await stateGet(db, "last_error");
+  const summary = { ok: true, version: VERSION, generatedAt: now, killsLastHour: intel.killsAnalysed, collector: { r2z2: status ? JSON.parse(status) : null, esiSampledAt: esiAt ? +esiAt : null, lastError: lastErr || null }, killmails: recent };
+  await db.batch([stateStmt(db, "intel_cache", JSON.stringify(intel)), stateStmt(db, "summary_cache", JSON.stringify(summary))]);
+}
+async function prune(db, minute) {
+  await db.prepare("DELETE FROM kill_min WHERE minute<?").bind(minute - KEEP_MIN).run();
+  await db.prepare("DELETE FROM intel_reports WHERE expires_at<?").bind(Date.now() - 86400000).run();
+}
+
+/* ---------- hourly ESI snapshot (kills, jumps, sov) for history ---------- */
+async function collectEsi(db) {
+  const last = Number(await stateGet(db, "esi_last_sample") || 0);
+  if (last && Date.now() - last < 55 * 60000) return { skipped: true };
+  const h = { Accept: "application/json", "User-Agent": USER_AGENT, "X-Compatibility-Date": "2025-12-16" }, base = "https://esi.evetech.net/latest";
+  const get = (p, need) => fetch(base + p, { headers: h }).then((r) => { if (!r.ok) { if (need) throw new Error("ESI " + p + " HTTP " + r.status); return null; } return r.json(); });
+  const [kills, jumps, sov, status] = await Promise.all([get("/universe/system_kills/", true), get("/universe/system_jumps/", true), get("/sovereignty/map/", false), get("/status/", false)]);
+  const at = Date.now();
+  const k = kills.map((x) => [+x.system_id, +x.npc_kills || 0, +x.ship_kills || 0, +x.pod_kills || 0]), j = jumps.map((x) => [+x.system_id, +x.ship_jumps || 0]), s = (sov || []).map((x) => [+x.system_id, +x.alliance_id || null]);
+  const hour = new Date(at).toISOString().slice(0, 13);
+  const top = { sampledAt: at, kills: [...k].sort((a, b) => (b[1] + b[2] + b[3]) - (a[1] + a[2] + a[3])).slice(0, 150), jumps: [...j].sort((a, b) => b[1] - a[1]).slice(0, 150) }; /* small: served by /api/v1/history */
+  const stmts = [stateStmt(db, "esi_current_snapshot", JSON.stringify({ sampledAt: at, kills: k, jumps: j, sov: s })), stateStmt(db, "esi_history:" + hour, JSON.stringify(top)),
+    stateStmt(db, "esi_full:" + hour, JSON.stringify({ sampledAt: at, kills: k, jumps: j })), /* every system, kept for M13 PULSE; not served yet */
+    stateStmt(db, "esi_last_sample", at)];
+  if (status) stmts.push(stateStmt(db, "eve_server_status", JSON.stringify({ sampledAt: at, status })));
+  const cut = new Date(at - 14 * 86400000).toISOString().slice(0, 13); /* keep 14 days of both */
+  stmts.push(db.prepare("DELETE FROM collector_state WHERE key>='esi_history:' AND key<?").bind("esi_history:" + cut), db.prepare("DELETE FROM collector_state WHERE key>='esi_full:' AND key<?").bind("esi_full:" + cut));
+  await db.batch(stmts);
+  return { sampledAt: at, systems: k.length };
+}
+
+/* ---------- API (each call reads at most one row, or the history rows; cached 30 s per isolate) ---------- */
+const memo = new Map();
+async function cached(key, ms, fn) { const m = memo.get(key); if (m && Date.now() - m.at < ms) return m.v; const v = await fn(); memo.set(key, { at: Date.now(), v }); return v; }
+async function authorized(request, env) { const a = request.headers.get("Authorization") || ""; const t = a.toLowerCase().startsWith("bearer ") ? a.slice(7) : ""; return !!env.INTEL_REPORT_TOKEN && t.length > 0 && t === env.INTEL_REPORT_TOKEN; }
+async function reportsApi(request, env) {
+  if (!await authorized(request, env)) return { error: "unauthorised" };
+  if (request.method === "GET") {
+    const rows = await env.DB.prepare("SELECT id,type,system_id,system_name,source,confidence,notes,created_at,expires_at FROM intel_reports WHERE expires_at>? ORDER BY created_at DESC LIMIT 100").bind(Date.now()).all();
+    return { reports: (rows.results || []).map((r) => ({ id: r.id, type: r.type, systemId: r.system_id, systemName: r.system_name, source: r.source, confidence: r.confidence, notes: r.notes, createdAt: r.created_at, expiresAt: r.expires_at })) };
+  }
+  let b; try { b = await request.json(); } catch (_) { return { error: "invalid_report" }; }
+  const types = ["camp", "gang", "fleet", "cyno", "staging", "dscan", "local"], type = types.includes(b.type) ? b.type : null, systemId = safeInt(b.systemId, 1, 99999999), confidence = ["high", "medium", "low"].includes(b.confidence) ? b.confidence : "low", expiry = safeInt(b.expiresInMinutes, 5, 1440);
+  if (!type || !systemId || !String(b.systemName || "").trim() || !expiry) return { error: "invalid_report" };
+  const id = crypto.randomUUID(), created = Date.now();
+  await env.DB.prepare("INSERT INTO intel_reports(id,type,system_id,system_name,source,confidence,notes,created_at,expires_at,visibility) VALUES(?,?,?,?,?,?,?,?,?,'PRIVATE')").bind(id, type, systemId, String(b.systemName).slice(0, 80), String(b.source || "").slice(0, 120), confidence, String(b.notes || "").slice(0, 1000), created, created + expiry * 60000).run();
+  return { report: { id, type, systemId, systemName: String(b.systemName), createdAt: created, expiresAt: created + expiry * 60000 } };
+}
+async function route(request, env) {
+  const path = new URL(request.url).pathname, db = env.DB;
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(request) });
+  if (path === "/api/v1/health") return reply(request, { ok: true, version: VERSION, service: "nbo-intelligence", now: Date.now() });
+  if (path === "/api/v1/reports") { const r = await reportsApi(request, env); return reply(request, r, r.error === "unauthorised" ? 401 : r.error ? 400 : 200); }
+  if (request.method !== "GET") return reply(request, { error: "method_not_allowed" }, 405);
+  if (path === "/api/v1/summary") return reply(request, await cached("summary", 30000, async () => JSON.parse(await stateGet(db, "summary_cache") || '{"ok":true,"version":"' + VERSION + '","pending":"first build after start-up","killmails":[]}')), 200, 30);
+  if (path === "/api/v1/intelligence") return reply(request, await cached("intel", 30000, async () => JSON.parse(await stateGet(db, "intel_cache") || '{"generatedAt":null,"camps":[],"fights":[],"gangs":[]}')), 200, 30);
+  if (path === "/api/v1/esi") return reply(request, await cached("esi", 60000, async () => {
+    const raw = await stateGet(db, "esi_current_snapshot"); if (!raw) return { sampledAt: null, kills: [], jumps: [], sov: [] };
+    const s = JSON.parse(raw);
+    return { sampledAt: s.sampledAt, kills: s.kills.map((r) => ({ system_id: r[0], npc_kills: r[1], ship_kills: r[2], pod_kills: r[3] })), jumps: s.jumps.map((r) => ({ system_id: r[0], ship_jumps: r[1] })), sov: s.sov.filter((r) => r[1]).map((r) => ({ system_id: r[0], alliance_id: r[1] })) };
+  }), 200, 60);
+  if (path === "/api/v1/history") return reply(request, await cached("history", 300000, async () => {
+    const rows = (await db.prepare("SELECT value FROM collector_state WHERE key>='esi_history:' AND key<'esi_history;' ORDER BY key DESC LIMIT 168").all()).results || [];
+    return { history: rows.map((r) => { const s = JSON.parse(r.value); return { hour: new Date(s.sampledAt).toISOString().slice(0, 13), recordedAt: s.sampledAt, kills: s.kills, jumps: s.jumps }; }).reverse() };
+  }), 200, 300);
+  return reply(request, { error: "not_found" }, 404);
+}
+
+async function cron(env, cronText) {
+  const db = env.DB, minute = Math.floor(Date.now() / 60000);
+  try {
+    await migrate(db);
+    if (cronText === "0 * * * *") { await collectEsi(db); await prune(db, minute); return; }
+    const slow = Number(await stateGet(db, "r2z2_pause_until") || 0);
+    if (Date.now() >= slow) {
+      try { await collect(db, minute); }
+      catch (e) { if (e.slow) await stateSet(db, "r2z2_pause_until", Date.now() + 10 * 60000); throw e; }
+    }
+    if (minute % 5 === 0) await refreshIntel(db, minute);
+  } catch (e) {
+    try { await stateSet(db, "last_error", new Date().toISOString() + " " + String(e && e.message || e).slice(0, 300)); } catch (_) { /* D1 unavailable (e.g. daily limit): nothing else to do */ }
+  }
+}
+export default {
+  async fetch(request, env) { try { return await route(request, env); } catch (e) { return reply(request, { error: "internal_error", message: String(e && e.message || e).slice(0, 200) }, 500); } },
+  async scheduled(controller, env, ctx) { ctx.waitUntil(cron(env, controller.cron)); },
+};
