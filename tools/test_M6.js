@@ -43,7 +43,7 @@ const inkCount = (page) => page.evaluate(() => { const c = document.getElementBy
   await page.click('[data-sub="timers"]'); /* Fleet (M7), Timers (M8), Intel (M9) are built; opening Intel would start network intel, see test_M9 */
   for (const s of []) { await page.click('[data-sub="' + s + '"]'); check(s + ' is a labelled placeholder', /not built yet/.test(await page.textContent('[data-page="' + s + '"]')) && await page.isVisible('[data-page="' + s + '"]')); }
   await page.click('[data-tab="hunters"]'); check('HUNTERS (built in M12) is private before login, sub-tabs hidden', /HUNTERS is private/.test(await page.textContent('[data-page="hunters"]')) && !(await page.isVisible('#subtabs')));
-  for (const t of ['pulse']) { await page.click('[data-tab="' + t + '"]'); check(t.toUpperCase() + ' is a labelled placeholder, sub-tabs hidden', /not built yet/.test(await page.textContent('[data-page="' + t + '"]')) && !(await page.isVisible('#subtabs'))); }
+  await page.click('[data-tab="pulse"]'); check('PULSE (built in M13) opens with its own page, sub-tabs hidden', await page.isVisible('#puArea') && !(await page.isVisible('#subtabs')));
   await page.click('[data-tab="blops"]'); check('BLOPS returns to the sub-tab you left', await page.isVisible('[data-page="timers"]'));
   await page.click('[data-sub="range"]');
 

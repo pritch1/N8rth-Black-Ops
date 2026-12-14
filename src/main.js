@@ -14,6 +14,7 @@ try {
   bindPlan();
   bindKills();
   bindHunters();
+  bindPulse();
   setBlend(0);
   buildGrid();
   bindInput();
@@ -48,6 +49,7 @@ try {
     target: { set: (i) => setTarget(i, 'quiet'), clear: () => setTarget(-1, 'quiet'), res: () => TG.res, TG, tdist, gateHops, setSort: (k) => { TG.sort = k; if (TG.res) sortStage(TG.res); renderTarget(); invalidateFx(); }, fit: fitToTarget },
     intel: { IN, start: startIntel, changed: intelChanged, harbour: harbourOf, flags: () => [...IN.flags.entries()].map(([i, l]) => [sName[i], l.map((f) => f.type + '/' + f.src)]), zone: (n) => IN.zone[sName.indexOf(n)] === 1, feedTick, tick: intelTick },
     openSystem,
+    pulse: { PU, record: puRecord, predict: puPredict, ratting: () => puRatting(puArea()), third: () => puThird(puArea()), bubbleArea: () => puBubbleArea(puArea()), bubbleSys: (n) => puBubbleSys(nameIdx.get(n.toLowerCase())), flow: (a, b, h) => puEdgeFlow(nameIdx.get(a.toLowerCase()), nameIdx.get(b.toLowerCase()), h, new Map()), ansi: () => PU.ansi.map(([a, b]) => [sName[a], sName[b]]), render: renderPulse, start: puStart, shape: PU_SHAPE },
     hunters: { HU, join: huJoin, poll: huPoll, demo: setDemo, share: setShare, role: setRole, path: gatePath, lines: () => HU.lines.map((l) => ({ jumps: l.jumps, ly: l.ly, from: sName[l.path[0]], to: sName[l.path[l.path.length - 1]] })), anim: huAnim },
     kills: { KB, put: (d) => kbPut(kbFromDoc(d)), fromSummary: kbFromSummary, tiles: () => kbTiles(kbArea()), area: kbArea, tick: kbTick, stats: openStats, me: loadMe, render: renderKills },
     plan: { PL, compute: computePlan, res: () => PL.res, cls: (n) => plClass(sName.indexOf(n), plContext()), timing: plTiming, set: (mode, extra) => { if (mode) PL.mode = mode; if (extra !== undefined) PL.extra = extra; plEl.mode.value = PL.mode; plEl.extra.value = PL.extra; replan(); }, names: () => PL.res ? PL.res.path.map((i) => sName[i]) : [] },

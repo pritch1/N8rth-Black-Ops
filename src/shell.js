@@ -203,6 +203,7 @@ function renderShell() {
   if (UI.open.has('system')) renderSystem();
   if (UI.open.has('pin')) renderPinWin();
   if (UI.open.has('kills')) renderKills(); /* M11 */
+  if (UI.tab === 'pulse' && PU.started && PU.lastSel !== hudSys()) { PU.lastSel = hudSys(); if (PU.sys < 0) renderPulse(); } /* M13: follows the selected system */
   if (UI.open.has('me')) {
     const inn = LG.state === 'in';
     $('meTxt').textContent = inn ? LG.name + ': ' + whereText() : 'Log in with EVE to see where you are.';

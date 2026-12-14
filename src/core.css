@@ -411,3 +411,5 @@ h1 i{font-style:normal;color:var(--accent);opacity:.75}
 .hur.alt .seg .btn{padding:2px 6px;font-size:10.5px}
 .hmore{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;height:18px;min-width:22px;padding:0 5px;border-radius:9px;border:1.5px solid #9fb3c8;background:#0a1019;color:#dfe8f2;font:700 10.5px/15px var(--mono);will-change:transform;z-index:4}
 .hmore:hover{border-color:var(--accent);color:#fff}
+.hbar .ax.loc{color:#6f8aa3}.pbar{margin-bottom:4px}
+#puAnsi{width:100%;border-radius:7px;border:1px solid var(--line2);background:#0a111b;padding:6px;font:12px var(--mono);color:inherit}
