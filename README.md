@@ -1,29 +1,150 @@
-NØRTH-BLACK-OPS  v0.1.0 (alpha)  -  M1 Map Core
-================================================
+# NØRTH-BLACK-OPS (alpha)
+
+A browser intel map for EVE Online, built for Black Ops and capital fleets: jump range, safe routes, jump fatigue, threat intel, and private hunter and trouble-maker positions.
+
 Unofficial fan tool. Not affiliated with CCP hf. EVE Online and its logos are CCP property.
 
-IN THIS ZIP
-  index.html          the whole tool (one file, nothing else needed)
-  CHANGELOG.md        what changed in each version
-  OFL-GermaniaOne.txt licence for the title font (free to use)
+**Live page:** https://pritch1.github.io/N8rth-Black-Ops-Calude/ (the version is at the top of the page; click it for the history).
 
-PUT IT ONLINE WITH GITHUB PAGES (first time, 4 steps)
-  1. Unzip this file on your computer so you have index.html.
-  2. On github.com click the "+" at the top right, then "New repository".
-     Name it  north-black-ops , choose "Public", click "Create repository".
-  3. On the new empty repository click "uploading an existing file", drag
-     index.html onto the page, then click "Commit changes".
-  4. Click "Settings", then "Pages" in the left menu. Under "Branch" choose
-     "main" and "/ (root)", click "Save". After about a minute the page shows
-     your address (it looks like  https://YOURNAME.github.io/north-black-ops/ ).
+It is one HTML file (`index.html`). The map works on its own; login and the two small servers add the rest.
 
-UPDATING LATER (3 steps)
-  1. Open your repository on github.com, click "Add file", then "Upload files".
-  2. Drag the new index.html in (it replaces the old one), click "Commit changes".
-  3. Wait about a minute and reload your page (press Ctrl+F5).
+---
 
-NOTES
-  - Quick map-only test: you can also double-click index.html on your computer.
-  - The Northerners logo is loaded from CCP's image server. If it cannot load,
-    a small route icon is shown instead.
-  - EVE login arrives in M3 and needs the https address from GitHub Pages.
+## What it does
+
+| Where | What you get |
+| --- | --- |
+| Map | 2D schematic or true space, search, security colours, pinned systems, right-click (long-press) menu |
+| BLOPS › Range | Jump range by ship class and skill, fuel and ISK |
+| BLOPS › Route | Target and staging finder, safe jump route, gate route with warnings, Ansiblex bridges |
+| BLOPS › Fleet | Bridge and conduit fuel from a pasted d-scan or your fleet |
+| BLOPS › Timers | Blue and red timers, alert under 10 minutes |
+| BLOPS › Intel | Intel chat feed, camps and gangs, markers, harbours, blues, avoid list |
+| HUNTERS | Private rooms: live hunters and trouble makers, distances, alerts |
+| PULSE | Activity patterns, ratting, camps, bubble-camp planner (estimates, never certain) |
+| Tools bar | Kills, System, Links, Pins, Settings (with server status) |
+
+---
+
+## Using it (pilots)
+
+1. Open the live page and press **Log in with EVE**.
+2. For HUNTERS: open the **HUNTERS** tab, type the **Room name** and **Room key** your Admin gave you, press **Join**.
+3. Sharing is now **ON**. Press **Share my location** to switch it **OFF**.
+4. **Switch to OFF before you log out or close the page** (each extra character too).
+
+### EVE permissions
+
+Each extra permission must be ticked on the EVE app first. Then tick it in the login box and log in again.
+
+| Permission | Scope | Used for |
+| --- | --- | --- |
+| Location (always) | `esi-location.read_location.v1` | your system on the map |
+| Jump fatigue | `esi-characters.read_fatigue.v1` | blue timer, route timing |
+| Killmails | `esi-killmails.read_killmails.v1` | My stats |
+| Ship type | `esi-location.read_ship_type.v1` | ship class follows your ship; shown to your room |
+| Waypoints | `esi-ui.write_waypoint.v1` | set autopilot destination |
+| Fleet | `esi-fleets.read_fleet.v1` | read your fleet (EVE may allow the fleet boss only) |
+| Structures | `esi-search.search_structures.v1`, `esi-universe.read_structures.v1` | Ansiblex import (experimental) |
+
+### Rooms (Admins)
+
+- **Create room:** type a new name (3–40 letters, digits or `-`) and a key (8–100 characters). Only allowed corporations can create one; the creator becomes Admin.
+- **Allow rules:** by pilot, corporation or alliance. Share the key privately.
+- **Grant roles:** Hunter, Trouble maker, FC, Admin.
+- **Rotate key** if it leaks: everyone must use the new one.
+- 10 wrong keys from one pilot in 15 minutes lock that pilot out for 15 minutes.
+
+---
+
+## Install your own copy (hosting)
+
+You need a GitHub account. The map works with this part alone.
+
+1. On GitHub, press **Fork** on this repository.
+2. In your fork open **Settings › Pages**.
+3. Under **Branch** choose `main` and `/ (root)`, press **Save**.
+4. After a minute, open the address GitHub shows.
+
+A forked copy still uses the original EVE app and servers, which only accept the original web address. To run your own, do the next two sections.
+
+A double-clicked `index.html` shows the map, but EVE login needs an `https://` address (or `http://localhost`).
+
+## Login setup (your own EVE app)
+
+1. At https://developers.eveonline.com create an application with **Authentication & API Access**.
+2. Set **Callback URL** to your page address exactly, including the final `/`.
+3. Add the scopes in the table above.
+4. Put the **Client ID** in `data/config.json` (`clientId`). The secret is never used: do not copy it anywhere.
+5. Set `admins` in `data/config.json` to your character name, then rebuild (below).
+
+"Redirect URL does not match" means step 2 does not match the page address.
+
+## Server setup (optional, Cloudflare free plan)
+
+Skip both and the page still works: the kill feed falls back to zKillboard and HUNTERS has Demo mode only. Clear `intelUrl` and `relayUrl` in `data/config.json` in that case.
+
+In both `relay/index.js` and `worker/index.js`, change `ORIGINS` to your page's origin (for example `https://yourname.github.io`).
+
+### HUNTERS relay (`relay/`)
+
+1. In `relay/wrangler.toml` set `CREATORS` (corporation, alliance or character IDs that may create rooms) and `CLIENT_IDS` (your Client ID).
+2. Run `npx wrangler deploy` in `relay/`.
+3. Put the address it prints in `data/config.json` (`relayUrl`).
+
+### Intel server (`worker/`)
+
+1. Run `npx wrangler d1 create nbo-intelligence` and put the database ID in `worker/wrangler.toml`.
+2. Create the one table the server cannot create itself:
+   `npx wrangler d1 execute nbo-intelligence --remote --command "CREATE TABLE IF NOT EXISTS collector_state (key TEXT PRIMARY KEY, value TEXT, updated_at INTEGER)"`
+3. Run `npx wrangler deploy` in `worker/`.
+4. Put the address in `data/config.json` (`intelUrl`).
+
+`INTEL_REPORT_TOKEN` is an optional secret for posting reports by script. The page does not use it.
+
+Free plan limits to watch: 100,000 requests a day (both servers together); 5,000,000 database rows read and 100,000 written a day. **Settings › Server status** shows them. The limits reset at 00:00 UTC.
+
+These server steps describe the files in this repository; they have not been tried on a fresh Cloudflare account.
+
+---
+
+## Privacy
+
+The full text is in the page (**Privacy** at the bottom). In short:
+
+- Without a login, nothing about you is sent.
+- Your location is shared only inside a HUNTERS room you joined, and is **ON** there until you switch it **OFF**.
+- **FC and Admin** see everyone sharing (a room setting).
+- **HIDDEN** hides you from members and FCs. A room Admin can still see you; that is written to the audit trail, and you are not told on screen.
+- The relay keeps locations in memory only. It stores room settings, member names and an audit trail (no locations).
+- The relay receives your short-lived EVE login pass with each request, checks it and does not store it.
+- Closing the page or logging out is not OFF.
+
+---
+
+## Known limits
+
+- **Not yet checked in the live game:** fleet read, structure search and import, ship type following, Ansiblex rules, two-pilot room use, intel chat folder watching. Use `TEST-CHECKLIST.md`.
+- **Known faults (v0.16.2):** "Leave the room on this browser" and **Log out** do not remove you from the room, and extra characters keep reporting after Log out. Switch to OFF first.
+- ESI kill and jump numbers are hourly. A quiet system is not proven safe.
+- The page cannot type into EVE chat.
+- The intel server's public addresses have no rate limit of their own, so heavy outside traffic could use up the daily allowance.
+
+---
+
+## Development
+
+```
+python3 -I tools/build.py            # builds dist/index.html from src/ + data/
+cp dist/index.html index.html        # what GitHub Pages publishes
+node tools/test_M1.js                # one test per milestone (Playwright + Chromium)
+(cd worker && node test_worker.mjs)
+(cd relay && node test_relay.mjs)
+```
+
+- `src/` is the source; never edit `index.html` by hand.
+- `VERSION` and the top line of `CHANGELOG.md` must match.
+- GitHub Actions runs every test on each push to `main`.
+- Versions stay `0.x` (alpha). Plan: `ROADMAP.md`.
+
+Map data: the public EVE static data export, via `cjkilman/eve-sde-dump`. Title font: Germania One (SIL Open Font License).
