@@ -1,0 +1,224 @@
+/* NØRTH-BLACK-OPS relay (M12): private Hunters / Trouble Makers rooms. Cloudflare Worker + one Durable Object per room.
+   Alpha. Unofficial fan tool. Not affiliated with CCP hf.
+   - Identity: the EVE SSO access token (JWT) is verified here with CCP's public keys (RS256). Tokens are never stored.
+   - Admission: room key (only its SHA-256 is stored) + verified EVE login + an enabled allow rule (character, corporation or alliance).
+   - The roster (who shares, role, system, ship, time) lives in the room's MEMORY only: never written to storage, gone on OFF or restart.
+   - Stored per room (Durable Object storage): key hash, allow rules, roles (Admin/FC), settings, audit trail. Never locations.
+   - Anything without a valid login + key gets the same 404. Only the tool's own web address may call it from a browser. */
+const VERSION = "0.12.0";
+const ORIGINS = ["https://pritch1.github.io"];
+const JWKS_URL = "https://login.eveonline.com/oauth/jwks";
+const ISSUERS = ["login.eveonline.com", "https://login.eveonline.com"];
+const ESI = "https://esi.evetech.net/latest";
+const UA = "NORTH-BLACK-OPS-relay/" + VERSION + " (+https://github.com/pritch1/N8rth-Black-Ops-Calude)";
+const STALE_MS = 30000;            /* a pilot who has not reported for 30 s is shown greyed as "not reporting" (never removed) */
+const VIEWER_MS = 20000;           /* someone who polled the roster in the last 20 s counts as "can see me now" */
+const ROLES = ["hunter", "trouble"];
+const DEFAULT_MATRIX = { hunter: { hunters: true, trouble: true }, trouble: { hunters: true, trouble: false } }; /* brief 8.4 defaults */
+
+function cors(request) {
+  const o = request.headers.get("Origin") || "";
+  const ok = ORIGINS.includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
+  return { "Access-Control-Allow-Origin": ok ? o : ORIGINS[0], "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Room-Key", "Access-Control-Max-Age": "86400", "Vary": "Origin" };
+}
+const originOk = (request) => { const o = request.headers.get("Origin"); return !o || ORIGINS.includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o); };
+function json(request, data, status = 200) { return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors(request) } }); }
+const nothing = (request) => json(request, { error: "not_found" }, 404);
+const b64uBytes = (s) => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; const b = atob(s); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+const b64uJson = (s) => JSON.parse(new TextDecoder().decode(b64uBytes(s)));
+async function sha256(text) { const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)); return [...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, "0")).join(""); }
+
+/* ---------- EVE token verification ---------- */
+let jwks = null, jwksAt = 0;
+const keyCache = new Map(), idCache = new Map(), charCache = new Map();
+async function getKey(kid, fetcher) {
+  if (!jwks || Date.now() - jwksAt > 3600000 || !jwks.keys.some((k) => k.kid === kid)) {
+    const r = await fetcher(JWKS_URL, { headers: { Accept: "application/json", "User-Agent": UA } });
+    if (!r.ok) throw new Error("jwks " + r.status);
+    jwks = await r.json(); jwksAt = Date.now(); keyCache.clear();
+  }
+  if (keyCache.has(kid)) return keyCache.get(kid);
+  const jwk = jwks.keys.find((k) => k.kid === kid && k.kty === "RSA");
+  if (!jwk) throw new Error("unknown key");
+  const key = await crypto.subtle.importKey("jwk", { kty: "RSA", n: jwk.n, e: jwk.e, alg: "RS256", ext: true }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  keyCache.set(kid, key);
+  return key;
+}
+/* returns { id, name } or null */
+async function verifyToken(token, env, fetcher) {
+  const parts = String(token || "").split(".");
+  if (parts.length !== 3 || token.length > 4096) return null;
+  const h = await sha256(token), hit = idCache.get(h);
+  if (hit && hit.exp > Date.now()) return hit.who;
+  let head, body;
+  try { head = b64uJson(parts[0]); body = b64uJson(parts[1]); } catch (_) { return null; }
+  if (head.alg !== "RS256" || !head.kid) return null;
+  let key; try { key = await getKey(head.kid, fetcher); } catch (_) { return null; }
+  const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64uBytes(parts[2]), new TextEncoder().encode(parts[0] + "." + parts[1]));
+  if (!ok) return null;
+  const aud = [].concat(body.aud || []), now = Date.now() / 1000;
+  if (!ISSUERS.includes(body.iss) || !aud.includes("EVE Online") || !(+body.exp > now - 30)) return null;
+  const allowed = String(env.CLIENT_IDS || "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (allowed.length && !aud.some((a) => allowed.includes(a))) return null;
+  const m = /^CHARACTER:EVE:(\d+)$/.exec(String(body.sub || "")); if (!m) return null;
+  const who = { id: +m[1], name: String(body.name || "Pilot").slice(0, 40) };
+  idCache.set(h, { who, exp: Math.min(+body.exp * 1000, Date.now() + 600000) });
+  if (idCache.size > 500) idCache.delete(idCache.keys().next().value);
+  return who;
+}
+async function charInfo(id, fetcher) { /* public: corporation and alliance, cached 30 min */
+  const c = charCache.get(id); if (c && Date.now() - c.at < 1800000) return c.v;
+  const r = await fetcher(ESI + "/characters/" + id + "/", { headers: { Accept: "application/json", "User-Agent": UA } });
+  if (!r.ok) throw new Error("esi " + r.status);
+  const j = await r.json(), v = { corp: +j.corporation_id || 0, alliance: +j.alliance_id || 0 };
+  charCache.set(id, { at: Date.now(), v }); if (charCache.size > 2000) charCache.delete(charCache.keys().next().value);
+  return v;
+}
+
+/* ---------- Worker: checks the login, then hands the request to the room ---------- */
+async function handle(request, env, fetcher = fetch) {
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(request) });
+  const url = new URL(request.url);
+  if (url.pathname === "/health") return json(request, { ok: true, service: "nbo-relay", version: VERSION });
+  if (!originOk(request)) return json(request, { error: "forbidden" }, 403);
+  const m = /^\/r\/([a-z0-9-]{3,40})\/(report|roster|leave|create|admin|me)$/.exec(url.pathname);
+  if (!m) return nothing(request);
+  const auth = request.headers.get("Authorization") || "", tok = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  const who = tok ? await verifyToken(tok, env, fetcher) : null;
+  if (!who) return nothing(request);
+  let info; try { info = await charInfo(who.id, fetcher); } catch (_) { return json(request, { error: "eve_unreachable" }, 503); }
+  const key = request.headers.get("X-Room-Key") || "";
+  const stub = env.ROOMS.get(env.ROOMS.idFromName(m[1]));
+  const body = request.method === "POST" ? await request.text() : "";
+  if (body.length > 4000) return json(request, { error: "too_big" }, 413);
+  const inner = new Request("https://room/" + m[2], { method: request.method, headers: { "Content-Type": "application/json", "X-NBO-Who": JSON.stringify({ ...who, ...info }), "X-NBO-KeyHash": key ? await sha256("nbo-room:" + m[1] + ":" + key) : "", "X-NBO-Creators": String(env.CREATORS || ""), "X-NBO-Room": m[1] }, body: request.method === "POST" ? body : undefined });
+  const r = await stub.fetch(inner);
+  return new Response(r.body, { status: r.status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors(request) } });
+}
+
+/* ---------- Durable Object: one room ---------- */
+export class Room {
+  constructor(state, env) {
+    this.state = state; this.env = env;
+    this.roster = new Map();   /* MEMORY ONLY: charId -> { id, name, role, sys, ship, note, at } */
+    this.viewers = new Map();  /* charId -> { at, cls } who polled recently (for "who can see me") */
+    this.rate = new Map();     /* charId -> [timestamps] */
+    this.cfg = null;
+  }
+  async load() {
+    if (this.cfg) return this.cfg;
+    this.cfg = (await this.state.storage.get("cfg")) || null;
+    return this.cfg;
+  }
+  async save() { await this.state.storage.put("cfg", this.cfg); }
+  audit(by, what) { this.cfg.audit.unshift({ at: Date.now(), by: by.id, byName: by.name, what: String(what).slice(0, 160) }); this.cfg.audit.length = Math.min(this.cfg.audit.length, 200); }
+  out(data, status = 200) { return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } }); }
+  limited(id) {
+    const now = Date.now(), l = (this.rate.get(id) || []).filter((t) => now - t < 10000); l.push(now); this.rate.set(id, l);
+    return l.length > 40;
+  }
+  isAdmin(who) { return this.cfg.admins.includes(who.id); }
+  isFc(who) { return this.cfg.fcs.includes(who.id); }
+  allowed(who) {
+    if (this.isAdmin(who) || this.isFc(who)) return true;
+    return this.cfg.rules.some((r) => r.on && ((r.kind === "char" && r.value === who.id) || (r.kind === "corp" && r.value === who.corp) || (r.kind === "alliance" && who.alliance && r.value === who.alliance)));
+  }
+  /* what a caller may see: { hunters: bool, trouble: 'all' | 'own' | 'none', all: bool } */
+  view(who, myRole) {
+    const fc = this.isFc(who), admin = this.isAdmin(who);
+    if ((fc || admin) && this.cfg.settings.fcSeeAll) return { hunters: true, trouble: "all", all: true };
+    const row = this.cfg.settings.matrix[myRole || "hunter"] || DEFAULT_MATRIX.hunter;
+    return { hunters: !!row.hunters, trouble: row.trouble ? "all" : "own", all: false };
+  }
+  async fetch(request) {
+    const path = new URL(request.url).pathname.slice(1);
+    let who; try { who = JSON.parse(request.headers.get("X-NBO-Who") || "null"); } catch (_) { who = null; }
+    if (!who || !who.id) return this.out({ error: "not_found" }, 404);
+    (this.lastWho = this.lastWho || new Map()).set(who.id, who);
+    if (this.limited(who.id)) return this.out({ error: "slow_down" }, 429);
+    const keyHash = request.headers.get("X-NBO-KeyHash") || "";
+    let body = {}; if (request.method === "POST") { try { body = JSON.parse(await request.text() || "{}"); } catch (_) { body = {}; } }
+    await this.load();
+    if (path === "create") {
+      if (this.cfg) return this.out({ error: "not_found" }, 404);
+      const creators = String(request.headers.get("X-NBO-Creators") || "").split(",").map((s) => +s.trim()).filter(Boolean);
+      if (!keyHash || !creators.length || !(creators.includes(who.corp) || creators.includes(who.alliance) || creators.includes(who.id))) return this.out({ error: "not_found" }, 404);
+      this.cfg = { created: Date.now(), keyHash, admins: [who.id], fcs: [], names: { [who.id]: who.name },
+        rules: [{ id: 1, kind: "corp", value: who.corp, name: "your corporation", on: true }], nextRule: 2,
+        settings: { fcSeeAll: true, matrix: JSON.parse(JSON.stringify(DEFAULT_MATRIX)) }, audit: [] };
+      this.audit(who, "created the room; allow rule: corporation " + who.corp);
+      await this.save();
+      return this.out({ ok: true, created: true });
+    }
+    if (!this.cfg || !keyHash || keyHash !== this.cfg.keyHash || !this.allowed(who)) return this.out({ error: "not_found" }, 404);
+    if (this.cfg.names[who.id] !== who.name) { this.cfg.names[who.id] = who.name; await this.save(); }
+    const now = Date.now();
+    if (path === "leave") { this.roster.delete(who.id); return this.out({ ok: true }); }
+    if (path === "report") {
+      const role = ROLES.includes(body.role) ? body.role : "hunter", sys = Number.isSafeInteger(+body.system) && +body.system > 0 ? +body.system : 0;
+      this.roster.set(who.id, { id: who.id, name: who.name, role, sys, ship: Number.isSafeInteger(+body.ship) && +body.ship > 0 ? +body.ship : 0, note: String(body.note || "").slice(0, 80), at: now });
+      return this.out({ ok: true });
+    }
+    if (path === "roster" || path === "me") {
+      const mine = this.roster.get(who.id), myRole = mine ? mine.role : (ROLES.includes(new URL(request.url).searchParams.get("role")) ? new URL(request.url).searchParams.get("role") : "hunter");
+      const v = this.view(who, myRole);
+      this.viewers.set(who.id, { at: now, role: myRole, fc: this.isFc(who), admin: this.isAdmin(who) });
+      const list = [];
+      for (const e of this.roster.values()) {
+        if (e.id === who.id) { list.push({ ...e, stale: now - e.at > STALE_MS, me: true }); continue; }
+        if (e.role === "hunter" && !v.hunters) continue;
+        if (e.role === "trouble" && v.trouble !== "all") continue;
+        list.push({ ...e, stale: now - e.at > STALE_MS });
+      }
+      /* who can see me: everyone polling now whose view includes my role */
+      let canSee = 0; const kinds = new Set();
+      if (mine) for (const [id, x] of this.viewers) {
+        if (id === who.id || now - x.at > VIEWER_MS) continue;
+        const xv = this.view({ id, corp: 0, alliance: 0 }, x.role);
+        if ((mine.role === "hunter" && xv.hunters) || (mine.role === "trouble" && xv.trouble === "all")) { canSee++; kinds.add(x.admin ? "Admin" : x.fc ? "FC" : x.role === "trouble" ? "Trouble maker" : "Hunter"); }
+      }
+      return this.out({ ok: true, now, me: { id: who.id, name: who.name, admin: this.isAdmin(who), fc: this.isFc(who), sharing: !!mine, role: myRole, view: v },
+        whoSees: { count: canSee, kinds: [...kinds], fcView: this.cfg.settings.fcSeeAll }, roster: list });
+    }
+    if (path === "admin") {
+      if (!this.isAdmin(who)) return this.out({ error: "not_found" }, 404);
+      if (request.method === "GET") return this.out({ ok: true, rules: this.cfg.rules, admins: this.cfg.admins.map((id) => ({ id, name: this.cfg.names[id] || "#" + id })), fcs: this.cfg.fcs.map((id) => ({ id, name: this.cfg.names[id] || "#" + id })),
+        members: Object.entries(this.cfg.names).map(([id, name]) => ({ id: +id, name })), settings: this.cfg.settings, audit: this.cfg.audit.slice(0, 50) }); /* never locations */
+      const op = String(body.op || ""), id = +body.id || 0, nm = (x) => this.cfg.names[x] || "#" + x;
+      if (op === "addRule") {
+        const kind = ["char", "corp", "alliance"].includes(body.kind) ? body.kind : null, value = Number.isSafeInteger(+body.value) && +body.value > 0 ? +body.value : 0;
+        if (!kind || !value) return this.out({ error: "bad_rule" }, 400);
+        this.cfg.rules.push({ id: this.cfg.nextRule++, kind, value, name: String(body.name || "").slice(0, 60), on: true }); this.audit(who, "added allow rule " + kind + " " + value + (body.name ? " (" + String(body.name).slice(0, 60) + ")" : ""));
+      } else if (op === "delRule" || op === "toggleRule") {
+        const r = this.cfg.rules.find((x) => x.id === id); if (!r) return this.out({ error: "no_rule" }, 400);
+        if (op === "delRule") this.cfg.rules = this.cfg.rules.filter((x) => x.id !== id); else r.on = !r.on;
+        this.audit(who, (op === "delRule" ? "removed" : r.on ? "switched on" : "switched off") + " allow rule " + r.kind + " " + r.value);
+      } else if (op === "grantFC" || op === "revokeFC") {
+        if (!id) return this.out({ error: "bad_id" }, 400);
+        this.cfg.fcs = this.cfg.fcs.filter((x) => x !== id); if (op === "grantFC") this.cfg.fcs.push(id);
+        this.audit(who, (op === "grantFC" ? "granted FC to " : "revoked FC from ") + nm(id));
+      } else if (op === "revokeAllFC") { this.audit(who, "revoked ALL FC (" + this.cfg.fcs.length + ")"); this.cfg.fcs = []; }
+      else if (op === "grantAdmin" || op === "revokeAdmin") {
+        if (!id || (op === "revokeAdmin" && this.cfg.admins.length <= 1 && this.cfg.admins.includes(id))) return this.out({ error: "last_admin" }, 400);
+        this.cfg.admins = this.cfg.admins.filter((x) => x !== id); if (op === "grantAdmin") this.cfg.admins.push(id);
+        this.audit(who, (op === "grantAdmin" ? "made admin: " : "removed admin: ") + nm(id));
+      } else if (op === "setting") {
+        if (typeof body.fcSeeAll === "boolean") { this.cfg.settings.fcSeeAll = body.fcSeeAll; this.audit(who, "FC/Admin see everything: " + (body.fcSeeAll ? "ON" : "OFF")); }
+        if (body.matrix && typeof body.matrix === "object") for (const r of ROLES) for (const k of ["hunters", "trouble"]) if (body.matrix[r] && typeof body.matrix[r][k] === "boolean" && this.cfg.settings.matrix[r][k] !== body.matrix[r][k]) { this.cfg.settings.matrix[r][k] = body.matrix[r][k]; this.audit(who, r + " sees " + k + ": " + (body.matrix[r][k] ? "yes" : "no")); }
+      } else if (op === "rotateKey") {
+        const key = String(body.key || ""); if (key.length < 8 || key.length > 100) return this.out({ error: "bad_key" }, 400);
+        this.cfg.keyHash = await sha256("nbo-room:" + (request.headers.get("X-NBO-Room") || "") + ":" + key); this.roster.clear(); this.viewers.clear(); this.audit(who, "rotated the room key (everyone must use the new key)");
+      } else return this.out({ error: "bad_op" }, 400);
+      /* anyone no longer allowed is removed from the roster at once */
+      for (const [cid] of this.roster) if (!this.cfg.admins.includes(cid) && !this.cfg.fcs.includes(cid) && !this.stillAllowed(cid)) this.roster.delete(cid);
+      await this.save();
+      return this.out({ ok: true });
+    }
+    return this.out({ error: "not_found" }, 404);
+  }
+  stillAllowed(cid) { const w = this.lastWho && this.lastWho.get(cid); if (!w) return true; return this.allowed(w); }
+}
+
+export default {
+  async fetch(request, env) { try { return await handle(request, env); } catch (e) { return json(request, { error: "internal_error" }, 500); } },
+};
