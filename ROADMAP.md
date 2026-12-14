@@ -5,6 +5,7 @@ The rest of the brief still applies: stage-gate, preview first, no zip unless as
 **Version rule: stay 0.x alpha. Never 1.0.0.** After M17 comes the task-and-tweak phase. "Version 2" (next generation) is looked at only after that.
 
 ## M15 Routing extras · v0.15.0
+**Model check first: Opus, effort High.**
 Scope (brief, unchanged):
 - Ansiblex networks as free hops in jump/gate routes.
 - Stargate (non-jump) route planner with camp/gang/kill warnings on each system.
@@ -17,6 +18,7 @@ Acceptance: Ansiblex hop shortens a route when it should; gate route lists camp 
 Must verify live: fleet read (who must be boss), structure search, ship type.
 
 ## M16 Hardening · v0.16.0 (not 1.0.0)
+**Model check first: Opus, effort High for the security review; Sonnet, Medium is enough for README, privacy text and checklist.**
 Scope (brief, unchanged): security review of relay and access control; performance pass; full README (install, hosting, login setup, privacy); full CHANGELOG; final regression of all milestone tests; in-page About / privacy text.
 Added 14 Dec:
 - Pilot privacy page in the tool: what is shared, who sees it (matrix, FC/Admin), HIDDEN and its audited Admin override, OFF, what the servers keep and for how long.
@@ -26,6 +28,7 @@ Added 14 Dec:
 Acceptance: privacy page and status panel present; README complete; all tests green locally and (if possible) on Actions.
 
 ## M17 Ops · v0.17.0 (new)
+**Model check first: Opus, effort High.**
 All ride on the existing 10-second room sync; no new polling loops. Free plan budget stated per feature.
 - Shared target and route: FC/Admin sets the op target (and the planned jump route); everyone in the room sees it on the map and in the Route tab.
 - Fleet readiness: each pilot's blue timer end (if they granted fatigue) travels with their report; FC sees per-pilot readiness and "fleet ready at HH:MM".
@@ -38,12 +41,14 @@ Acceptance: two pilots + FC see the same target; ready time matches the pilots' 
 Must verify live: Discord webhook from the relay, fatigue shared for several pilots, PWA install on iPhone and Android.
 
 ## Then: task-and-tweak phase (0.17.x)
+**Model check first: Sonnet, effort Medium (Low for tiny text tweaks).**
 Parked items to settle there (PARKING-LOT.md): room and role assignment UX on phone; other characters' portraits (options: header avatars, FC "Pilots" chip); default region / centre on login.
 
 ## Later: version 2 (next generation, still 0.x)
 See the Claude doc "NØRTH-BLACK-OPS: lessons and a version 2 proposal": server-first collector with 30-day history, full op planner, ratter profiles, group stats, push notifications, phone-first redesign.
 
 ## Model and effort guide (recommendation, 14 Dec 2026)
+**Model check (Gate 0, before every milestone, section or batch of fixes):** Claude states the recommended model and effort from the table below and the one it is running on, then asks the user to confirm or switch. No work starts until the user confirms. Claude cannot switch model or effort itself.
 Claude cannot switch its own model or effort: you pick them in the model menu when you start (or continue) a chat. Your plan may not offer every model.
 
 | Work | Model | Effort | Why |
