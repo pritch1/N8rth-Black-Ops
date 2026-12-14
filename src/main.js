@@ -8,6 +8,7 @@ try {
   bindLogin();
   bindMe();
   bindShell();
+  bindFleet();
   setBlend(0);
   buildGrid();
   bindInput();
@@ -40,6 +41,7 @@ try {
     }),
     fuel: { units: fuelUnits, raw: fuelRaw, FU, perLy: perLyOf, price: isoPrice, text: fuelText, short: fuelShort },
     target: { set: (i) => setTarget(i, 'quiet'), clear: () => setTarget(-1, 'quiet'), res: () => TG.res, TG, tdist, gateHops, setSort: (k) => { TG.sort = k; if (TG.res) sortStage(TG.res); renderTarget(); invalidateFx(); }, fit: fitToTarget },
+    fleet: { parse: parseScan, calc: fleetCalc, FL, SDB },
     shell: { UI, LY, pins: () => PINS.map((i) => sName[i]), hud: () => hudSys(), ctx: openCtx, ACT },
     setPollMs: (ms) => { LG.pollMs = ms; },
     pollNow,

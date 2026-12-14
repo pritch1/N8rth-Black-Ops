@@ -33,14 +33,14 @@ const inkCount = (page) => page.evaluate(() => { const c = document.getElementBy
   let c = await boot(), page = c.page;
 
   console.log('Version and tabs');
-  check('version ' + VERSION + ' in the header, the tab title and the meta tag', VERSION === '0.6.0' && (await page.textContent('#verBtn')) === 'v0.6.0' && /v0\.6\.0/.test(await page.title()));
-  await page.click('#verBtn'); check('...and at the top of Version history', /v0\.6\.0/.test(await page.textContent('#histList li:first-child'))); await page.click('#histX');
+  check('version ' + VERSION + ' in the header, the tab title and the meta tag', (await page.textContent('#verBtn')) === 'v' + VERSION && (await page.title()).includes('v' + VERSION));
+  await page.click('#verBtn'); check('...and at the top of Version history', RegExp('v' + VERSION.replace(/\./g, '\\.')).test(await page.textContent('#histList li:first-child'))); await page.click('#histX');
   check('disclaimer kept', /Unofficial fan tool\. Not affiliated with CCP hf\./.test(await page.textContent('#foot')));
   check('top tabs BLOPS | HUNTERS | PULSE and five sub-tabs', (await page.$$eval('#tabs button', (b) => b.map((x) => x.textContent).join('|'))) === 'BLOPS|HUNTERS|PULSE' && (await page.$$eval('#subtabs button', (b) => b.map((x) => x.textContent).join('|'))) === 'Range|Route|Fleet|Timers|Intel');
   check('starts on Range with the range controls', await page.isVisible('#origin') && !(await page.isVisible('#target')));
   await page.click('[data-sub="route"]'); check('Route holds target and staging', await page.isVisible('#target') && !(await page.isVisible('#origin')) && /No origin/.test(await page.textContent('#routeFrom')));
   await page.click('#routeEdit'); check('"Change in Range" goes back to Range', await page.isVisible('#origin'));
-  for (const s of ['fleet', 'timers', 'intel']) { await page.click('[data-sub="' + s + '"]'); check(s + ' is a labelled placeholder', /not built yet/.test(await page.textContent('[data-page="' + s + '"]')) && await page.isVisible('[data-page="' + s + '"]')); }
+  for (const s of ['timers', 'intel']) /* Fleet is built in M7 */ { await page.click('[data-sub="' + s + '"]'); check(s + ' is a labelled placeholder', /not built yet/.test(await page.textContent('[data-page="' + s + '"]')) && await page.isVisible('[data-page="' + s + '"]')); }
   for (const t of ['hunters', 'pulse']) { await page.click('[data-tab="' + t + '"]'); check(t.toUpperCase() + ' is a labelled placeholder, sub-tabs hidden', /not built yet/.test(await page.textContent('[data-page="' + t + '"]')) && !(await page.isVisible('#subtabs'))); }
   await page.click('[data-tab="blops"]'); check('BLOPS returns to the sub-tab you left', await page.isVisible('[data-page="intel"]'));
   await page.click('[data-sub="range"]');

@@ -144,7 +144,16 @@
           </div>
         </details>
       </div>
-      <div class="sp" data-page="fleet" hidden><p class="soon"><b>Fleet</b> is not built yet. It arrives in a later version.</p></div>
+      <div class="sp" data-page="fleet" hidden>
+        <div class="fld"><label for="dscan">Paste your d-scan or fleet list</label>
+          <textarea id="dscan" rows="5" spellcheck="false" autocomplete="off" placeholder="Paste d-scan here (select all in the d-scan window, Ctrl+C), or type lines like: 3 x Manticore"></textarea>
+          <div class="row"><button id="dsRead" class="btn sm pri" type="button">Read it</button><button id="dsClear" class="btn sm" type="button">Clear</button></div></div>
+        <div class="fld"><label for="flMode">How the fleet moves</label><select id="flMode"></select></div>
+        <label class="chk"><input id="flPortal" type="checkbox" checked> Portal generator fitted on the bridging ship</label>
+        <div class="fld"><label for="flDist">Jump distance</label><select id="flDist"><option value="max">The bridging ship's maximum range</option><option value="route">The first jump of my route</option></select></div>
+        <div class="row"><div class="fld grow"><label for="flFlat" id="flFlatL">Conduit fuel per ly</label><input id="flFlat" type="text" inputmode="numeric" autocomplete="off" spellcheck="false"></div><div class="fld grow"><label for="flCap">Passengers per conduit</label><input id="flCap" type="text" inputmode="numeric" autocomplete="off" spellcheck="false"></div></div>
+        <div id="flOut" class="flo" aria-live="polite"></div>
+      </div>
       <div class="sp" data-page="timers" hidden><p class="soon"><b>Timers</b> is not built yet. It arrives in a later version.</p></div>
       <div class="sp" data-page="intel" hidden><p class="soon"><b>Intel</b> is not built yet. It arrives in a later version.</p></div>
       <div class="sp" data-page="hunters" hidden><p class="soon"><b>HUNTERS</b> is not built yet. It arrives in a later version.</p></div>
@@ -162,6 +171,7 @@
 </div>
 <script type="application/json" id="nbo-data">{{DATA}}</script>
 <script type="application/json" id="nbo-changelog">{{CHANGELOG}}</script>
+<script type="application/json" id="nbo-ships">{{SHIPS}}</script>
 <script type="application/json" id="nbo-config">{{CONFIG}}</script>
 <script>{{JS}}</script>
 </body>
