@@ -163,5 +163,7 @@ let last = 0; for (let i = 0; i < 45; i++) last = (await call('/r/northerners/ro
 check('rate limited (429 after 40 calls in 10 s)', last === 429);
 check('CORS answers only the tool\'s address', (await call('/health')).h.get('access-control-allow-origin') === ORIGIN);
 check('character lookups are cached', esiCalls <= 6, String(esiCalls));
+console.log('Stays awake (0.15.2)');
+{ const room = rooms.get('northerners'); check('every request arms the keep-awake timer, so Cloudflare does not hibernate the room and drop the roster', !!room.keep); clearTimeout(room.keep); for (const r of rooms.values()) clearTimeout(r.keep); }
 console.log('\n' + pass + ' passed, ' + fails + ' failed');
 process.exit(fails ? 1 : 0);

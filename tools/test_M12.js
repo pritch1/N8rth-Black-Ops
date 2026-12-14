@@ -105,6 +105,8 @@ const login = async (page, url) => {
   await page.fill('#huKey', 'secret-key-1'); await page.click('#huJoin');
   await until(async () => R.reports.length > 0 && /Trouble Four/.test(await txt(page)));
   check('sharing is ON by default after admission: a report is sent at once as HUNTER', R.reports.length >= 1 && R.reports[0].role === 'hunter' && R.reports[0].system === O[0], JSON.stringify(R.reports[0]));
+  { await sleep(300); const s0 = R.syncs; await page.evaluate(() => { const h = __nbo.hunters; h.poll(); h.poll(); h.poll(); h.poll(); }); await sleep(1200);
+    check('v0.15.2: four quick poll calls make at most two syncs (no second polling loop)', R.syncs - s0 <= 2, String(R.syncs - s0)); }
   check('one request reports and reads the roster (sync)', calls.some((x) => /POST \/r\/northerners\/sync/.test(x)) && !calls.some((x) => /\/r\/northerners\/(report|roster)/.test(x)));
   const s0 = R.syncs; await sleep(10500);
   check('about one request every 10 s while visible', R.syncs - s0 >= 1 && R.syncs - s0 <= 2, String(R.syncs - s0));
