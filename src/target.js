@@ -88,7 +88,8 @@ function sortStage(res) {
     : (a, b) => a.total - b.total || a.rem - b.rem || a.i - b.i;
   res.stage.sort(by);
 }
-function computeTarget() {
+function computeTarget() { computeTarget0(); computePlan(); }
+function computeTarget0() {
   const t = TG.t, o = RG.origin;
   TG.res = null;
   if (t < 0) return;
@@ -235,7 +236,8 @@ function drawTarget() {
   if (hasO) { /* straight guide from origin to target */
     fxc.save(); fxc.setLineDash([2, 6]); fxc.beginPath(); fxc.moveTo(ox, oy); fxc.lineTo(tx, ty); fxc.strokeStyle = 'rgba(255,93,143,0.5)'; fxc.lineWidth = 1.4; fxc.stroke(); fxc.restore();
   }
-  if (res && res.path.length > 1) { /* the jump path, one dashed leg per jump */
+  const pl = plShown(); /* M10: the safe route replaces the plain jump path on the map */
+  if (res && res.path.length > 1 && !pl) { /* the jump path, one dashed leg per jump */
     fxc.save(); fxc.setLineDash([8, 5]); fxc.beginPath();
     res.path.forEach((p, k) => { const x = toScreenX(curX[p]), y = toScreenY(curY[p]); if (k) fxc.lineTo(x, y); else fxc.moveTo(x, y); });
     fxc.strokeStyle = 'rgba(255,224,138,0.95)'; fxc.lineWidth = 2.2; fxc.stroke(); fxc.restore();
@@ -247,7 +249,7 @@ function drawTarget() {
       fxText(String(k + 1), x + r + 8, y - r - 6, '#d6c2ff');
     });
   }
-  if (res && res.path.length > 2) { /* landings between origin and target: numbered */
+  if (res && res.path.length > 2 && !pl) { /* landings between origin and target: numbered */
     for (let k = 1; k < res.path.length - 1; k++) {
       const p = res.path[k], x = toScreenX(curX[p]), y = toScreenY(curY[p]), rr = Math.max(8, r + 5);
       fxc.beginPath(); fxc.arc(x, y, rr, 0, 6.2832); fxc.fillStyle = 'rgba(255,224,138,0.22)'; fxc.fill(); fxc.strokeStyle = TG_PATH; fxc.lineWidth = 1.8; fxc.stroke();

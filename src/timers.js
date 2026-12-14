@@ -41,6 +41,7 @@ function setEnds(blueMinutes, redMinutes, src) {
   TM.blueTot = blueMinutes > 0 ? blueMinutes * MIN : 0; TM.redTot = redMinutes > 0 ? redMinutes * MIN : 0;
   TM.src = src; TM.srcAt = n; TM.armed = blueMinutes >= 10; /* a timer that starts under 10 minutes is not a crossing */
   saveTimers(); tmRender();
+  if (TG.t >= 0 && PL.res) replan(); /* M10: the route timing starts from these timers */
 }
 
 /* ---------- window ---------- */

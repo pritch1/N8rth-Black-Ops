@@ -131,7 +131,7 @@ function checkAlerts() { /* once per system + type + source: remembered for 3 ho
   flash(fresh.length === 1 ? fresh[0].text : fresh.length + ' new camps/gangs on your route or in range. See BLOPS > Intel.');
   try { if (window.Notification && Notification.permission === 'granted' && document.hidden) new Notification('NØRTH-BLACK-OPS', { body: fresh[0].text }); } catch (_) { /* not available */ }
 }
-function intelChanged() { computeFlags(); computeZone(); checkAlerts(); renderIntel(); invalidateFx(); if (UI.open.has('system')) renderSystem(); }
+function intelChanged() { computeFlags(); computeZone(); checkAlerts(); renderIntel(); if (TG.t >= 0) { computePlan(); renderPlan(); } invalidateFx(); if (UI.open.has('system')) renderSystem(); }
 
 /* ---------- live kill feed ---------- */
 async function feedWorker() {
