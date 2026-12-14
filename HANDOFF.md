@@ -1,117 +1,86 @@
-# NØRTH-BLACK-OPS: hand-off after M5 (v0.5.0)
+# NØRTH-BLACK-OPS: hand-off after M9 preview (14 Dec 2026)
 
-Date: 13 Dec 2026. Use this file plus the project brief to start the next milestone in a new chat.
+## Where things stand
+- **Live page:** https://pritch1.github.io/N8rth-Black-Ops-Calude/ shows v0.9.0.
+  - GitHub Pages currently publishes from branch `m6-preview`, which is kept equal to `main`.
+  - The user was asked to switch Pages to `main` / root. Until they confirm, push `main:m6-preview` after every release, then check the version with WebFetch plus a `?v=` cache-buster.
+- **Repo:** `pritch1/N8rth-Black-Ops-Calude`.
+  - `main` = v0.9.0, including the root `index.html`, which is a copy of `dist/index.html`.
+  - Branches: `m7-preview`, `m8-preview`, `m9-preview`.
+- **Milestone status:**
+  - M1–M8 signed off.
+  - **M9 (Threat intel, v0.9.0) is built and in live testing. Not signed off yet.** The user's next reply is `SIGN-OFF M9` or `FIX <what>`.
+- **Tests:** M1 34, M2 32, M3 103, M4 74, M5 79, M6 61, M7 27, M8 46, M9 35, worker 15. All pass.
+  - Run them with `python3 -I tools/build.py`, then `node tools/test_Mx.js` (one at a time, under about 110 s each).
+  - Run the worker test with `cd worker && node test_worker.mjs`.
 
-## 1. Where things stand
-| Milestone | Version | Status |
-|---|---|---|
-| M1 Map core | 0.1.0 | Signed off (not deployed) |
-| M2 Jump range | 0.2.0 | Signed off |
-| M3 EVE login, live location | 0.3.0 | Approved (not deployed) |
-| M4 Fuel and ISK | 0.4.0 | Signed off 13 Dec 2026 |
-| M5 Target and staging finder | 0.5.0 | Signed off 13 Dec 2026 |
-| **M6 UI shell: tabs, tools bar, HUD** | 0.6.0 | **Not started. Next.** |
+## Open items at hand-off
+1. **Fatigue login error.** EVE answered `invalid_scope` for `esi-characters.read_fatigue.v1`.
+   - The scope name is correct. The EVE app (Client ID `b4d97134…`) does not have the scope ticked yet. The user edited the callback, not the scopes.
+   - The user was given 5 steps to add the scope.
+   - Workaround: untick "Also read my jump fatigue" in the login box.
+   - Offered as a possible v0.9.1: a warning under that tick box. EVE shows its error on its own page, so the tool's friendly message never appears.
+2. **Cloudflare database check after midnight UTC.**
+   - The D1 database `nbo-intelligence` hit the free-tier daily read limit today. The day's totals were 63M rows read and 2.5M written; the limits are 5M and 100k.
+   - A scheduled check is set for 00:25 UK time on 15 Dec, in the OLD chat. In a new chat, do the check yourself:
+     - Query `collector_state`: `schema` must be `2`. Also read `last_error`, `r2z2_status`, `summary_cache` and `intel_cache`.
+     - Count the rows in `kill_min`.
+     - Read the D1 analytics for rows read and written (GraphQL query `d1AnalyticsAdaptiveGroups`).
+     - Report briefly.
+   - Do NOT drop the old tables (`killmails`, `archive_queue`, `esi_snapshots`, about 148 MB) without asking. They are never read, so they cost nothing.
+3. **Live checks still pending for M9:**
+   - R2Z2 read directly from the browser (CORS untested).
+   - Own-alliance blue and sov rings after login.
+   - Whether the flags make sense in game.
 
-- Live: nothing deployed yet. Hosting plan: GitHub Pages (repo `pritch1/N8rth-Black-Ops-Calude`, page `https://pritch1.github.io/N8rth-Black-Ops-Calude/`). No deploy zips until the user asks.
-- EVE app: registered. Client ID `b4d97134ac434742ae9beb799a91fdcf` (public, PKCE, no secret). It is in `data/config.json`.
-- Callback address registered on the EVE app must equal the page address exactly, including the final `/`.
-- Client Secret: an old secret was shown in an earlier screenshot. The user should regenerate it. The page never uses a secret (a test checks for this).
-- Admin (Advanced box): `pritch1`, set in `data/config.json` (`admins`). Escape hatch: add `?setup` to the page address on that browser.
-- Repo status: the GitHub repo exists and is empty. Pushing needs the user's GitHub account linked to Claude, after which v0.5.0 is pushed from the prepared commit (see section 4).
+## Cloudflare (the user gave full access on 14 Dec)
+- **Account:** dave.pritchard@live.co.uk. workers.dev subdomain: `northblackops`.
+- **Worker:** `north-black-ops-intel`.
+  - URL: https://north-black-ops-intel.northblackops.workers.dev. Health check at `/api/v1/health`, which reports version 0.9.0.
+  - Source: `worker/index.js`. Deployed through the Cloudflare API with a multipart PUT; `metadata.keep_bindings:["secret_text"]` keeps the secret.
+  - Bindings: D1 `DB` → `ff342295-adb7-4dd3-af32-e501e676874d`, and the secret `INTEL_REPORT_TOKEN` (never read it).
+  - Cron triggers: `*/1` (R2Z2 collector, intel cache every 5 min) and `0 *` (hourly ESI snapshot, pruning).
+  - Design budget: about 40k reads and 4.5k writes a day, and under 10 ms CPU per run.
+  - API: `/summary`, `/intelligence`, `/esi` and `/history` read a single cached row each. `/reports` needs the token.
+- **Concerns already told to the user:**
+  - Changing production without review. Rollback is under Deployments.
+  - The access is too broad. Suggested scoping it to Workers Scripts plus D1.
+  - Parallel sessions. One overwrote work today and also deployed the worker 7 times.
+  - Untrusted data: killmails and web pages.
+  - `intel_reports` may hold private intel.
+  - Cost, if the user ever upgrades.
 
-## 2. User decisions so far (do not re-ask)
-- Brief Part 13: hosting GitHub Pages first, Netlify later. Relay host undecided (decide at M12). New EVE app (done). Activity tab name PULSE. First allow list: pritch1 / The northerners. Blues and harbours at M9. No extra jump hulls.
-- Working style: short chat, files not pastes, plain-language steps (max 5, exact button names), no code in chat, questions only at gates, batched, with tappable options.
-- Stage-gate: one milestone per chat. Standard gate reply = what came out / files / what to check live / one decision. Sign-off word: `SIGN-OFF Mx` or `FIX <what>` (becomes 0.M.1).
-- Preview first (HTML + JPEG screenshots). Deploy zip only when asked.
+## User decisions to remember
+- **M9 choices:**
+  - Kill feed: the worker first, then zKillboard direct as fallback.
+  - Harbours: all of WOMP's sov counts as harbour. Keepstar (K) and Fortizar (F) pins are kept separate because it matters for capitals.
+  - No extra blues; the user's own alliance is added automatically after login.
+- **Version rule:** never release 1.0.0. Stay at 0.x alpha, with a task-and-tweak phase before any beta.
+- **Parking lot (`PARKING-LOT.md`):** default region on load, or centre on the logged-in system.
+- **Not built in M9:** alliance contacts import (needs `esi-alliances.read_contacts.v1`).
 
-## 3. Files the next chat needs
-1. **Project brief** `NORTH-BLACK-OPS-project-brief.txt` (in the Claude Project). Sections that matter: Part 4 (gates), Part 6 (architecture), Part 7 (roadmap, M6 scope), Part 8 (access control, for later), Part 10 (mechanics), Part 14 (sign-off template).
-2. **This hand-off** (`HANDOFF.md` in the repo, and the project doc `NORTH-BLACK-OPS-handoff-M5.md`).
-3. **Source code**: the GitHub repo `pritch1/N8rth-Black-Ops-Calude` (after the push). Fallback: the sandbox folder `/home/claude/NORTH-BLACK-OPS` if it still exists. It may not, so do not rely on it.
-4. **The M6 starter prompt**: project doc `NORTH-BLACK-OPS-M6-starter-prompt.md`.
+## Working rules (unchanged)
+- Stage-gate: one milestone at a time.
+- Preview the HTML and JPEGs first. No deploy zip unless asked.
+- Short chat. Deliver files, not pastes.
+- Questions only at gates, batched, using AskUserQuestion.
+- Plain-language steps for the user: max 5, with exact button names.
+- Never call untested things tested.
+- Public ESI, zKillboard and R2Z2 only. Keep the disclaimer. No Client Secret.
+- Every release: show the version in the header, the tab title and the history, add a CHANGELOG line, and keep all tests green.
+- Commit attribution: end commit messages with the lines given in the session's system reminder.
 
-## 4. Getting the code into a new chat
-- Preferred: the repo is pushed. The new chat calls `add_repo` (read access) for `pritch1/N8rth-Black-Ops-Calude`, then `git clone`.
-- Not pushed yet: the user links GitHub at claude.ai → Settings → Connectors (GitHub), then the commit is pushed with `git push -u origin main`. Commit message: "NØRTH-BLACK-OPS v0.5.0: M1-M5".
-- If no GitHub access at all: ask the user to upload the repo folder contents to GitHub (Add file → Upload files) or attach the source as a file.
+## Code map (`src/`, built in this order by `tools/build.py`)
+core, map, range, fuel, target, login, me, shell, fleet, timers, **intel** (M9), ui, main
 
-## 5. Repo layout
-```
-index.html            built page (GitHub Pages serves this at the root)
-VERSION               0.5.0 (build.py refuses to build if CHANGELOG top line differs)
-CHANGELOG.md          one line per version, newest first (shown in the page)
-README.md             short; full README at M16
-HANDOFF.md            this file
-data/config.json      {clientId, esiDate, admins}
-data/universe.json    5,432 systems, gates, regions (built by tools/mkdata.py)
-src/template.html     page skeleton with placeholders
-src/core.css          all styles
-src/fonts/            Germania One subset + OFL licence
-src/core.js           data, colours, ship classes, RG state, helpers
-src/map.js            canvas: draw(), FX layer, camera, pointer input
-src/range.js          jump range maths, Range panel, origin
-src/fuel.js           fuel per jump, isotope prices (ESI), Fuel and ISK box (M4)
-src/target.js         target, midpoint, staging list, multi-hop path (M5)
-src/login.js          EVE SSO (PKCE), token handling, location polling (M3)
-src/me.js             my-location pin, edge arrow, account popover (M3)
-src/ui.js             system card, search, Esc handling, version history
-src/main.js           boot order and the test hook window.__nbo
-tools/build.py        builds index.html; JS order: core, map, range, fuel, target, login, me, ui, main
-tools/harness.js      Playwright harness: local server, blocks outside requests, mocks
-tools/test_M1..M5.js  one test script per milestone
-tools/mock_logo.png   test logo
-```
-Build: `python3 -I tools/build.py` (writes `dist/index.html`). Test: `node tools/test_M5.js`. Playwright and Chromium are preinstalled in the sandbox. Do not run `playwright install`.
+- `intel.js` is the M9 module. It holds the `IN` state, stored as localStorage `nbo.intel`. It starts only after the Intel tab has been opened once (`cfg.auto`), which keeps earlier tests quiet.
+- `CONFIG.intelUrl` lives in `data/config.json`.
+- Test hook: `__nbo.intel` {IN, start, changed, harbour, flags, zone, feedTick, tick}.
 
-## 6. Test status at hand-off
-- M1 34/34, M2 32/32, M3 103/103, M4 74/74, M5 79/79 (all with mocked EVE/ESI, no real game).
-- M3 test server blanks the Client ID so the no-ID cases stay meaningful. The real page is checked in the "Build" section.
-- Keep all five passing after every change. Run them all at each gate.
-
-## 7. Module state (for the next chat)
-- `RG`: origin, ship class, JDC, range, hide-out, pick mode, in-range list.
-- `TG`: target index, sort mode, staging rows, pick mode, last result (`TG.res`).
-- `FU`: JFC, JF skill, isotope, price (ESI and manual), fuel per ly per ship.
-- `LG`: login state, location, follow flag, polling state, admin flag (`LG.verified`).
-- `M`: camera and projection (`M.mode` 2d/3d), hover and marker.
-- localStorage keys in use: `nbo.sso`, `nbo.auth`, `nbo.follow`, `nbo.pkce`, `nbo.setup`, `nbo.fuel`. Wrap every access in try/catch. Nothing else is stored yet.
-- Canvas layers: `cBg` (background), `cMain` (systems, gates, range), `cFx` (animated: hover ring, origin, target, pulses, my location). Only `cFx` animates.
-- Panels: the Range panel (`#rangePanel`) includes the Target box and the Fuel and ISK box. Moving these into a BLOPS tab is M6 work.
-
-## 8. Must verify live (carried forward; not tested against the real game or hosting)
-- Real SSO login and return on the hosted address, and the token call (no CORS problem expected).
-- ESI location with the `compatibility_date` and `user_agent` query parameters. A fallback to `/latest/` exists if the first form is refused.
-- ESI markets price route, and whether the page is allowed to read it.
-- Titan fuel per ly (3000) is an assumption, shown with a warning.
-- Fuel rounding up to whole units is an assumption.
-- Jump Fuel Conservation applies to conduits: an assumption for M7.
-- Catch orientation on the 2D map (flagged since M1).
-- Route and staging numbers against Dotlan's jump planner for a few pairs.
-- Known cosmetic issues: the portrait pin can overlap a system label; Pochven and other in-game jump blocks are not modelled.
-
-## 9. M6: UI shell (next milestone, v0.6.0). Scope from brief Part 7
-- Top-level tabs: BLOPS | HUNTERS | PULSE. HUNTERS and PULSE are empty placeholders until M12 and M13.
-- BLOPS sub-tabs: Range | Route | Fleet | Timers | Intel. Move the existing Range panel (and the Target box) into Range. Route, Fleet, Timers and Intel are placeholders until their milestones. Decide at G1 where Target and staging sit (Route is the likely home).
-- Map tools bar: Me (locate) | 2D/3D | Layers | Kills | System | Links | Pin | Settings. Kills, System, Links, Pin and Settings are shells at M6. Their content comes later (M11 and others). Do not present shells as features.
-- Each tool has a mode, changeable by clicking its small mode badge: TOGGLE (click again to close), STAY (open until its X), ONCE (closes on the next map click or Esc).
-- Layers popover (toggles). Build only the layers that exist now: gates, labels, range glow, region names. Others are listed as "later" or left out. Decide at G1.
-- HUD chip: current system, security, kills, jumps. Clicking it opens the System panel (basic at M6: name, region, security, and the existing data).
-- Pins: pinned systems appear as removable chips (click = centre, X = remove) and as stars on the map.
-- Right-click menu: Inspect, Pin/Unpin, Set origin, Set target, Centre. (Mark hunter comes later.) Currently `contextmenu` is prevented on the stage, so this changes map.js.
-- Toast messages for actions (the existing `flash` helper).
-- Acceptance (brief):
-  - each tool demonstrably behaves as toggle, stay or once
-  - mode choices survive a reload
-  - layers persist; nothing breaks if localStorage is blocked
-- Must verify live: none listed in the brief for M6.
-- Parking lot items (do not build): Discord notifications, Cloudflare relay port, per-region background tints, save/share link, corp themes.
-
-## 10. Hand-off template (use the same shape each time)
-1. Status table (section 1).
-2. Decisions so far (section 2).
-3. Files for the next chat, with the starter prompt file (section 3).
-4. How to get the code (section 4).
-5. Repo layout and test status (sections 5 and 6).
-6. Module state and must-verify list (sections 7 and 8).
-7. Scope of the next milestone, from the brief (section 9).
+## Next: M10, Safe jump route planner (brief Part 7 and Part 11)
+- Modes: Harbours only, Balanced, Fastest. A slider sets how many extra jumps are allowed.
+- Every landing is classified using Part 11's penalties.
+- Avoid camps, gangs and hunter zones, using M9's `IN.flags` and `IN.zone`.
+- A timing optimiser picks waits so blue fatigue stays low.
+- The route is drawn on the map. Plan under 100 ms.
+- Use M9 harbours, including the Keepstar/Fortizar distinction for capitals (Keepstars for supers and titans).
