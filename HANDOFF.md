@@ -29,7 +29,8 @@ core, map, range, fuel, target, login, me, shell, fleet, timers, intel (M9), pla
 - Other characters' portraits: header avatars and/or FC "Pilots" chip, waiting for the user's choice.
 - Default region / centre on login.
 
-## Working rules (unchanged)
+## Working rules
+**New (14 Dec): Gate 0 model check.** Before any milestone, section or batch of fixes, state the recommended model and effort (ROADMAP.md, end) and the current model; wait for the user to confirm or switch.
 Stage-gate; preview first; no zip unless asked; short chat; files not pastes; questions only at gates, batched; plain steps max 5 with exact button names; never call untested things tested; stay 0.x; every release: version in header/title/history, CHANGELOG line, tests green, push `main`, ask the user to confirm the live version.
 
 ## Next
