@@ -171,6 +171,28 @@ const login = async (page, url) => {
   const na = R.altReports.length; await sleep(6500);
   check('...and it stops reporting', R.altReports.length === na);
 
+  console.log('Log out and Leave the room (v0.16.2)');
+  await page.click('[data-alt-share="90000002:on"]'); await until(async () => R.altReports.length > na);
+  await until(async () => R.roster.has(1)); const lv0 = R.leaves, al0 = R.altLeaves;
+  await page.click('#acctBtn'); await page.click('#logoutBtn');
+  await until(async () => R.leaves > lv0 && R.altLeaves > al0);
+  check('Log out takes me AND my extra characters out of the room at once', R.leaves === lv0 + 1 && R.altLeaves === al0 + 1 && !R.roster.has(1), (R.leaves - lv0) + ' / ' + (R.altLeaves - al0));
+  const nr = R.reports.length, nar = R.altReports.length; await sleep(22000);
+  check('...and nothing more is reported while logged out', R.reports.length === nr && R.altReports.length === nar, (R.reports.length - nr) + ' / ' + (R.altReports.length - nar));
+  check('...the extra character is still on this browser', await page.evaluate(() => JSON.parse(localStorage.getItem('nbo.alts')).length === 1));
+  await login(page, url); await page.click('#tabs [data-tab="hunters"]');
+  await until(async () => R.roster.has(1) && R.altReports.length > nar, 12000);
+  check('logging in again rejoins the room with sharing as it was', R.roster.has(1) && R.altReports.length > nar && /Share my location: ON/.test(await txt(page)));
+  const lv1 = R.leaves, al1 = R.altLeaves;
+  await page.click('#huLeave');
+  await until(async () => R.leaves > lv1 && R.altLeaves > al1);
+  check('"Leave the room on this browser" removes me and my extra characters (key still sent)', R.leaves === lv1 + 1 && R.altLeaves === al1 + 1 && !R.roster.has(1));
+  const nr2 = R.reports.length, nar2 = R.altReports.length; await sleep(12000);
+  check('...nothing more is sent, the key is forgotten and the room box is shown', R.reports.length === nr2 && R.altReports.length === nar2 && await page.evaluate(() => localStorage.getItem('nbo.roomkey') === null) && await page.isVisible('#huRoom'));
+  await page.fill('#huKey', 'secret-key-1'); await page.click('#huJoin'); await until(async () => page.evaluate(() => __nbo.hunters.HU.st === 'in'));
+  check('...after joining again, sharing stays OFF until I switch it on', !R.roster.has(1) && /Share my location: OFF/.test(await txt(page)));
+  await page.click('#huShare'); await until(async () => R.roster.has(1));
+
   console.log('Busy system');
   R.roster.set(6, { id: 6, name: 'Hunter Six', role: 'hunter', sys: TM[0], at: Date.now() }); R.roster.set(7, { id: 7, name: 'Hunter Seven', role: 'hunter', sys: TM[0], at: Date.now() });
   await page.evaluate((tm) => __nbo.target.set && document.querySelector('#huBody') && 0, TM[1]);
