@@ -68,7 +68,7 @@ function renderFleet() {
   if (!FL.rows) { add('sub', 'Paste a d-scan or a list and press "Read it".'); return; }
   if (!FL.rows.length) { add('warn', 'No ships found in that text' + (FL.lines ? ' (' + FL.lines + ' line' + (FL.lines === 1 ? '' : 's') + ' read).' : '.')); return; }
   const d = fleetDist(m);
-  if (!m.flat && !FL.portal) { add('warn', 'No portal generator fitted: a bridge cannot open. Tick the box above, or choose a conduit.'); }
+  if (!m.flat && !FL.portal) add('sub', 'Fuel check only: this is what the bridger would burn. Tick "I am the bridger" if you are opening the bridge.');
   const c = fleetCalc(FL.rows, m, d.ly), price = isoPrice();
   add('sub', SHIPS[m.ship].name + ' · ' + d.ly.toFixed(2) + ' ly (' + d.src + ') · Jump Fuel Conservation ' + JDC_ROMAN[FU.jfc]);
   const t = el('table'), hr = el('tr');
