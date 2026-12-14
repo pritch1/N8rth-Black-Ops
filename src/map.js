@@ -281,6 +281,7 @@ function drawFx(now) {
     }
   } else pulses.length = 0;
   drawTarget(); /* M5: target, midpoint, staging marks, jump path (target.js) */
+  drawPlan(); /* M10: safe jump route (plan.js) */
   drawIntel(); /* M9: harbours, hunter zones, markers, camp/gang flags (intel.js) */
   drawPins(); /* pinned systems as stars (shell.js) */
   drawMe(now); /* M3: my location ring, pulses, portrait pin / edge arrow (me.js) */

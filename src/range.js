@@ -63,7 +63,7 @@ function renderLegend() {
   if (RG.all) for (const g of GROUPS) items.push('<div class="li"><i class="sw" style="background:radial-gradient(circle,' + g.col + ' 0,' + g.col + '99 45%,transparent 72%)"></i>' + g.name + ' · ' + rangeOf(g.base, RG.jdc).toFixed(1) + ' ly</div>');
   if (TG.t >= 0) {
     items.push('<div class="li"><i class="sw t"></i>Target</div>');
-    if (RG.origin >= 0) items.push('<div class="li"><i class="sw p"></i>Jump path (numbered landings) · pink diamond: midpoint · violet: staging</div>');
+    if (RG.origin >= 0) items.push(plShown() ? '<div class="li"><i class="sw p" style="background:#5ef0c8"></i>Safe route: landings coloured by tier (blue harbour, green quiet, amber foreign) · pink diamond: midpoint · violet: staging</div>' : '<div class="li"><i class="sw p"></i>Jump path (numbered landings) · pink diamond: midpoint · violet: staging</div>');
   }
   if (M.mode === '3d') items.push('<div class="li"><i class="sw d"></i>Dashed circle: range edge seen from above (height not shown)</div>');
   else items.push('<div class="li">2D schematic: glows show range, distances on screen are not to scale</div>');
@@ -89,6 +89,7 @@ function renderPanel() {
   renderLegend();
   renderFuel();
   renderTarget();
+  renderPlan();
   renderShell();
   renderFleet();
   if (has) ensurePrices();
