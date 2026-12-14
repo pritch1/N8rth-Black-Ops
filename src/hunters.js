@@ -456,7 +456,7 @@ function huAdminPanel(box) {
 /* v0.12.1: calm map. No moving dots, dashes or ripples: a still line along the gate path, and each pilot shown with a small
    EVE portrait (like your own), ringed cyan (hunter) or orange (trouble maker), faded when not reporting. Your own pilot already has its pin. */
 const huAnim = () => false;
-const huPinEls = new Map();
+const huPinEls = new Map(), huMoreEls = new Map();
 function huPin(e) {
   let p = huPinEls.get(e.id);
   if (!p) {
@@ -481,17 +481,32 @@ function drawHunters() {
     if (mid) fxText(L.jumps + 'j · ' + L.ly.toFixed(1) + ' ly', mid[0] + 8, mid[1] - 8, col);
   }
   if (f) { const s = huSys(f); ring(toScreenX(curX[s]), toScreenY(curY[s]), r + 8, f.stale ? 'rgba(150,160,170,0.7)' : '#ff7a59', 2.2); } /* the focused trouble maker: a still ring */
-  const seen = new Set(), slot = new Map();
-  for (const e of HU.roster) {
-    if (e.me) continue;
-    const s = huSys(e); if (s === undefined) continue;
-    seen.add(e.id);
-    const p = huPin(e), x = toScreenX(curX[s]), y = toScreenY(curY[s]), k = slot.get(s) || 0; slot.set(s, k + 1);
-    if (!onScreen(x, y)) { p.hidden = true; continue; }
-    p.hidden = false; p.className = 'hpin ' + e.role + (e.stale ? ' stale' : '') + (f && e.id === f.id ? ' foc' : '');
-    p.title = e.name + ' · ' + (e.role === 'hunter' ? 'Hunter' : 'Trouble maker') + ' · ' + sName[s] + (e.stale ? ' · not reporting' : '');
-    p.style.transform = 'translate(' + (x + r + 4 + k * 16).toFixed(1) + 'px,' + (y - 30).toFixed(1) + 'px)';
+  /* v0.12.3: pilots in the same system are stacked: at most 2 portraits, slightly overlapped, then a "+N" chip (names on hover/tap) */
+  const groups = new Map();
+  for (const e of HU.roster) { if (e.me) continue; const sy = huSys(e); if (sy === undefined) continue; const g = groups.get(sy) || []; g.push(e); groups.set(sy, g); }
+  const rank = (e) => (f && e.id === f.id ? 0 : e.stale ? 3 : e.role === 'trouble' ? 1 : 2);
+  const seen = new Set(), seenMore = new Set();
+  for (const [sy, g] of groups) {
+    g.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+    const x = toScreenX(curX[sy]), y = toScreenY(curY[sy]), vis = onScreen(x, y);
+    g.forEach((e, k) => {
+      seen.add(e.id); const p = huPin(e);
+      if (!vis || k > 1) { p.hidden = true; return; }
+      p.hidden = false; p.className = 'hpin ' + e.role + (e.stale ? ' stale' : '') + (f && e.id === f.id ? ' foc' : '');
+      p.title = e.name + ' · ' + (e.role === 'hunter' ? 'Hunter' : 'Trouble maker') + ' · ' + sName[sy] + (e.stale ? ' · not reporting' : '');
+      p.style.zIndex = String(3 - k);
+      p.style.transform = 'translate(' + (x + r + 4 + k * 11).toFixed(1) + 'px,' + (y - 30).toFixed(1) + 'px)';
+    });
+    if (g.length > 2 && vis) {
+      seenMore.add(sy);
+      let c = huMoreEls.get(sy);
+      if (!c) { c = document.createElement('button'); c.type = 'button'; c.className = 'hmore'; c.addEventListener('click', () => { focusSystem(sy); flash(c.title); }); $('huPins').append(c); huMoreEls.set(sy, c); }
+      c.textContent = '+' + (g.length - 2);
+      c.title = sName[sy] + ': ' + g.map((e) => e.name + ' (' + (e.role === 'hunter' ? 'H' : 'T') + (e.stale ? ', not reporting' : '') + ')').join(', ');
+      c.style.transform = 'translate(' + (x + r + 4 + 2 * 11 + 16).toFixed(1) + 'px,' + (y - 27).toFixed(1) + 'px)';
+    }
   }
+  for (const [sy, c] of huMoreEls) if (!seenMore.has(sy)) { c.remove(); huMoreEls.delete(sy); }
   for (const [id, p] of huPinEls) if (!seen.has(id)) { p.remove(); huPinEls.delete(id); }
 }
 

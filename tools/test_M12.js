@@ -166,6 +166,15 @@ const login = async (page, url) => {
   const na = R.altReports.length; await sleep(6500);
   check('...and it stops reporting', R.altReports.length === na);
 
+  console.log('Busy system');
+  R.roster.set(6, { id: 6, name: 'Hunter Six', role: 'hunter', sys: TM[0], at: Date.now() }); R.roster.set(7, { id: 7, name: 'Hunter Seven', role: 'hunter', sys: TM[0], at: Date.now() });
+  await page.evaluate((tm) => __nbo.target.set && document.querySelector('#huBody') && 0, TM[1]);
+  await until(async () => (await page.$$('#huPins .hmore')).length === 1, 9000);
+  await page.evaluate((tm) => { const n = __nbo; const i = n.idx(tm); window.__c = n.screen(i); }, TM[1]);
+  const busy = await page.evaluate(() => ({ pins: [...document.querySelectorAll('#huPins .hpin')].filter((p) => !p.hidden).length, more: document.querySelector('#huPins .hmore').textContent, title: document.querySelector('#huPins .hmore').title }));
+  check('three pilots in one system: two portraits and a "+1" chip listing everyone', busy.more === '+1' && /Trouble Four/.test(busy.title) && /Hunter Six/.test(busy.title) && /Hunter Seven/.test(busy.title), JSON.stringify(busy));
+  R.roster.delete(6); R.roster.delete(7);
+
   console.log('Admin');
   await page.click('#huAdmin summary'); await until(async () => /Allow rules/.test(await txt(page)));
   t = await txt(page);

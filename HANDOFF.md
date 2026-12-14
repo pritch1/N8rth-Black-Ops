@@ -3,7 +3,7 @@
 ## Where things stand
 - **Live page:** https://pritch1.github.io/N8rth-Black-Ops-Calude/ should show v0.12.0 (Pages publishes `m6-preview`, kept equal to `main`; push `main:m6-preview` after every release). This session could NOT check the live page (sandbox blocks github.io and workers.dev; Chrome was not connected).
 - **Milestones:** M1–M9 signed off (M9 sign-off branch `m9-signed-off`; tag push was refused by the proxy). **M10, M11, M12 built and pushed, none signed off yet.** Branches `m10-preview`, `m11-preview`, `m12-preview`.
-- **Tests (all green 14 Dec):** M1 34, M2 32, M3 103, M4 74, M5 79, M6 61 (HUNTERS placeholder check replaced), M7 27, M8 46, M9 35, M10 36, M11 40, M12 55 (v0.12.2), worker 16, relay 42.
+- **Tests (all green 14 Dec):** M1 34, M2 32, M3 103, M4 74, M5 79, M6 61 (HUNTERS placeholder check replaced), M7 27, M8 46, M9 35, M10 36, M11 40, M12 56 (v0.12.3), worker 16, relay 42.
   - `python3 -I tools/build.py`, then `node tools/test_Mx.js` one at a time; `cd worker && node test_worker.mjs`; `cd relay && node test_relay.mjs`.
   - M6 and M9 tests gained mocks for `/api/v1/summary` and `/history` (M11 now reads them when Kills / Intel are opened).
 

@@ -4,3 +4,5 @@
 - Timers window (M8 note): floating, movable window; pops up when fatigue is read after a jump. (built in M8)
 - Version policy: stay in alpha (0.x.y) after M16. Do NOT call it 1.0.0. Add a task-and-tweak phase before any beta. (14 Dec 2026)
 - From the brief: Discord/Slack notifications, Cloudflare relay port, per-region background tints, save/share link, corp themes.
+- Room and role assignment feels clunky and not mobile friendly; revisit after a PC test (noted 14 Dec 2026, "later tonight").
+- Other characters' portraits down the right (admin only?): options given 14 Dec, waiting for the user's choice.
