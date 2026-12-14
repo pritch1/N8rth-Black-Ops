@@ -123,7 +123,7 @@ function huAfterRoster() {
       if (p && p.length > 1) HU.lines.push({ path: p, jumps: e.jumps, ly: e.ly, stale: e.stale, id: e.id });
     }
   }
-  huAlerts(); renderHunters(false); invalidateFx(); renderToolsChip();
+  huAlerts(); huRangeAlert(); renderHunters(false); invalidateFx(); renderToolsChip();
 }
 function huAlerts() { /* a trouble maker appearing within N gate jumps of me (or my origin): once each time they come within range */
   const here = hereSys() >= 0 ? hereSys() : RG.origin; if (here < 0 || !HU.cfg.alertOn) return;
@@ -272,7 +272,7 @@ function renderHunters(full) {
     const b = huMk('button', 'hun'); b.type = 'button'; b.dataset.focus = e.id;
     b.append(huMk('b', '', e.name + (e.me ? ' (you)' : '')), huMk('span', '', s !== undefined ? sName[s] + (RG.origin >= 0 ? (RG.inR[s] ? ' · IN your jump range' : sHigh[s] ? ' · high-sec' : ' · out of your range') : '') : 'location unknown'), huMk('span', 'st', e.stale ? 'not reporting' : 'live'));
     row.append(b);
-    if (s !== undefined) { row.append(huBtn('Show', () => focusSystem(s))); if (LG.hasWp && !HU.cfg.demo) row.append(huBtn('Waypoint', () => setWaypoint(s))); }
+    if (s !== undefined) { const rb = huBtn('Route', () => huRouteTo(s), 'pri'); rb.dataset.route = e.id; row.append(rb, huBtn('Show', () => focusSystem(s))); if (LG.hasWp && !HU.cfg.demo) row.append(huBtn('Waypoint', () => setWaypoint(s))); }
     box.append(row);
   }
   /* hunters, linked to the focused trouble maker */
@@ -285,6 +285,7 @@ function renderHunters(full) {
     const d = huMk('span', 'hd');
     if (f && s !== undefined && e.jumps !== undefined) { d.textContent = (e.jumps >= 0 ? e.jumps + ' jump' + (e.jumps === 1 ? '' : 's') : 'no gate route') + ' · ' + e.ly.toFixed(1) + ' ly'; d.style.color = e.jumps >= 0 ? jumpCol(e.jumps) : '#ff5d5d'; }
     b.append(huMk('b', '', e.name + (e.me ? ' (you)' : '')), huMk('span', '', (s !== undefined ? sName[s] : 'location unknown') + (e.ship ? ' · ' + kbName(e.ship, 'ship') : '')), d, huMk('span', 'st', e.stale ? 'not reporting' : 'live'));
+    if (f && s !== undefined) { const st = huStage(s, huSys(f)), g = huMk('span', 'stg' + (st.inRange ? ' ok' : ''), stageText(st, huSys(f))); if (st.best) g.dataset.i = st.best.i; b.append(g); }
     row.append(b); box.append(row);
   }
   for (const a of (HU.alerts || []).slice(0, 5)) st('sub', new Date(a.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + ' ' + a.text);
@@ -359,34 +360,86 @@ function huAdminPanel(box) {
 }
 
 /* ---------- map: animated link lines hunter -> trouble maker along the gate path, ripple at the trouble maker ---------- */
-const huAnim = () => LY.hunters && HU.lines.length > 0 && (HU.cfg.demo || HU.st === 'in');
-function drawHunters(now) {
-  if (!LY.hunters || !(HU.cfg.demo || HU.st === 'in')) return;
+/* v0.12.1: calm map. No moving dots, dashes or ripples: a still line along the gate path, and each pilot shown with a small
+   EVE portrait (like your own), ringed cyan (hunter) or orange (trouble maker), faded when not reporting. Your own pilot already has its pin. */
+const huAnim = () => false;
+const huPinEls = new Map();
+function huPin(e) {
+  let p = huPinEls.get(e.id);
+  if (!p) {
+    p = document.createElement('div'); p.className = 'hpin';
+    if (e.id > 0) { const im = document.createElement('img'); im.alt = ''; im.decoding = 'async'; im.referrerPolicy = 'no-referrer'; im.src = portraitUrl(e.id, 32); im.srcset = portraitUrl(e.id, 64) + ' 2x'; im.addEventListener('error', () => { im.remove(); p.textContent = e.name.slice(0, 1).toUpperCase(); }); p.append(im); }
+    else p.textContent = e.name.replace(/^Demo /, '').slice(0, 1).toUpperCase();
+    $('huPins').append(p); huPinEls.set(e.id, p);
+  }
+  return p;
+}
+function drawHunters() {
+  const box = $('huPins'), on = LY.hunters && (HU.cfg.demo || HU.st === 'in');
+  box.hidden = !on;
+  if (!on) return;
   const f = huFocus(), r = Math.min(7, 1 + M.scale * 0.05);
   for (const L of HU.lines) {
     const pts = L.path.map((p) => [toScreenX(curX[p]), toScreenY(curY[p])]), col = L.stale ? 'rgba(150,160,170,0.6)' : jumpCol(L.jumps);
     fxc.save(); fxc.beginPath(); pts.forEach(([x, y], k) => (k ? fxc.lineTo(x, y) : fxc.moveTo(x, y)));
     fxc.strokeStyle = 'rgba(7,11,18,0.75)'; fxc.lineWidth = 4.5; fxc.stroke();
-    fxc.setLineDash([7, 7]); fxc.lineDashOffset = -((now / 40) % 14); fxc.strokeStyle = col; fxc.lineWidth = 2; fxc.stroke(); fxc.restore();
-    let tot = 0; const seg = []; for (let k = 1; k < pts.length; k++) { const d = Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); seg.push(d); tot += d; }
-    if (tot > 0 && !L.stale) { /* travelling dot */
-      let want = ((now / 2600) % 1) * tot, k = 0; while (k < seg.length - 1 && want > seg[k]) { want -= seg[k]; k++; }
-      const t = seg[k] ? want / seg[k] : 0, x = pts[k][0] + (pts[k + 1][0] - pts[k][0]) * t, y = pts[k][1] + (pts[k + 1][1] - pts[k][1]) * t;
-      fxc.beginPath(); fxc.arc(x, y, 3.6, 0, 6.2832); fxc.fillStyle = '#fff'; fxc.fill(); ring(x, y, 5.5, col, 1.6);
-    }
+    fxc.setLineDash([7, 5]); fxc.strokeStyle = col; fxc.lineWidth = 2; fxc.stroke(); fxc.restore();
     const mid = pts[Math.floor(pts.length / 2)];
     if (mid) fxText(L.jumps + 'j · ' + L.ly.toFixed(1) + ' ly', mid[0] + 8, mid[1] - 8, col);
   }
-  for (const e of HU.roster) { /* pilots: hunters cyan, trouble makers orange, greyed when not reporting */
+  if (f) { const s = huSys(f); ring(toScreenX(curX[s]), toScreenY(curY[s]), r + 8, f.stale ? 'rgba(150,160,170,0.7)' : '#ff7a59', 2.2); } /* the focused trouble maker: a still ring */
+  const seen = new Set(), slot = new Map();
+  for (const e of HU.roster) {
+    if (e.me) continue;
     const s = huSys(e); if (s === undefined) continue;
-    const x = toScreenX(curX[s]), y = toScreenY(curY[s]); if (!onScreen(x, y)) continue;
-    const col = e.stale ? '#8892a0' : HU_COL[e.role];
-    badge(x + r + 9, y + r + 8, e.role === 'hunter' ? 'H' : 'T', col, e.role === 'trouble');
+    seen.add(e.id);
+    const p = huPin(e), x = toScreenX(curX[s]), y = toScreenY(curY[s]), k = slot.get(s) || 0; slot.set(s, k + 1);
+    if (!onScreen(x, y)) { p.hidden = true; continue; }
+    p.hidden = false; p.className = 'hpin ' + e.role + (e.stale ? ' stale' : '') + (f && e.id === f.id ? ' foc' : '');
+    p.title = e.name + ' · ' + (e.role === 'hunter' ? 'Hunter' : 'Trouble maker') + ' · ' + sName[s] + (e.stale ? ' · not reporting' : '');
+    p.style.transform = 'translate(' + (x + r + 4 + k * 16).toFixed(1) + 'px,' + (y - 30).toFixed(1) + 'px)';
   }
-  if (f && !f.stale) { /* ripple at the focused trouble maker */
-    const s = huSys(f), x = toScreenX(curX[s]), y = toScreenY(curY[s]);
-    for (let k = 0; k < 2; k++) { const a = ((now / 2200) + k * 0.5) % 1; ring(x, y, r + 6 + a * 30, 'rgba(255,122,89,' + (0.85 * (1 - a)).toFixed(3) + ')', 1.8); }
-  }
+  for (const [id, p] of huPinEls) if (!seen.has(id)) { p.remove(); huPinEls.delete(id); }
+}
+
+/* ---------- route to a trouble maker; out of range -> a safe staging harbour ---------- */
+function huRouteTo(i) { /* jump route (Route tab: path, staging, safe route planner) from your origin to the trouble maker */
+  if (hereSys() >= 0 && RG.origin !== hereSys()) setOrigin(hereSys(), 'follow');
+  if (RG.origin < 0) { flash('Set an origin (Range tab) or log in, then press Route again.'); return; }
+  setTarget(i, 'card'); setPanelOpen(true); showSub('route');
+}
+/* a docking stop in your jump range that brings you nearest the trouble maker: pinned Astra/Fortizar/Keepstar (Keepstar only for
+   supers/titans) or an NPC station (Black Ops only). Never high-sec, the avoid list, a cyno jammer or a camp/gang. */
+function huStage(from, to) {
+  const R = RG.range + 1e-9, d = tdist(from, to), big = plShip() === 'super' || plShip() === 'titan', blops = plShip() === 'blops';
+  if (!sHigh[to] && d <= R) return { inRange: true, d };
+  const jam = new Set(IN.cfg.marks.filter((m) => m.type === 'jammer').map((m) => m.i)), harb = new Map(IN.cfg.harb.map((h) => [h.i, h.kind]));
+  let best = null;
+  const consider = (i, kind) => {
+    if (i === from || sHigh[i] || IN.cfg.avoid.includes(i) || jam.has(i) || (IN.flags.get(i) || []).some((x) => x.type === 'camp' || x.type === 'gang')) return;
+    const a = tdist(from, i); if (a > R) return;
+    const rem = tdist(i, to); if (rem >= d) return;
+    if (!best || rem < best.rem) best = { i, kind, a, rem, reach: !sHigh[to] && rem <= R };
+  };
+  for (const [i, k] of harb) if (!big || k === 'K') consider(i, HB_KIND[k]);
+  if (blops) for (let i = 0; i < N; i++) if (NPC[i] && !harb.has(i)) consider(i, 'NPC station');
+  return { inRange: false, d, high: !!sHigh[to], best };
+}
+function stageText(st, to) {
+  if (st.inRange) return 'IN jump range (' + st.d.toFixed(1) + ' ly)';
+  const head = st.high ? 'high-sec: cannot jump in' : 'OUT of jump range (' + st.d.toFixed(1) + ' ly)';
+  if (!st.best) return head + ' · no Astra/Fortizar/Keepstar' + (plShip() === 'blops' ? ' or NPC station' : '') + ' in range to stage at (pin them in BLOPS > Intel)';
+  return head + ' → stage at ' + sName[st.best.i] + ' (' + st.best.kind + ', ' + st.best.a.toFixed(1) + ' ly), then ' + st.best.rem.toFixed(1) + ' ly to ' + sName[to] + (st.best.reach ? '' : ' (still out of range: use Route)');
+}
+function huRangeAlert() { /* tell ME once when the focused trouble maker is out of my jump range */
+  const f = huFocus(), me = hereSys() >= 0 ? hereSys() : RG.origin; if (!f || me < 0 || !HU.cfg.alertOn) return;
+  const t = huSys(f); if (t === undefined) return;
+  const st = huStage(me, t), key = f.id + ':' + me + ':' + t + ':' + RG.range;
+  if (st.inRange) { HU.rangeKey = ''; return; }
+  if (HU.rangeKey === key) return;
+  HU.rangeKey = key;
+  const text = f.name + ' is ' + stageText(st, t);
+  flash(text); HU.alerts = [{ at: Date.now(), text }].concat(HU.alerts || []).slice(0, 20);
 }
 
 /* ---------- wiring ---------- */

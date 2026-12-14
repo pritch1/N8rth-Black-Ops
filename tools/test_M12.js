@@ -79,9 +79,11 @@ const login = async (page, url) => {
   check('a link line runs from each located hunter to the focused trouble maker', dl.length >= 3 && dl.every((l) => l.to === dl[0].to), JSON.stringify(dl.slice(0, 2)));
   check('demo hunter rows show gate jumps + ly to the trouble maker', /\d+ jumps? · \d+\.\d ly/.test(t));
   check('a pilot who stopped reporting is greyed as "not reporting"', /not reporting/.test(t) && (await page.$$('#huBody .hur.stale')).length >= 1);
-  check('the map animates the link lines', await page.evaluate(() => __nbo.hunters.anim()));
-  const f1 = await page.evaluate(() => document.getElementById('cFx').toDataURL()); await sleep(250); const f2 = await page.evaluate(() => document.getElementById('cFx').toDataURL());
-  check('the FX layer changes between frames (travelling dot, dashes, ripple)', f1 !== f2);
+  check('no moving parts on the map (calm: no animation loop)', !(await page.evaluate(() => __nbo.hunters.anim())));
+  await page.evaluate(() => clearTimeout(__nbo.hunters.HU.demoT)); await sleep(4000); /* let the 'show me' pulse end; pause the demo movement */
+  const f1 = await page.evaluate(() => document.getElementById('cFx').toDataURL()); await sleep(300); const f2 = await page.evaluate(() => document.getElementById('cFx').toDataURL());
+  check('the FX layer stays still between frames', f1 === f2);
+  check('pilots are shown as small portraits (letter when there is no picture)', (await page.$$('#huPins .hpin')).length >= 5 && await page.isVisible('#huPins'));
   await page.evaluate(() => __nbo.target.fit && 0);
   await page.screenshot({ path: path.join(SHOTS, 'm12-demo.jpg'), type: 'jpeg', quality: 80 });
   check('the share chip shows on the tools bar in demo', await page.isVisible('#shareChip') && /DEMO · SHARING ON/.test(await page.textContent('#shareChip')));
@@ -112,6 +114,15 @@ const login = async (page, url) => {
   await page.waitForTimeout(5600);
   check('...and not repeated on the next roster poll', ((await txt(page)).match(/Trouble maker Trouble Four in/g) || []).length === 1);
   check('the share chip shows SHARING ON', /^SHARING ON$/.test(await page.textContent('#shareChip')));
+  check('hunter rows say IN or OUT of jump range', /(IN jump range|OUT of jump range|high-sec: cannot jump in)/.test(await txt(page)));
+  const stg = await page.evaluate((h) => { const n = __nbo, U = JSON.parse(document.getElementById('nbo-data').textContent).systems, from = n.idx(h);
+    let mid = -1; for (let i = 0; i < n.N; i++) if (U[i][3] < 0.45 && i !== from && n.target.tdist(from, i) <= 7.5 && n.target.tdist(from, i) > 2) { mid = i; break; }
+    n.intel.IN.cfg.harb.push({ i: mid, kind: 'F' }); n.hunters.poll(); return n.name(mid); }, HC[1]);
+  await until(async () => /stage at /.test(await txt(page)));
+  check('out of range: a staging Fortizar or NPC station in range is suggested', /OUT of jump range \(\d+\.\d ly\) → stage at .+ \((Fortizar|NPC station), \d+\.\d ly\), then \d+\.\d ly/.test(await txt(page)), stg);
+  await page.click('#huBody [data-route="4"]'); await sleep(300);
+  check('"Route" opens the jump route to the trouble maker', await page.evaluate((tm) => __nbo.target.TG.t === __nbo.idx(tm), TM[1]) && await page.isVisible('#tgtOut'));
+  await page.click('#tabs [data-tab="hunters"]');
   check('waypoint buttons only with the waypoint permission', !(await page.$('#huBody >> text=Waypoint')));
 
   console.log('OFF works at once and is remembered');
