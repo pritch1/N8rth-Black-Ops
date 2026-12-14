@@ -36,6 +36,7 @@ const r = await W.collect(DB, minute);
 check('collector reads packets up to the live edge and stores ONE row for the minute', r.read === 12 && r.stored === 12 && sq.prepare('SELECT COUNT(*) n FROM kill_min').get().n === 1, JSON.stringify(r));
 const row = JSON.parse(sq.prepare('SELECT data FROM kill_min').get().data)[0];
 check('compact kill keeps id, system, attackers, sides, primary org', row[0] === 1 && row[2] === 30002537 && row[7].length === 4 && row[8].includes(99) && row[8].includes(77) && row[9] === 99, JSON.stringify(row));
+check('compact kill (0.11) keeps victim corp/alliance, attacker ships and corps', row.length === 14 && Array.isArray(row[12]) && Array.isArray(row[13]), JSON.stringify(row.slice(10)));
 await W.refreshIntel(DB, minute);
 const intel = JSON.parse(sq.prepare("SELECT value FROM collector_state WHERE key='intel_cache'").get().value);
 check('intel finds the camp and the gang trail', intel.camps.length === 1 && intel.camps[0].systemId === 30002537 && intel.gangs.length === 1 && intel.gangs[0].orgId === 99, JSON.stringify({ c: intel.camps.length, g: intel.gangs.length }));
