@@ -2,10 +2,10 @@
 
 ## Where things stand
 - **Live page:** https://pritch1.github.io/N8rth-Black-Ops-Calude/ publishes from `main` / root (switched by the user 14 Dec). Push `main` only. The sandbox cannot open github.io or workers.dev: ask the user to read the version in the header.
-- **Repo:** `pritch1/N8rth-Black-Ops-Calude` (add_repo with access push; clone; work from the clone). `main` = v0.15.0. Tag pushes are refused by the proxy: sign-offs are branches (`m9-signed-off`, `m13-signed-off`, `m14-signed-off`).
-- **Milestones:** M1–M14 signed off (M14 on 14 Dec 19:08). **M15 (Routing extras, v0.15.0) built, not signed off**: the user tests live. Next reply is `SIGN-OFF M15` or `FIX <what>`.
+- **Repo:** `pritch1/N8rth-Black-Ops-Calude` (add_repo with access push; clone; work from the clone). `main` = v0.15.1. Tag pushes are refused by the proxy: sign-offs are branches (`m9-signed-off`, `m13-signed-off`, `m14-signed-off`).
+- **Milestones:** M1–M14 signed off (M14 on 14 Dec 19:08). **M15 (Routing extras) built, not signed off**: v0.15.0, then fix batch v0.15.1 (14 Dec). Next reply is `SIGN-OFF M15` or `FIX <what>`.
 - **Roadmap:** `ROADMAP.md` (rewritten 14 Dec) replaces brief Part 7 from M15: M15 Routing extras + one permissions screen; M16 Hardening + privacy page, server status, GitHub Actions, in-game checklist; **M17 Ops (new)**; then the task-and-tweak phase; version 2 only after that. Never 1.0.0.
-- **Tests (all green 14 Dec):** M1 34, M2 32, M3 103, M4 74, M5 79, M6 61, M7 27, M8 46, M9 35, M10 40, M11 40, M12 57, M13 25, M14 18, M15 35, worker 16, relay 45.
+- **Tests (all green 14 Dec):** M1 34, M2 32, M3 103, M4 74, M5 79, M6 61, M7 27, M8 46, M9 36, M10 40, M11 40, M12 57, M13 25, M14 18, M15 35, M15b 19, worker 16, relay 45.
   - `python3 -I tools/build.py`, then `node tools/test_Mx.js` one at a time (under ~4 min each); `cd worker && node test_worker.mjs`; `cd relay && node test_relay.mjs`.
 - **User feedback:** the user had three other AI builds from the same brief tested with real logins and fed those learnings into this build; they rate this build the best. Real-game checks of THIS build are still pending.
 
@@ -23,7 +23,8 @@ core, map, range, fuel, target, login, me, shell, fleet, timers, intel (M9), pla
 - **M13 pulse.js:** history in browser + server history, ratting, third party, camps, hour charts, bubble-camp planner, Ansiblex lines.
 - **M14:** no background canvas (CSS backdrop, palette unchanged), map keys, reduced motion, headings, Links/Settings windows filled, phone tap targets.
 - **M15 gates.js (after plan.js):** Ansiblex hops in jump route (target.js `jumpPathAx`), safe route (`plDijkstra(..., ax)`, hop = W/4, no fuel/fatigue/wait) and the new gate route (Shortest / Safer, warnings per system, drawn while its box is open, capitals no high-sec). Ansiblex text still lives in PULSE (`PU.cfg.ansi`); `parseAnsi` calls `ansiChanged()`. Not for carrier/dread/FAX/super/titan (CCP Sept 2026 update). Import from EVE (search " » ", read structures, type 35841). login.js `PERMS` list + `esiAuth()`, `shipRead()` (every 30 s, also feeds HUNTERS); range.js "Follow the ship I fly"; fleet.js "Read my fleet from EVE".
-- **M15 must verify live:** fleet read (boss only?), structure search / import, ship type follows, Ansiblex rules (red timer assumed not to block a hop).
+- **v0.15.1 fixes:** `ansiSplitLine` (pulse.js; names with "-" broke parsing, so bridges never drew); import keeps own-alliance bridges only (owner corp -> alliance, public ESI); ratting skips blue sov; HUNTERS `huWhyNot()` messages, room name cleaned, re-render on login (me.js); "Grant roles" section (Hunter / Trouble maker / FC / Admin); blues Admin-only (`advancedVisible()`); right-click Add Keepstar/Fortizar/other (intel.js `harbActions`); **chat.js** intel chat feed (folder watch via showDirectoryPicker, file pick, paste; UTF-16 logs; rings 15 min; alert within N jumps; nothing sent).
+- **M15 must verify live:** fleet read (boss only?), structure search / import, ship type follows, Ansiblex rules (red timer assumed not to block a hop); room join; folder watching in the user's browser (Gener8, Chromium-based).
 - EVE app permissions the user should tick: location, fatigue, killmails, ship type, waypoint, fleet (esi-fleets.read_fleet.v1), structures (esi-search.search_structures.v1 + esi-universe.read_structures.v1).
 
 ## Parked (PARKING-LOT.md)

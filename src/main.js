@@ -11,6 +11,7 @@ try {
   bindFleet();
   bindTimers();
   bindIntel();
+  bindChat();
   bindPlan();
   bindGates();
   bindKills();
@@ -31,6 +32,7 @@ try {
     rangeSet: () => RG.list.slice().sort((a, b) => a - b),
     visCount: () => { let c = 0; for (let i = 0; i < N; i++) c += RG.vis[i]; return c; },
     idx: (name) => nameIdx.get(String(name).toLowerCase()),
+    setup: (on) => { LG.setup = !!on; renderIntel(); }, /* tests: page set-up mode = Admin tools visible */
     name: (i) => sName[i],
     screen: (i) => ({ x: toScreenX(curX[i]), y: toScreenY(curY[i]) }),
     world: (i) => ({ x: curX[i], y: curY[i] }),
@@ -58,6 +60,8 @@ try {
     fleet: { parse: parseScan, calc: fleetCalc, FL, SDB },
     gates: { GT, compute: computeGates, res: () => GT.res, render: renderGates, ansiOk, ansiAdj, setAnsi: (text) => { PU.cfg.ansi = text; $('puAnsi').value = text; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg)); parseAnsi(); }, shipRead, shipClass: shipClassOf, fleetRead, ansiImport, nameSplit: ansiNameSplit }, /* M15 */
     shell: { UI, LY, pins: () => PINS.map((i) => sName[i]), hud: () => hudSys(), ctx: openCtx, ACT },
+    chat: { CH, add: (text) => chAdd(String(text).split(/\n/), false), systems: (t) => chSystems(t).map((i) => sName[i]), parse: chParseLine }, /* v0.15.1 */
+    intelSov: (pairs, own) => { IN.sov = new Map(pairs.map(([n, a]) => [DATA.systems[nameIdx.get(n.toLowerCase())][0], a])); IN.sovAt = Date.now(); IN.cfg.own = { char: 1, alliance: own, corp: 0, name: 'test' }; },
     setPollMs: (ms) => { LG.pollMs = ms; },
     pollNow,
     expireAccess: () => { LG.atExp = 0; },

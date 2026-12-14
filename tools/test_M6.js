@@ -14,7 +14,7 @@ const J = { 'access-control-allow-origin': '*', 'content-type': 'application/jso
 const act = (p, rows) => ({ match: new RegExp('esi\\.evetech\\.net/universe/' + p), headers: J, body: rows });
 const ACT = [act('system_jumps', [{ system_id: ID.Amamake, ship_jumps: 41 }, { system_id: ID.Jita, ship_jumps: 999 }]),
   act('system_kills', [{ system_id: ID.Amamake, ship_kills: 7, pod_kills: 3, npc_kills: 12 }])];
-const MOCKS = [LOGO_MOCK, PRICES_MOCK, ...ACT, { match: /workers\.dev\/api\/v1\/summary/, headers: J, body: { ok: true, killmails: [] } }, { match: /workers\.dev\/api\/v1\/history/, headers: J, body: { history: [] } }]; /* M11: opening the Kills window reads live killmails */
+const MOCKS = [LOGO_MOCK, PRICES_MOCK, ...ACT, { match: /workers\.dev\/api\/v1\/summary/, headers: J, body: { ok: true, killmails: [] } }, { match: /workers\.dev\/api\/v1\/history/, headers: J, body: { history: [] } }, { match: /sovereignty\/map/, headers: J, body: [] }]; /* v0.15.1: PULSE reads the sov map to leave blue space out */ /* M11: opening the Kills window reads live killmails */
 const TOOLS = ['me', 'view', 'layers', 'kills', 'system', 'links', 'pin', 'settings'];
 const settle = async (page) => { for (let n = 0; n < 100; n++) { if (await page.evaluate(() => __nbo.settled())) break; await sleep(50); } await sleep(120); };
 const goTo = async (page, name) => { await page.fill('#q', name); await page.press('#q', 'Enter'); await settle(page); };
@@ -112,7 +112,7 @@ const inkCount = (page) => page.evaluate(() => { const c = document.getElementBy
   const menu = async () => { p = await at(page, 'Amamake'); await page.mouse.click(p.x, p.y, { button: 'right' }); await sleep(100); };
   const item = async (label) => { await menu(); await page.click('#ctx button:text-is("' + label + '")'); await sleep(150); await settle(page); };
   await menu();
-  check('menu: Inspect, Pin, Set origin, Set target, Mark…, Avoid, Centre', (await page.$$eval('#ctx button', (b) => b.map((x) => x.textContent).join())) === 'Inspect,Pin,Set origin,Set target,Mark…,Avoid,Centre');
+  check('menu: Inspect, Pin, Set origin, Set target, Mark…, Avoid, Add Keepstar/Fortizar/other, Centre', (await page.$$eval('#ctx button', (b) => b.map((x) => x.textContent).join())) === 'Inspect,Pin,Set origin,Set target,Mark…,Avoid,Add Keepstar,Add Fortizar,Add other citadel,Centre');
   await shot(page, 'NBO-M6-menu.jpg');
   await page.keyboard.press('Escape'); check('Esc closes the menu', !(await page.isVisible('#ctx')));
   await item('Inspect'); check('Inspect opens the System panel', await isOpen(page, 'system') && /Amamake/.test(await page.textContent('#sysBody')));
@@ -172,7 +172,7 @@ const inkCount = (page) => page.evaluate(() => { const c = document.getElementBy
   check('no page errors', !realErrors(c.log).length, realErrors(c.log).join(' | '));
   await c.ctx.close();
 
-  c = await boot({ mocks: [LOGO_MOCK, PRICES_MOCK, { match: /universe\/system_/, status: 503, headers: J, body: '{}' }] }); page = c.page;
+  c = await boot({ mocks: [LOGO_MOCK, PRICES_MOCK, { match: /universe\/system_/, status: 503, headers: J, body: '{}' }, { match: /sovereignty\/map/, headers: J, body: [] }] }); page = c.page;
   await goTo(page, 'Amamake'); await tool(page, 'system'); await sleep(500);
   check('if ESI fails the panel says so and nothing breaks', /could not be loaded/.test(await page.textContent('#sysBody')) && !realErrors(c.log).length, realErrors(c.log).join(' | '));
   await c.ctx.close();

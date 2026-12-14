@@ -53,6 +53,7 @@ async function loadSov() {
   try { const j = await esiJson('/sovereignty/map', { headers: { Accept: 'application/json' } }); IN.sov = new Map(j.filter((x) => x.alliance_id).map((x) => [x.system_id, x.alliance_id])); IN.sovAt = Date.now(); IN.sovFailed = false; }
   catch (_) { IN.sovFailed = true; }
   intelChanged();
+  if (UI.tab === 'pulse') renderPulse(); /* v0.15.1: ratting hotspots leave blue space out */
 }
 async function loadOwn() { /* your own alliance is blue automatically (public character info, no extra permission) */
   if (LG.state !== 'in' || !LG.id || IN.ownFor === LG.id) return;
@@ -66,6 +67,7 @@ async function loadOwn() { /* your own alliance is blue automatically (public ch
   } catch (_) { IN.ownFor = 0; }
 }
 async function addBlue(name) {
+  if (!advancedVisible()) { flash('Only an Admin of this page adds blues.'); return; } /* v0.15.1 */
   name = String(name || '').trim();
   if (name.length < 3) { flash('Type the full alliance or corporation name.'); return; }
   try {
@@ -239,7 +241,18 @@ function intelRows(i, kv) {
 }
 function intelActions(i) {
   return [['Mark…', () => { $('inSys').value = sName[i]; setPanelOpen(true); showSub('intel'); $('inType').focus(); }],
-    [IN.cfg.avoid.includes(i) ? 'Remove from avoid' : 'Avoid', () => toggleAvoid(i)]];
+    [IN.cfg.avoid.includes(i) ? 'Remove from avoid' : 'Avoid', () => toggleAvoid(i)], ...harbActions(i)];
+}
+/* v0.15.1: quick add of Keepstars, Fortizars and other citadels from the right-click (long-press) menu */
+function harbActions(i) {
+  const h = IN.cfg.harb.find((x) => x.i === i);
+  if (h) return [['Remove ' + HB_KIND[h.kind], () => setHarb(i, '')]];
+  return [['Add Keepstar', () => setHarb(i, 'K')], ['Add Fortizar', () => setHarb(i, 'F')], ['Add other citadel', () => setHarb(i, 'O')]];
+}
+function setHarb(i, kind) {
+  IN.cfg.harb = IN.cfg.harb.filter((x) => x.i !== i);
+  if (kind) IN.cfg.harb.push({ i, kind });
+  saveIntel(); intelChanged(); flash(kind ? HB_KIND[kind] + ' added in ' + sName[i] + ' (a harbour for safe routes)' : 'Structure removed from ' + sName[i]);
 }
 function toggleAvoid(i) {
   const k = IN.cfg.avoid.indexOf(i);
@@ -281,7 +294,8 @@ function renderIntel() {
   const blues = blueAlliances(); let sovN = 0; if (IN.sov) for (const a of IN.sov.values()) if (blues.has(a)) sovN++;
   $('inSovN').textContent = blues.size ? sovN + ' blue sov systems count as harbours (shown with a blue ring).' : 'Log in, or add your alliance as blue, to mark your sov systems as harbours.';
   $('inOwn').textContent = IN.cfg.own && IN.cfg.own.alliance ? 'Your alliance (automatic): ' + (IN.cfg.own.name || IN.cfg.own.alliance) : 'Your alliance is added automatically after you log in.';
-  inList($('inBlues'), IN.cfg.blues.map((b) => [b.name + ' (' + b.kind + ')', () => {}, () => { IN.cfg.blues.splice(IN.cfg.blues.indexOf(b), 1); saveIntel(); intelChanged(); }]), 'No extra blues.');
+  const bEd = advancedVisible(); $('inBlueEdit').hidden = !bEd; $('inBlueNo').hidden = bEd; /* v0.15.1: blues are Admin only */
+  inList($('inBlues'), IN.cfg.blues.map((b) => [b.name + ' (' + b.kind + ')', () => {}, bEd ? () => { IN.cfg.blues.splice(IN.cfg.blues.indexOf(b), 1); saveIntel(); intelChanged(); } : null]), 'No extra blues.');
   inList($('inAvoids'), IN.cfg.avoid.map((i) => [sName[i], () => focusSystem(i), () => toggleAvoid(i)]), 'Nothing on the avoid list.');
 }
 
