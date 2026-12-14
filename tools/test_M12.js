@@ -11,7 +11,7 @@ const until = async (fn, ms = 8000) => { const t0 = Date.now(); while (Date.now(
 const realErrors = (log) => log.errors.filter((e) => !/^console: Failed to load resource/.test(e));
 const J = { 'access-control-allow-origin': '*', 'content-type': 'application/json' };
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-const jwt = (scp) => b64({ alg: 'RS256' }) + '.' + b64({ scp: ['esi-location.read_location.v1'].concat(scp || []), sub: 'CHARACTER:EVE:90000001', name: 'Test Pilot', aud: [CFG.clientId, 'EVE Online'], iss: 'https://login.eveonline.com', exp: Math.floor(Date.now() / 1000) + 1200 }) + '.sig';
+const jwt = (scp, id = 90000001, name = 'Test Pilot') => b64({ alg: 'RS256' }) + '.' + b64({ scp: ['esi-location.read_location.v1'].concat(scp || []), sub: 'CHARACTER:EVE:' + id, name, aud: [CFG.clientId, 'EVE Online'], iss: 'https://login.eveonline.com', exp: Math.floor(Date.now() / 1000) + 1200 }) + '.sig';
 const S = UNI.systems, G = UNI.gates;
 const nb = (i) => G.filter((g) => g[0] === i || g[1] === i).map((g) => (g[0] === i ? g[1] : g[0]));
 const hops = (a) => { const h = new Map([[a, 0]]), q = [a]; while (q.length) { const u = q.shift(); for (const v of nb(u)) if (!h.has(v)) { h.set(v, h.get(u) + 1); q.push(v); } } return h; };
@@ -19,7 +19,7 @@ const Oi = S.findIndex((s, i) => s[3] < 0 && nb(i).length >= 2), O = S[Oi], H0 =
 const at = (n) => S[[...H0.entries()].find(([i, d]) => d === n && S[i][3] < 0.45)[0]];
 const TM = at(2), HA = at(1), HB = at(5), HC = at(8);
 /* the fake room */
-const R = { exists: true, admitted: true, admin: true, roster: new Map(), reports: [], leaves: 0, adminOps: [], scopes: [] };
+const R = { altReports: [], altLeaves: 0, exists: true, admitted: true, admin: true, roster: new Map(), reports: [], leaves: 0, adminOps: [], scopes: [] };
 R.roster.set(2, { id: 2, name: 'Hunter Two', role: 'hunter', sys: HB[0], at: Date.now() });
 R.roster.set(3, { id: 3, name: 'Hunter Three', role: 'hunter', sys: HC[0], at: Date.now() - 60000 });
 R.roster.set(4, { id: 4, name: 'Trouble Four', role: 'trouble', sys: TM[0], at: Date.now() });
@@ -32,6 +32,8 @@ const handle = async (route, rq) => {
     const auth = rq.headers()['authorization'] || '', key = rq.headers()['x-room-key'] || '';
     if (!auth.startsWith('Bearer ') || key !== 'secret-key-1' || !R.exists || !R.admitted) { await f({ error: 'not_found' }, 404); return true; }
     const body = rq.postData() ? JSON.parse(rq.postData()) : {};
+    const sub = JSON.parse(Buffer.from(auth.slice(7).split('.')[1], 'base64url').toString()).sub;
+    if (/90000002/.test(sub)) { if (m[2] === 'report') R.altReports.push(body); if (m[2] === 'leave') R.altLeaves++; await f({ ok: true }); return true; }
     if (m[2] === 'report') { R.reports.push(body); R.roster.set(1, { id: 1, name: 'Test Pilot', role: body.role, sys: body.system, at: Date.now(), ship: body.ship }); await f({ ok: true }); return true; }
     if (m[2] === 'leave') { R.leaves++; R.roster.delete(1); await f({ ok: true }); return true; }
     if (m[2] === 'admin' && rq.method() === 'GET') { await f({ ok: true, rules: [{ id: 1, kind: 'corp', value: 98335809, name: 'The Northerners', on: true }], admins: [{ id: 1, name: 'Test Pilot' }], fcs: [], members: [{ id: 1, name: 'Test Pilot' }, { id: 2, name: 'Hunter Two' }], settings: { fcSeeAll: true, matrix: { hunter: { hunters: true, trouble: true }, trouble: { hunters: true, trouble: false } } }, audit: [{ at: Date.now(), by: 1, byName: 'Test Pilot', what: 'created the room' }] }); return true; }
@@ -42,6 +44,8 @@ const handle = async (route, rq) => {
     }
     await f({ error: 'not_found' }, 404); return true;
   }
+  if (/login\.eveonline\.com\/v2\/oauth\/token/.test(u) && /refresh_token=r2/.test(rq.postData() || '')) { await f({ access_token: jwt([], 90000002, 'Alt Pilot'), refresh_token: 'r2', expires_in: 1199 }); return true; }
+  if (/characters\/90000002\/location/.test(u)) { await f({ solar_system_id: TM[0] }); return true; }
   if (/login\.eveonline\.com\/v2\/oauth\/token/.test(u)) { await f({ access_token: jwt(R.scopes), refresh_token: 'r', expires_in: 1199 }); return true; }
   if (/characters\/90000001\/location/.test(u)) { await f({ solar_system_id: O[0] }); return true; }
   if (/characters\/90000001\/ship/.test(u)) { await f({ ship_type_id: 22430, ship_name: 'x' }); return true; }
@@ -143,6 +147,25 @@ const login = async (page, url) => {
   check('role TROUBLE MAKER is sent and remembered', R.reports.at(-1).role === 'trouble' && await page.evaluate(() => JSON.parse(localStorage.getItem('nbo.hunters')).role === 'trouble'));
   await page.click('#huBody [data-role="hunter"]');
 
+  console.log('Hidden, extra characters');
+  let n0 = R.reports.length;
+  await page.click('#huHide'); await until(async () => R.reports.length > n0 && R.reports.at(-1).hidden === true);
+  check('HIDDEN: still reporting, flagged hidden', R.reports.at(-1).hidden === true);
+  check('HIDDEN: the pilot is told nobody sees them and Admins can override', /HIDDEN: your location still goes to the room/.test(await txt(page)) && /SHARING HIDDEN/.test(await page.textContent('#shareChip')));
+  await page.click('#huHide'); await until(async () => R.reports.at(-1).hidden === false);
+  check('stop hiding: back to ON', R.reports.at(-1).hidden === false);
+  await page.evaluate((cid) => localStorage.setItem('nbo.alts', JSON.stringify([{ id: 90000002, name: 'Alt Pilot', rt: 'r2', cid, share: 'on', role: 'hunter' }])), CFG.clientId);
+  await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
+  await until(async () => page.evaluate(() => __nbo.hunters.HU.st === 'in'), 9000); await page.click('#tabs [data-tab="hunters"]');
+  await until(async () => R.altReports.length > 0);
+  check('an extra character on this browser reports as its own pilot, ON by default', R.altReports.length > 0 && R.altReports[0].system === TM[0] && R.altReports[0].hidden === false, JSON.stringify(R.altReports[0]));
+  check('"My characters" lists it with its own system', /My characters on this browser \(2\)/.test(await txt(page)) && (await txt(page)).includes('Alt Pilot') && (await txt(page)).includes(TM[1]));
+  check('"+ Add character" is offered', await page.isVisible('#huAddAlt'));
+  await page.click('[data-alt-share="90000002:off"]'); await until(async () => R.altLeaves > 0);
+  check('switching the extra character OFF removes it at once', R.altLeaves === 1);
+  const na = R.altReports.length; await sleep(6500);
+  check('...and it stops reporting', R.altReports.length === na);
+
   console.log('Admin');
   await page.click('#huAdmin summary'); await until(async () => /Allow rules/.test(await txt(page)));
   t = await txt(page);
@@ -155,8 +178,12 @@ const login = async (page, url) => {
   check('"FC/Admin see everything" switch is sent', R.adminOps[2].op === 'setting' && R.adminOps[2].fcSeeAll === false);
   await sleep(800); await page.fill('#huRuleName', 'Fraternity.'); await page.click('#huRuleAdd'); await until(async () => R.adminOps.length >= 4);
   check('an alliance allow rule is added by name (resolved to its ID)', R.adminOps[3].op === 'addRule' && R.adminOps[3].kind === 'alliance' && R.adminOps[3].value === 99003581);
-  await sleep(800); await page.fill('#huNewKey', 'brand-new-key-2'); await page.click('#huBody >> text=Rotate key'); await until(async () => R.adminOps.length >= 5 && await page.evaluate(() => localStorage.getItem('nbo.roomkey') === 'brand-new-key-2'));
-  check('rotate key sends the new key and keeps it in this browser', R.adminOps[4].op === 'rotateKey' && R.adminOps[4].key === 'brand-new-key-2' && await page.evaluate(() => localStorage.getItem('nbo.roomkey') === 'brand-new-key-2'));
+  await sleep(800); await page.check('#huForce'); await until(async () => calls.some((x) => /roster\?role=\w+&force=1/.test(x)));
+  check('Admin "see hidden pilots" override asks the relay for hidden pilots', calls.some((x) => /force=1/.test(x)));
+  await sleep(800); await page.selectOption('#huRolePick', '2'); await page.click('#huRoleT'); await until(async () => R.adminOps.some((o) => o.op === 'setRole'));
+  check('Admin can assign a role', R.adminOps.some((o) => o.op === 'setRole' && o.id === 2 && o.role === 'trouble'));
+  await sleep(800); await page.fill('#huNewKey', 'brand-new-key-2'); await page.click('#huBody >> text=Rotate key'); await until(async () => R.adminOps.some((o) => o.op === 'rotateKey') && await page.evaluate(() => localStorage.getItem('nbo.roomkey') === 'brand-new-key-2'));
+  check('rotate key sends the new key and keeps it in this browser', R.adminOps.at(-1).op === 'rotateKey' && R.adminOps.at(-1).key === 'brand-new-key-2' && await page.evaluate(() => localStorage.getItem('nbo.roomkey') === 'brand-new-key-2'));
   await page.screenshot({ path: path.join(SHOTS, 'm12-room.jpg'), type: 'jpeg', quality: 80 });
   check('no page errors', realErrors(c.log).length === 0, realErrors(c.log).join(' | '));
   await c.ctx.close();

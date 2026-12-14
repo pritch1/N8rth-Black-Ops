@@ -3,7 +3,7 @@
 ## Where things stand
 - **Live page:** https://pritch1.github.io/N8rth-Black-Ops-Calude/ should show v0.12.0 (Pages publishes `m6-preview`, kept equal to `main`; push `main:m6-preview` after every release). This session could NOT check the live page (sandbox blocks github.io and workers.dev; Chrome was not connected).
 - **Milestones:** M1–M9 signed off (M9 sign-off branch `m9-signed-off`; tag push was refused by the proxy). **M10, M11, M12 built and pushed, none signed off yet.** Branches `m10-preview`, `m11-preview`, `m12-preview`.
-- **Tests (all green 14 Dec):** M1 34, M2 32, M3 103, M4 74, M5 79, M6 61 (HUNTERS placeholder check replaced), M7 27, M8 46, M9 35, M10 36, M11 40, M12 45 (v0.12.1), worker 16, relay 33.
+- **Tests (all green 14 Dec):** M1 34, M2 32, M3 103, M4 74, M5 79, M6 61 (HUNTERS placeholder check replaced), M7 27, M8 46, M9 35, M10 36, M11 40, M12 55 (v0.12.2), worker 16, relay 42.
   - `python3 -I tools/build.py`, then `node tools/test_Mx.js` one at a time; `cd worker && node test_worker.mjs`; `cd relay && node test_relay.mjs`.
   - M6 and M9 tests gained mocks for `/api/v1/summary` and `/history` (M11 now reads them when Kills / Intel are opened).
 
@@ -13,6 +13,10 @@
 - **M12 Hunters** (`src/hunters.js` + `relay/`): HUNTERS tab, share switch (ON by default, OFF remembered, OFF = leave at once), roles, rooms with key + EVE login + allow rules, Admin/FC, matrix, revoke all FC, key rotation, audit, who-can-see-me, link lines (animated), alerts within N jumps, Demo mode, optional scopes ship type + waypoint.
   - **Relay deployed 14 Dec:** worker `north-black-ops-relay` (Durable Object `Room`, SQLite-backed, free plan), https://north-black-ops-relay.northblackops.workers.dev (`/health`). Vars: `CREATORS=98335809` (The Northerners can create rooms), `CLIENT_IDS=b4d97134…`. Config `relayUrl` in `data/config.json`.
   - eo-map.com ("Omnishift Pulse" reference) could not be read from the sandbox; link line built from brief Part 11.
+
+## v0.12.1–0.12.2 (14 Dec, after the M12 preview)
+- 0.12.1: still map for HUNTERS (no animation), portrait pins (`#huPins`), Route button on trouble makers, out-of-range staging suggestion (pinned K/F/O or NPC for Black Ops).
+- 0.12.2: several characters per browser (`nbo.alts`, "+ Add character" = `startLogin('alt')`), share ON / HIDDEN / OFF, Admin "see hidden pilots" override (`?force=1`, audited), Admin role assignment (`setRole`), new default matrix (members see trouble makers only; FC/Admin see all). Relay 0.12.2 deployed (patched in place from the live script).
 
 ## Open items
 1. D1 `nbo-intelligence` was over its free daily read limit on 14 Dec; reset at 00:00 UTC. `migrate()` first reads `schema`, which was refused, so `kill_min` did not exist yet. After the reset check: `collector_state.schema = 2`, `kill_min` row count, `last_error`, D1 analytics. If `kill_min` is still missing, fix as a patch. Do not drop old tables without asking.
