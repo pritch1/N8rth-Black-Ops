@@ -9,6 +9,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const r = e.request; if (r.method !== 'GET') return;
   const u = new URL(r.url); if (u.origin !== self.location.origin) return;
+  if (/\/report\.html$/.test(u.pathname)) return; /* the report page is not cached or replaced by the map page */
   if (r.mode === 'navigate') {
     e.respondWith(fetch(r).then((res) => { if (res.ok && !u.search) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./', copy)); } return res; })
       .catch(() => caches.match('./')));

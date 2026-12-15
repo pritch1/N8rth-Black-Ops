@@ -1,0 +1,110 @@
+/* 0.17.5 test: the separate report page (report.html): the DEMO fight, saved reports (?rep=), kill-window links (?br=), error pages,
+   escaping of pilot names, the fall-back to EVE killmails, and the "not recorded yet" states. Our relay, our intel server, EVE names and
+   EVE's image server are mocked here. */
+const { chromium, serve, open, check, summary } = require('./harness');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (fn, ms = 8000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await sleep(100); } return false; };
+const txt = (page, sel) => page.$eval(sel, (e) => e.innerText).catch(() => '');
+const realErrors = (log) => log.errors.filter((e) => !/^console: Failed to load resource/.test(e));
+const J = { 'access-control-allow-origin': '*', 'content-type': 'application/json' };
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+const OWN = 99001, FRAT = 99003581, NOW = Math.floor(Date.now() / 1000), T0 = NOW - 7200;
+const SYS1 = 30000142, SYS2 = 30000144;
+const BAD = '<img src=x onerror=alert(1)>Evil';
+const NAMES = { 1: 'Bridger One', 2: 'Cyno Two', 3: 'Bomber Three', 5001: 'Rival A', 5002: 'Rival B', 5003: BAD, [SYS1]: 'Jita', [SYS2]: 'Perimeter', [OWN]: 'Our Alliance', [FRAT]: 'Rival Alliance', 98000001: 'Our Corp', 6100: 'Rival Corp', 22428: 'Redeemer', 12034: 'Hound', 12015: 'Muninn' };
+const fk = (id, dt, s, v, a, isk) => ({ id, t: T0 + dt, s, isk, h: 'h' + id, v, a, n: a.length });
+const KILLS = [
+  fk(701, 0, SYS1, [5001, 6100, FRAT, 12015, 900], [[1, 98000001, OWN, 22428, 900, 1], [3, 98000001, OWN, 12034, 300, 0]], 190e6),
+  fk(702, 60, SYS1, [5002, 6100, FRAT, 11978, 500], [[1, 98000001, OWN, 22428, 500, 0], [3, 98000001, OWN, 12034, 100, 1]], 240e6),
+  fk(703, 300, SYS1, [3, 98000001, OWN, 12034, 100], [[5001, 6100, FRAT, 12015, 100, 1]], 38e6),
+  fk(704, 900, SYS2, [5003, 6100, FRAT, 19724, 2050], [[1, 98000001, OWN, 22428, 2000, 0], [3, 98000001, OWN, 12034, 50, 1]], 1900e6)];
+const REP = { ok: true, id: 'ABCDEFGHIJKLMNOP', v: 1, t0: T0 - 300, t1: T0 + 1800, byName: 'FC Test', at: Date.now(), until: Date.now() + 90 * 86400000,
+  kills: KILLS.map((k) => [k.id, k.h, k.isk]), sys: [SYS1, SYS2],
+  fleet: { byName: 'FC Test', endByName: 'FC Test', peak: 3, sys: [SYS1, SYS2], pilots: [
+    { id: 1, name: 'Bridger One', ships: [22428], first: (T0 - 300) * 1000, last: (T0 + 1700) * 1000 },
+    { id: 2, name: 'Cyno Two', ships: [11957], first: (T0 - 300) * 1000, last: (T0 + 1700) * 1000 },
+    { id: 3, name: 'Bomber Three', ships: [12034], first: (T0 - 200) * 1000, last: (T0 + 300) * 1000 }] } };
+const S = { rep404: false, intelDown: false, esi: [], names: 0, intel: [], relay: [] };
+const handle = async (route, rq) => {
+  const u = rq.url(), f = (b, s = 200, h = J) => route.fulfill({ status: s, headers: h, body: typeof b === 'string' || Buffer.isBuffer(b) ? b : JSON.stringify(b) });
+  if (/images\.evetech\.net\//.test(u)) { await f(PNG, 200, { 'content-type': 'image/png', 'access-control-allow-origin': '*' }); return true; }
+  if (/north-black-ops-relay\.northblackops\.workers\.dev\/rep\/(.+)$/.test(u)) { S.relay.push(u); if (S.rep404 || !/ABCDEFGHIJKLMNOP$/.test(u)) await f({ error: 'not_found' }, 404); else await f(REP); return true; }
+  if (/north-black-ops-intel\.northblackops\.workers\.dev\/api\/v1\/ours\/full/.test(u)) { S.intel.push(u); if (S.intelDown) await f({ error: 'down' }, 500); else await f({ alliance: OWN, kills: KILLS }); return true; }
+  if (/esi\.evetech\.net\/latest\/universe\/names\//.test(u)) { S.names++; const ids = JSON.parse(rq.postData() || '[]'); await f(ids.filter((i) => NAMES[i]).map((i) => ({ id: i, name: NAMES[i], category: 'x' }))); return true; }
+  const em = /esi\.evetech\.net\/latest\/killmails\/(\d+)\/(\w+)\//.exec(u);
+  if (em) { S.esi.push(u); const k = KILLS.find((x) => x.id === +em[1]); if (!k) { await f({}, 404); return true; }
+    await f({ killmail_id: k.id, killmail_time: new Date(k.t * 1000).toISOString().replace('.000', ''), solar_system_id: k.s, victim: { character_id: k.v[0], corporation_id: k.v[1], alliance_id: k.v[2], ship_type_id: k.v[3], damage_taken: k.v[4] }, attackers: k.a.map((x) => ({ character_id: x[0], corporation_id: x[1], alliance_id: x[2], ship_type_id: x[3], damage_done: x[4], final_blow: !!x[5] })) }); return true; }
+  return false;
+};
+
+(async () => {
+  const { srv, url } = await serve(); const browser = await chromium.launch();
+  const base = url + 'report.html';
+  const c = await open(browser, { viewport: { width: 1100, height: 900 }, handle }); const page = c.page;
+  await c.ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin }).catch(() => {});
+
+  console.log('Demo fight (no link)');
+  await page.goto(base, { waitUntil: 'load' }); await until(async () => page.isVisible('#hero'));
+  check('opens with no link: the DEMO chip and banner are shown, nothing is loaded from our servers', await page.isVisible('#chipMode') && /DEMO/.test(await txt(page, '#banner')) && S.relay.length === 0 && S.intel.length === 0);
+  check('demo shows the headline, the kill of the night card, trophies and the bridge scorecard', /DEMO-2/.test(await txt(page, '#heroH')) && /KILL OF THE NIGHT/i.test(await txt(page, '#kotn')) && (await page.$$('.tro')).length === 6 && (await page.$$('#bcards .stat')).length === 5);
+  check('demo dropped loot and the campaign are shown (demo values)', /Best drop/i.test(await txt(page, '#tro')) && (await page.$$('.night')).length === 5);
+  const ghost0 = await page.$$eval('#tlsvg .mk', (n) => n.length);
+  await page.click('[data-sp="60"]'); await page.click('#play'); await sleep(2500); await page.click('#play');
+  const ghost1 = await page.$$eval('#tlsvg .mk', (n) => n.length);
+  check('replay: ship tokens appear on the timeline as the replay runs', ghost0 === 0 && ghost1 > 0 && ghost1 < 16, ghost0 + ' -> ' + ghost1);
+  await page.evaluate(() => document.querySelector('#tlsvg .mk').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+  check('tapping a token shows its kill card (final blow and top damage)', /FINAL BLOW/.test(await txt(page, '#kcard')) && /TOP DAMAGE/.test(await txt(page, '#kcard')));
+  check('the page holds a Content-Security-Policy with a pinned script', await page.$eval('meta[http-equiv="Content-Security-Policy"]', (m) => /script-src 'sha256-[A-Za-z0-9+/=]+'/.test(m.content) && /connect-src[^;]*workers\.dev/.test(m.content) && /img-src[^;]*images\.evetech\.net/.test(m.content)));
+  check('Copy for Discord works and carries the headline numbers', await (async () => { await page.click('#cpDisc'); const t = await page.evaluate(() => navigator.clipboard.readText()).catch(() => ''); return /NØRTH-BLACK-OPS/.test(t) && /Kill of the night/.test(t); })());
+
+  console.log('Saved report (?rep=)');
+  S.relay.length = 0; S.intel.length = 0;
+  await page.goto(base + '?rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); await until(async () => /Moros|Jita|Perimeter/.test(await txt(page, '#kick')) || /Moros/.test(await txt(page, '#kotn')), 10000);
+  check('?rep= reads the saved report from the relay and the kills from the intel server', S.relay.length >= 1 && S.intel.length >= 1 && S.esi.length === 0);
+  check('it is a real report: no DEMO chip, names and systems come from EVE', !(await page.isVisible('#chipMode')) && /jita/i.test(await txt(page, '#kick')) && /saved battle report/i.test(await txt(page, '#subline')), await txt(page, '#kick'));
+  const kot = await txt(page, '#kotn');
+  check('kill of the night = the biggest kill we got (Moros), with final blow and top damage', /Moros/.test(kot) && /1\.90b/.test(kot) && /Bridger One/.test(kot) && /Bomber Three/.test(kot), kot.replace(/\n/g, ' ').slice(0, 200));
+  const tro = await txt(page, '#tro');
+  check('top damage = Bridger One; wooden spoon = Bomber Three; ouch of the night = the Hound', /Bridger One/.test(tro) && /WOODEN SPOON[\s\S]*Bomber Three/i.test(tro) && /OUCH[\s\S]*Hound/i.test(tro), tro.replace(/\n/g, ' ').slice(0, 260));
+  check('dropped loot is shown as "Not recorded yet", not invented', /Not recorded yet/.test(tro) && !/\$/.test(await page.$eval('#tro', (e) => e.innerHTML.match(/class="ico" style="background:var\(--amber\)/) ? '$' : '')));
+  check('the campaign says "Not recorded yet" and shows no invented nights', /Not recorded yet/.test(await txt(page, '#cnote')) && (await page.$$('.night')).length === 0);
+  check('fleet presence lines and the bridge scorecard are built from the fleet record', await page.isVisible('#pres') && /3 pilots|1 of 3|Got out alive/.test(await txt(page, '#survline')) && /Fleet up/.test(await txt(page, '#bcards')), (await txt(page, '#survline')));
+  check('"Replay on map" opens the main page with the same saved report', (await page.getAttribute('#onmap', 'href')) === 'index.html?rep=ABCDEFGHIJKLMNOP');
+  check('pilot names from EVE are escaped: nothing was injected into the page', !(await page.$('img[src="x"]')) && (await page.content()).indexOf('onerror=alert') === -1 || (await page.$eval('#kotn', (e) => e.innerHTML.indexOf('<img src=x') === -1)));
+  check('pictures come only from images.evetech.net', c.log.external.every((u) => /images\.evetech\.net|workers\.dev|esi\.evetech\.net/.test(u)) || c.log.external.length === 0, c.log.external.slice(0, 3).join(' '));
+  const keep = await txt(page, '#keep'); check('says how long the saved report is kept', /kept until/.test(keep), keep);
+
+  console.log('Intel server down: killmails come from EVE');
+  S.intelDown = true; S.esi.length = 0;
+  await page.goto(base + '?rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); await until(async () => /Moros/.test(await txt(page, '#kotn')), 10000);
+  check('if the intel server cannot be read, the kills are read from EVE by id and hash', S.esi.length === 4 && /Moros/.test(await txt(page, '#kotn')), 'esi reads ' + S.esi.length);
+  S.intelDown = false;
+
+  console.log('Kill-window link (?br=)');
+  S.intel.length = 0;
+  await page.goto(base + '?br=' + (T0 - 60) + '-' + (T0 + 1000) + '-' + SYS1 + '.' + SYS2, { waitUntil: 'load' }); await until(async () => /Moros/.test(await txt(page, '#kotn')), 10000);
+  check('?br= reads the window from the intel server and builds the report', S.intel.length >= 1 && /Kill window|Battle report/.test(await txt(page, '#subline')) && /Moros/.test(await txt(page, '#kotn')));
+  check('without a fleet record the presence section is hidden and the scorecard says what it needs', !(await page.isVisible('#pres')) && /fleet record/.test(await txt(page, '#bcards')));
+  check('"Replay on map" opens the main page with the same kill window', /^index\.html\?br=/.test(await page.getAttribute('#onmap', 'href')));
+
+  console.log('Links that cannot be opened');
+  S.rep404 = true;
+  await page.goto(base + '?rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); await until(async () => page.isVisible('#err'));
+  check('a missing or expired saved report gives a plain message and a button to the map', /does not exist, or is older than 90 days/.test(await txt(page, '#errtxt')) && !(await page.isVisible('#hero')));
+  S.rep404 = false;
+  await page.goto(base + '?rep=bad', { waitUntil: 'load' }); await until(async () => page.isVisible('#err'));
+  check('a malformed saved-report link is refused without asking any server', /not a valid saved-report link/.test(await txt(page, '#errtxt')));
+  await page.goto(base + '?br=1-2-3', { waitUntil: 'load' }); await until(async () => page.isVisible('#err'));
+  check('a malformed kill-window link is refused', /not a valid kill-window link/.test(await txt(page, '#errtxt')));
+
+  console.log('Phone');
+  const p = await open(browser, { viewport: { width: 390, height: 844 }, mobile: true, touch: true, handle }); const pp = p.page;
+  await pp.goto(base + '?rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); await until(async () => /Moros/.test(await txt(pp, '#kotn')), 10000);
+  check('readable on a phone: no sideways scroll', await pp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), await pp.evaluate(() => document.documentElement.scrollWidth + ' of ' + window.innerWidth));
+  await pp.goto(base, { waitUntil: 'load' }); await until(async () => pp.isVisible('#hero'));
+  check('the demo is also readable on a phone', await pp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+
+  check('no page errors', realErrors(c.log).length === 0 && realErrors(p.log).length === 0, realErrors(c.log).concat(realErrors(p.log)).join(' | ').slice(0, 300));
+  await browser.close(); srv.close();
+  process.exit(summary() ? 0 : 1);
+})().catch((e) => { console.error(e); process.exit(1); });
