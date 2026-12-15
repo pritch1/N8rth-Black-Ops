@@ -56,6 +56,31 @@ def csp(html):
     ])
 
 
+def report_csp(html):
+    """0.17.5: the separate report page. Its one script is pinned by SHA-256; it may read our two servers, EVE (names, killmails) and EVE's image server."""
+    runs = [m.group(1) for m in re.finditer(r"<script>(.*?)</script>", html, re.S)]
+    assert len(runs) == 1, "report.html: expected exactly one executable <script>"
+    digest = base64.b64encode(hashlib.sha256(runs[0].encode("utf-8")).digest()).decode()
+    cfg = json.load(open(os.path.join(ROOT, "data", "config.json"), encoding="utf-8"))
+    own = sorted({"%s://%s" % (urlparse(cfg[k]).scheme, urlparse(cfg[k]).netloc) for k in ("relayUrl", "intelUrl") if cfg.get(k)})
+    connect = ["'self'", "https://esi.evetech.net"] + own
+    return "; ".join(["default-src 'none'", "script-src 'sha256-%s'" % digest, "style-src 'unsafe-inline'", "img-src data: https://images.evetech.net", "font-src data:",
+                      "connect-src " + " ".join(dict.fromkeys(connect)), "base-uri 'none'", "form-action 'none'", "object-src 'none'"])
+
+
+def build_report(version):
+    html = read("src", "report.html").replace("__FONT__", base64.b64encode(open(os.path.join(ROOT, "src", "fonts", "GermaniaOne-subset.woff2"), "rb").read()).decode()).replace("__VERSION__", version)
+    html = html.replace("__CSP__", report_csp(html), 1)
+    for d in (os.path.join(ROOT, "dist"), ROOT):
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "report.html"), "w", encoding="utf-8") as f:
+            f.write(html)
+    for name in ("config.json", "ships.json"):  # the report page reads these two small files; dist/ gets a copy for the tests
+        os.makedirs(os.path.join(ROOT, "dist", "data"), exist_ok=True)
+        open(os.path.join(ROOT, "dist", "data", name), "wb").write(open(os.path.join(ROOT, "data", name), "rb").read())
+    print("built report.html  %.0f KB" % (os.path.getsize(os.path.join(ROOT, "dist", "report.html")) / 1024))
+
+
 def main():
     version = read("VERSION").strip()
     log = changelog()
@@ -87,6 +112,7 @@ def main():
             data = data.replace(b"__VERSION__", version.encode())
         for d in (os.path.join(ROOT, "dist"), ROOT):
             open(os.path.join(d, name), "wb").write(data)
+    build_report(version)
     if "--zip" in sys.argv:
         z = os.path.join(ROOT, "dist", "NORTH-BLACK-OPS-site-v%s.zip" % version)
         with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
