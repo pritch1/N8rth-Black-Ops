@@ -28,6 +28,16 @@ const kmNow = Date.now() - 5 * 60000;
 const SUMMARY = { ok: true, killmails: [{ killmail_id: 7001, killmail_time: new Date(kmNow).toISOString(), solar_system_id: NEAR[0], victim: { character_id: 5001, corporation_id: 5002, alliance_id: 5003, ship_type_id: 587 }, total_value: 2e7, attacker_count: 3, attackers: [6001, 6002], sides: [FRAT], attacker_corps: [6100], attacker_ships: [24690] }] };
 const K = (id, sys, isk, va, sides, aco) => [id, Math.floor((Date.now() - 50 * 60000) / 1000), sys, 1, 587, isk, 2, [9], sides.concat(va ? [va] : []), sides[0] || 0, 4242, va, [24690], aco];
 const AAR = [K(1, O[0], 100, 5003, [OWN_ALLI], [98000001]), K(2, NEAR[0], 50, OWN_ALLI, [FRAT], [6100]), K(3, NEAR[0], 10, 5003, [FRAT], [6100]), K(4, FAR[0], 999, 5003, [OWN_ALLI], [98000001])];
+/* v0.17.1 battle reports: one fight (4 kills, 2 systems, 9 minutes) and one single kill far away */
+const T0 = Math.floor(Date.now() / 1000) - 3 * 3600, OTHER = 5555, FRIEND = 7777;
+const fk = (id, dt, sys, v, a, isk) => ({ id, t: T0 + dt, s: sys, isk, h: 'h', v, a, n: a.length });
+const FIGHT = [
+  fk(101, 0, O[0], [5001, 6100, FRAT, 22456, 900], [[3001, 98000001, OWN_ALLI, 22430, 900, 1], [3002, 98000001, OWN_ALLI, 22430, 100, 0]], 80e6),
+  fk(102, 180, O[0], [3002, 98000001, OWN_ALLI, 22430, 2000], [[5002, 6100, FRAT, 17738, 1500, 1], [5003, 6200, OTHER, 11993, 500, 0]], 300e6),
+  fk(103, 360, NEAR[0], [3003, 98000001, OWN_ALLI, 670, 10], [[5002, 6100, FRAT, 17738, 10, 1]], 5e6),
+  fk(104, 540, NEAR[0], [5004, 6100, FRAT, 22456, 900], [[3001, 98000001, OWN_ALLI, 22430, 400, 0], [8001, 7000001, FRIEND, 11993, 500, 1]], 60e6)];
+const SINGLE = fk(105, 3 * 3600 - 600, FAR[0], [5009, 6100, FRAT, 587, 100], [[3001, 98000001, OWN_ALLI, 22430, 100, 1]], 1e6);
+const OURS = FIGHT.concat([SINGLE]).map((k) => [k.id, k.t, k.s, k.isk, k.v[2] === OWN_ALLI ? 1 : 0]);
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200) => route.fulfill({ status: s, headers: J, body: typeof b === 'string' ? b : JSON.stringify(b) });
   const m = /north-black-ops-relay\.northblackops\.workers\.dev\/r\/([^/]+)\/(\w+)/.exec(u);
@@ -47,6 +57,8 @@ const handle = async (route, rq) => {
     await f({ error: 'not_found' }, 404); return true;
   }
   if (/workers\.dev\/api\/v1\/summary/.test(u)) { await f(SUMMARY); return true; }
+  if (/workers\.dev\/api\/v1\/ours\/full/.test(u)) { R.fullUrl = u; const q = new URL(u).searchParams; await f({ from: +q.get('from'), to: +q.get('to'), alliance: OWN_ALLI, kills: FIGHT.concat([SINGLE]).filter((k) => k.t >= +q.get('from') && k.t <= +q.get('to')) }); return true; }
+  if (/workers\.dev\/api\/v1\/ours/.test(u)) { R.oursUrl = u; await f({ days: 3, alliance: OWN_ALLI, kills: OURS }); return true; }
   if (/workers\.dev\/api\/v1\/kills/.test(u)) { R.aarUrl = u; await f({ from: 0, to: 0, kills: AAR }); return true; }
   if (/workers\.dev\/api\/v1\//.test(u)) { await f({}, 404); return true; }
   if (/login\.eveonline\.com\/v2\/oauth\/token/.test(u)) { await f({ access_token: jwt(), refresh_token: 'r', expires_in: 1199 }); return true; }
@@ -60,7 +72,7 @@ const handle = async (route, rq) => {
     await f({ characters: names.filter((n) => !/nobody/i.test(n)).map((n, k) => ({ id: 70000 + k, name: n })) }); return true;
   }
   if (/characters\/affiliation/.test(u)) { const ids = JSON.parse(rq.postData() || '[]'); await f(ids.map((id) => ({ character_id: id, corporation_id: id % 2 ? 6100 : 98000001, alliance_id: id % 2 ? FRAT : OWN_ALLI }))); return true; }
-  if (/universe\/names/.test(u)) { await f([{ id: FRAT, name: 'Fraternity.', category: 'alliance' }, { id: OWN_ALLI, name: 'Test Alliance', category: 'alliance' }, { id: 6100, name: 'Frat Corp', category: 'corporation' }, { id: 98000001, name: 'Our Corp', category: 'corporation' }]); return true; }
+  if (/universe\/names/.test(u)) { await f([{ id: OTHER, name: 'Other Alliance', category: 'alliance' }, { id: FRIEND, name: 'Friendly Third', category: 'alliance' }, { id: FRAT, name: 'Fraternity.', category: 'alliance' }, { id: OWN_ALLI, name: 'Test Alliance', category: 'alliance' }, { id: 6100, name: 'Frat Corp', category: 'corporation' }, { id: 98000001, name: 'Our Corp', category: 'corporation' }]); return true; }
   if (/images\.evetech\.net\/characters/.test(u)) { await route.fulfill({ status: 200, headers: { 'content-type': 'image/png' }, body: fs.readFileSync(path.join(__dirname, 'mock_logo.png')) }); return true; }
   return false;
 };
@@ -161,6 +173,39 @@ const dashes = (page) => page.evaluate(() => __nbo.ops.dashes());
   await page.screenshot({ path: path.join(SHOTS, 'ops-laptop.jpg'), type: 'jpeg', quality: 80 });
   await c.ctx.close();
 
+  console.log('Our fights and battle reports (v0.17.1)');
+  c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle }); page = c.page;
+  await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
+  await page.click('#subtabs [data-sub="ops"]'); await page.click('#brBox summary');
+  await until(async () => (await page.$$('#brList .brf')).length > 0);
+  t = await txt(page, '#brList');
+  check('"Our fights" fills itself from the server: 4 kills in 2 nearby systems within 9 minutes are one fight', (await page.$$('#brList .brf')).length === 1 && /4 kills · won 2 \/ lost 2/.test(t) && new RegExp(O[1] + ' \\+1').test(t), t);
+  check('...recorded automatically (status line), no login needed', /5 kills by or against .* recorded automatically/.test(await txt(page, '#brStat')), await txt(page, '#brStat'));
+  await page.check('#brSingles'); check('..."Show single kills" adds the lone kill far away', (await page.$$('#brList .brf')).length === 2);
+  await page.uncheck('#brSingles');
+  await page.click('#brList .brf'); await until(async () => page.isVisible('#brPlay'));
+  check('one click: the battle report window opens for that fight only', await page.isVisible('#win-br') && /4 kills/.test(await txt(page, '#brBody')) && R.fullUrl && /from=\d+&to=\d+/.test(R.fullUrl));
+  const B = await page.evaluate(() => { const b = __nbo.br.BR.cur; const g = (x) => [...b.side].filter(([, s]) => s === x).map(([k]) => k).sort(); return { A: g('A'), B: g('B'), C: g('C'), lostA: b.S.A.lost, lostB: b.S.B.lost, iskA: b.S.A.iskLost, effA: b.S.A.eff, pA: b.S.A.pilots.size, pB: b.S.B.pilots.size }; });
+  check('sides from who shot whom: us + the alliance that helped us; the enemy + their helper', JSON.stringify(B.A) === JSON.stringify([FRIEND, OWN_ALLI].sort()) && JSON.stringify(B.B) === JSON.stringify([FRAT, OTHER].sort()) && B.C.length === 0, JSON.stringify(B));
+  check('ships and ISK lost per side, efficiency, pilots seen', B.lostA === 2 && B.lostB === 2 && B.iskA === 305e6 && B.effA === Math.round(100 * 140 / 445) && B.pA === 4 && B.pB === 4, JSON.stringify(B));
+  const brt = await page.inputValue('#brText');
+  check('copy-out text and a share link', /NØRTH-BLACK-OPS battle report/.test(brt) && /Us: 4 pilots seen, lost 2 ships/.test(brt) && /\?br=\d+-\d+-[\d.]+/.test(brt), brt);
+  await page.click('[data-speed="60"]'); await page.click('#brPlay');
+  const s0 = await page.evaluate(() => __nbo.br.BR.rp.cur); await sleep(2500);
+  const rp = await page.evaluate(() => ({ cur: __nbo.br.BR.rp.cur, playing: __nbo.br.BR.rp.playing, anim: __nbo.br.anim() }));
+  check('replay at 60×: the clock runs (about a minute of fight per second) and the map animates', rp.cur - s0 > 100 && rp.anim, JSON.stringify(rp));
+  check('...running ISK bars for each side', /Us lost/.test(await txt(page, '#brLive')) && /Enemy lost/.test(await txt(page, '#brLive')));
+  await page.click('#brPlay'); await page.$eval('#brSlider', (s) => { s.value = s.max; s.dispatchEvent(new Event('input')); });
+  check('...pause and the time slider (end = all 4 kills counted)', /Us lost 2/.test(await txt(page, '#brLive')) && /Enemy lost 2/.test(await txt(page, '#brLive')));
+  await page.screenshot({ path: path.join(SHOTS, 'battle-report.jpg'), type: 'jpeg', quality: 80 });
+  const link = /(\?br=[\d.-]+)/.exec(brt)[1];
+  const c2 = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle }); const p2 = c2.page;
+  await p2.goto(url + link, { waitUntil: 'load' }); await p2.waitForFunction(() => window.__nbo);
+  await until(async () => p2.isVisible('#brPlay'));
+  check('the share link opens the same battle report', /4 kills/.test(await p2.textContent('#brBody')));
+  check('no page errors (battle reports)', !realErrors(c.log).length && !realErrors(c2.log).length, realErrors(c.log).concat(realErrors(c2.log)).join(' | '));
+  await c2.ctx.close(); await c.ctx.close();
+
   console.log('Phone width and the phone app (offline map)');
   c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle, sw: true, viewport: { width: 390, height: 780 }, mobile: true, touch: true }); page = c.page;
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
@@ -168,7 +213,7 @@ const dashes = (page) => page.evaluate(() => __nbo.ops.dashes());
   check('manifest: name, standalone, 192 and 512 icons (one maskable)', mf.name === 'NØRTH-BLACK-OPS' && mf.display === 'standalone' && mf.icons.some((i) => i.sizes === '192x192') && mf.icons.some((i) => i.purpose === 'maskable'));
   const reg = await page.evaluate(async () => { const r = await Promise.race([navigator.serviceWorker.ready, new Promise((res) => setTimeout(() => res(null), 8000))]); return !!(r && r.active); });
   check('the service worker installs', reg);
-  await until(async () => page.evaluate(async () => { const k = await caches.keys(); return k.some((x) => /^nbo-0\.17\.0$/.test(x)) && !!(await caches.match('./')); }));
+  await until(async () => page.evaluate(async () => { const k = await caches.keys(); return k.some((x) => /^nbo-0\.17\.\d+$/.test(x)) && !!(await caches.match('./')); }));
   check('...and keeps this version of the page for offline use', await page.evaluate(async () => !!(await caches.match('./'))));
   await c.ctx.setOffline(true); await page.reload({ waitUntil: 'load' }).catch(() => {});
   const off = await until(async () => page.evaluate(() => !!(window.__nbo && __nbo.N > 5000)).catch(() => false));

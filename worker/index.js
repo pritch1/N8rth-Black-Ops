@@ -3,9 +3,14 @@
    Budget (approx.): writes ~4.5k/day, reads ~40k/day from cron + 1 row per API call (cached 30 s per isolate).
    The old tables (killmails, archive_queue, esi_snapshots) are left untouched and are never queried.
    0.16.0 (M16): the collector counts its own D1 rows read/written per UTC day ("usage:YYYY-MM-DD", one upsert per run) and the
-   summary shows them for the page's server status panel; report token compared in constant time; 500s no longer echo errors. */
-const VERSION = "0.17.0";
-const SCHEMA = "2";
+   summary shows them for the page's server status panel; report token compared in constant time; 500s no longer echo errors.
+   0.17.1 (M17 battle reports): every kill where OUR alliance (the alliance of corporation TRACK_CORP, looked up at EVE every hour) is
+   killer or victim is kept IN FULL (all attackers) for 90 days in table our_kill. /api/v1/ours lists them (for the page's "Our fights"),
+   /api/v1/ours/full returns the full kills of a window (battle report + replay). Public killmail data only. */
+const VERSION = "0.17.1";
+const SCHEMA = "3";
+const TRACK_CORP = 98335809;       /* The Northerners; "ours" = its alliance (WOMP). Override with the TRACK_CORP variable. */
+const OURS_DAYS = 90, OURS_ATT = 500; /* keep our kills 90 days; at most 500 attackers stored per kill */
 const USER_AGENT = "NORTH-BLACK-OPS-collector/" + VERSION + " (+https://github.com/pritch1/N8rth-Black-Ops-Calude)";
 const ORIGINS = ["https://pritch1.github.io"];
 const KEEP_MIN = 7 * 24 * 60;      /* keep 7 days of per-minute kill batches */
@@ -28,8 +33,12 @@ async function stateSet(db, key, value) { await stateStmt(db, key, value).run();
 
 /* ---------- schema (run once; cheap, touches no old rows) ---------- */
 async function migrate(db) {
-  if (await stateGet(db, "schema") === SCHEMA) return false;
-  await db.batch([
+  const was = await stateGet(db, "schema");
+  if (was === SCHEMA) return false;
+  const ours = [db.prepare("CREATE TABLE IF NOT EXISTS our_kill (id INTEGER PRIMARY KEY, t INTEGER NOT NULL, sys INTEGER NOT NULL, isk REAL NOT NULL, loss INTEGER NOT NULL, data TEXT NOT NULL)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS our_kill_t ON our_kill(t)")];
+  if (was === "2") { await db.batch([...ours, stateStmt(db, "schema", SCHEMA)]); return true; } /* 0.17.1: add our_kill only (keep the R2Z2 position) */
+  await db.batch([...ours,
     db.prepare("CREATE TABLE IF NOT EXISTS kill_min (minute INTEGER PRIMARY KEY, n INTEGER NOT NULL, data TEXT NOT NULL)"),
     db.prepare("CREATE TABLE IF NOT EXISTS intel_reports (id TEXT PRIMARY KEY, type TEXT, system_id INTEGER, system_name TEXT, source TEXT, confidence TEXT, notes TEXT, created_at INTEGER, expires_at INTEGER, visibility TEXT)"),
     db.prepare("DELETE FROM collector_state WHERE key IN ('r2z2_sequence','archive_next_date','archive_backoff_until')"), /* restart R2Z2 at the live edge; old archive back-fill is off */
@@ -45,6 +54,26 @@ async function r2z2(url) {
   if (r.status === 429) { const e = new Error("R2Z2 429"); e.slow = true; throw e; }
   if (!r.ok) throw new Error("R2Z2 HTTP " + r.status);
   return r.json();
+}
+/* 0.17.1: our alliance (the alliance of TRACK_CORP), cached 10 minutes per server copy; looked up at EVE once an hour */
+let trackMemo = { at: 0, v: 0 };
+async function trackAlliance(db) {
+  if (Date.now() - trackMemo.at < 600000) return trackMemo.v;
+  const v = Number(await stateGet(db, "track_alliance") || 0); trackMemo = { at: Date.now(), v }; return v;
+}
+async function refreshTrack(db, env) {
+  const corp = Number((env && env.TRACK_CORP) || TRACK_CORP);
+  const r = await fetch("https://esi.evetech.net/latest/corporations/" + corp + "/", { headers: { Accept: "application/json", "User-Agent": USER_AGENT } });
+  if (!r.ok) return null;
+  const a = +(await r.json()).alliance_id || 0; await stateSet(db, "track_alliance", a); trackMemo = { at: Date.now(), v: a }; return a;
+}
+/* full kill for battle reports: { id, t (s), s, isk, h, v: [char, corp, alliance, ship, damage], a: [[char, corp, alliance, ship, damage, finalBlow]] } */
+function fullKill(doc) {
+  const k = doc && (doc.killmail || doc.esi || doc); if (!k || !k.killmail_id || !k.killmail_time || !k.solar_system_id) return null;
+  const v = k.victim || {}, z = doc.zkb || k.zkb || {}, att = Array.isArray(k.attackers) ? k.attackers : [];
+  return { id: +k.killmail_id, t: Math.floor(Date.parse(k.killmail_time) / 1000), s: +k.solar_system_id, isk: Math.round(+z.totalValue || 0), h: String(z.hash || doc.hash || "").slice(0, 64),
+    v: [+v.character_id || 0, +v.corporation_id || 0, +v.alliance_id || 0, +v.ship_type_id || 0, +v.damage_taken || 0],
+    a: att.slice(0, OURS_ATT).map((x) => [+x.character_id || 0, +x.corporation_id || 0, +x.alliance_id || 0, +x.ship_type_id || 0, +x.damage_done || 0, x.final_blow ? 1 : 0]), n: att.length };
 }
 /* compact kill: [id, timeSec, system, victimChar, victimShip, iskMillions, attackerCount, [attacker chars], [sides], primaryOrg,
                   victimCorp, victimAlliance, [attacker ship types], [attacker corps]]  (the last four added in 0.11.0 for the Kills window) */
@@ -73,19 +102,21 @@ async function collect(db, minute) {
     if (!p || !Number.isSafeInteger(+p.sequence)) throw new Error("R2Z2 sequence pointer unavailable");
     seq = +p.sequence - 5;
   }
-  const kills = [];
+  const kills = [], ours = [], ally = await trackAlliance(db);
   let read = 0;
   for (let i = 0; i < MAX_PACKETS; i++) {
     const doc = await r2z2("https://r2z2.zkillboard.com/ephemeral/" + (seq + 1) + ".json");
     if (!doc) break;
     seq++; read++;
     const c = compact(doc); if (c) kills.push(c);
+    if (c && ally) { const f = fullKill(doc); if (f && (f.v[2] === ally || f.a.some((x) => x[2] === ally))) ours.push(f); } /* 0.17.1 */
   }
   const stmts = [stateStmt(db, "r2z2_sequence", seq)];
+  for (const f of ours) stmts.push(db.prepare("INSERT OR IGNORE INTO our_kill(id,t,sys,isk,loss,data) VALUES(?,?,?,?,?,?)").bind(f.id, f.t, f.s, f.isk, f.v[2] === ally ? 1 : 0, JSON.stringify(f)));
   if (kills.length) stmts.push(db.prepare("INSERT INTO kill_min(minute,n,data) VALUES(?,?,?) ON CONFLICT(minute) DO UPDATE SET n=excluded.n,data=excluded.data").bind(minute, kills.length, JSON.stringify(kills)));
   if (minute % 15 === 0) stmts.push(stateStmt(db, "r2z2_status", JSON.stringify({ at: Date.now(), read, stored: kills.length, sequence: seq })));
   await db.batch(stmts);
-  return { read, stored: kills.length, sequence: seq };
+  return { read, stored: kills.length, ours: ours.length, sequence: seq };
 }
 
 /* ---------- intel: built every 5 minutes from the last hour, cached as one row ---------- */
@@ -147,6 +178,7 @@ async function refreshIntel(db, minute) {
 }
 async function prune(db, minute) {
   await db.prepare("DELETE FROM kill_min WHERE minute<?").bind(minute - KEEP_MIN).run();
+  await db.prepare("DELETE FROM our_kill WHERE t<?").bind(Math.floor(Date.now() / 1000) - OURS_DAYS * 86400).run(); /* 0.17.1 */
   await db.prepare("DELETE FROM intel_reports WHERE expires_at<?").bind(Date.now() - 86400000).run();
   await db.prepare("DELETE FROM collector_state WHERE key>='usage:' AND key<?").bind(usageKey(Date.now() - 14 * 86400000)).run(); /* keep 14 days */
 }
@@ -207,6 +239,26 @@ async function route(request, env) {
     const rows = (await db.prepare("SELECT value FROM collector_state WHERE key>='esi_history:' AND key<'esi_history;' ORDER BY key DESC LIMIT 168").all()).results || [];
     return { history: rows.map((r) => { const s = JSON.parse(r.value); return { hour: new Date(s.sampledAt).toISOString().slice(0, 13), recordedAt: s.sampledAt, kills: s.kills, jumps: s.jumps }; }).reverse() };
   }), 200, 300);
+  if (path === "/api/v1/ours") { /* 0.17.1: our kills of the last N days (1-14): [id, timeSec, system, isk, loss] for "Our fights" */
+    const days = safeInt(new URL(request.url).searchParams.get("days"), 1, 14) || 3, since = Math.floor(Date.now() / 1000) - days * 86400;
+    return reply(request, await cached("ours:" + days, 300000, async () => {
+      const rows = (await db.prepare("SELECT id,t,sys,isk,loss FROM our_kill WHERE t>=? ORDER BY t").bind(since).all()).results || [];
+      return { days, alliance: await trackAlliance(db), kills: rows.map((r) => [r.id, r.t, r.sys, r.isk, r.loss]) };
+    }), 200, 300);
+  }
+  if (path === "/api/v1/ours/full") { /* 0.17.1: full kills (all attackers) between from and to (seconds; at most 12 h, last 90 days) */
+    const q = new URL(request.url).searchParams, now = Math.floor(Date.now() / 1000);
+    let from = safeInt(q.get("from"), 0, now + 3600), to = safeInt(q.get("to"), 0, now + 3600);
+    if (from === null || to === null || !(to > from) || to - from > 12 * 3600 || from < now - OURS_DAYS * 86400) return reply(request, { error: "bad_window", max: "12 hours, last 90 days" }, 400);
+    from -= from % 60; to += (60 - to % 60) % 60;
+    const k = "oursfull:" + from + ":" + to;
+    if (!memo.has(k)) { const t = Date.now(); kwin.splice(0, kwin.length, ...kwin.filter((x) => t - x < 600000)); if (kwin.length >= 30) return reply(request, { error: "busy", retry: 60 }, 429); kwin.push(t); }
+    const body = await cached(k, 300000, async () => {
+      const rows = (await db.prepare("SELECT data FROM our_kill WHERE t>=? AND t<=? ORDER BY t LIMIT 2000").bind(from, to).all()).results || [];
+      return '{"from":' + from + ',"to":' + to + ',"alliance":' + (await trackAlliance(db)) + ',"kills":[' + rows.map((r) => r.data).join(",") + "]}"; /* no JSON.parse: cheap on CPU */
+    });
+    return new Response(body, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=300", ...cors(request) } });
+  }
   if (path === "/api/v1/kills") { /* 0.17.0 (M17 after-action): public kills in a window of up to 6 h within the 7-day store.
        Windows are rounded to 10 minutes and cached 2 min; at most 30 uncached windows per 10 minutes per server copy (D1 reads). */
     const q = new URL(request.url).searchParams, nowMin = Math.floor(Date.now() / 60000);
@@ -241,13 +293,14 @@ async function saveUsage(db, u) { /* one upsert per run; the upsert itself (abou
 }
 async function cron(env, cronText) {
   const u = { r: 0, w: 0 }, db = metered(env.DB, u), minute = Math.floor(Date.now() / 60000);
-  try { await cron0(db, cronText, minute); }
+  try { await cron0(db, cronText, minute, env); }
   finally { try { await saveUsage(env.DB, u); } catch (_) { /* D1 unavailable */ } }
 }
-async function cron0(db, cronText, minute) {
+async function cron0(db, cronText, minute, env) {
   try {
     await migrate(db);
-    if (cronText === "0 * * * *") { await collectEsi(db); await prune(db, minute); return; }
+    if (cronText === "0 * * * *") { await collectEsi(db); await prune(db, minute); try { await refreshTrack(db, env); } catch (_) { /* EVE down: keep the last one */ } return; }
+    if (!(await trackAlliance(db)) && minute % 10 === 0) { try { await refreshTrack(db, env); } catch (_) { /* later */ } } /* 0.17.1: first start */
     const slow = Number(await stateGet(db, "r2z2_pause_until") || 0);
     if (Date.now() >= slow) {
       try { await collect(db, minute); }

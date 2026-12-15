@@ -20,7 +20,7 @@ It is one HTML file (`index.html`). The map works on its own; login and the two 
 | BLOPS › Fleet | Bridge and conduit fuel from a pasted d-scan or your fleet |
 | BLOPS › Timers | Blue and red timers, alert under 10 minutes |
 | BLOPS › Intel | Intel chat feed, camps and gangs, markers, harbours, blues, avoid list |
-| BLOPS › Ops | Shared op target and route, ready check, Discord alerts, watchlist, Local / d-scan reader, after-action summary, phone app |
+| BLOPS › Ops | Shared op target and route, ready check, Discord alerts, watchlist, Local / d-scan reader, our fights with one-click battle reports and replay, after-action summary, phone app |
 | HUNTERS | Private rooms: live hunters and trouble makers, distances, alerts |
 | PULSE | Activity patterns, ratting, camps, bubble-camp planner (estimates, never certain) |
 | Tools bar | Kills, System, Links, Pins, Settings (with server status) |
@@ -62,6 +62,7 @@ Each extra permission must be ticked on the EVE app first. Then tick it in the l
 - **Rotate key** if it leaks: everyone must use the new one.
 - 10 wrong keys from one pilot in 15 minutes lock that pilot out for 15 minutes.
 - **Shared op (FC/Admin):** set a target in Route, then **BLOPS › Ops › Share my target and route**.
+- **Battle reports:** the intel server records every kill by or against our alliance (the alliance of corporation `TRACK_CORP` in `worker/index.js`) for 90 days. **BLOPS › Ops › Our fights**, then press a fight.
 - **Discord (Admin):** in Discord, open **Server Settings › Integrations › Webhooks**, create one and press **Copy Webhook URL**. Paste it in **BLOPS › Ops › Discord alerts**, press **Save**, then **Send test message**. FC and Admin pages post the alerts; the relay allows 12 an hour.
 
 ---

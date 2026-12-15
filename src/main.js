@@ -18,6 +18,7 @@ try {
   bindKills();
   bindHunters();
   bindOps();
+  bindBr();
   bindPulse();
   setBlend(0);
   buildGrid();
@@ -56,6 +57,7 @@ try {
     intel: { IN, start: startIntel, changed: intelChanged, harbour: harbourOf, flags: () => [...IN.flags.entries()].map(([i, l]) => [sName[i], l.map((f) => f.type + '/' + f.src)]), zone: (n) => IN.zone[sName.indexOf(n)] === 1, feedTick, tick: intelTick },
     openSystem,
     pulse: { PU, record: puRecord, predict: puPredict, ratting: () => puRatting(puArea()), third: () => puThird(puArea()), bubbleArea: () => puBubbleArea(puArea()), bubbleSys: (n) => puBubbleSys(nameIdx.get(n.toLowerCase())), flow: (a, b, h) => puEdgeFlow(nameIdx.get(a.toLowerCase()), nameIdx.get(b.toLowerCase()), h, new Map()), ansi: () => PU.ansi.map(([a, b]) => [sName[a], sName[b]]), render: renderPulse, start: puStart, shape: PU_SHAPE },
+    br: { BR, load: brLoad, group: brGroup, open: brOpen, build: brBuild, text: brText, share: brShareUrl, play: brPlay, anim: brAnim },
     ops: { OP, dashes: () => { let n = 0; const o = CanvasRenderingContext2D.prototype.setLineDash; CanvasRenderingContext2D.prototype.setLineDash = function (d) { if (d && d[0] === 3 && d[1] === 5 && this.canvas.id === 'cFx') n++; return o.call(this, d); }; try { drawOps(); } finally { CanvasRenderingContext2D.prototype.setLineDash = o; } return n; }, render: renderOps, share: opShare, ready: opReadyList, blue: opBlue, onKills: opsOnKills, aar: opAar, read: opRead },
     hunters: { HU, join: huJoin, poll: huPoll, demo: setDemo, share: setShare, role: setRole, path: gatePath, dashes: () => { let n = 0; const o = CanvasRenderingContext2D.prototype.setLineDash; CanvasRenderingContext2D.prototype.setLineDash = function (d) { if (d && d[0] === 7 && this.canvas.id === 'cFx') n++; return o.call(this, d); }; try { drawHunters(); } finally { CanvasRenderingContext2D.prototype.setLineDash = o; } return n; }, lines: () => HU.lines.map((l) => ({ jumps: l.jumps, ly: l.ly, from: sName[l.path[0]], to: sName[l.path[l.path.length - 1]] })), anim: huAnim },
     kills: { KB, put: (d) => kbPut(kbFromDoc(d)), fromSummary: kbFromSummary, tiles: () => kbTiles(kbArea()), area: kbArea, tick: kbTick, stats: openStats, me: loadMe, render: renderKills },
