@@ -18,7 +18,7 @@ const inUrl = () => (CONFIG.intelUrl || '').replace(/\/$/, '');
 const esiQ = () => '?compatibility_date=' + CONFIG.esiDate + '&user_agent=' + enc('NORTH-BLACK-OPS/' + VERSION + ' (unofficial fan tool)');
 const sysId = (i) => DATA.systems[i][0];
 
-function saveIntel() { store.set('nbo.intel', JSON.stringify({ ...IN.cfg, harb: IN.cfg.harb.map((h) => [sysId(h.i), h.kind]), avoid: IN.cfg.avoid.map(sysId), marks: IN.cfg.marks.map((m) => [sysId(m.i), m.type, m.at]) })); }
+function saveIntel() { store.set('nbo.intel', JSON.stringify({ ...IN.cfg, harb: IN.cfg.harb.map((h) => [sysId(h.i), h.kind]), avoid: IN.cfg.avoid.map(sysId), marks: IN.cfg.marks.map((m) => [sysId(m.i), m.type, m.at]) }));  shChanged(); }
 function loadIntel() {
   const o = readJson('nbo.intel'); if (!o || typeof o !== 'object') return;
   const c = IN.cfg, num = (v, a, b, d) => (Number.isFinite(+v) && +v >= a && +v <= b ? +v : d);
@@ -38,6 +38,7 @@ function blueAlliances() { const s = new Set(IN.cfg.blues.filter((b) => b.kind =
 function sovOf(i) { return IN.sov ? IN.sov.get(sysId(i)) || 0 : 0; }
 function harbourOf(i) { /* 'K' | 'F' | 'O' (pinned) | 'S' (blue sov) | '' */
   const h = IN.cfg.harb.find((x) => x.i === i); if (h) return h.kind;
+  const sk = shHarbOf(i); if (sk) return sk; /* v0.17.2: alliance list */
   const a = sovOf(i); return a && blueAlliances().has(a) ? 'S' : '';
 }
 async function esiJson(path, opt) {
@@ -290,7 +291,8 @@ function renderIntel() {
   inList($('inAlerts'), IN.alerts.map((a) => [new Date(a.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + ' ' + a.text, () => focusSystem(a.i)]), 'No alerts yet. Set an origin (and a target for a route) to get them.');
   const now = Date.now();
   inList($('inMarks'), IN.cfg.marks.map((m) => [MK_TYPES[m.type][0] + ' · ' + sName[m.i] + (m.type === 'jammer' ? ' · permanent' : ' · ' + Math.max(0, Math.ceil((MK_LIFE - now + m.at) / 60000)) + ' min left'), () => focusSystem(m.i), () => { IN.cfg.marks.splice(IN.cfg.marks.indexOf(m), 1); saveIntel(); intelChanged(); }]), 'No markers.');
-  inList($('inHarbs'), IN.cfg.harb.map((h) => [HB_KIND[h.kind] + ' · ' + sName[h.i], () => focusSystem(h.i), () => { IN.cfg.harb.splice(IN.cfg.harb.indexOf(h), 1); saveIntel(); intelChanged(); }]), 'No pinned structures yet.');
+  const shRows = SH.loaded && !SH.admin ? SH.harb.map(([id, k]) => [idById.get(+id), k]).filter(([i]) => i !== undefined && !IN.cfg.harb.some((h) => h.i === i)).map(([i, k]) => [HB_KIND[k] + ' · ' + sName[i] + ' (alliance)', () => focusSystem(i), null]) : [];
+  inList($('inHarbs'), IN.cfg.harb.map((h) => [HB_KIND[h.kind] + ' · ' + sName[h.i], () => focusSystem(h.i), () => { IN.cfg.harb.splice(IN.cfg.harb.indexOf(h), 1); saveIntel(); intelChanged(); }]).concat(shRows), 'No pinned structures yet.');
   const blues = blueAlliances(); let sovN = 0; if (IN.sov) for (const a of IN.sov.values()) if (blues.has(a)) sovN++;
   $('inSovN').textContent = blues.size ? sovN + ' blue sov systems count as harbours (shown with a blue ring).' : 'Log in, or add your alliance as blue, to mark your sov systems as harbours.';
   $('inOwn').textContent = IN.cfg.own && IN.cfg.own.alliance ? 'Your alliance (automatic): ' + (IN.cfg.own.name || IN.cfg.own.alliance) : 'Your alliance is added automatically after you log in.';

@@ -83,7 +83,7 @@ function bindUi() {
   const dl = $('sysList'), frag = document.createDocumentFragment();
   for (const n of sortedNames) { const o = document.createElement('option'); o.value = n; frag.append(o); }
   dl.append(frag);
-  $('counts').textContent = N.toLocaleString('en-GB') + ' systems · ' + G.toLocaleString('en-GB') + ' gates · ' + R + ' regions';
+
 
   qEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); searchFromInput(); } });
   /* choosing an entry from the suggestion list fires 'input' with insertReplacementText (or no inputType) */

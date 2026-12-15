@@ -147,14 +147,16 @@ function ansiSplitLine(line) {
 }
 function parseAnsi() {
   PU.ansi = []; const bad = [];
-  for (const raw of String(PU.cfg.ansi || '').split(/\n+/)) {
+  const seen = new Set(); /* v0.17.2: this browser's bridges + the alliance list (shared.js) */
+  for (const raw of (String(PU.cfg.ansi || '') + '\n' + shAnsiText()).split(/\n+/)) {
     const line = raw.trim(); if (!line) continue;
     const p = ansiSplitLine(line);
-    if (p) PU.ansi.push(p); else bad.push(line);
+    if (p) { const k = Math.min(p[0], p[1]) + ':' + Math.max(p[0], p[1]); if (!seen.has(k)) { seen.add(k); PU.ansi.push(p); } } else bad.push(line);
   }
   PU.ansiBad = bad;
   PU.ansiEdge = null;
   if (PU.bound) ansiChanged(); /* M15: routes use the bridges */
+  shChanged(); /* v0.17.2: the Admin's changes are saved for the alliance */
 }
 function findExact(t) { const i = nameIdx.get(String(t).trim().toLowerCase()); return i === undefined ? -1 : i; }
 function ansiFactors() { /* edge key "a:b" (a<b) -> factor */

@@ -2,7 +2,7 @@
 
 A browser intel map for EVE Online, built for Black Ops and capital fleets: jump range, safe routes, jump fatigue, threat intel, and private hunter and trouble-maker positions.
 
-Unofficial fan tool. Not affiliated with CCP hf. EVE Online and its logos are CCP property.
+Unofficial fan tool. Not affiliated with or endorsed by Fenris Creations (formerly CCP Games). EVE Online and its logos belong to Fenris Creations.
 
 **Live page:** https://pritch1.github.io/N8rth-Black-Ops-Calude/ (the version is at the top of the page; click it for the history).
 
@@ -62,6 +62,7 @@ Each extra permission must be ticked on the EVE app first. Then tick it in the l
 - **Rotate key** if it leaks: everyone must use the new one.
 - 10 wrong keys from one pilot in 15 minutes lock that pilot out for 15 minutes.
 - **Shared op (FC/Admin):** set a target in Route, then **BLOPS › Ops › Share my target and route**.
+- **Alliance bridges and structures:** the page Admin's Ansiblex bridges and pinned Keepstars/Fortizars are saved on the relay and shown to every logged-in alliance pilot (relay settings `SHARED_ALLIANCES`, `SHARED_ADMINS`).
 - **Battle reports:** the intel server records every kill by or against our alliance (the alliance of corporation `TRACK_CORP` in `worker/index.js`) for 90 days. **BLOPS › Ops › Our fights**, then press a fight.
 - **Discord (Admin):** in Discord, open **Server Settings › Integrations › Webhooks**, create one and press **Copy Webhook URL**. Paste it in **BLOPS › Ops › Discord alerts**, press **Save**, then **Send test message**. FC and Admin pages post the alerts; the relay allows 12 an hour.
 

@@ -7,7 +7,7 @@
    0.17.1 (M17 battle reports): every kill where OUR alliance (the alliance of corporation TRACK_CORP, looked up at EVE every hour) is
    killer or victim is kept IN FULL (all attackers) for 90 days in table our_kill. /api/v1/ours lists them (for the page's "Our fights"),
    /api/v1/ours/full returns the full kills of a window (battle report + replay). Public killmail data only. */
-const VERSION = "0.17.1";
+const VERSION = "0.17.2";
 const SCHEMA = "3";
 const TRACK_CORP = 98335809;       /* The Northerners; "ours" = its alliance (WOMP). Override with the TRACK_CORP variable. */
 const OURS_DAYS = 90, OURS_ATT = 500; /* keep our kills 90 days; at most 500 attackers stored per kill */
@@ -262,7 +262,7 @@ async function route(request, env) {
   if (path === "/api/v1/kills") { /* 0.17.0 (M17 after-action): public kills in a window of up to 6 h within the 7-day store.
        Windows are rounded to 10 minutes and cached 2 min; at most 30 uncached windows per 10 minutes per server copy (D1 reads). */
     const q = new URL(request.url).searchParams, nowMin = Math.floor(Date.now() / 60000);
-    let to = Math.min(+q.get("to") || nowMin, nowMin), from = +q.get("from") || to - 60;
+    let to = Math.min(+q.get("to") || nowMin + 1, nowMin + 1), from = +q.get("from") || to - 60; /* 0.17.2: "to" is exclusive, so +1 keeps the current minute */
     to = Math.ceil(to / 10) * 10; from = Math.floor(from / 10) * 10;
     if (!(to > from) || to - from > 360 || from < nowMin - 7 * 1440) return reply(request, { error: "bad_window", max: "6 hours, last 7 days" }, 400);
     const k = "kills:" + from + ":" + to;

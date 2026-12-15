@@ -35,7 +35,7 @@ const inkCount = (page) => page.evaluate(() => { const c = document.getElementBy
   console.log('Version and tabs');
   check('version ' + VERSION + ' in the header, the tab title and the meta tag', (await page.textContent('#verBtn')) === 'v' + VERSION && (await page.title()).includes('v' + VERSION));
   await page.click('#verBtn'); check('...and at the top of Version history', RegExp('v' + VERSION.replace(/\./g, '\\.')).test(await page.textContent('#histList li:first-child'))); await page.click('#histX');
-  check('disclaimer kept', /Unofficial fan tool\. Not affiliated with CCP hf\./.test(await page.textContent('#foot')));
+  check('disclaimer kept', /Unofficial fan tool\. Not affiliated with Fenris Creations \(formerly CCP Games\)\./.test(await page.textContent('#foot')));
   check('top tabs BLOPS | HUNTERS | PULSE and six sub-tabs (M17: Ops)', (await page.$$eval('#tabs button', (b) => b.map((x) => x.textContent).join('|'))) === 'BLOPS|HUNTERS|PULSE' && (await page.$$eval('#subtabs button', (b) => b.map((x) => x.textContent).join('|'))) === 'Range|Route|Fleet|Timers|Intel|Ops');
   check('starts on Range with the range controls', await page.isVisible('#origin') && !(await page.isVisible('#target')));
   await page.click('[data-sub="route"]'); check('Route holds target and staging', await page.isVisible('#target') && !(await page.isVisible('#origin')) && /No origin/.test(await page.textContent('#routeFrom')));

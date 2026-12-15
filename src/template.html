@@ -99,7 +99,7 @@
       <section class="win" id="win-br" aria-label="Battle report" hidden><div class="wh"><h2>Battle report</h2><button type="button" class="wx" aria-label="Close Battle report">✕</button></div><div id="brBody" class="wb"></div></section>
       <section class="win" id="win-stats" aria-label="My stats" hidden><div class="wh"><h2>My stats</h2><button type="button" class="wx" aria-label="Close My stats">✕</button></div><div id="statsBody" class="wb"></div></section>
       <section class="win" id="win-system" data-win="system" aria-label="System" hidden><div class="wh"><h2>System</h2><button type="button" class="wx" aria-label="Close System">✕</button></div><div class="wb"><div id="sysBody"></div></div></section>
-      <section class="win" id="win-links" data-win="links" aria-label="Links" hidden><div class="wh"><h2>Links</h2><button type="button" class="wx" aria-label="Close Links">✕</button></div><div class="wb"><label class="chk"><input type="checkbox" data-layer="huLines" checked> Hunter → trouble maker lines</label><label class="chk"><input type="checkbox" data-layer="ansiblex" checked> Ansiblex bridges</label><button id="lkAnsi" class="btn sm" type="button">Edit Ansiblex bridges (PULSE)</button><p class="sub">Hunter lines appear when you are in a HUNTERS room (or Demo). Bridges are typed in PULSE.</p></div></section>
+      <section class="win" id="win-links" data-win="links" aria-label="Links" hidden><div class="wh"><h2>Links</h2><button type="button" class="wx" aria-label="Close Links">✕</button></div><div class="wb"><label class="chk"><input type="checkbox" data-layer="huLines" checked> Hunter → trouble maker lines</label><label class="chk"><input type="checkbox" data-layer="ansiblex" checked> Ansiblex bridges</label><button id="lkAnsi" class="btn sm" type="button">Edit Ansiblex bridges (PULSE)</button><p class="sub">Hunter lines appear when you are in a HUNTERS room (or Demo). Bridges are typed in PULSE.</p><h3 class="sh">Battle reports</h3><div class="row"><button id="lkFights" class="btn sm" type="button">Our fights</button><button id="lkBr" class="btn sm pri" type="button">Latest battle report</button></div></div></section>
       <section class="win" id="win-pin" data-win="pin" aria-label="Pins" hidden><div class="wh"><h2>Pins</h2><button type="button" class="wx" aria-label="Close Pins">✕</button></div><div class="wb"><div id="pinBody"></div></div></section>
       <section class="win" id="win-settings" data-win="settings" aria-label="Settings" hidden><div class="wh"><h2>Settings</h2><button type="button" class="wx" aria-label="Close Settings">✕</button></div><div class="wb"><p class="sub">To change how a tool closes, click the small TOGGLE / STAY / ONCE badge under it.</p><button type="button" class="btn sm" data-about>About and privacy</button><div class="kbh">Keyboard</div><p class="sub">Tab moves between controls; Esc closes popups. On the map (click it or Tab to it): arrow keys pan, + and − zoom, 0 shows the whole universe.</p><p class="sub">If your device asks for reduced motion, the map jumps instead of gliding and does not pulse.</p><div class="kbh">Server status</div><div id="stBox" class="stbox" aria-live="polite"></div><button id="stCheck" class="btn sm" type="button">Check now</button><p class="sub">Free Cloudflare plan: 100,000 requests a day for both servers together, and for the intel database 5,000,000 rows read and 100,000 rows written a day. The database numbers are the collector's own count (the page's requests are not in it). Checked only when you open Settings or press Check now.</p></div></section>
     </div>
@@ -251,6 +251,7 @@
         <div id="inSovN" class="sub"></div>
         <div class="row"><div class="fld grow"><label for="inHarbSys">System</label><input id="inHarbSys" type="text" list="sysList" autocomplete="off" spellcheck="false"></div><div class="fld grow"><label for="inHarbKind">Structure</label><select id="inHarbKind"><option value="K">Keepstar (supers and titans dock)</option><option value="F">Fortizar (capitals dock)</option><option value="O">Other citadel</option></select></div></div>
         <div class="row"><button id="inHarbAdd" class="btn sm" type="button">Pin structure</button></div>
+        <div id="shHarbNote" class="sub"></div>
         <div id="inHarbs" class="ilist"></div>
         <h3 class="sh">Blues</h3>
         <div id="inOwn" class="sub"></div>
@@ -310,13 +311,14 @@
           <textarea id="puAnsi" rows="4" spellcheck="false" autocomplete="off" placeholder="1DQ1-A » T5ZI-S"></textarea>
           <div class="row"><button id="puAnsiSave" class="btn sm pri" type="button">Save bridges</button><button id="puAnsiImp" class="btn sm" type="button" title="Needs the Structures permission (login box)">Import from EVE (experimental)</button></div>
           <div id="puAnsiMsg" class="sub" aria-live="polite"></div>
+          <div id="shAnsiNote" class="sub"></div>
           <div class="sub">Ansiblex locations are not public, so they are typed here or imported from what your character can see in the game (kept in this browser). Used in the jump and gate routes (Black Ops, Jump Freighters and subcaps only), for bubble-camp estimates, and drawn on the map.</div></div></details>
         <div class="sub">PULSE numbers are heuristics from public hourly data: likely, never certain.</div>
       </div>
       </div>
     </section>
   </div>
-  <footer id="foot"><span class="disc">Unofficial fan tool. Not affiliated with CCP hf. <button type="button" class="alink" data-about>Privacy</button></span><span id="counts"></span></footer>
+  <footer id="foot"><span class="disc">Unofficial fan tool. Not affiliated with Fenris Creations (formerly CCP Games). <button type="button" class="alink" data-about>Privacy</button></span></footer>
 </div>
 <div id="hist" class="overlay" hidden>
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="histT">
@@ -328,7 +330,7 @@
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="aboutT">
     <div class="dh"><h2 id="aboutT">About and privacy</h2><button id="aboutX" class="btn" type="button" aria-label="Close about and privacy">Close</button></div>
     <div id="aboutBody" class="about" tabindex="0">
-      <p>NØRTH-BLACK-OPS is an unofficial fan tool for EVE Online, still in alpha. It is not affiliated with CCP hf.</p>
+      <p>NØRTH-BLACK-OPS is an unofficial fan tool for EVE Online, still in alpha. It is not affiliated with or endorsed by Fenris Creations (formerly CCP Games). EVE Online and all related names and images belong to Fenris Creations.</p>
 
       <h3>The short version</h3>
       <ul>
@@ -391,6 +393,7 @@
         <li><b>Locations and blue timers:</b> HUNTERS keeps them in memory only, never on disk. They go when you switch OFF, when the room key is changed, or when the room goes to sleep.</li>
         <li><b>Room settings</b> (kept until changed, with no automatic expiry): a fingerprint of the room key (not the key), allow rules, Admin, FC and assigned roles, settings, the Discord webhook address (if set), and the name and ID of every pilot who has been admitted. The shared op is kept for up to 24 hours.</li>
         <li><b>Audit trail:</b> the last 200 admin actions and lock-outs, with names. No locations.</li>
+        <li><b>Alliance bridges and structures:</b> the Ansiblex bridges and Keepstars/Fortizars the page Admin pins are kept on our relay and shown to logged-in pilots of our alliance. No pilot locations.</li>
         <li><b>Intel server:</b> public EVE data only. Every public kill by or against our alliance in full (pilots, ships, corporations) for 90 days, for battle reports. Other kill reports for 7 days, hourly system numbers and its own usage counts for 14 days. Older public kill data from an earlier version is still stored and not used. It gets no login from this page.</li>
         <li>We have not switched on request logging on either server.</li>
       </ul>

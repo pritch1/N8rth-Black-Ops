@@ -224,6 +224,9 @@ function bindBr() {
   $('brRefresh').addEventListener('click', () => brLoad(true));
   $('brBox').addEventListener('toggle', () => { if ($('brBox').open) brLoad(false); });
   $('win-br').querySelector('.wx').addEventListener('click', brClose);
+  const toFights = () => { showSub('ops'); setPanelOpen(true); const d = $('brBox'); d.open = true; brLoad(false); d.scrollIntoView({ block: 'nearest' }); };
+  $('lkFights').addEventListener('click', toFights); /* v0.17.2: Links window */
+  $('lkBr').addEventListener('click', async () => { await brLoad(false); const f = BR.list && BR.list.find((x) => x.n >= 2); if (f) brOpen(f); else { flash(BR.err || 'No fight with 2 or more kills recorded yet.'); toFights(); } });
   const m = /^(\d{9,11})-(\d{9,11})-([\d.]+)$/.exec(new URLSearchParams(location.search).get('br') || ''); /* share link */
   if (m) setTimeout(() => brOpen({ t0: +m[1], t1: +m[2] }, m[3].split('.').filter(Boolean)), 300);
 }

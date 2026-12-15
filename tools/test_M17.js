@@ -40,6 +40,11 @@ const SINGLE = fk(105, 3 * 3600 - 600, FAR[0], [5009, 6100, FRAT, 587, 100], [[3
 const OURS = FIGHT.concat([SINGLE]).map((k) => [k.id, k.t, k.s, k.isk, k.v[2] === OWN_ALLI ? 1 : 0]);
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200) => route.fulfill({ status: s, headers: J, body: typeof b === 'string' ? b : JSON.stringify(b) });
+  if (/north-black-ops-relay\.northblackops\.workers\.dev\/shared$/.test(u)) {
+    if (!R.shared) { await f({ error: 'not_found' }, 404); return true; }
+    if (rq.method() === 'POST') { if (!R.shared.admin) { await f({ error: 'not_found' }, 404); return true; } const b = JSON.parse(rq.postData()); R.sharedPosts.push(b); Object.assign(R.shared, b, { at: Date.now(), byName: 'Test Pilot' }); }
+    await f({ ok: true, ...R.shared }); return true;
+  }
   const m = /north-black-ops-relay\.northblackops\.workers\.dev\/r\/([^/]+)\/(\w+)/.exec(u);
   if (m) {
     if ((rq.headers()['x-room-key'] || '') !== 'secret-key-1') { await f({ error: 'not_found' }, 404); return true; }
@@ -205,6 +210,46 @@ const dashes = (page) => page.evaluate(() => __nbo.ops.dashes());
   check('the share link opens the same battle report', /4 kills/.test(await p2.textContent('#brBody')));
   check('no page errors (battle reports)', !realErrors(c.log).length && !realErrors(c2.log).length, realErrors(c.log).concat(realErrors(c2.log)).join(' | '));
   await c2.ctx.close(); await c.ctx.close();
+
+  console.log('Alliance bridges and structures on the server (v0.17.2)');
+  const SID = (n) => S.find((s) => s[1] === n)[0], IDX = (n) => S.findIndex((s) => s[1] === n);
+  const loginAs = async (pg) => { await pg.evaluate((cid) => localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'r', id: 90000001, name: 'Test Pilot', cid })), CFG.clientId); await pg.reload({ waitUntil: 'load' }); await pg.waitForFunction(() => window.__nbo); await until(async () => pg.evaluate(() => __nbo.me().state === 'in')); };
+  R.shared = { admin: false, ansi: '1DQ1-A » T5ZI-S', harb: [[SID('T5ZI-S'), 'K']], at: Date.now(), byName: 'Boss' }; R.sharedPosts = [];
+  c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle }); page = c.page;
+  await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
+  await page.evaluate((id) => localStorage.setItem('nbo.intel', JSON.stringify({ harb: [[id, 'F']] })), SID('HED-GP')); await loginAs(page);
+  await until(async () => page.evaluate(() => __nbo.shared.SH.loaded));
+  await page.click('#subtabs [data-sub="intel"]'); await sleep(200);
+  t = await txt(page, '#inHarbs');
+  check('a pilot on a new browser sees the alliance structures (and keeps their own)', /Keepstar · T5ZI-S \(alliance\)/.test(t) && /Fortizar · HED-GP/.test(t), t);
+  check('...and the alliance bridges are used for routes', await page.evaluate((a) => __nbo.gates.ansiOk && __nbo.gates.ansiAdj && [...(__nbo.gates.ansiAdj().get(a) || [])].length > 0, IDX('1DQ1-A')).catch(() => false) || /1 bridge/.test(await txt(page, '#shAnsiNote')));
+  check('...the note says they are saved on our server and set by the Admin', /Alliance list \(saved on our server\): 1 bridge, 1 structure.*by Boss.*Set by the Admin/.test(await txt(page, '#shHarbNote')), await txt(page, '#shHarbNote'));
+  await sleep(2000); check('...a pilot who is not the Admin never changes the alliance list', R.sharedPosts.length === 0);
+  await c.ctx.close();
+  R.shared = { admin: true, ansi: '1DQ1-A » T5ZI-S', harb: [[SID('T5ZI-S'), 'K']], at: Date.now(), byName: 'Test Pilot' }; R.sharedPosts = [];
+  c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle }); page = c.page;
+  await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
+  await page.evaluate((id) => localStorage.setItem('nbo.intel', JSON.stringify({ harb: [[id, 'F']] })), SID('HED-GP')); await loginAs(page);
+  await until(async () => R.sharedPosts.length > 0);
+  const p1 = R.sharedPosts[0] || { harb: [] };
+  check('the Admin: structures only on their browser are saved for everyone (merged, not lost)', p1.harb.some((h) => h[0] === SID('HED-GP') && h[1] === 'F') && p1.harb.some((h) => h[0] === SID('T5ZI-S')) && /1DQ1-A » T5ZI-S/.test(p1.ansi), JSON.stringify(p1));
+  await page.click('#subtabs [data-sub="intel"]'); await sleep(200);
+  const xs = await page.$$('#inHarbs .il'); for (const d of xs) if (/HED-GP/.test(await d.textContent())) await (await d.$('.ilx')).click();
+  await until(async () => R.sharedPosts.length > 1);
+  check('...removing one removes it for everyone', R.sharedPosts.length > 1 && !R.sharedPosts[R.sharedPosts.length - 1].harb.some((h) => h[0] === SID('HED-GP')));
+  await page.evaluate(() => __nbo.gates.setAnsi('1DQ1-A » T5ZI-S\nT5ZI-S » 4-07MU'));
+  await until(async () => /4-07MU/.test((R.sharedPosts[R.sharedPosts.length - 1] || {}).ansi || ''));
+  check('...new bridges (typed or imported from EVE) are saved for everyone', /T5ZI-S » 4-07MU/.test(R.sharedPosts[R.sharedPosts.length - 1].ansi));
+  console.log('Links window and footer (v0.17.2)');
+  await page.click('[data-tool="links"] .tb'); await page.click('#lkBr');
+  await until(async () => page.isVisible('#brPlay'));
+  check('Links › "Latest battle report" opens the newest fight', /4 kills/.test(await txt(page, '#brBody')));
+  await page.click('#lkFights'); await sleep(300);
+  check('Links › "Our fights" opens the list in Ops', await page.isVisible('#brList') && (await page.$$('#brList .brf')).length === 1);
+  check('footer: Fenris Creations (formerly CCP Games), no system/gate/region count', /Not affiliated with Fenris Creations \(formerly CCP Games\)/.test(await txt(page, '#foot')) && !/systems|gates|regions/.test(await txt(page, '#foot')));
+  check('no page errors (alliance list)', !realErrors(c.log).length, realErrors(c.log).join(' | '));
+  await c.ctx.close();
+  R.shared = null;
 
   console.log('Phone width and the phone app (offline map)');
   c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle, sw: true, viewport: { width: 390, height: 780 }, mobile: true, touch: true }); page = c.page;
