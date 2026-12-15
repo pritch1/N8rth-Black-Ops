@@ -75,13 +75,13 @@ async function huPoll0() {
   if (HU.cfg.demo || HU.leaving || LG.state !== 'in' || !huReady()) return;
   try {
     let body = {};
-    if (HU.cfg.share !== 'off') body = { report: { role: HU.cfg.role, system: LG.loc.sys >= 0 ? DATA.systems[LG.loc.sys][0] : 0, ship: HU.ship || 0, note: HU.cfg.note || '', hidden: HU.cfg.share === 'hidden' } };
+    if (HU.cfg.share !== 'off') body = { report: { role: HU.cfg.role, system: LG.loc.sys >= 0 ? DATA.systems[LG.loc.sys][0] : 0, ship: HU.ship || 0, note: HU.cfg.note || '', hidden: HU.cfg.share === 'hidden', blue: opBlue() } }; /* M17: blue-timer end (Jump fatigue permission only) */
     const { s, j } = await huCall('sync?role=' + HU.cfg.role + (HU.force && HU.me && HU.me.admin ? '&force=1' : ''), body);
     if (s === 404) { HU.st = 'denied'; HU.roster = []; HU.lines = []; HU.me = null; huStop(); renderHunters(); invalidateFx(); renderToolsChip(); return; }
     if (s === 429) { HU.pollT = setTimeout(huPoll, 15000); return; }
     if (s !== 200 || !j || !j.ok) throw new Error('relay answered ' + s);
     const first = HU.st !== 'in';
-    HU.st = 'in'; HU.err = ''; HU.me = j.me; HU.whoSees = j.whoSees; HU.roster = Array.isArray(j.roster) ? j.roster : []; HU.at = Date.now(); HU.skew = Date.now() - (+j.now || Date.now());
+    HU.st = 'in'; HU.err = ''; HU.me = j.me; HU.whoSees = j.whoSees; if ((HU.op && HU.op.at) !== (j.op && j.op.at)) { HU.op = j.op || null; invalidateFx(); } /* M17 */ HU.roster = Array.isArray(j.roster) ? j.roster : []; HU.at = Date.now(); HU.skew = Date.now() - (+j.now || Date.now());
     if (body.report) HU.reports = (HU.reports || 0) + 1;
     if (!HU.cfg.joined) { HU.cfg.joined = true; saveHu(); }
     if (j.me && j.me.roleLock && j.me.roleLock !== HU.cfg.role) { HU.cfg.role = j.me.roleLock; saveHu(); } /* role assigned by an Admin */
@@ -106,7 +106,7 @@ async function huLeaveAll(mainTok) {
     for (const a of HU.alts) if (a.share !== 'off') jobs.push(huCall('leave', {}, 'POST', a));
     const res = await Promise.all(jobs.map((p) => p.then((r) => r.s === 200, () => false)));
     return res.every(Boolean);
-  } finally { HU.leaving = false; HU.roster = []; HU.lines = []; HU.me = null; HU.whoSees = null; invalidateFx(); }
+  } finally { HU.leaving = false; HU.roster = []; HU.lines = []; HU.me = null; HU.whoSees = null; HU.op = null; invalidateFx(); renderOps(); }
 }
 async function huLeaveRoom() { /* the "Leave the room on this browser" button: leaves, then forgets the key; OFF is remembered */
   const ok = await huLeaveAll();
@@ -182,7 +182,7 @@ function huAfterRoster() {
       if (p && p.length > 1) HU.lines.push({ path: p, jumps: e.jumps, ly: e.ly, stale: e.stale, id: e.id });
     }
   }
-  huAlerts(); huRangeAlert(); renderHunters(false); invalidateFx(); renderToolsChip();
+  huAlerts(); huRangeAlert(); renderHunters(false); invalidateFx(); renderToolsChip(); opsAfterRoster();
 }
 function huAlerts() { /* a trouble maker appearing within N gate jumps of me (or my origin): once each time they come within range */
   const here = hereSys() >= 0 ? hereSys() : RG.origin; if (here < 0 || !HU.cfg.alertOn) return;
@@ -216,14 +216,14 @@ function demoStart() {
   let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const pick = () => pool[Math.floor(rnd() * pool.length)];
   const names = ['Demo Hunter Alpha', 'Demo Hunter Bravo', 'Demo Hunter Charlie', 'Demo Hunter Delta', 'Demo Trouble One', 'Demo Trouble Two'];
-  HU.demo = { meOn: HU.cfg.share !== 'off', base, pilots: names.map((n, k) => ({ id: -1 - k, name: n, role: k < 4 ? 'hunter' : 'trouble', s: pick(), stale: k === 3 })), rnd };
+  HU.demo = { meOn: HU.cfg.share !== 'off', base, pilots: names.map((n, k) => ({ id: -1 - k, name: n, role: k < 4 ? 'hunter' : 'trouble', s: pick(), stale: k === 3, blue: [0, 6, 18, 0, null, 3][k] })), rnd, t0: Date.now() }; /* M17: demo blue timers (minutes) */
   demoRoster(); demoTick();
   const f = huFocus(); if (f) focusSystem(huSys(f)); /* show the demo where it happens */
 }
 function demoRoster() {
   const D = HU.demo; if (!D) return;
   const now = Date.now();
-  HU.roster = D.pilots.map((p) => ({ id: p.id, name: p.name, role: p.role, sys: DATA.systems[p.s][0], ship: 0, at: p.stale ? now - 90000 : now, stale: p.stale }));
+  HU.roster = D.pilots.map((p) => ({ id: p.id, name: p.name, role: p.role, sys: DATA.systems[p.s][0], ship: 0, at: p.stale ? now - 90000 : now, stale: p.stale, blue: p.blue === null ? null : D.t0 + p.blue * 60000 }));
   const meSys = hereSys() >= 0 ? hereSys() : RG.origin;
   if (HU.cfg.share !== 'off' && meSys >= 0) HU.roster.push({ id: 1, name: (LG.name || 'You') + ' (demo)', role: HU.cfg.role, sys: DATA.systems[meSys][0], at: now, me: true, stale: false });
   HU.me = { id: 1, name: 'You', admin: false, fc: false, sharing: HU.cfg.share !== 'off', role: HU.cfg.role, view: { hunters: true, trouble: 'all', all: false } };
@@ -241,7 +241,7 @@ function demoTick() {
 }
 function setDemo(on) {
   HU.cfg.demo = on; saveHu(); huStop();
-  if (on) demoStart(); else { HU.demo = null; HU.roster = []; HU.lines = []; HU.me = null; HU.st = 'idle'; invalidateFx(); huJoin(); }
+  if (on) demoStart(); else { HU.demo = null; HU.roster = []; HU.lines = []; HU.me = null; HU.op = null; HU.st = 'idle'; invalidateFx(); huJoin(); }
   renderHunters(); renderToolsChip();
 }
 

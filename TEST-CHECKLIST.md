@@ -1,4 +1,4 @@
-# In-game test (15 minutes)
+# In-game test (15 minutes, 20 with Ops)
 
 Use before every sign-off. You need the live page, EVE running, and (for part 4) a second pilot.
 Write `ok`, `FAIL` or `skip` after each line.
@@ -29,6 +29,15 @@ Write `ok`, `FAIL` or `skip` after each line.
 17. One presses **Hide me**. The other (not Admin) no longer sees them:
 18. Admin ticks **See hidden pilots**. The hidden pilot appears:
 19. One switches **OFF**. They disappear within 10 seconds:
+
+## 5. Ops (M17 and later, 5 min)
+20. FC: set a target, **Ops › Share my target and route**. The second pilot sees it on the map and in Route:
+21. Both logged in with Jump fatigue. **Ready check** shows both timers and a matching "fleet ready at":
+22. Admin: **Discord alerts › Send test message**. It arrives in Discord:
+23. **Watchlist**: add a hostile alliance. A kill by them nearby gives one alert:
+24. **Local / d-scan reader**: paste Local. Pilots are grouped by alliance:
+25. **After-action summary** for the last 2 hours. Totals look right against zKillboard:
+26. Phone: install the app. It opens with the map in flight mode:
 
 ## Result
 Version:

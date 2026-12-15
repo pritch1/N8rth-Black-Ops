@@ -17,12 +17,14 @@ try {
   bindStatus();
   bindKills();
   bindHunters();
+  bindOps();
   bindPulse();
   setBlend(0);
   buildGrid();
   bindInput();
   new ResizeObserver(resize).observe(stage);
   resize();
+  if ('serviceWorker' in navigator && window.isSecureContext && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {}); /* M17: phone app (offline map) */
   initLogin().catch((e) => setStatus('bad', 'The login could not start.', String(e && e.message || e), 'login')); /* coming back from EVE, or restoring a saved login (async; never blocks the map) */
   if (document.fonts && document.fonts.load) document.fonts.load('13px "NBO Nord"', 'NØRTH').then(() => { widthCache.clear(); invalidate(); }).catch(() => {});
   /* test hook (read-only helpers used by tools/test_M1.js) */
@@ -54,6 +56,7 @@ try {
     intel: { IN, start: startIntel, changed: intelChanged, harbour: harbourOf, flags: () => [...IN.flags.entries()].map(([i, l]) => [sName[i], l.map((f) => f.type + '/' + f.src)]), zone: (n) => IN.zone[sName.indexOf(n)] === 1, feedTick, tick: intelTick },
     openSystem,
     pulse: { PU, record: puRecord, predict: puPredict, ratting: () => puRatting(puArea()), third: () => puThird(puArea()), bubbleArea: () => puBubbleArea(puArea()), bubbleSys: (n) => puBubbleSys(nameIdx.get(n.toLowerCase())), flow: (a, b, h) => puEdgeFlow(nameIdx.get(a.toLowerCase()), nameIdx.get(b.toLowerCase()), h, new Map()), ansi: () => PU.ansi.map(([a, b]) => [sName[a], sName[b]]), render: renderPulse, start: puStart, shape: PU_SHAPE },
+    ops: { OP, dashes: () => { let n = 0; const o = CanvasRenderingContext2D.prototype.setLineDash; CanvasRenderingContext2D.prototype.setLineDash = function (d) { if (d && d[0] === 3 && d[1] === 5 && this.canvas.id === 'cFx') n++; return o.call(this, d); }; try { drawOps(); } finally { CanvasRenderingContext2D.prototype.setLineDash = o; } return n; }, render: renderOps, share: opShare, ready: opReadyList, blue: opBlue, onKills: opsOnKills, aar: opAar, read: opRead },
     hunters: { HU, join: huJoin, poll: huPoll, demo: setDemo, share: setShare, role: setRole, path: gatePath, dashes: () => { let n = 0; const o = CanvasRenderingContext2D.prototype.setLineDash; CanvasRenderingContext2D.prototype.setLineDash = function (d) { if (d && d[0] === 7 && this.canvas.id === 'cFx') n++; return o.call(this, d); }; try { drawHunters(); } finally { CanvasRenderingContext2D.prototype.setLineDash = o; } return n; }, lines: () => HU.lines.map((l) => ({ jumps: l.jumps, ly: l.ly, from: sName[l.path[0]], to: sName[l.path[l.path.length - 1]] })), anim: huAnim },
     kills: { KB, put: (d) => kbPut(kbFromDoc(d)), fromSummary: kbFromSummary, tiles: () => kbTiles(kbArea()), area: kbArea, tick: kbTick, stats: openStats, me: loadMe, render: renderKills },
     plan: { PL, compute: computePlan, res: () => PL.res, cls: (n) => plClass(sName.indexOf(n), plContext()), timing: plTiming, set: (mode, extra) => { if (mode) PL.mode = mode; if (extra !== undefined) PL.extra = extra; plEl.mode.value = PL.mode; plEl.extra.value = PL.extra; replan(); }, names: () => PL.res ? PL.res.path.map((i) => sName[i]) : [] },

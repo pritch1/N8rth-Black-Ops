@@ -401,6 +401,12 @@ h1 i{font-style:normal;color:var(--accent);opacity:.75}
 .husw.on{border-color:#1f8a52;background:#0f2a1c;color:#7dffb0}
 .hub .seg{display:flex;gap:4px}.hub .seg .btn{flex:1}.hub .seg .btn[aria-pressed="true"]{border-color:var(--accent);color:#fff;background:#0f2233}
 .huwho{color:#9fd8ff;font-size:12px}
+.ops .tgs{color:#9fd8ff;font-weight:600}.ops .tgs.ok{color:#7dffb0}.ops .tgs.warn{color:#ffb454}
+.opr{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:4px 0;font-size:12.5px}.opr b{flex:1;font-weight:600}
+.opr.ok b{color:#7dffb0}.opr.unk{opacity:.6}.opn{margin:0 0 4px 6px}
+.opnote{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 6px;padding:6px 8px;border:1px solid #7cf5c866;border-radius:8px;color:#7cf5c8;font-size:12.5px}
+.ops textarea{width:100%;box-sizing:border-box}
+.ops .row{flex-wrap:wrap}.ops #opWKind{flex:0 0 auto;width:auto}.ops #opWName,.ops #opHookUrl{flex:1 1 140px;min-width:120px}.ops .row input.nin,.ops .fld input.nin{width:52px;flex:0 0 52px;min-width:0;text-align:center}
 .hur{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:3px 0}.hur .grow{flex:1}
 .hur.foc{background:#2a1a12;border-radius:6px}.hur.stale{opacity:.5}
 .hun{flex:1;display:grid;grid-template-columns:1fr auto;gap:1px 8px;text-align:left;border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:4px 4px;border-radius:6px}

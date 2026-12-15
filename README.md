@@ -20,6 +20,7 @@ It is one HTML file (`index.html`). The map works on its own; login and the two 
 | BLOPS › Fleet | Bridge and conduit fuel from a pasted d-scan or your fleet |
 | BLOPS › Timers | Blue and red timers, alert under 10 minutes |
 | BLOPS › Intel | Intel chat feed, camps and gangs, markers, harbours, blues, avoid list |
+| BLOPS › Ops | Shared op target and route, ready check, Discord alerts, watchlist, Local / d-scan reader, after-action summary, phone app |
 | HUNTERS | Private rooms: live hunters and trouble makers, distances, alerts |
 | PULSE | Activity patterns, ratting, camps, bubble-camp planner (estimates, never certain) |
 | Tools bar | Kills, System, Links, Pins, Settings (with server status) |
@@ -32,6 +33,12 @@ It is one HTML file (`index.html`). The map works on its own; login and the two 
 2. For HUNTERS: open the **HUNTERS** tab, type the **Room name** and **Room key** your Admin gave you, press **Join**.
 3. Sharing is now **ON**. Press **Share my location** to switch it **OFF**.
 4. **Switch to OFF (or log out) before you close the page.** Closing the page alone leaves your last position in the room.
+
+### Phone app
+
+- **iPhone / iPad (Safari):** open the live page, press **Share**, then **Add to Home Screen**.
+- **Android (Chrome):** open the live page, press **⋮**, then **Install app** (or **Install app** in BLOPS › Ops).
+- The map then opens offline. Kills, the room and EVE need a connection. There are no lock-screen notifications.
 
 ### EVE permissions
 
@@ -54,6 +61,8 @@ Each extra permission must be ticked on the EVE app first. Then tick it in the l
 - **Grant roles:** Hunter, Trouble maker, FC, Admin.
 - **Rotate key** if it leaks: everyone must use the new one.
 - 10 wrong keys from one pilot in 15 minutes lock that pilot out for 15 minutes.
+- **Shared op (FC/Admin):** set a target in Route, then **BLOPS › Ops › Share my target and route**.
+- **Discord (Admin):** in Discord, open **Server Settings › Integrations › Webhooks**, create one and press **Copy Webhook URL**. Paste it in **BLOPS › Ops › Discord alerts**, press **Save**, then **Send test message**. FC and Admin pages post the alerts; the relay allows 12 an hour.
 
 ---
 
@@ -115,6 +124,8 @@ The full text is in the page (**Privacy** at the bottom). In short:
 - Without a login, nothing about you is sent.
 - Your location is shared only inside a HUNTERS room you joined, and is **ON** there until you switch it **OFF**.
 - **FC and Admin** see everyone sharing (a room setting).
+- Your blue-timer end goes to the room only if you gave the Jump fatigue permission.
+- Discord alerts are seen by everyone in that Discord channel.
 - **HIDDEN** hides you from members and FCs. A room Admin can still see you; that is written to the audit trail, and you are not told on screen.
 - The relay keeps locations in memory only. It stores room settings, member names and an audit trail (no locations).
 - The relay receives your short-lived EVE login pass with each request, checks it and does not store it.
@@ -124,7 +135,7 @@ The full text is in the page (**Privacy** at the bottom). In short:
 
 ## Known limits
 
-- **Not yet checked in the live game:** fleet read, structure search and import, ship type following, Ansiblex rules, two-pilot room use, intel chat folder watching. Use `TEST-CHECKLIST.md`.
+- **Not yet checked in the live game:** fleet read, structure search and import, ship type following, Ansiblex rules, two-pilot room use, intel chat folder watching, Discord posts from the relay, blue timers shared by several pilots, phone app install on iPhone and Android. Use `TEST-CHECKLIST.md`.
 - ESI kill and jump numbers are hourly. A quiet system is not proven safe.
 - The page cannot type into EVE chat.
 - The intel server's public addresses have no rate limit of their own, so heavy outside traffic could use up the daily allowance.

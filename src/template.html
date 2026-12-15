@@ -5,6 +5,11 @@
 <meta http-equiv="Content-Security-Policy" content="__CSP__">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#05080d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="NØRTH">
 <meta name="nbo-version" content="{{VERSION}}">
 <title>NØRTH-BLACK-OPS v{{VERSION}}</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%2305080d'/%3E%3Ccircle cx='6' cy='18' r='2.4' fill='%234fd1e8'/%3E%3Ccircle cx='18' cy='6' r='2.4' fill='%23ffb454'/%3E%3Cpath d='M7.6 16.4 16.4 7.6' stroke='%234fd1e8' stroke-width='1.6' stroke-dasharray='2 2'/%3E%3C/svg%3E">
@@ -89,7 +94,7 @@
     <div id="wins">
       <section class="win" id="win-me" data-win="me" aria-label="Me" hidden><div class="wh"><h2>Me</h2><button type="button" class="wx" aria-label="Close Me">✕</button></div><div class="wb"><div id="meTxt"></div><label id="meFollowRow" class="chk"><input id="meFollow" type="checkbox"> Origin follows my location</label><div class="row"><button id="meGo" class="btn sm" type="button">Back to my location</button><button id="meLogin" class="btn sm" type="button">Log in with EVE</button></div></div></section>
       <section class="win" id="win-view" data-win="view" aria-label="2D/3D" hidden><div class="wh"><h2>2D/3D</h2><button type="button" class="wx" aria-label="Close 2D/3D">✕</button></div><div class="wb"><div class="seg" role="group" aria-label="Map projection"><button id="m2d" type="button" aria-pressed="true" title="2D schematic (default): clean layout, not to scale">2D schematic</button><button id="m3d" type="button" aria-pressed="false" title="True space: real positions seen from above">True space</button></div></div></section>
-      <section class="win" id="win-layers" data-win="layers" aria-label="Layers" hidden><div class="wh"><h2>Layers</h2><button type="button" class="wx" aria-label="Close Layers">✕</button></div><div class="wb"><label class="chk"><input type="checkbox" data-layer="gates" checked> Stargate lines</label><label class="chk"><input type="checkbox" data-layer="labels" checked> System names</label><label class="chk"><input type="checkbox" data-layer="glow" checked> Range glow</label><label class="chk"><input type="checkbox" data-layer="regions" checked> Region names</label><label class="chk"><input type="checkbox" data-layer="pins" checked> Pin stars</label><label class="chk"><input type="checkbox" data-layer="camps" checked> Camps, gangs, fights</label><label class="chk"><input type="checkbox" data-layer="harbours" checked> Harbours (blue sov, Keepstar, Fortizar)</label><label class="chk"><input type="checkbox" data-layer="zones" checked> Hunter zones and markers</label><label class="chk"><input type="checkbox" data-layer="kills" checked> Live kills (last hour)</label><label class="chk"><input type="checkbox" data-layer="chat" checked> Intel chat reports</label><label class="chk"><input type="checkbox" data-layer="hunters" checked> Hunters and trouble makers</label><label class="chk"><input type="checkbox" data-layer="ansiblex" checked> Ansiblex lines</label></div></section>
+      <section class="win" id="win-layers" data-win="layers" aria-label="Layers" hidden><div class="wh"><h2>Layers</h2><button type="button" class="wx" aria-label="Close Layers">✕</button></div><div class="wb"><label class="chk"><input type="checkbox" data-layer="gates" checked> Stargate lines</label><label class="chk"><input type="checkbox" data-layer="labels" checked> System names</label><label class="chk"><input type="checkbox" data-layer="glow" checked> Range glow</label><label class="chk"><input type="checkbox" data-layer="regions" checked> Region names</label><label class="chk"><input type="checkbox" data-layer="pins" checked> Pin stars</label><label class="chk"><input type="checkbox" data-layer="camps" checked> Camps, gangs, fights</label><label class="chk"><input type="checkbox" data-layer="harbours" checked> Harbours (blue sov, Keepstar, Fortizar)</label><label class="chk"><input type="checkbox" data-layer="zones" checked> Hunter zones and markers</label><label class="chk"><input type="checkbox" data-layer="kills" checked> Live kills (last hour)</label><label class="chk"><input type="checkbox" data-layer="chat" checked> Intel chat reports</label><label class="chk"><input type="checkbox" data-layer="hunters" checked> Hunters and trouble makers</label><label class="chk"><input type="checkbox" data-layer="op" checked> Shared op</label><label class="chk"><input type="checkbox" data-layer="ansiblex" checked> Ansiblex lines</label></div></section>
       <section class="win" id="win-kills" data-win="kills" aria-label="Kills" hidden><div class="wh"><h2>Kills</h2><button type="button" class="wx" aria-label="Close Kills">✕</button></div><div class="wb"><div id="kbTabs" class="seg kbtabs"><button type="button" data-kt="overview">Overview</button><button type="button" data-kt="corp">Corp &amp; Alliance</button><button type="button" data-kt="local">Local intel</button><button type="button" data-kt="me">Me</button></div><div class="fld"><label for="kbArea">Area</label><select id="kbArea"><option value="near">Near me (10 gate jumps)</option><option value="region">My region</option><option value="all">Everywhere</option></select></div><div id="kbStat" class="sub"></div><div id="kbBody" class="kbb"></div><details id="kbTileSet"><summary>Tiles</summary><div id="kbTileChk" class="kbchk"></div></details><div class="sub">ESI numbers are hourly hints. Killmails are public submissions and incomplete; no kills does not mean safe.</div></div></section>
       <section class="win" id="win-stats" aria-label="My stats" hidden><div class="wh"><h2>My stats</h2><button type="button" class="wx" aria-label="Close My stats">✕</button></div><div id="statsBody" class="wb"></div></section>
       <section class="win" id="win-system" data-win="system" aria-label="System" hidden><div class="wh"><h2>System</h2><button type="button" class="wx" aria-label="Close System">✕</button></div><div class="wb"><div id="sysBody"></div></div></section>
@@ -132,7 +137,7 @@
     <button id="meEdge" class="edge" type="button" hidden aria-label="Show where I am" title="Back to my location"><span class="ea"></span><span class="av"><img class="pimg" alt="" decoding="async" referrerpolicy="no-referrer"><span class="mi" aria-hidden="true"></span></span></button>
     <section id="rangePanel" class="panel" aria-label="Jump range">
       <nav id="subtabs" class="subtabs" aria-label="BLOPS sections">
-        <button type="button" data-sub="range" aria-pressed="true">Range</button><button type="button" data-sub="route" aria-pressed="false">Route</button><button type="button" data-sub="fleet" aria-pressed="false">Fleet</button><button type="button" data-sub="timers" aria-pressed="false">Timers</button><button type="button" data-sub="intel" aria-pressed="false">Intel</button>
+        <button type="button" data-sub="range" aria-pressed="true">Range</button><button type="button" data-sub="route" aria-pressed="false">Route</button><button type="button" data-sub="fleet" aria-pressed="false">Fleet</button><button type="button" data-sub="timers" aria-pressed="false">Timers</button><button type="button" data-sub="intel" aria-pressed="false">Intel</button><button type="button" data-sub="ops" aria-pressed="false">Ops</button>
       </nav>
       <button id="rpHead" class="ph" type="button" aria-expanded="true" aria-controls="rpBody">
         <span id="rpTitle" class="pt">Jump range</span><span id="rpSum" class="sum"></span><span class="chev" aria-hidden="true"></span>
@@ -174,6 +179,7 @@
         <div id="legend" class="legend"></div>
       </div>
       <div class="sp" data-page="route" hidden>
+        <div id="opRouteNote" class="opnote" hidden></div>
         <div class="from"><span id="routeFrom"></span><button id="routeEdit" class="btn sm" type="button">Change in Range</button></div>
         <details id="tgtBox" class="fbox tbox" open><summary>Target and staging</summary>
           <div class="fb">
@@ -256,6 +262,37 @@
         <div id="inAvoids" class="ilist"></div>
         <div class="sub">Kill and jump numbers from ESI are hourly hints, not live. A system with no kills is not proven safe.</div>
       </div>
+      <div class="sp ops" data-page="ops" hidden>
+        <h3 class="sh">Shared op</h3>
+        <div id="opShared"></div>
+        <h3 class="sh">Ready check</h3>
+        <div class="row"><div class="fld"><label for="opReadyMin">Ready when blue is under</label><select id="opReadyMin"><option value="0">0 min (gone)</option><option value="5">5 min</option><option value="10">10 min</option></select></div></div>
+        <div id="opReady" aria-live="polite"></div>
+        <details id="opDiscord" class="fbox" hidden><summary>Discord alerts</summary><div id="opDiscordBody" class="fb"></div></details>
+        <details id="opWatchBox" class="fbox"><summary>Watchlist</summary><div class="fb">
+          <div class="row"><select id="opWKind" aria-label="Kind"><option value="char">Pilot</option><option value="corp">Corporation</option><option value="alliance">Alliance</option></select><input id="opWName" type="text" autocomplete="off" spellcheck="false" placeholder="Full name or ID" aria-label="Name"><button id="opWAdd" class="btn sm pri" type="button">Watch</button></div>
+          <div class="row"><label class="chk"><input id="opWOn" type="checkbox" checked> Alert on a kill within</label><input id="opWN" class="nin" type="text" inputmode="numeric" aria-label="Jumps for the watchlist alert"><span class="sub">jumps of me, or on the op route</span></div>
+          <div id="opWatch"></div><div id="opWatchHits" class="ilist"></div>
+          <div class="sub">Kept in this browser only. Uses the live kill feed (our server, else zKillboard).</div>
+        </div></details>
+        <details id="opLocalBox" class="fbox"><summary>Local / d-scan reader</summary><div class="fb">
+          <textarea id="opPaste" rows="4" spellcheck="false" placeholder="Paste Local (one name per line) or a d-scan"></textarea>
+          <div class="row"><button id="opRead" class="btn sm pri" type="button">Read</button><button id="opPasteClear" class="btn sm" type="button">Clear</button></div>
+          <div id="opLocal" aria-live="polite"></div>
+          <div class="sub">Local: the names are sent to EVE (ESI) to look up corporations and alliances. A d-scan stays in this browser.</div>
+        </div></details>
+        <details id="opAarBox" class="fbox"><summary>After-action summary</summary><div class="fb">
+          <div class="row"><div class="fld grow"><label for="opAarFrom">Start (EVE time)</label><input id="opAarFrom" type="text" autocomplete="off" spellcheck="false" placeholder="2026-12-15 19:00"></div><div class="fld"><label for="opAarHours">Hours</label><select id="opAarHours"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div></div>
+          <div class="row"><div class="fld grow"><label for="opAarArea">Area</label><select id="opAarArea"><option value="op">The shared op's systems</option><option value="near">Within N jumps of a system</option></select></div></div>
+          <div id="opAarSysRow" class="row"><div class="fld grow"><label for="opAarSys">System (empty = where I am)</label><input id="opAarSys" type="text" list="sysList" autocomplete="off" spellcheck="false"></div><div class="fld"><label for="opAarN">Jumps</label><input id="opAarN" class="nin" type="text" inputmode="numeric"></div></div>
+          <div class="row"><button id="opAarGo" class="btn sm pri" type="button">Summarise</button></div>
+          <div id="opAar" aria-live="polite"></div>
+          <div id="opAarOut" hidden><textarea id="opAarText" rows="8" readonly spellcheck="false" aria-label="After-action text"></textarea><button id="opAarCopy" class="btn sm" type="button">Copy</button></div>
+          <div class="sub">Public kills from our server's 7-day store (up to 6 hours at a time).</div>
+        </div></details>
+        <h3 class="sh">Phone app</h3>
+        <div id="opApp"></div>
+      </div>
       <div class="sp" data-page="hunters" hidden><div id="huBody" class="hub" aria-live="polite"></div><div class="sub">Private: only pilots with the room key, an EVE login and an allow rule see anything. Locations live in the relay's memory only; switch to OFF (or log out) before you close the page. <button type="button" class="alink" data-about>Privacy</button></div></div>
       <div class="sp" data-page="pulse" hidden>
         <div class="fld"><label for="puArea">Area</label><select id="puArea"><option value="near">Near me (10 gate jumps)</option><option value="region">My region</option><option value="all">Everywhere</option></select></div>
@@ -309,7 +346,7 @@
       <h3>HUNTERS: what is shared</h3>
       <p>Only if you join a room (room name, room key, EVE login and an allow rule). Once joined, sharing starts by itself, also after a reload, until you choose OFF.</p>
       <ul>
-        <li>Sent to the room: your character name and ID, role (hunter or trouble maker), solar system, ship type (if you gave that permission), whether you are hidden, and the time.</li>
+        <li>Sent to the room: your character name and ID, role (hunter or trouble maker), solar system, ship type (if you gave that permission), when your blue timer ends (if you gave the Jump fatigue permission), whether you are hidden, and the time.</li>
         <li>The server also looks up your public corporation and alliance, to check the allow rules.</li>
         <li>Each request carries your short-lived EVE login pass (about 20 minutes) to prove who you are. The server code checks it and does not store it. The pass holds whatever permissions you ticked.</li>
       </ul>
@@ -333,10 +370,18 @@
         <li>If you close the page while ON or HIDDEN, your last position stays in the room, marked "not reporting" (hidden pilots stay hidden). It is forgotten once nobody in the room has been online for a few minutes.</li>
       </ul>
 
+      <h3>Ops: shared op and Discord</h3>
+      <ul>
+        <li>An FC or Admin can share a target and planned jump route with the room. Every member sees it. It is kept with the room settings for up to 24 hours.</li>
+        <li>A room Admin can store a Discord webhook on the relay. FC and Admin pages then post short alerts there (trouble maker in range, camp on the op route, fleet ready), with system and pilot names. <b>Anyone who can read that Discord channel sees them.</b> The webhook address is never sent back to any page.</li>
+        <li>The watchlist stays in this browser. Names pasted into the Local reader are sent to EVE (ESI) to look up their corporations; a d-scan stays in this browser.</li>
+        <li>The installed phone app keeps a copy of this page on your device, so the map opens offline. Nothing else is kept.</li>
+      </ul>
+
       <h3>What the servers keep, and for how long</h3>
       <ul>
-        <li><b>Locations:</b> HUNTERS keeps them in memory only, never on disk. They go when you switch OFF, when the room key is changed, or when the room goes to sleep.</li>
-        <li><b>Room settings</b> (kept until changed, with no automatic expiry): a fingerprint of the room key (not the key), allow rules, Admin, FC and assigned roles, settings, and the name and ID of every pilot who has been admitted.</li>
+        <li><b>Locations and blue timers:</b> HUNTERS keeps them in memory only, never on disk. They go when you switch OFF, when the room key is changed, or when the room goes to sleep.</li>
+        <li><b>Room settings</b> (kept until changed, with no automatic expiry): a fingerprint of the room key (not the key), allow rules, Admin, FC and assigned roles, settings, the Discord webhook address (if set), and the name and ID of every pilot who has been admitted. The shared op is kept for up to 24 hours.</li>
         <li><b>Audit trail:</b> the last 200 admin actions and lock-outs, with names. No locations.</li>
         <li><b>Intel server:</b> public EVE data only. Kill reports for 7 days, hourly system numbers and its own usage counts for 14 days. Older public kill data from an earlier version is still stored and not used. It gets no login from this page.</li>
         <li>We have not switched on request logging on either server.</li>
@@ -344,7 +389,7 @@
 
       <h3>Kept in this browser, and how to remove it</h3>
       <ul>
-        <li>Your EVE logins, the room key, your settings, pins, markers, Ansiblex lines, timers and activity history.</li>
+        <li>Your EVE logins, the room key, your settings, pins, markers, Ansiblex lines, timers, watchlist and activity history.</li>
         <li><b>Log out</b> removes your main login. <b>Remove</b> (HUNTERS) removes an extra character. Clearing this site's data in your browser removes everything.</li>
         <li>To cancel the permission at CCP: <a href="https://community.eveonline.com/support/third-party-applications/" target="_blank" rel="noopener noreferrer">EVE third-party applications</a>.</li>
       </ul>
