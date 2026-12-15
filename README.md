@@ -63,7 +63,8 @@ Each extra permission must be ticked on the EVE app first. Then tick it in the l
 - 10 wrong keys from one pilot in 15 minutes lock that pilot out for 15 minutes.
 - **Shared op (FC/Admin):** set a target in Route, then **BLOPS › Ops › Share my target and route**.
 - **Alliance bridges and structures:** the page Admin's Ansiblex bridges and pinned Keepstars/Fortizars are saved on the relay and shown to every logged-in alliance pilot (relay settings `SHARED_ALLIANCES`, `SHARED_ADMINS`).
-- **Fleet up / Stand down (FC/Admin):** **BLOPS › Ops › Fleet up** when the fleet forms; the room records who reports, their ship types and the fleet's systems. **Stand down** opens the fleet report (fleet by ship type, Black Ops first, pilots and ships, our kills in the fleet's systems). Pilots need the Ship type permission for their ship to show.
+- **Fleet up / Stand down (FC/Admin):** **BLOPS › Ops › Fleet up** when the fleet forms; the room records who reports, their ship types and the fleet's systems. **Stand down** opens the fleet report (fleet by ship type, Black Ops first, pilots and ships, and the kills: a fleet pilot on the killmail during their time in the fleet, or our kills in the fleet's systems, 30 seconds either side; zKillboard is used when our intel server cannot be read, or with **Check zKillboard too**). Pilots need the Ship type permission for their ship to show.
+- **Saved reports (FC/Admin):** **Save report** in the battle report window keeps it on the relay for 90 days with its own link (`?rep=…`). Anyone with the link can open it, pilot names and ships included. 20 saves per room per day.
 - **Battle reports:** the intel server records every kill by or against our alliance (the alliance of corporation `TRACK_CORP` in `worker/index.js`) for 90 days. **BLOPS › Ops › Our fights**, then press a fight.
 - **Discord (Admin):** in Discord, open **Server Settings › Integrations › Webhooks**, create one and press **Copy Webhook URL**. Paste it in **BLOPS › Ops › Discord alerts**, press **Save**, then **Send test message**. FC and Admin pages post the alerts; the relay allows 12 an hour.
 
@@ -130,7 +131,7 @@ The full text is in the page (**Privacy** at the bottom). In short:
 - Your blue-timer end goes to the room only if you gave the Jump fatigue permission.
 - Discord alerts are seen by everyone in that Discord channel.
 - **HIDDEN** hides you from members and FCs. A room Admin can still see you; that is written to the audit trail, and you are not told on screen.
-- The relay keeps locations in memory only. It stores room settings, member names and an audit trail (no locations). While a fleet is up it also stores the fleet record (pilot names, ship types, the list of systems the fleet passed through) until 24 hours after the fleet ends.
+- The relay keeps locations in memory only. It stores room settings, member names and an audit trail (no locations). While a fleet is up it also stores the fleet record (pilot names, ship types, the list of systems the fleet passed through) until 24 hours after the fleet ends, and saved reports (kills, systems and, for a fleet report, pilot names and ship types; readable by anyone with the link) for 90 days.
 - The relay receives your short-lived EVE login pass with each request, checks it and does not store it.
 - Log out and "Leave the room on this browser" remove you and your extra characters at once. Closing the page does not.
 

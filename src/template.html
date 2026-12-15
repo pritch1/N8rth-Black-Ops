@@ -388,13 +388,15 @@
         <li>A room Admin can store a Discord webhook on the relay. FC and Admin pages then post short alerts there (trouble maker in range, camp on the op route, fleet ready), with system and pilot names. <b>Anyone who can read that Discord channel sees them.</b> The webhook address is never sent back to any page.</li>
         <li>The watchlist stays in this browser. Names pasted into the Local reader are sent to EVE (ESI) to look up their corporations; a d-scan stays in this browser.</li>
         <li>The installed phone app keeps a copy of this page on your device, so the map opens offline. Nothing else is kept.</li>
-        <li>Battle reports use public killmails only. A battle report share link holds only the times and the systems.</li>
+        <li>Battle reports use public killmails only. A battle report share link holds only the times and the systems. Fleet reports may ask zKillboard and EVE for public killmails from your browser.</li>
+        <li><b>Saved reports:</b> an FC or Admin can save a battle or fleet report on the relay for 90 days. <b>Anyone with its link can open it without logging in</b>: the kills and, for a fleet report, the pilot names and the ship types they flew. It holds no room name, room key or locations.</li>
       </ul>
 
       <h3>What the servers keep, and for how long</h3>
       <ul>
         <li><b>Locations and blue timers:</b> HUNTERS keeps them in memory only, never on disk. They go when you switch OFF, when the room key is changed, or when the room goes to sleep.</li>
         <li><b>Room settings</b> (kept until changed, with no automatic expiry): a fingerprint of the room key (not the key), allow rules, Admin, FC and assigned roles, settings, the Discord webhook address (if set), and the name and ID of every pilot who has been admitted. The shared op is kept for up to 24 hours. A fleet record (pilot names, ship types, the fleet's systems) is kept until 24 hours after the fleet ends.</li>
+        <li><b>Saved reports:</b> kept 90 days from saving, then deleted. Each holds the kill IDs and values, the systems, the name of who saved it and, for a fleet report, the pilot names and ship types.</li>
         <li><b>Audit trail:</b> the last 200 admin actions and lock-outs, with names. No locations.</li>
         <li><b>Alliance bridges and structures:</b> the Ansiblex bridges and Keepstars/Fortizars the page Admin pins are kept on our relay and shown to logged-in pilots of our alliance. No pilot locations.</li>
         <li><b>Intel server:</b> public EVE data only. Every public kill by or against our alliance in full (pilots, ships, corporations) for 90 days, for battle reports. Other kill reports for 7 days, hourly system numbers and its own usage counts for 14 days. Older public kill data from an earlier version is still stored and not used. It gets no login from this page.</li>

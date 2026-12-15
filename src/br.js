@@ -80,28 +80,116 @@ function brBuild(kills, title, fleet) {
     fleet: fleet || null, fc: fleet ? brFleetComp(fleet.rec) : null };
 }
 
-/* ---------- 0.17.3: fleet report (FC/Admin; record from the room: pilots, ship types, systems) ---------- */
-/* our kills during the fleet in the systems it passed through, and 1 gate jump around them; plus the fleet itself */
-async function brOpenFleet(rec) {
-  const u = inUrl(), t0 = Math.floor(rec.t0 / 1000), t1 = Math.ceil((rec.t1 || Date.now()) / 1000);
-  const area = new Set();
-  for (const sid of rec.sys) { const i = idById.get(+sid); if (i === undefined) continue; area.add(i); const h = brHops(i); for (let k = 0; k < N; k++) if (h[k] === 1) area.add(k); }
+/* ---------- 0.17.3: fleet report (FC/Admin; record from the room: pilots, ship types, systems) ----------
+   0.17.4 kill rule (user, 15 Dec): a kill is in the fleet report when (a) a fleet pilot is on the killmail during their own time in the
+   fleet, 30 s either side, in any system, or (b) it is one of our kills in one of the fleet's systems during the fleet, 30 s either side.
+   Source: our intel server (WOMP kills); zKillboard (+ EVE for the full killmails) when the server cannot be read, or on request. */
+const BR_GRACE = 30;
+async function brServerWindow(from, to) { /* our kills between from and to (seconds); the server gives at most 12 hours at a time */
+  const u = inUrl(); if (!u) throw new Error('no intel server is set on this copy of the page');
+  from = Math.max(from, to - 12 * 3600);
+  const r = await fetch(u + '/api/v1/ours/full?from=' + from + '&to=' + to, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+  if (!r.ok) throw new Error(r.status === 400 ? 'older than 90 days' : 'HTTP ' + r.status);
+  const j = await r.json(); if (j.alliance) BR.alliance = +j.alliance;
+  return Array.isArray(j.kills) ? j.kills : [];
+}
+function brFromEsi(k, hash, isk) { /* an EVE killmail -> the server's full-kill form */
+  const v = k.victim || {}, att = Array.isArray(k.attackers) ? k.attackers : [];
+  return { id: +k.killmail_id, t: Math.floor(Date.parse(k.killmail_time) / 1000), s: +k.solar_system_id, isk: Math.round(+isk || 0), h: String(hash || ''),
+    v: [+v.character_id || 0, +v.corporation_id || 0, +v.alliance_id || 0, +v.ship_type_id || 0, +v.damage_taken || 0],
+    a: att.slice(0, 500).map((x) => [+x.character_id || 0, +x.corporation_id || 0, +x.alliance_id || 0, +x.ship_type_id || 0, +x.damage_done || 0, x.final_blow ? 1 : 0]), n: att.length };
+}
+async function brEsiKills(list) { /* list: [[id, hash, isk]] -> full kills (5 at a time; failures skipped) */
+  const out = [];
+  for (let k = 0; k < list.length; k += 5) {
+    const part = await Promise.all(list.slice(k, k + 5).map(([id, h, isk]) => (h ? esiJson('/killmails/' + (+id) + '/' + encodeURIComponent(h), { headers: { Accept: 'application/json' } }).then((d) => brFromEsi(d, h, isk)).catch(() => null) : null)));
+    for (const x of part) if (x && x.id && x.t) out.push(x);
+  }
+  return out;
+}
+const brSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function brZkill(sysIds, from, to, known) { /* kills in these systems between from and to (seconds), from zKillboard + EVE */
+  const now = Math.floor(Date.now() / 1000), refs = new Map(), sys = [...new Set(sysIds.map(Number))].slice(0, 15);
+  let asked = 0;
+  for (const sid of sys) {
+    const urls = [];
+    if (now - from <= 604800 - 3600) urls.push('pastSeconds/' + Math.min(604800, Math.ceil((now - from + 60) / 3600) * 3600) + '/');
+    else { const a = new Date(from * 1000), b = new Date(to * 1000); urls.push('year/' + a.getUTCFullYear() + '/month/' + (a.getUTCMonth() + 1) + '/'); if (b.getUTCMonth() !== a.getUTCMonth()) urls.push('year/' + b.getUTCFullYear() + '/month/' + (b.getUTCMonth() + 1) + '/'); }
+    for (const tail of urls) {
+      if (asked++) await brSleep(1100); /* zKillboard asks for spaced requests */
+      const r = await fetch('https://zkillboard.com/api/systemID/' + sid + '/' + tail, { headers: { Accept: 'application/json' } });
+      if (!r.ok) throw new Error('zKillboard HTTP ' + r.status);
+      const j = await r.json(); if (!Array.isArray(j)) continue;
+      for (const x of j) { const id = +x.killmail_id, z = x.zkb || {}; if (id && !known.has(id) && z.hash) refs.set(id, [id, String(z.hash), +z.totalValue || 0]); }
+    }
+  }
+  /* oldest first: the fight is at the old end of the window; stop once kills are well past it */
+  const list = [...refs.values()].sort((a, b) => a[0] - b[0]), out = []; let past = 0, fetched = 0;
+  for (let k = 0; k < list.length && fetched < 200 && past < 3; k += 5) {
+    const got = await brEsiKills(list.slice(k, k + 5)); fetched += 5;
+    for (const x of got) { if (x.t > to + 300) past++; if (x.t >= from && x.t <= to) out.push(x); }
+  }
+  return { list: out, note: 'zKillboard: ' + sys.length + ' system' + (sys.length === 1 ? '' : 's') + ', ' + Math.min(fetched, list.length) + ' of ' + list.length + ' kills read' };
+}
+function brFleetKeep(rec, t0, t1) { /* the 0.17.4 rule as a filter */
+  const fs = new Set(rec.sys.map(Number)), span = new Map(), ally = BR.alliance || (IN.cfg.own && IN.cfg.own.alliance) || 0;
+  for (const p of rec.pilots) span.set(+p.id, [Math.floor(p.first / 1000) - BR_GRACE, Math.ceil((p.last || rec.t1 || Date.now()) / 1000) + BR_GRACE]);
+  const ours = (k) => !ally || k.v[2] === ally || k.a.some((x) => x[2] === ally);
+  const pilotOn = (k) => [k.v[0], ...k.a.map((x) => x[0])].some((c) => { const w = span.get(c); return w && k.t >= w[0] && k.t <= w[1]; });
+  return (k) => pilotOn(k) || (fs.has(+k.s) && k.t >= t0 - BR_GRACE && k.t <= t1 + BR_GRACE && ours(k));
+}
+async function brOpenFleet(rec, zk) { /* zk: also ask zKillboard */
+  const t0 = Math.floor(rec.t0 / 1000), t1 = Math.ceil((rec.t1 || Date.now()) / 1000);
   const req = ++BR.req; BR.cur = { busy: true }; brShow(); renderBrWin();
-  let kills = [], kerr = '';
-  if (!u) kerr = 'no intel server is set on this copy of the page';
-  else if (!area.size) kerr = '';
-  else try {
-    const to = t1 + 60, from = Math.max(t0 - 60, to - 12 * 3600); /* the server gives at most 12 hours at a time */
-    const r = await fetch(u + '/api/v1/ours/full?from=' + from + '&to=' + to, { headers: { Accept: 'application/json' }, cache: 'no-store' });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const j = await r.json(); if (req !== BR.req) return;
-    if (j.alliance) BR.alliance = +j.alliance;
-    kills = (j.kills || []).filter((k) => area.has(idById.get(+k.s)) && k.t >= t0 - 60 && k.t <= t1 + 60);
-  } catch (e) { kerr = 'our kills could not be read from the intel server (' + (e && e.message || e) + ')'; }
+  let kills = [], kerr = '', znote = '';
+  try { kills = await brServerWindow(t0 - BR_GRACE, t1 + BR_GRACE); } catch (e) { kerr = 'our kills could not be read from the intel server (' + (e && e.message || e) + ')'; }
   if (req !== BR.req) return;
-  BR.cur = brBuild(kills, '', { rec, t0, t1, kerr }); BR.rp = { on: false, playing: false, cur: BR.cur.t0, speed: 10, last: 0 };
+  if ((kerr || zk) && rec.sys.length && !HU.cfg.demo) {
+    try { const z = await brZkill(rec.sys, t0 - BR_GRACE, t1 + BR_GRACE, new Set(kills.map((k) => k.id))); kills = kills.concat(z.list); znote = z.note; if (kerr) kerr += '; used zKillboard instead'; }
+    catch (e) { znote = 'zKillboard could not be read (' + (e && e.message || e) + ')'; }
+  }
+  if (req !== BR.req) return;
+  kills = kills.filter(brFleetKeep(rec, t0, t1));
+  BR.cur = brBuild(kills, '', { rec, t0, t1, kerr, znote, zk: !!zk }); BR.rp = { on: false, playing: false, cur: BR.cur.t0, speed: 10, last: 0 };
   const m = [...BR.cur.sys].sort((a, b) => b[1] - a[1])[0], f0 = idById.get(+rec.sys[0]);
   if (m) focusSystem(m[0]); else if (f0 !== undefined) focusSystem(f0);
+  renderBrWin(); invalidateFx();
+}
+
+/* ---------- 0.17.4: saved reports (FC/Admin save on the relay; anyone with the link reads it; 90 days) ---------- */
+async function brSave() {
+  const B = BR.cur; if (!B || !B.kills || B.saving) return;
+  if (!(HU.me && (HU.me.fc || HU.me.admin)) || HU.cfg.demo) { flash('Only an FC or Admin in a HUNTERS room saves reports.'); return; }
+  const F = B.fleet, body = { t0: F ? F.t0 : B.t0, t1: F ? F.t1 : B.t1, kills: B.kills.slice(0, 600).map((k) => [k.id, k.h || '', Math.round(k.isk)]), sys: [...B.sys.keys()].map(sysId),
+    fleet: F ? { byName: F.rec.byName, endByName: F.rec.endByName || '', peak: F.rec.peak || 0, sys: F.rec.sys, pilots: F.rec.pilots } : null };
+  B.saving = true; renderBrWin();
+  try {
+    const { s, j } = await huCall('rep', body);
+    if (s === 200 && j && j.ok) { B.saved = { id: j.id, until: j.until }; brCopy(brSavedUrl(j.id)); flash('Report saved for 90 days. Link copied.'); }
+    else flash(j && j.error === 'daily_limit' ? 'This room has saved 20 reports today (the daily limit).' : 'The relay refused that (' + ((j && j.error) || s) + ').');
+  } catch (_) { flash('The relay could not be reached.'); }
+  B.saving = false; renderBrWin();
+}
+const brSavedUrl = (id) => location.origin + location.pathname + '?rep=' + id;
+async function brOpenSaved(id) {
+  const req = ++BR.req; BR.cur = { busy: true }; brShow(); renderBrWin();
+  try {
+    const hu = huUrl(); if (!hu) throw new Error('no relay is set on this copy of the page');
+    const r = await fetch(hu + '/rep/' + id, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+    if (r.status === 404) throw new Error('that report does not exist, or is older than 90 days');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const rep = await r.json(), want = new Map((rep.kills || []).map((k) => [+k[0], k]));
+    let kills = [];
+    try { kills = (await brServerWindow(rep.t0 - 60, rep.t1 + 60)).filter((k) => want.has(k.id)); } catch (_) { /* EVE below */ }
+    const have = new Set(kills.map((k) => k.id));
+    kills = kills.concat(await brEsiKills([...want.values()].filter((k) => !have.has(+k[0])))); /* older than our server keeps: from EVE */
+    if (req !== BR.req) return;
+    if (!kills.length && !rep.fleet) throw new Error('its kills could not be read');
+    BR.cur = brBuild(kills, '', rep.fleet ? { rec: { ...rep.fleet, t0: rep.t0 * 1000, t1: rep.t1 * 1000 }, t0: rep.t0, t1: rep.t1, kerr: kills.length < want.size ? (want.size - kills.length) + ' of its ' + want.size + ' kills could not be read' : '' } : null);
+    BR.cur.saved = { id, until: rep.until, by: rep.byName, at: rep.at };
+    BR.rp = { on: false, playing: false, cur: BR.cur.t0, speed: 10, last: 0 };
+    const m = [...BR.cur.sys].sort((a, b) => b[1] - a[1])[0]; if (m) focusSystem(m[0]);
+  } catch (e) { if (req === BR.req) BR.cur = { err: 'The saved report could not be opened (' + (e && e.message || e) + ').' }; }
   renderBrWin(); invalidateFx();
 }
 const BR_FIRST = ['Black Ops', 'Force Recon Ship']; /* Black Ops first: bridgers, then the usual covert cyno ships */
@@ -150,16 +238,16 @@ function brShareUrl() {
 }
 function brText() {
   const B = BR.cur; if (!B || !B.kills) return '';
-  if (!B.kills.length) return ['NØRTH-BLACK-OPS fleet report', ...(B.fleet ? brFleetLines() : []), '', 'No kills by or against our alliance in the fleet\'s systems during the fleet.'].join('\n');
+  if (!B.kills.length) return ['NØRTH-BLACK-OPS fleet report', ...(B.fleet ? brFleetLines() : []), '', 'No kills by the fleet\'s pilots, or by or against our alliance in the fleet\'s systems, during the fleet.'].join('\n');
   const sysTxt = [...B.sys].sort((a, b) => b[1] - a[1]).map(([i, n]) => sName[i] + (B.sys.size > 1 ? ' (' + n + ')' : '')).join(', ');
-  const L = ['NØRTH-BLACK-OPS battle report', brDay(B.t0) + ' ' + brEt(B.t0) + '-' + brEt(B.t1) + ' EVE, ' + sysTxt, B.kills.length + ' kills, ' + iskText(B.kills.reduce((t, k) => t + k.isk, 0)) + ' destroyed'];
+  const L = ['NØRTH-BLACK-OPS battle report', brDay(B.t0) + ' ' + brEt(B.t0) + '-' + brEt(B.t1) + ' EVE, ' + sysTxt, B.kills.length + ' kill' + (B.kills.length === 1 ? '' : 's') + ', ' + iskText(B.kills.reduce((t, k) => t + k.isk, 0)) + ' destroyed'];
   if (B.fleet) L.push('', ...brFleetLines()); /* 0.17.3 */
   for (const x of ['A', 'B', 'C']) {
     const s = B.S[x]; if (!s.pilots.size && !s.lost) continue;
     L.push('', (x === 'A' ? 'Us' : x === 'B' ? 'Enemy' : 'Third party') + ': ' + s.pilots.size + ' pilots seen, lost ' + s.lost + ' ships (' + iskText(s.iskLost) + ')' + (s.eff !== null ? ', efficiency ' + s.eff + '%' : ''));
     L.push('  ' + [...s.groups].sort((a, b) => b[1].size - a[1].size).slice(0, 8).map(([g, p]) => kbName(g) + ' ' + p.size).join(', '));
   }
-  L.push('', 'Pilots seen = on a killmail. Public killmail data.' + (B.fleet ? ' Fleet = the room\'s reports while the fleet was up.' : '') + ' ' + brShareUrl());
+  L.push('', 'Pilots seen = on a killmail. Public killmail data.' + (B.fleet ? ' Fleet = the room\'s reports while the fleet was up.' : '') + ' ' + (B.saved ? brSavedUrl(B.saved.id) : brShareUrl()));
   return L.join('\n');
 }
 
@@ -223,11 +311,11 @@ function renderBrWin() {
   if (B.err) { box.append(brMk('div', 'sub warnl', B.err)); return; }
   if (B.fleet) renderBrFleet(box); /* 0.17.3 */
   if (!B.kills.length) {
-    if (!(B.fleet && B.fleet.kerr)) box.append(brMk('div', 'sub', 'No kills by or against ' + kbName(BR.alliance, 'our alliance') + ' in the fleet\'s systems (or 1 jump around them) during the fleet.'));
+    if (!(B.fleet && B.fleet.kerr)) box.append(brMk('div', 'sub', 'No kills by the fleet\'s pilots, or by or against ' + kbName(BR.alliance, 'our alliance') + ' in the fleet\'s systems, during the fleet.'));
     brTextBox(box); return;
   }
   const sysTxt = [...B.sys].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([i, n]) => sName[i] + (B.sys.size > 1 ? ' ' + n : '')).join(' · ') + (B.sys.size > 4 ? ' +' + (B.sys.size - 4) : '');
-  box.append(brMk('div', 'tgs', brDay(B.t0) + ' ' + brEt(B.t0) + '–' + brEt(B.t1) + ' EVE · ' + sysTxt), brMk('div', 'sub', B.kills.length + ' kills · ' + iskText(B.kills.reduce((t, k) => t + k.isk, 0)) + ' destroyed · ' + fmtDur((B.t1 - B.t0) / 60)));
+  box.append(brMk('div', 'tgs', brDay(B.t0) + ' ' + brEt(B.t0) + '–' + brEt(B.t1) + ' EVE · ' + sysTxt), brMk('div', 'sub', B.kills.length + ' kill' + (B.kills.length === 1 ? '' : 's') + ' · ' + iskText(B.kills.reduce((t, k) => t + k.isk, 0)) + ' destroyed · ' + fmtDur((B.t1 - B.t0) / 60)));
   const tb = brMk('div', 'brsides');
   for (const x of ['A', 'B', 'C']) {
     const s = B.S[x]; if (!s.pilots.size && !s.lost) continue;
@@ -254,10 +342,14 @@ function renderBrWin() {
 }
 function brTextBox(box) { /* text, share */
   const ta = brMk('textarea'); ta.id = 'brText'; ta.rows = 6; ta.readOnly = true; ta.value = brText(); ta.setAttribute('aria-label', 'Battle report text');
-  const cr = brMk('div', 'row');
+  const cr = brMk('div', 'row'), B = BR.cur;
   cr.append(brBtn('Copy report', () => brCopy(ta.value, ta), '', 'brCopy'));
+  if (B.saved) cr.append(brBtn('Copy saved link', () => brCopy(brSavedUrl(B.saved.id)), 'pri', 'brSavedLink'));
+  else if (HU.me && (HU.me.fc || HU.me.admin) && !HU.cfg.demo) { const b = brBtn(B.saving ? 'Saving…' : 'Save report', brSave, 'pri', 'brSave'); b.disabled = !!B.saving; cr.append(b); }
   if (brShareUrl()) cr.append(brBtn('Copy share link', () => brCopy(brShareUrl()), '', 'brShare'));
   box.append(ta, cr);
+  if (B.saved) box.append(brMk('div', 'sub', 'Saved' + (B.saved.by ? ' by ' + B.saved.by : '') + '; anyone with the saved link can open it until ' + new Date(B.saved.until).toISOString().slice(0, 10) + ' (pilot names and ships included).'));
+  else if (cr.querySelector('#brSave')) box.append(brMk('div', 'sub', 'Save report keeps it for 90 days with its own link. Anyone with that link sees it, including pilot names and ships.'));
 }
 function renderBrFleet(box) { /* 0.17.3: the fleet part (FC/Admin only: the record comes from the room) */
   const B = BR.cur, F = B.fleet, C = B.fc, R = F.rec, fb = brMk('div', 'brfleet'); fb.id = 'brFleet';
@@ -269,7 +361,10 @@ function renderBrFleet(box) { /* 0.17.3: the fleet part (FC/Admin only: the reco
   const d = brMk('details'), sm = brMk('summary', '', 'Pilots (' + C.pilots + ')'); d.append(sm);
   for (const p of R.pilots) { const r = brMk('div', 'opr'); r.append(brMk('b', '', p.name), brMk('span', '', p.ships.length ? p.ships.map((t) => (SDB.id.get(+t) || [0, kbName(+t, 'ship')])[1]).join(', ') : 'no ship type')); d.append(r); }
   fb.append(d, brMk('div', 'sub', 'From the room\'s reports while the fleet was up (pilots who were OFF or HIDDEN are not in it). A pilot who changed ship counts once per ship type.'));
+  fb.append(brMk('div', 'sub', 'Kills: a fleet pilot on the killmail during their time in the fleet (any system), or our kills in the fleet\'s systems during the fleet; 30 seconds either side.'));
   if (F.kerr) fb.append(brMk('div', 'sub warnl', 'Kills: ' + F.kerr + '.'));
+  if (F.znote) fb.append(brMk('div', 'sub', F.znote + '.'));
+  if (!B.saved && !F.zk && !F.kerr && F.rec.sys && F.rec.sys.length) { const r = brMk('div', 'row'); r.append(brBtn('Check zKillboard too', () => brOpenFleet(F.rec, true), '', 'brZk')); fb.append(r); }
   box.append(fb);
 }
 async function brCopy(text, ta) { try { await navigator.clipboard.writeText(text); flash('Copied.'); } catch (_) { if (ta) { ta.focus(); ta.select(); } flash('Copy did not work here: select the text and press Ctrl+C.'); } }
@@ -303,4 +398,6 @@ function bindBr() {
   $('lkBr').addEventListener('click', async () => { await brLoad(false); const f = BR.list && BR.list.find((x) => x.n >= 2); if (f) brOpen(f); else { flash(BR.err || 'No fight with 2 or more kills recorded yet.'); toFights(); } });
   const m = /^(\d{9,11})-(\d{9,11})-([\d.]+)$/.exec(new URLSearchParams(location.search).get('br') || ''); /* share link */
   if (m) setTimeout(() => brOpen({ t0: +m[1], t1: +m[2] }, m[3].split('.').filter(Boolean)), 300);
+  const rp = /^[A-Za-z0-9_-]{16}$/.exec(new URLSearchParams(location.search).get('rep') || ''); /* 0.17.4: saved report link */
+  if (rp) setTimeout(() => brOpenSaved(rp[0]), 300);
 }
