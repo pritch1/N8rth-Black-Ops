@@ -322,7 +322,7 @@ function renderOps() {
       RB.append(row);
     }
     if (R.unknown) RB.append(opMk('div', 'sub', 'Pilots show a timer only when they log in with the Jump fatigue permission. Only the pilots you can see are listed (FC and Admin see everyone).'));
-    if (!(LG.state === 'in' && LG.hasFat) && !HU.cfg.demo) RB.append(opMk('div', 'sub warnl', 'Your own timer is not shared: tick "Jump fatigue" under EVE permissions in the login box and log in again.'));
+    if (!(LG.state === 'in' && LG.hasFat) && !HU.cfg.demo) RB.append(opMk('div', 'sub warnl', 'Your own timer is not shared: this login has no Jump fatigue permission; log out and in again.'));
   }
   /* Discord (Admin) */
   const D = $('opDiscord'), DB = $('opDiscordBody'), isAd = !!(HU.me && HU.me.admin && !HU.cfg.demo);

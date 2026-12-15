@@ -156,7 +156,7 @@ function renderShipFollow() {
   row.hidden = !inn; now.hidden = !inn; $('shipFollowChk').checked = RG.followShip;
   if (!inn) return;
   if (!LG.at) { now.textContent = ''; now.hidden = true; return; }
-  if (!LG.hasShip) { now.textContent = 'To follow the ship you fly, tick "Ship type" under EVE permissions in the login box and log in again.'; return; }
+  if (!LG.hasShip) { now.textContent = 'To follow the ship you fly, this login needs the Ship type permission: log out and in again.'; return; }
   if (!LG.ship) { now.textContent = 'Reading your ship from EVE…'; return; }
   const c = shipClassOf(LG.ship);
   now.textContent = 'You fly a ' + c.name + (c.group ? ' (' + c.group + ')' : '') + '. ' +

@@ -116,16 +116,10 @@ const near = (a, b, t = 0.01) => Math.abs(a - b) <= t;
   c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle }); page = c.page;
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
   await page.click('#acctBtn');
-  check('login box: fatigue tick box is there, off by default', await page.isVisible('#fatChk') && !(await page.isChecked('#fatChk')));
+  check('login box: jump fatigue is listed (no tick box since 0.17.5)', await page.isVisible('#fatRow') && !(await page.$('#fatChk')));
   await page.click('#loginBtn'); await until(() => S.authUrls.length > 0);
-  let sc = new URL(S.authUrls[0]).searchParams.get('scope');
-  check('default login asks only for the location permission', sc === 'esi-location.read_location.v1', sc);
-  await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
-  await page.click('#acctBtn'); await page.check('#fatChk'); await page.click('#loginBtn'); await until(() => S.authUrls.length > 1);
-  sc = new URL(S.authUrls[1]).searchParams.get('scope');
-  check('with the tick box, login asks for location and jump fatigue (nothing more)', sc === 'esi-location.read_location.v1 esi-characters.read_fatigue.v1', sc);
-  await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
-  check('the tick-box choice is remembered', await page.evaluate(() => { document.getElementById('acctBtn').click(); return document.getElementById('fatChk').checked; }));
+  const sc = new URL(S.authUrls[0]).searchParams.get('scope');
+  check('login asks for location and jump fatigue (with the other permissions)', sc.startsWith('esi-location.read_location.v1 esi-characters.read_fatigue.v1'), sc);
   await c.ctx.close();
 
   c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle }); page = c.page;
@@ -167,7 +161,7 @@ const near = (a, b, t = 0.01) => Math.abs(a - b) <= t;
   await c.ctx.addInitScript((cid) => localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'r', id: 90000001, name: 'Test Pilot', cid })), CFG.clientId);
   const nc = S.calls.length;
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo && __nbo.me().sys === 'Amamake'); await page.click('[data-sub="timers"]'); await page.click('#tmOpen'); await sleep(1500);
-  check('logged in without the permission: ESI fatigue is never called, and the window explains how to turn it on', S.calls.length === nc && !(await page.isVisible('#twRead')) && /tick "Jump fatigue"/.test(await page.textContent('#twSrc')));
+  check('logged in without the permission: ESI fatigue is never called, and the window explains how to turn it on', S.calls.length === nc && !(await page.isVisible('#twRead')) && /no Jump fatigue permission/.test(await page.textContent('#twSrc')));
   await c.ctx.close();
 
   console.log('Storage blocked, phone');

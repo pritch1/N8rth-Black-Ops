@@ -140,8 +140,8 @@ async function dragMap(page, dx, dy) {
   const okIn = await loginUi(page);
   check('login round trip works (SSO redirect, token exchange, session starts)', !!okIn, JSON.stringify(await me(page)));
   const a = S.auth[0] || {}, t = S.token[0] || { body: {}, headers: {} };
-  check('authorize request: code flow, S256, exactly the location scope, callback = this page incl. trailing slash',
-    a.response_type === 'code' && a.code_challenge_method === 'S256' && a.scope === 'esi-location.read_location.v1' && a.redirect_uri === CB && a.client_id === CID && (a.state || '').length >= 20 && (a.code_challenge || '').length >= 40, JSON.stringify(a).slice(0, 160));
+  check('authorize request: code flow, S256, every permission (0.17.5), callback = this page incl. trailing slash',
+    a.response_type === 'code' && a.code_challenge_method === 'S256' && a.scope === 'esi-location.read_location.v1 esi-characters.read_fatigue.v1 esi-killmails.read_killmails.v1 esi-location.read_ship_type.v1 esi-ui.write_waypoint.v1 esi-fleets.read_fleet.v1 esi-search.search_structures.v1 esi-universe.read_structures.v1' && a.redirect_uri === CB && a.client_id === CID && (a.state || '').length >= 20 && (a.code_challenge || '').length >= 40, JSON.stringify(a).slice(0, 160));
   check('PKCE: SHA-256 of the verifier equals the challenge; code and Client ID sent', S.pkceOk === true);
   check('token request has no secret and no Authorization header', t.body.grant_type === 'authorization_code' && !('client_secret' in t.body) && !t.headers.authorization, JSON.stringify(Object.keys(t.body)));
   check('address bar is cleaned (no code/state left)', !(await page.evaluate(() => location.search)));
@@ -323,7 +323,7 @@ async function dragMap(page, dx, dy) {
   console.log('Login failures');
   const cases = [
     ['EVE page: access denied', { authError: 'access_denied' }, /cancelled at EVE/],
-    ['EVE page: scope not enabled on the app', { authError: 'invalid_scope' }, /location permission/],
+    ['EVE page: scope not enabled on the app', { authError: 'invalid_scope' }, /permissions this page asks for/],
     ['EVE page: some other error', { authError: 'server_error' }, /EVE login error: server_error/],
     ['security check (state) does not match', { badState: true }, /security check did not match/],
     ['token endpoint: invalid_grant', { tokenError: 'invalid_grant' }, /rejected the login code/],

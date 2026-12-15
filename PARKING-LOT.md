@@ -33,4 +33,5 @@ Keep the Ops tab uncluttered: anything big goes on its own page, not in the pane
    opening the page. PARKED, revisit. Notes: the FC's own EVE fleet read (fleet boss) already lists every member's ship and system
    without SeAT; check that first. SeAT/Auth risks: a different use than pilots agreed to (no OFF/HIDDEN, no opt-out), a powerful
    SeAT API key stored on our server, EVE developer terms on passing data on, and the SeAT admins must agree.
+12. (15 Dec, user) Join links with approval, FLEET role, Pilots using the tool (Admin), all permissions at login: BUILT v0.17.5. Not yet tested in the game.
 Note: this tool is a Black Ops tool first; build for that game play, not a generic tool.

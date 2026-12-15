@@ -102,16 +102,12 @@ const until = async (fn, ms = 6000) => { const t0 = Date.now(); while (Date.now(
   c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle }); page = c.page;
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
   await page.click('#acctBtn');
-  const boxes = await page.$$eval('#perms input[type=checkbox]', (l) => l.map((x) => x.id || 'loc:' + x.checked + x.disabled));
-  check('one permissions list: location (always) + fatigue, killmails, ship type, waypoints, fleet, structures', JSON.stringify(boxes) === JSON.stringify(['loc:truetrue', 'fatChk', 'kmChk', 'shipChk', 'wpChk', 'fleetChk', 'structChk']), JSON.stringify(boxes));
-  check('each line says what it is for, and the EVE app note is there', /blue timer/.test(await page.textContent('#fleetRow, #fatRow')) && /fleet boss only/.test(await page.textContent('#fleetRow')) && /ticked on the EVE app first/.test(await page.textContent('#perms')));
+  const items = await page.$$eval('#perms li', (l) => l.map((x) => x.id || 'loc'));
+  check('one permissions list, no tick boxes (0.17.5): location + fatigue, killmails, ship type, waypoints, fleet, structures', JSON.stringify(items) === JSON.stringify(['loc', 'fatRow', 'kmRow', 'shipRow', 'wpRow', 'fleetRow', 'structRow']) && !(await page.$('#perms input')), JSON.stringify(items));
+  check('each line says what it is for, and the EVE app note is there', /blue timer/.test(await page.textContent('#fatRow')) && /fleet boss only/.test(await page.textContent('#fleetRow')) && /must have all of these ticked/.test(await page.textContent('#perms')));
   await page.click('#loginBtn'); await until(() => S.authUrls.length > 0);
-  let sc = new URL(S.authUrls[0]).searchParams.get('scope');
-  check('nothing ticked: only location is asked', sc === 'esi-location.read_location.v1', sc);
-  await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
-  await page.click('#acctBtn'); await page.check('#shipChk'); await page.check('#fleetChk'); await page.check('#structChk'); await page.click('#loginBtn'); await until(() => S.authUrls.length > 1);
-  sc = new URL(S.authUrls[1]).searchParams.get('scope');
-  check('ticked ship, fleet and structures: exactly those scopes are asked', sc === 'esi-location.read_location.v1 esi-location.read_ship_type.v1 esi-fleets.read_fleet.v1 esi-search.search_structures.v1 esi-universe.read_structures.v1', sc);
+  const sc = new URL(S.authUrls[0]).searchParams.get('scope');
+  check('every permission is asked at login', sc === 'esi-location.read_location.v1 esi-characters.read_fatigue.v1 esi-killmails.read_killmails.v1 esi-location.read_ship_type.v1 esi-ui.write_waypoint.v1 esi-fleets.read_fleet.v1 esi-search.search_structures.v1 esi-universe.read_structures.v1', sc);
   await c.ctx.close();
 
   S.scopes = ['esi-location.read_location.v1', 'esi-location.read_ship_type.v1', 'esi-fleets.read_fleet.v1', 'esi-search.search_structures.v1', 'esi-universe.read_structures.v1'];

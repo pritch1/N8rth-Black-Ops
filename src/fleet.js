@@ -97,7 +97,7 @@ async function fleetRead() {
   const say = (t) => { $('flEsiMsg').textContent = t; };
   if (FLE.busy) return;
   if (LG.state !== 'in') { say('Log in with EVE first (with the Fleet permission).'); return; }
-  if (!LG.hasFleet) { say('Tick "Fleet" under EVE permissions in the login box (and on your EVE app), then log in again.'); return; }
+  if (!LG.hasFleet) { say('This login has no Fleet permission: log out and in again (and check it is ticked on your EVE app).'); return; }
   FLE.busy = true; flEl.esi.disabled = true; say('Asking EVE for your fleet…');
   try {
     const f = await esiAuth('/characters/' + LG.id + '/fleet');
