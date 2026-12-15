@@ -4,7 +4,7 @@
    The old tables (killmails, archive_queue, esi_snapshots) are left untouched and are never queried.
    0.16.0 (M16): the collector counts its own D1 rows read/written per UTC day ("usage:YYYY-MM-DD", one upsert per run) and the
    summary shows them for the page's server status panel; report token compared in constant time; 500s no longer echo errors. */
-const VERSION = "0.16.0";
+const VERSION = "0.16.4";
 const SCHEMA = "2";
 const USER_AGENT = "NORTH-BLACK-OPS-collector/" + VERSION + " (+https://github.com/pritch1/N8rth-Black-Ops-Calude)";
 const ORIGINS = ["https://pritch1.github.io"];
@@ -49,7 +49,7 @@ async function r2z2(url) {
 /* compact kill: [id, timeSec, system, victimChar, victimShip, iskMillions, attackerCount, [attacker chars], [sides], primaryOrg,
                   victimCorp, victimAlliance, [attacker ship types], [attacker corps]]  (the last four added in 0.11.0 for the Kills window) */
 function compact(doc) {
-  const k = doc && (doc.killmail || doc);
+  const k = doc && (doc.killmail || doc.esi || doc); /* 0.16.4: R2Z2 now sends the killmail as "esi" (was "killmail") */
   if (!k || !k.killmail_id || !k.killmail_time || !k.solar_system_id) return null;
   const att = Array.isArray(k.attackers) ? k.attackers : [], v = k.victim || {}, z = doc.zkb || k.zkb || {};
   const chars = [], sides = new Set(), org = new Map(), ships = new Set(), corps = new Set();

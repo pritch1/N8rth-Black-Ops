@@ -15,7 +15,8 @@ let edge = 1000, now0 = Date.now(), fails = 0, pass = 0;
 const check = (n, ok, d = '') => { console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (d ? '  (' + d + ')' : '')); ok ? pass++ : fails++; };
 const km = (id, sys, chars, alli) => ({ killmail_id: id, hash: 'h', zkb: { totalValue: 25e6 }, killmail: { killmail_id: id, killmail_time: new Date(Date.now() - 60000).toISOString(), solar_system_id: sys, victim: { character_id: 9000 + id, ship_type_id: 587, alliance_id: 77 }, attackers: chars.map((c) => ({ character_id: c, corporation_id: 5, alliance_id: alli })) } });
 const feed = new Map();
-for (let i = 1; i <= 12; i++) feed.set(1000 + i, km(i, 30002537, [1, 2, 3, 4], 99)); /* 12 kills by the same 4 pilots in one system -> camp + gang */
+const esiShape = ({ killmail, ...rest }) => ({ ...rest, esi: killmail, sequence_id: 0 }); /* 0.16.4: R2Z2's current packet shape (Dec 2026) */
+for (let i = 1; i <= 12; i++) feed.set(1000 + i, i % 2 ? km(i, 30002537, [1, 2, 3, 4], 99) : esiShape(km(i, 30002537, [1, 2, 3, 4], 99))); /* 12 kills (old and new packet shape) by the same 4 pilots in one system -> camp + gang */ /* 12 kills by the same 4 pilots in one system -> camp + gang */
 global.fetch = async (u) => {
   u = String(u);
   const j = (o, s = 200) => new Response(JSON.stringify(o), { status: s });
@@ -33,7 +34,7 @@ check('migration creates kill_min and sets schema 2, old table untouched', sq.pr
 check('migration runs once', (await W.migrate(DB)) === false);
 edge = 1000 + 5; /* pointer says 1005; collector starts 5 behind = 1000 */
 const r = await W.collect(DB, minute);
-check('collector reads packets up to the live edge and stores ONE row for the minute', r.read === 12 && r.stored === 12 && sq.prepare('SELECT COUNT(*) n FROM kill_min').get().n === 1, JSON.stringify(r));
+check('collector reads packets up to the live edge (old and new "esi" packet shape) and stores ONE row for the minute', r.read === 12 && r.stored === 12 && sq.prepare('SELECT COUNT(*) n FROM kill_min').get().n === 1, JSON.stringify(r));
 const row = JSON.parse(sq.prepare('SELECT data FROM kill_min').get().data)[0];
 check('compact kill keeps id, system, attackers, sides, primary org', row[0] === 1 && row[2] === 30002537 && row[7].length === 4 && row[8].includes(99) && row[8].includes(77) && row[9] === 99, JSON.stringify(row));
 check('compact kill (0.11) keeps victim corp/alliance, attacker ships and corps', row.length === 14 && Array.isArray(row[12]) && Array.isArray(row[13]), JSON.stringify(row.slice(10)));
