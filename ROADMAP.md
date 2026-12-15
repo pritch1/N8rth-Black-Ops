@@ -1,6 +1,6 @@
 # NØRTH-BLACK-OPS roadmap (rewritten 14 Dec 2026)
 
-Replaces brief Part 7 from M15 onwards. **Status 15 Dec 2026: M1–M17 signed off (M17 = v0.17.0–0.17.2). Next: task-and-tweak phase.** M1–M15 are signed off (M14 and M15 on 14 Dec; M15 = v0.15.0 + fixes v0.15.1, v0.15.2). M16 security section signed off 14 Dec (v0.16.0 + v0.16.1); M16 writing section next.
+Replaces brief Part 7 from M15 onwards. **Status 15 Dec 2026: M1–M17 signed off (M17 = v0.17.0–0.17.2). Next: task-and-tweak phase.**
 The rest of the brief still applies: stage-gate, preview first, no zip unless asked, short chat, never call untested things tested.
 **Version rule: stay 0.x alpha. Never 1.0.0.** After M17 comes the task-and-tweak phase. "Version 2" (next generation) is looked at only after that.
 
@@ -40,9 +40,14 @@ All ride on the existing 10-second room sync; no new polling loops. Free plan bu
 Acceptance: two pilots + FC see the same target; ready time matches the pilots' timers; a Discord test message arrives; watchlist alert fires once; local paste of 30 names resolves; summary totals match the killmails; the app installs on a phone.
 Must verify live: Discord webhook from the relay, fatigue shared for several pilots, PWA install on iPhone and Android.
 
+Done (signed off 15 Dec 2026): v0.17.0 Ops tab; v0.17.1 battle reports (Our fights, one-click report, replay; server keeps WOMP kills 90 days); v0.17.2 alliance bridges/structures on the relay, Fenris Creations footer, Links battle reports.
+
 ## Then: task-and-tweak phase (0.17.x)
-**Model check first: Sonnet, effort Medium (Low for tiny text tweaks).**
-Parked items to settle there (PARKING-LOT.md): room and role assignment UX on phone; other characters' portraits (options: header avatars, FC "Pilots" chip); default region / centre on login.
+**Model check first: Sonnet, effort Medium (Low for tiny text tweaks). Opus High for anything touching the relay, login, route maths or the intel server.**
+Parked items to settle there (PARKING-LOT.md):
+- **Revisit after-action / battle reports** (user ideas 15 Dec): separate report page; more pilots + blues option; FC "Fleet up / Stand down" tracking that builds the report; sign-in-only link (no map) for numbers, alts and ships flown; fleet composition without d-scan (FC fleet read or room ship reports). Black Ops first; keep the Ops panel uncluttered.
+- Room and role assignment UX on phone; other characters' portraits (options: header avatars, FC "Pilots" chip); default region / centre on login.
+- First: run TEST-CHECKLIST.md in the game and fix what fails.
 
 ## Later: version 2 (next generation, still 0.x)
 See the Claude doc "NØRTH-BLACK-OPS: lessons and a version 2 proposal": server-first collector with 30-day history, full op planner, ratter profiles, group stats, push notifications, phone-first redesign.
