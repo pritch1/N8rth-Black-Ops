@@ -23,4 +23,10 @@ Keep the Ops tab uncluttered: anything big goes on its own page, not in the pane
 6. Fleet composition without d-scan: ship types and numbers. Feasible two ways: (a) the FC's own EVE fleet read (fleet permission; EVE may
    allow only the fleet boss), (b) every pilot's reported ship type in the room. Black Ops first: bridge mass/fuel, cyno ships, conduit-able.
    (b) BUILT v0.17.3 inside the fleet report (Black Ops, Force Recon, rest; bridge / conduit-only / cannot). (a) not yet merged in.
+7. (15 Dec, user) Stand down could disband the EVE fleet: ESI has no disband, only "kick member" one by one (esi-fleets.write_fleet.v1, fleet
+   boss / command roles). PARKED until the in-game test of the fleet read; then Opus, with a confirm pop-up.
+8. (15 Dec, user) Fleet report kill rule (fleet pilots ±30 s + fleet systems), zKill fallback, saved reports 90 days: BUILT v0.17.4.
+9. (15 Dec, user) Before the report page mock-up (Sonnet chat): research existing battle report tools (what works, what to do better).
+   Not a copy: a visual of the fight, ships used, a timeline, a battle recreation / replay.
+10. (15 Dec, user) A zKillboard-based battle report page for any fight (no fleet of ours needed); could become a separate tool.
 Note: this tool is a Black Ops tool first; build for that game play, not a generic tool.

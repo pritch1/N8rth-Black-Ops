@@ -26,7 +26,7 @@ globalThis.fetch = async (u) => {
 };
 /* in-memory Durable Objects: one Room per name; "restart" drops the instance but keeps storage */
 const stores = new Map(), rooms = new Map();
-const mkState = (name) => { if (!stores.has(name)) stores.set(name, new Map()); const s = stores.get(name); return { storage: { get: async (k) => structuredClone(s.get(k)), put: async (k, v) => { s.set(k, structuredClone(v)); } } }; };
+const mkState = (name) => { if (!stores.has(name)) stores.set(name, new Map()); const s = stores.get(name); return { storage: { get: async (k) => structuredClone(s.get(k)), put: async (k, v) => { s.set(k, structuredClone(v)); }, delete: async (k) => s.delete(k) } }; };
 const env = { SHARED_ALLIANCES: '500', SHARED_ADMINS: 'admin pilot', CREATORS: '98335809', CLIENT_IDS: 'client123', ROOMS: { idFromName: (n) => n, get: (n) => { if (!rooms.has(n)) rooms.set(n, new Room(mkState(n), env)); return rooms.get(n); } } };
 const ORIGIN = 'https://pritch1.github.io';
 async function call(path, { tok, key, body, method, origin = ORIGIN } = {}) {
@@ -293,6 +293,47 @@ console.log('Fleet up / Stand down (0.17.3)');
   check('...and records nothing after that', !x.j.fleet.sys.includes(30000160));
   x = await c('fleet', { tok: T.fc, body: { action: 'forget' } });
   check('...an FC can forget the record at once', x.s === 200 && x.j.fleet === null && !stores.get('fleetroom').get('cfg').fleet);
+}
+console.log('Saved battle reports (0.17.4)');
+{
+  const K = 'rep room key 12', c = (p, o) => call('/r/reproom/' + p, { key: K, ...o });
+  await c('create', { tok: T.admin, body: {} });
+  await c('admin', { tok: T.admin, body: { op: 'grantFC', id: 5 } });
+  const now = Math.floor(Date.now() / 1000), H = 'a'.repeat(40);
+  const rep = { t0: now - 3600, t1: now - 1800, kills: [[101, H, 5e8], [102, 'B'.repeat(40), 1e6], ['x', H, 1], [103, 'not a hash!', 3]], sys: [30000142, 'x', 30000142],
+    fleet: { byName: 'Fc Pilot', endByName: 'Fc Pilot', peak: 4, sys: [30000142], pilots: [{ id: 2, name: 'Hunter\u0007 Pilot', ships: [22430, 22430, -1], first: (now - 3600) * 1000, last: (now - 1800) * 1000 }, { id: 'bad' }] }, room: 'reproom', key: K, extra: 'x' };
+  let x = await c('rep', { tok: T.hunt, body: rep });
+  check('saved reports: an ordinary pilot cannot save one (404)', x.s === 404);
+  x = await c('rep', { tok: T.fc, body: { t0: now - 100 * 86400, t1: now - 100 * 86400 + 60, kills: [[1, H, 1]] } });
+  check('...a report older than 90 days is refused', x.s === 400 && x.j.error === 'bad_report');
+  x = await c('rep', { tok: T.fc, body: { t0: now - 3600, t1: now, kills: [] } });
+  check('...a report with no kills and no fleet is refused', x.s === 400);
+  x = await c('rep', { tok: T.fc, body: rep });
+  check('...an FC saves one and gets a 16-character link ID kept 90 days', x.s === 200 && /^[A-Za-z0-9_-]{16}$/.test(x.j.id) && Math.abs(x.j.until - (Date.now() + 90 * 86400000)) < 5000, JSON.stringify(x.j));
+  const id = x.j.id;
+  let g = await call('/rep/' + id);
+  check('...anyone can read it without a login', g.s === 200 && g.j.t0 === rep.t0 && g.j.byName === 'Fc Pilot');
+  check('...bad kills, systems and pilots are dropped; names cleaned; hashes lower case', g.j.kills.length === 2 && g.j.kills[1][1] === 'b'.repeat(40) && g.j.sys.join() === '30000142' && g.j.fleet.pilots.length === 1 && g.j.fleet.pilots[0].name === 'Hunter  Pilot' && g.j.fleet.pilots[0].ships.join() === '22430', JSON.stringify(g.j));
+  check('...no room name, room key or stray fields are kept', !JSON.stringify(g.j).includes('reproom') && !JSON.stringify(g.j).includes(K) && !('extra' in g.j) && !JSON.stringify([...stores.get('__reports').values()]).includes('reproom'));
+  g = await call('/rep/AAAAAAAAAAAAAAAA');
+  check('...an unknown ID is 404', g.s === 404);
+  g = await call('/rep/' + id, { origin: 'https://evil.example' });
+  check('...another web site is refused (403)', g.s === 403);
+  g = await call('/rep/' + id, { body: { x: 1 } });
+  check('...it cannot be written from outside (POST is 404)', g.s === 404);
+  x = await call('/r/reproom/rep', { tok: T.fc, key: K, body: { ...rep, pad: 'x'.repeat(130000) } });
+  check('...a body over 120 KB is refused', x.s === 413);
+  x = await c('admin', { tok: T.admin });
+  check('...the audit trail notes the save', x.j.audit.some((e) => /saved a battle report \(2 kills, fleet of 1\)/.test(e.what)));
+  rooms.get('reproom').cfg.repDay.n = 20;
+  x = await c('rep', { tok: T.admin, body: rep });
+  check('...at most 20 saves per room per day', x.s === 429 && x.j.error === 'daily_limit');
+  const st = stores.get('__reports'); const r0 = st.get('rep:' + id); r0.at -= 91 * 86400000; st.set('rep:' + id, r0); st.set('idx', st.get('idx').map(([x, at]) => [x, x === id ? at - 91 * 86400000 : at]));
+  g = await call('/rep/' + id);
+  check('...a report older than 90 days is gone', g.s === 404);
+  rooms.get('reproom').cfg.repDay.n = 0;
+  x = await c('rep', { tok: T.admin, body: rep });
+  check('...and old reports are deleted from storage at the next save', x.s === 200 && !st.has('rep:' + id) && st.has('rep:' + x.j.id) && st.get('idx').length === 1);
 }
 console.log('Alliance bridges and structures (0.17.2)');
 {

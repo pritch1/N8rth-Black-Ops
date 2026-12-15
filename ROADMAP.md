@@ -44,7 +44,8 @@ Done (signed off 15 Dec 2026): v0.17.0 Ops tab; v0.17.1 battle reports (Our figh
 
 ## Then: task-and-tweak phase (0.17.x)
 **Model check first: Sonnet, effort Medium (Low for tiny text tweaks). Opus High for anything touching the relay, login, route maths or the intel server.**
-Done: v0.17.3 Fleet up / Stand down with the fleet report (relay 0.17.3). Next agreed: separate report.html (no map).
+Done: v0.17.3 Fleet up / Stand down with the fleet report (relay 0.17.3); v0.17.4 fleet kill rule, zKill fallback, saved reports (relay 0.17.4).
+Next agreed (Sonnet chat): research existing battle report tools, then a mock-up of a separate report.html (no map; visual fight, ships, timeline, replay). Later: a zKill-based report page for any fight.
 Parked items to settle there (PARKING-LOT.md):
 - **Revisit after-action / battle reports** (user ideas 15 Dec): separate report page; more pilots + blues option; FC "Fleet up / Stand down" tracking that builds the report; sign-in-only link (no map) for numbers, alts and ships flown; fleet composition without d-scan (FC fleet read or room ship reports). Black Ops first; keep the Ops panel uncluttered.
 - Room and role assignment UX on phone; other characters' portraits (options: header avatars, FC "Pilots" chip); default region / centre on login.

@@ -101,7 +101,7 @@ function renderOpFleet() {
     if (F && !up) r.append(opBtn('Forget', () => opFleet('forget'), '', 'opFleetForget'));
     if (OP.fleetBusy) r.querySelectorAll('button').forEach((b) => { b.disabled = true; });
     B.append(r);
-    if (!F) B.append(opMk('div', 'sub', 'Fleet up records who reports in this room, their ship types and the systems the fleet passes through. Stand down opens the fleet report: our kills there, ISK, and the fleet by ship type.'));
+    if (!F) B.append(opMk('div', 'sub', 'Fleet up records who reports in this room, their ship types and the systems the fleet passes through. Stand down opens the fleet report: the fleet by ship type, and the kills its pilots were on, with ISK. An FC or Admin can save the report with its own link for 90 days.'));
   }
   if (up && !lead) B.append(opMk('div', 'sub', 'While the fleet is up, your name and ship type are recorded for the FC\'s fleet report (kept 24 hours after it ends). HIDDEN and OFF are not recorded.'));
 }

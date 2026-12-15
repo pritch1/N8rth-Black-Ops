@@ -22,8 +22,12 @@
    - 0.17.3: "Fleet up / Stand down" (FC/Admin). While a fleet is up (at most 12 h) the room records, with the room settings, the
      names of the pilots who report, the ship types they fly and the systems the fleet passed through (a list of systems, not who
      was where). HIDDEN pilots are left out (and taken out if they switch to HIDDEN). Only FC/Admin can read the record; members see
-     only that a fleet is up. The record is forgotten 24 h after the fleet ends, or at once when an FC/Admin forgets it. */
-const VERSION = "0.17.3";
+     only that a fleet is up. The record is forgotten 24 h after the fleet ends, or at once when an FC/Admin forgets it.
+   - 0.17.4: saved battle reports. An FC/Admin can save a finished report (the kill IDs, hashes and values, the systems, and for a fleet
+     report the fleet record: pilot names and ship types). It is kept 90 days in its own store ("__reports", not a room) under a random
+     16-character ID, and ANYONE with the link can read it, without a login (the user chose this, 15 Dec 2026). At most 20 saves per room
+     per day. No room name, room key or locations are kept with it. */
+const VERSION = "0.17.4";
 const ORIGINS = ["https://pritch1.github.io"];
 const JWKS_URL = "https://login.eveonline.com/oauth/jwks";
 const ISSUERS = ["login.eveonline.com", "https://login.eveonline.com"];
@@ -37,6 +41,7 @@ const ROLES = ["hunter", "trouble"];
 const OP_MS = 24 * 3600000;        /* 0.17.0: a shared op is forgotten after 24 h */
 const FLEET_MAX_MS = 12 * 3600000, FLEET_KEEP_MS = 24 * 3600000; /* 0.17.3: a fleet ends by itself after 12 h; its record goes 24 h after the end */
 const FLEET_PILOTS = 300, FLEET_SYS = 300, FLEET_SHIPS = 8, FLEET_SAVE_MS = 120000;
+const REP_KEEP_MS = 90 * 86400000, REP_DAY_MAX = 20, REP_KILLS = 600, REP_MAX_BYTES = 120000, REP_TOTAL = 5000; /* 0.17.4 */
 const HOOK_RE = /^https:\/\/(discord\.com|discordapp\.com|ptb\.discord\.com|canary\.discord\.com)\/api\/webhooks\/\d{5,25}\/[\w-]{20,100}$/;
 const ALERT_KINDS = { trouble: "Trouble maker in range", camp: "Camp on the op route", ready: "Fleet ready", test: "Test" };
 const ALERT_SAME_MS = 15 * 60000, ALERT_HOUR_MAX = 12; /* the same alert once per 15 min; at most 12 posts per room per hour */
@@ -111,17 +116,24 @@ async function handle(request, env, fetcher = fetch) {
   if (url.pathname === "/health") return json(request, { ok: true, service: "nbo-relay", version: VERSION });
   if (!originOk(request)) return json(request, { error: "forbidden" }, 403);
   if (url.pathname === "/shared") return shared(request, env, fetcher);
-  const m = /^\/r\/([a-z0-9-]{3,40})\/(report|roster|sync|leave|create|admin|me|op|alert|fleet)$/.exec(url.pathname);
+  const rp = /^\/rep\/([A-Za-z0-9_-]{16})$/.exec(url.pathname); /* 0.17.4: a saved battle report, readable by anyone with the link */
+  if (rp) {
+    if (request.method !== "GET") return nothing(request);
+    const r = await env.ROOMS.get(env.ROOMS.idFromName("__reports")).fetch(new Request("https://room/rep-get?id=" + rp[1]));
+    return new Response(r.body, { status: r.status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": r.status === 200 ? "public, max-age=300" : "no-store", ...cors(request) } });
+  }
+  const m = /^\/r\/([a-z0-9-]{3,40})\/(report|roster|sync|leave|create|admin|me|op|alert|fleet|rep)$/.exec(url.pathname);
   if (!m) return nothing(request);
   const auth = request.headers.get("Authorization") || "", tok = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   const who = tok ? await verifyToken(tok, env, fetcher) : null;
   if (!who) return nothing(request);
   let info; try { info = await charInfo(who.id, fetcher); } catch (_) { return json(request, { error: "eve_unreachable" }, 503); }
   const raw = request.headers.get("X-Room-Key") || "", key = raw.length >= 8 && raw.length <= 100 ? raw : ""; /* 0.16.0: same rule as the page */
-  if (+(request.headers.get("Content-Length") || 0) > 4000) return json(request, { error: "too_big" }, 413);
+  const maxBody = m[2] === "rep" ? REP_MAX_BYTES : 4000; /* 0.17.4: a saved report may be larger */
+  if (+(request.headers.get("Content-Length") || 0) > maxBody) return json(request, { error: "too_big" }, 413);
   const stub = env.ROOMS.get(env.ROOMS.idFromName(m[1]));
   const body = request.method === "POST" ? await request.text() : "";
-  if (body.length > 4000) return json(request, { error: "too_big" }, 413);
+  if (body.length > maxBody) return json(request, { error: "too_big" }, 413);
   const inner = new Request("https://room/" + m[2] + url.search, { method: request.method, headers: { "Content-Type": "application/json", "X-NBO-Who": JSON.stringify({ ...who, ...info }), "X-NBO-KeyHash": key ? await sha256("nbo-room:" + m[1] + ":" + key) : "", "X-NBO-Creators": String(env.CREATORS || ""), "X-NBO-Room": m[1] }, body: request.method === "POST" ? body : undefined });
   const r = await stub.fetch(inner);
   return new Response(r.body, { status: r.status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors(request) } });
@@ -150,6 +162,29 @@ function cleanShared(b, old) {
   if (Array.isArray(b.harb)) out.harb = b.harb.filter((h) => Array.isArray(h) && Number.isSafeInteger(+h[0]) && +h[0] >= 30000000 && +h[0] < 33000000 && ["K", "F", "O"].includes(h[1])).slice(0, 500).map((h) => [+h[0], h[1]]);
   return out;
 }
+
+/* ---------- 0.17.4: saved battle reports ---------- */
+const okSys = (x) => Number.isSafeInteger(+x) && +x >= 30000000 && +x < 33000000;
+const okInt = (x, lo, hi) => Number.isSafeInteger(+x) && +x >= lo && +x <= hi;
+const plain = (t, n) => String(t || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
+function cleanReport(b, now) { /* null if not a sensible report */
+  if (!b || typeof b !== "object") return null;
+  const t0 = +b.t0, t1 = +b.t1, nowS = Math.floor(now / 1000);
+  if (!okInt(t0, nowS - 91 * 86400, nowS + 60) || !okInt(t1, t0, t0 + 12 * 3600 + 120)) return null;
+  const kills = Array.isArray(b.kills) ? b.kills.filter((k) => Array.isArray(k) && okInt(k[0], 1, 1e13) && /^[0-9a-f]{0,64}$/i.test(String(k[1] || "")) && Number.isFinite(+k[2]) && +k[2] >= 0).slice(0, REP_KILLS).map((k) => [+k[0], String(k[1] || "").toLowerCase(), Math.round(Math.min(+k[2], 1e15))]) : [];
+  const sys = Array.isArray(b.sys) ? [...new Set(b.sys.filter(okSys).map(Number))].slice(0, FLEET_SYS) : [];
+  let fleet = null;
+  if (b.fleet && typeof b.fleet === "object") {
+    const f = b.fleet, ms = (x) => (okInt(x, (t0 - 86400) * 1000, (t1 + 86400) * 1000) ? +x : t0 * 1000);
+    fleet = { byName: plain(f.byName, 40), endByName: plain(f.endByName, 40), peak: okInt(f.peak, 0, 10000) ? +f.peak : 0,
+      sys: Array.isArray(f.sys) ? [...new Set(f.sys.filter(okSys).map(Number))].slice(0, FLEET_SYS) : [],
+      pilots: Array.isArray(f.pilots) ? f.pilots.filter((p) => p && okInt(p.id, 1, 2147483647)).slice(0, FLEET_PILOTS).map((p) => ({ id: +p.id, name: plain(p.name, 40) || "Pilot",
+        ships: Array.isArray(p.ships) ? [...new Set(p.ships.filter((x) => okInt(x, 1, 2147483647)).map(Number))].slice(0, FLEET_SHIPS) : [], first: ms(p.first), last: ms(p.last) })) : [] };
+  }
+  if (!kills.length && !fleet) return null;
+  return { v: 1, t0, t1, kills, sys, fleet };
+}
+function repId() { const b = new Uint8Array(12); crypto.getRandomValues(b); return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_"); }
 
 /* ---------- Durable Object: one room ---------- */
 export class Room {
@@ -226,6 +261,7 @@ export class Room {
   }
   async fetch(request) {
     const path = new URL(request.url).pathname.slice(1);
+    if (path === "rep-get" || path === "rep-save") return this.reports(request, path); /* 0.17.4: only in the "__reports" object */
     this.keepAwake();
     let who; try { who = JSON.parse(request.headers.get("X-NBO-Who") || "null"); } catch (_) { who = null; }
     if (!who || !who.id) return this.out({ error: "not_found" }, 404);
@@ -333,6 +369,19 @@ export class Room {
       } else if (this.cfg.fleet && !this.fleetNow()) { this.cfg.fleet = null; await this.save(); } /* expired: drop it from storage */
       return this.out({ ok: true, fleet: this.fleetFull() });
     }
+    if (path === "rep") { /* 0.17.4: FC/Admin save a finished battle report (public link, 90 days) */
+      if (!this.isFc(who) && !this.isAdmin(who)) return this.out({ error: "not_found" }, 404);
+      const day = new Date(now).toISOString().slice(0, 10);
+      if (!this.cfg.repDay || this.cfg.repDay.d !== day) this.cfg.repDay = { d: day, n: 0 };
+      if (this.cfg.repDay.n >= REP_DAY_MAX) return this.out({ error: "daily_limit", max: REP_DAY_MAX }, 429);
+      const rep = cleanReport(body, now); if (!rep) return this.out({ error: "bad_report" }, 400);
+      rep.byName = who.name;
+      const r = await this.env.ROOMS.get(this.env.ROOMS.idFromName("__reports")).fetch(new Request("https://room/rep-save", { method: "POST", body: JSON.stringify(rep) }));
+      let j = null; try { j = await r.json(); } catch (_) { j = null; }
+      if (!j || !j.ok) return this.out({ error: "store_failed" }, 500);
+      this.cfg.repDay.n++; this.audit(who, "saved a battle report (" + rep.kills.length + " kills" + (rep.fleet ? ", fleet of " + rep.fleet.pilots.length : "") + ")"); await this.save();
+      return this.out({ ok: true, id: j.id, until: j.until });
+    }
     if (path === "alert") { /* 0.17.0: FC/Admin pages ask the room to post an alert to its Discord webhook */
       if (!this.isFc(who) && !this.isAdmin(who)) return this.out({ error: "not_found" }, 404);
       const kind = Object.prototype.hasOwnProperty.call(ALERT_KINDS, body.kind) && body.kind !== "test" ? body.kind : null;
@@ -395,6 +444,23 @@ export class Room {
       return this.out({ ok: true });
     }
     return this.out({ error: "not_found" }, 404);
+  }
+  async reports(request, path) { /* 0.17.4: the saved-report store ("__reports"); rep-save is only called by a room, never from outside */
+    const now = Date.now();
+    if (path === "rep-get") {
+      const id = new URL(request.url).searchParams.get("id") || "";
+      const r = /^[A-Za-z0-9_-]{16}$/.test(id) ? await this.state.storage.get("rep:" + id) : null;
+      if (!r || now - r.at > REP_KEEP_MS) return this.out({ error: "not_found" }, 404);
+      return this.out({ ok: true, id, ...r, until: r.at + REP_KEEP_MS });
+    }
+    let rep; try { rep = JSON.parse(await request.text()); } catch (_) { return this.out({ error: "bad_body" }, 400); }
+    const id = repId(), gone = [], idx = ((await this.state.storage.get("idx")) || []).filter(([x, at]) => { const keep = now - at <= REP_KEEP_MS; if (!keep) gone.push(x); return keep; });
+    while (idx.length >= REP_TOTAL) gone.push(idx.shift()[0]);
+    for (const x of gone) await this.state.storage.delete("rep:" + x);
+    idx.push([id, now]);
+    await this.state.storage.put("rep:" + id, { ...rep, at: now });
+    await this.state.storage.put("idx", idx);
+    return this.out({ ok: true, id, until: now + REP_KEEP_MS });
   }
   stillAllowed(cid) { const w = this.lastWho && this.lastWho.get(cid); if (!w) return true; return this.allowed(w); }
 }
