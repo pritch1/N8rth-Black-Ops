@@ -133,13 +133,43 @@ async function huLoggedOut(tok, rt, cid) {
   renderHunters(); renderToolsChip();
 }
 function huLoginChanged() { /* v0.16.2: back in after a log out: rejoin the room you were in (sharing as you left it) */
+  if (LG.state === 'in') altTick(); else renderRangeFrom(); /* 0.17.7 */
   if (LG.state === 'in' && HU.cfg.joined && !HU.cfg.demo && HU.st !== 'in' && HU.st !== 'joining' && !HU.polling && !HU.leaving) huJoin();
 } /* report now (after a switch or role change) */
-function altTick() {
+async function altTick() { /* 0.17.7: extra characters are read with or without a room (location, ship, jump fatigue) */
   clearTimeout(HU.altT); HU.altT = 0;
-  if (HU.cfg.demo || HU.st !== 'in' || HU.leaving || LG.state !== 'in') return; /* v0.16.2: extra characters stop when you log out */
-  for (const a of HU.alts) altReport(a);
-  if (HU.alts.length) HU.altT = setTimeout(altTick, document.hidden ? 60000 : 20000);
+  if (HU.cfg.demo || HU.leaving || LG.state !== 'in' || !HU.alts.length) return; /* v0.16.2: extra characters stop when you log out */
+  const gen = (HU.altGen = (HU.altGen || 0) + 1);
+  await Promise.all(HU.alts.map(altReport));
+  renderRangeFrom(); if (TM.open) tmRender(); if (HU.st !== 'in') renderHunters(false);
+  if (gen !== HU.altGen) return;
+  if (LG.state === 'in' && HU.alts.length) HU.altT = setTimeout(altTick, document.hidden ? 60000 : 20000);
+}
+/* ---------- 0.17.7: "Range from": the range, route and ship class can follow one of your extra characters ---------- */
+const RF = { id: 0 }; /* 0 = your main login */
+const rfAlt = () => (RF.id ? HU.alts.find((a) => a.id === RF.id) || null : null);
+function renderRangeFrom() {
+  const row = $('rgFromRow'), sel = $('rgFrom'); if (!row) return;
+  const show = LG.state === 'in' && HU.alts.length > 0 && !HU.cfg.demo;
+  row.hidden = !show;
+  if (!show) { if (RF.id) rfSet(0, true); return; }
+  if (RF.id && !rfAlt()) rfSet(0, true);
+  if (document.activeElement === sel) return;
+  sel.textContent = '';
+  const opt = (v, t) => { const o = document.createElement('option'); o.value = String(v); o.textContent = t; sel.append(o); };
+  opt(0, 'Me: ' + LG.name + (LG.loc.sys >= 0 ? ' · ' + sName[LG.loc.sys] : '') + (LG.ship ? ' · ' + kbName(LG.ship, 'ship') : ''));
+  for (const a of HU.alts) opt(a.id, a.name + (a.sys >= 0 ? ' · ' + sName[a.sys] : ' · location unknown') + (a.ship ? ' · ' + kbName(a.ship, 'ship') : ''));
+  sel.value = String(RF.id);
+}
+function rfSet(id, quiet) {
+  RF.id = +id || 0;
+  const a = rfAlt();
+  if (a) { /* stop following the main's location without changing the saved choice, then follow this character */
+    LG.follow = false; if (meEl.follow) meEl.follow.checked = false;
+    if (a.sys >= 0) setOrigin(a.sys, 'follow');
+    if (!quiet) flash('Range from ' + a.name + (a.sys >= 0 ? ' in ' + sName[a.sys] : ' (location not read yet)') + '.');
+  } else if (!quiet || LG.follow === false) setFollow(store.get('nbo.follow') !== '0');
+  shipFollow(!quiet); renderRangeFrom(); renderShipFollow();
 }
 function huShip() { /* optional permission: the ship you fly, shown to your room. v0.15.0: read once for the whole page (login.js shipRead) */
   if (LG.ship) HU.ship = LG.ship; else shipRead();
@@ -156,6 +186,7 @@ async function setShare(state) {
   renderHunters(); renderToolsChip(); huPoll();
 }
 const nextShare = (s) => (s === 'on' ? 'off' : 'on');
+const cycleShare = (s) => (s === 'on' ? 'hidden' : s === 'hidden' ? 'off' : 'on'); /* 0.17.7: the chip under your portrait: ON -> HIDDEN -> OFF -> ON */
 function setRole(role) {
   if (HU.me && HU.me.roleLock) { flash('Your role was assigned by an Admin.'); return; }
   HU.cfg.role = huRoleOk(role); saveHu(); if (HU.cfg.demo) { demoRoster(); renderHunters(); return; } huReport(); huPoll(); renderHunters(); }
@@ -190,8 +221,6 @@ function huAfterRoster() {
       if (p && p.length > 1) HU.lines.push({ path: p, jumps: e.jumps, ly: e.ly, stale: e.stale, id: e.id });
     }
   }
-  const ref = huFleetRef(f), fh = ref >= 0 ? gateHops(ref) : null; /* 0.17.5: FLEET pilots */
-  for (const e of HU.roster) { if (e.role !== 'fleet') continue; const s = huSys(e); e.fj = fh && s !== undefined ? fh[s] : undefined; e.fly = ref >= 0 && s !== undefined ? tdist(s, ref) : undefined; }
   huAlerts(); huRangeAlert(); renderHunters(false); invalidateFx(); renderToolsChip(); opsAfterRoster();
 }
 function huFleetRef(f) { /* what FLEET pilots are measured to: the shared op target, else the focused trouble maker, else you */
@@ -338,7 +367,7 @@ async function altToken(a, force) {
   if (!force && a.at && Date.now() < a.atExp) return a.at;
   const j = await tokenCall({ grant_type: 'refresh_token', refresh_token: a.rt, client_id: a.cid || LG.clientId });
   const who = readIdentity(j.access_token, a.cid || LG.clientId);
-  a.at = j.access_token; a.atExp = Math.min(Date.now() + (+j.expires_in || 1200) * 1000, who.exp || Infinity) - 30000;
+  a.at = j.access_token; a.atExp = Math.min(Date.now() + (+j.expires_in || 1200) * 1000, who.exp || Infinity) - 30000; a.scopes = who.scopes; /* 0.17.7 */
   if (j.refresh_token && j.refresh_token !== a.rt) { a.rt = j.refresh_token; saveAlts(); }
   return a.at;
 }
@@ -350,21 +379,28 @@ async function altReturn(code, rec) { /* called by login.js when EVE sends us ba
     if (who.id === LG.id || (!LG.id && restoreId() === who.id)) { setStatus('warn', who.name + ' is already your main login.', 'On EVE\'s page pick a different character (for another EVE account, log out there first).', 'login'); return; }
     let a = HU.alts.find((x) => x.id === who.id);
     if (!a) { if (HU.alts.length >= ALT_MAX) { setStatus('warn', 'Up to ' + ALT_MAX + ' extra characters per browser.', 'Remove one in HUNTERS first.', 'login'); return; } a = { id: who.id, name: who.name, share: 'on', role: 'hunter', sys: -1, err: '' }; HU.alts.push(a); }
-    a.rt = j.refresh_token || a.rt; a.cid = rec.cid; a.at = j.access_token; a.atExp = Date.now() + (+j.expires_in || 1200) * 1000 - 30000; a.err = '';
-    saveAlts(); setStatus('', ''); flash('Added ' + who.name + ' to HUNTERS on this browser. Sharing is ON.');
+    a.rt = j.refresh_token || a.rt; a.cid = rec.cid; a.at = j.access_token; a.atExp = Date.now() + (+j.expires_in || 1200) * 1000 - 30000; a.err = ''; a.scopes = who.scopes;
+    saveAlts(); setStatus('', ''); flash('Added ' + who.name + ' on this browser (location, ship and jump fatigue; shared to your room when you are in one).'); altTick();
   } catch (e) { setStatus('bad', 'The extra character could not be added.', String(e && e.message || e), 'login'); }
 }
 function restoreId() { try { const o = JSON.parse(store.get('nbo.auth') || 'null'); return o ? +o.id : 0; } catch (_) { return 0; } }
 async function altReport(a) {
-  if (a.share === 'off' || a.busy || HU.leaving || LG.state !== 'in') return;
+  if (a.busy || HU.leaving || LG.state !== 'in') return;
   a.busy = true;
   try {
     const tok = await altToken(a, false);
     const r = await fetch(locUrls(a.id)[0], { headers: { Authorization: 'Bearer ' + tok, Accept: 'application/json' }, cache: 'no-store' });
-    if (r.ok) { const j = await r.json(), i = idById.get(+j.solar_system_id); a.sys = i === undefined ? -1 : i; a.err = ''; }
+    if (r.ok) { const j = await r.json(), i = idById.get(+j.solar_system_id); a.sys = i === undefined ? -1 : i; a.err = ''; if (RF.id === a.id && a.sys >= 0 && a.sys !== RG.origin) setOrigin(a.sys, 'follow'); }
     else a.err = 'EVE answered ' + r.status + ' for the location';
-    const { s } = await huCall('report', { role: a.role, system: a.sys >= 0 ? DATA.systems[a.sys][0] : 0, ship: 0, hidden: a.share === 'hidden' }, 'POST', a);
-    if (s === 404) a.err = 'not admitted (allow rules)';
+    const H = { headers: { Authorization: 'Bearer ' + tok, Accept: 'application/json' }, cache: 'no-store' }, sc = a.scopes || [];
+    if (sc.includes(SCOPE_SHIP)) { try { const x = await fetch(ESI_BASE + '/characters/' + a.id + '/ship' + esiQ(), H); if (x.ok) { const t = +(await x.json()).ship_type_id || 0; if (t && t !== a.ship) { a.ship = t; if (RF.id === a.id) shipFollow(true); } } } catch (_) { /* next time */ } }
+    if (sc.includes(SCOPE_FAT) && Date.now() - (a.fatAt || 0) > 120000) {
+      try { const x = await fetch(ESI_BASE + '/characters/' + a.id + '/fatigue' + esiQ(), H); if (x.ok) { a.fatAt = Date.now(); const e = Date.parse((await x.json()).jump_fatigue_expire_date || '') || 0; a.blueEnd = e > Date.now() ? e : 0; } else if (x.status === 404) { a.fatAt = Date.now(); a.blueEnd = 0; } } catch (_) { /* next time */ }
+    }
+    if (a.share !== 'off' && HU.st === 'in' && huReady()) { /* reported to the room only while you are in one */
+      const { s } = await huCall('report', { role: a.role, system: a.sys >= 0 ? DATA.systems[a.sys][0] : 0, ship: a.ship || 0, hidden: a.share === 'hidden', blue: a.blueEnd === undefined ? undefined : a.blueEnd ? Math.round(a.blueEnd - (HU.skew || 0)) : 0 }, 'POST', a);
+      if (s === 404 || s === 403) a.err = 'not admitted to the room (allow rules)';
+    }
   } catch (e) { a.err = e && e.kind === 'expired' || (e && e.code === 'invalid_grant') ? 'login expired: remove and add again' : 'could not reach EVE or the relay'; }
   a.busy = false;
 }
@@ -383,14 +419,16 @@ function altSection(box) {
   box.append(huMk('h3', 'sh', 'My characters on this browser (' + (1 + HU.alts.length) + ')'));
   for (const a of HU.alts) {
     const row = huMk('div', 'hur alt' + (a.share === 'off' ? ' stale' : ''));
-    const nm = huMk('span', 'grow'); nm.append(huMk('b', '', a.name), document.createTextNode(' · ' + (a.sys >= 0 ? sName[a.sys] : 'location unknown') + (a.err ? ' · ' + a.err : '')));
+    const sc = a.scopes || null, miss = sc ? [[SCOPE_SHIP, 'ship'], [SCOPE_FAT, 'fatigue']].filter(([x]) => !sc.includes(x)).map(([, n]) => n) : [];
+    const bl = a.blueEnd === undefined ? '' : a.blueEnd > Date.now() ? ' · blue ' + fmtDur((a.blueEnd - Date.now()) / 60000) : ' · blue clear';
+    const nm = huMk('span', 'grow'); nm.append(huMk('b', '', a.name), document.createTextNode(' · ' + (a.sys >= 0 ? sName[a.sys] : 'location unknown') + (a.ship ? ' · ' + kbName(a.ship, 'ship') : '') + bl + (miss.length ? ' · no ' + miss.join('/') + ' permission: remove and add again' : '') + (a.err ? ' · ' + a.err : '')));
     const sh = huMk('div', 'seg'); for (const v of ['on', 'hidden', 'off']) { const b = huBtn(SHARE_TXT[v], () => setAltShare(a, v)); b.dataset.altShare = a.id + ':' + v; b.setAttribute('aria-pressed', String(a.share === v)); sh.append(b); }
     const rl = huMk('div', 'seg'); for (const [v, l] of [['hunter', 'H'], ['trouble', 'T'], ['fleet', 'F']]) { const b = huBtn(l, () => setAltRole(a, v)); b.title = v === 'hunter' ? 'Hunter' : v === 'fleet' ? 'Fleet' : 'Trouble maker'; b.setAttribute('aria-pressed', String(a.role === v)); rl.append(b); }
     row.append(nm, sh, rl, huBtn('✕', () => removeAlt(a)));
     box.append(row);
   }
   const add = huBtn('+ Add character', () => startLogin('alt')); add.id = 'huAddAlt'; box.append(add);
-  box.append(huMk('div', 'sub', 'Each extra character needs its own EVE login once; it is kept only in this browser. On EVE\'s page pick the character; for a character on another EVE account, log out on EVE\'s page first. Each one must be on the room\'s allow list.'));
+  box.append(huMk('div', 'sub', 'Extra characters are read every 20 seconds (location, ship, jump fatigue) for Range from and the Timers window, room or not. Each one needs its own EVE login once; it is kept only in this browser. On EVE\'s page pick the character; for a character on another EVE account, log out on EVE\'s page first. Each one must be on the room\'s allow list.'));
 }
 
 /* ---------- panel ---------- */
@@ -403,7 +441,7 @@ function renderToolsChip() {
   const sh = HU.cfg.share, on = sh === 'on';
   c.textContent = (HU.cfg.demo ? 'DEMO · ' : '') + 'SHARING ' + SHARE_TXT[sh];
   c.classList.toggle('on', on); c.classList.toggle('hid', sh === 'hidden'); c.setAttribute('aria-pressed', String(on));
-  c.title = on ? 'Your location is shared with your room as ' + HU.cfg.role.toUpperCase() + '. Click to switch OFF.' : sh === 'hidden' ? 'Hidden: reported but not shown. Click to switch OFF.' : 'Not sharing. Click to share your location with your room.';
+  c.title = on ? 'Your location is shared with your room as ' + HU_ROLE[HU.cfg.role] + '. Click for HIDDEN.' : sh === 'hidden' ? 'Hidden: reported but not shown. Click to switch OFF.' : 'Not sharing. Click to share your location with your room (ON).';
 }
 function huBoxes() {
   const body = $('huBody'); if (!body) return null;
@@ -431,7 +469,7 @@ function renderHunters(full) {
   dm.append(dc, document.createTextNode(' Demo mode (simulated pilots, no server, no login)')); box.append(dm);
   if (HU.cfg.demo) st('tgs warn', 'DEMO: these pilots are not real.');
   else if (LG.state !== 'in') { st('tgs', 'HUNTERS is private. Log in with EVE first; then join your room with its name and key.'); huSetup(box, false); return; }
-  else if (HU.st === 'setup' || HU.st === 'idle') { st('tgs', 'Type your room name and key, then press Join (or Create room).'); if (HU.err) st('tgs warn', HU.err); huSetup(box, true); return; }
+  else if (HU.st === 'setup' || HU.st === 'idle') { st('tgs', 'Type your room name and key, then press Join (or Create room).'); if (HU.err) st('tgs warn', HU.err); huSetup(box, true); altSection(box); return; }
   else if (HU.st === 'denied') { st('tgs warn', 'Not admitted. Either the room name or key is wrong, the room does not exist, or you are not on its allow list. (The relay does not say which.)'); huSetup(box, true); return; }
   else if (HU.st === 'joining') { st('tgs', 'Joining…'); return; }
   else if (HU.st === 'waiting') { st('tgs', 'Waiting for an FC or Admin to let you in to room ' + huRoom() + ' as ' + HU_ROLE[HU.cfg.role] + '. Keep this page open; it checks every 15 seconds.'); const lv = huBtn('Stop waiting', huLeaveRoom); lv.id = 'huStopWait'; box.append(lv); return; }
@@ -462,6 +500,8 @@ function renderHunters(full) {
   }
   if (HU.cfg.role === 'fleet' && !lead && sh !== 'off') st('sub', 'You share as FLEET: only the FC and Admin see you (and Fleet up records your ship).');
   /* 0.17.5: FLEET pilots (the relay sends them to FC/Admin only) */
+  { const ref = huFleetRef(huFocus()), fh = ref >= 0 ? gateHops(ref) : null; /* measured at every render: your own location may arrive after the roster */
+    for (const e of HU.roster) { if (e.role !== 'fleet') continue; const s = huSys(e); e.fj = fh && s !== undefined ? fh[s] : undefined; e.fly = ref >= 0 && s !== undefined ? tdist(s, ref) : undefined; } }
   const fl = HU.roster.filter((e) => e.role === 'fleet').sort((a, b) => ((a.fj ?? -1) < 0 ? 1e9 : a.fj) - ((b.fj ?? -1) < 0 ? 1e9 : b.fj) || a.name.localeCompare(b.name));
   if (fl.length || lead) {
     const ref = huFleetRef(huFocus());
@@ -696,7 +736,7 @@ function bindHunters() {
     const b = e.target.closest('[data-i]'); if (b) focusSystem(+b.dataset.i);
   });
   const chip = document.createElement('button'); chip.type = 'button'; chip.id = 'shareChip'; chip.className = 'schip'; chip.hidden = true;
-  chip.addEventListener('click', () => setShare(nextShare(HU.cfg.share))); $('tools').append(chip);
+  chip.addEventListener('click', () => setShare(cycleShare(HU.cfg.share))); $('tools').append(chip);
   $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab="hunters"]'); if (b && HU.st !== 'in' && HU.st !== 'joining' && !HU.pollT && !HU.polling) huJoin(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && HU.st === 'in' && !HU.cfg.demo) { huPoll(); altTick(); } });
   if (HU.cfg.demo) demoStart();

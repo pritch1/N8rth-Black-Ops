@@ -104,6 +104,7 @@ function locateMe() {
 }
 function setFollow(on, auto) {
   LG.follow = on; meEl.follow.checked = on;
+  if (on && RF.id) { RF.id = 0; renderRangeFrom(); } /* 0.17.7: following your own location ends "Range from" an extra character */
   if (!auto) store.set('nbo.follow', on ? '1' : '0');
   if (auto) flash('Follow my location is off: you chose your own origin');
   else if (on && LG.loc.sys >= 0) setOrigin(LG.loc.sys, 'follow');

@@ -34,4 +34,5 @@ Keep the Ops tab uncluttered: anything big goes on its own page, not in the pane
    without SeAT; check that first. SeAT/Auth risks: a different use than pilots agreed to (no OFF/HIDDEN, no opt-out), a powerful
    SeAT API key stored on our server, EVE developer terms on passing data on, and the SeAT admins must agree.
 12. (15 Dec, user) Join links with approval, FLEET role, Pilots using the tool (Admin), all permissions at login: BUILT v0.17.5. Not yet tested in the game.
+13. (15 Dec, user) Several Black Ops in different regions: Range from picker; fatigue for every character and the fleet in Timers; chip cycles ON/HIDDEN/OFF; Server status Admin only: BUILT v0.17.7. Not yet tested in the game. Red timer for extra characters: not readable from EVE.
 Note: this tool is a Black Ops tool first; build for that game play, not a generic tool.

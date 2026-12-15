@@ -101,9 +101,10 @@ function refreshRange() { computeRange(); computeTarget(); renderPanel(); invali
 function setOrigin(i, how) {
   if (tipSticky) hideTip();
   if (how !== 'follow' && LG.follow && LG.state === 'in') setFollow(false, true); /* choosing your own origin stops "follow my location" */
+  if (how !== 'follow' && RF.id) { RF.id = 0; renderRangeFrom(); } /* 0.17.7: ... and "Range from" an extra character */
   RG.origin = i; rpEl.origin.value = i >= 0 ? sName[i] : '';
   if (RG.pick) setPick(false);
-  rpShown = 15; refreshRange();
+  rpShown = 15; refreshRange(); renderRangeFrom();
   if (i >= 0 && how === 'search') fitToRange();
 }
 function setPick(on) {
@@ -142,11 +143,12 @@ function shipClassOf(typeId) { /* { name, group, idx (-1 = no jump class here) }
   return { name: s[1], group: g, idx: id ? SHIPS.findIndex((x) => x.id === id) : -1 };
 }
 function shipFollow(auto) {
-  if (RG.followShip && LG.state === 'in' && LG.ship) {
-    const c = shipClassOf(LG.ship);
+  const alt = rfAlt(), ship = alt ? alt.ship : LG.ship; /* 0.17.7: the character chosen in "Range from" */
+  if (RG.followShip && LG.state === 'in' && ship) {
+    const c = shipClassOf(ship);
     if (c.idx >= 0 && c.idx !== RG.ship) {
       RG.ship = c.idx; rpEl.ship.value = c.idx; rpShown = 15; refreshRange();
-      if (auto) flash('Ship class: ' + SHIPS[c.idx].name + ' (you fly a ' + c.name + ')');
+      if (auto) flash('Ship class: ' + SHIPS[c.idx].name + ' (' + (alt ? alt.name + ' flies' : 'you fly') + ' a ' + c.name + ')');
     }
   }
   renderShipFollow();
@@ -156,6 +158,14 @@ function renderShipFollow() {
   row.hidden = !inn; now.hidden = !inn; $('shipFollowChk').checked = RG.followShip;
   if (!inn) return;
   if (!LG.at) { now.textContent = ''; now.hidden = true; return; }
+  const alt = rfAlt();
+  if (alt) { /* 0.17.7 */
+    if (alt.scopes && !alt.scopes.includes(SCOPE_SHIP)) { now.textContent = alt.name + ' was added without the Ship type permission: remove and add the character again.'; return; }
+    if (!alt.ship) { now.textContent = 'Reading ' + alt.name + '\'s ship from EVE…'; return; }
+    const c = shipClassOf(alt.ship);
+    now.textContent = alt.name + ' flies a ' + c.name + (c.group ? ' (' + c.group + ')' : '') + '. ' + (c.idx < 0 ? 'No jump drive: the class is left as you set it.' : RG.followShip ? 'The class follows it.' : 'Tick "Follow the ship I fly" to use its class.');
+    return;
+  }
   if (!LG.hasShip) { now.textContent = 'To follow the ship you fly, this login needs the Ship type permission: log out and in again.'; return; }
   if (!LG.ship) { now.textContent = 'Reading your ship from EVE…'; return; }
   const c = shipClassOf(LG.ship);
@@ -170,6 +180,7 @@ function bindRange() {
   rpEl.ship.append(og);
   rpEl.ship.value = RG.ship; rpEl.jdc.value = RG.jdc;
 
+  $('rgFrom').addEventListener('change', (e) => rfSet(e.target.value)); /* 0.17.7 */
   rpEl.ship.addEventListener('change', () => {
     RG.ship = +rpEl.ship.value; rpShown = 15;
     if (RG.followShip && LG.state === 'in' && LG.hasShip && LG.ship) { RG.followShip = false; store.set('nbo.followship', '0'); flash('Follow the ship I fly is off: you chose a class yourself'); }

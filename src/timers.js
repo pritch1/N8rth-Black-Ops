@@ -77,8 +77,36 @@ function tmRender() {
   if (!TM.open) return;
   setGauge(tmEl.tBlue, tmEl.gBlue, b * MIN, TM.blueTot); setGauge(tmEl.tRed, tmEl.gRed, r * MIN, TM.redTot);
   tmEl.src.textContent = srcLine();
+  renderTwStack(); /* 0.17.7 */
   tmEl.read.hidden = !(LG.state === 'in' && LG.hasFat);
   if (document.activeElement !== tmEl.fleet) tmEl.fleet.value = fleetText();
+}
+/* 0.17.7: stacked blue timers: your characters on this browser, and (FC/Admin in a room) the fleet from the room's ready data */
+function renderTwStack() {
+  const box = $('twStack'); if (!box) return;
+  box.textContent = '';
+  const row = (name, txt, cls) => { const r = el('div', 'opr' + (cls ? ' ' + cls : '')); r.append(el('b', '', name), el('span', '', txt)); box.append(r); };
+  const left = (ms) => (ms > 0 ? fmtDur(ms / MIN) : 'clear');
+  const alts = LG.state === 'in' && !HU.cfg.demo ? HU.alts : [];
+  if (alts.length) {
+    box.append(el('div', 'kbh', 'My characters (blue)'));
+    row(LG.name + ' (main)', LG.hasFat ? left(TM.blueEnd - nowT()) : 'no Jump fatigue permission', blueMin() > 0 ? '' : 'ok');
+    for (const a of alts) {
+      const sc = a.scopes || null;
+      if (sc && !sc.includes(SCOPE_FAT)) row(a.name, 'no fatigue permission: remove and add again');
+      else if (a.blueEnd === undefined) row(a.name, 'reading from EVE…');
+      else row(a.name, left(a.blueEnd - Date.now()), a.blueEnd > Date.now() ? '' : 'ok');
+    }
+  }
+  const lead = (HU.st === 'in' || HU.cfg.demo) && HU.me && (HU.me.fc || HU.me.admin);
+  if (!lead && !HU.cfg.demo) return;
+  const R = opReadyList(), now = opNow();
+  box.append(el('div', 'kbh', 'Fleet (room) · ' + (R.fleetAt === null ? 'no timers shared' : R.ready ? 'READY' : 'ready at ' + new Date(R.fleetAt + (HU.skew || 0)).toISOString().slice(11, 16) + ' EVE')));
+  for (const x of R.list) {
+    if (x.e.blue === null || x.e.blue === undefined) { row(x.e.name, 'not shared'); continue; }
+    const ms = +x.e.blue - now;
+    row(x.e.name + (x.e.me ? ' (you)' : ''), left(ms) + (x.ready ? ' · ready' : ''), x.ready ? 'ok' : '');
+  }
 }
 function tmTick() {
   const b = blueMin();

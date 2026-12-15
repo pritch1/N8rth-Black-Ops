@@ -27,7 +27,7 @@ const J = { 'access-control-allow-origin': '*', 'content-type': 'application/jso
   const viol = [];
   await page.exposeFunction('__cspHit', (d) => viol.push(d));
   await page.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => window.__cspHit(e.violatedDirective + ' ' + (e.blockedURI || ''))));
-  await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await sleep(300);
+  await page.goto(url + '?setup', { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await sleep(300); /* 0.17.7: Server status is for the page Admin (or ?setup) */
   check('the page itself runs under its CSP with no violations', viol.length === 0, viol.join(' | '));
   await page.evaluate(() => { const s = document.createElement('script'); s.textContent = 'window.__pwned = 1'; document.body.append(s); });
   await sleep(100);
@@ -55,7 +55,7 @@ const J = { 'access-control-allow-origin': '*', 'content-type': 'application/jso
   await c.ctx.close();
 
   const c2 = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK, { match: /workers\.dev/, status: 503, headers: J, body: { error: 'down' } }] }), p2 = c2.page;
-  await p2.goto(url, { waitUntil: 'load' }); await p2.waitForFunction(() => window.__nbo);
+  await p2.goto(url + '?setup', { waitUntil: 'load' }); await p2.waitForFunction(() => window.__nbo);
   await p2.click('[data-tool="settings"] .tb');
   await until(() => p2.evaluate(() => /HUNTERS relay/.test(document.getElementById('stBox').textContent)));
   check('a server that is down is shown as "not reachable (HTTP 503)"', /Intel server\s*not reachable \(HTTP 503\)/.test(await p2.textContent('#stBox')) && /HUNTERS relay\s*not reachable \(HTTP 503\)/.test(await p2.textContent('#stBox')));
