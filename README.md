@@ -4,7 +4,7 @@ A browser intel map for EVE Online, built for Black Ops and capital fleets: jump
 
 Unofficial fan tool. Not affiliated with or endorsed by Fenris Creations (formerly CCP Games). EVE Online and its logos belong to Fenris Creations.
 
-**Live page:** https://pritch1.github.io/N8rth-Black-Ops-Calude/ (the version is at the top of the page; click it for the history).
+**Live page:** https://pritch1.github.io/N8rth-Black-Ops/ (the version is at the top of the page; click it for the history).
 
 It is one HTML file (`index.html`). The map works on its own; login and the two small servers add the rest.
 
