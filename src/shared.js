@@ -12,7 +12,7 @@ async function shLoad() {
     if (r.status === 404) { SH.err = 'not in the alliance'; SH.loaded = false; shApply(); return; }
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
-    SH.ansi = String(j.ansi || ''); SH.harb = Array.isArray(j.harb) ? j.harb : []; SH.at = +j.at || 0; SH.byName = j.byName || ''; SH.admin = !!j.admin; SH.loaded = true; SH.err = '';
+    SH.ansi = String(j.ansi || ''); SH.harb = Array.isArray(j.harb) ? j.harb : []; SH.at = +j.at || 0; SH.byName = j.byName || ''; SH.admin = !!j.admin; SH.loaded = true; SH.err = ''; shPing(); { const w = $('seenWrap'); if (w) w.hidden = !SH.admin; } /* 0.17.5 */
     if (SH.admin) { /* the Admin's browser and the alliance list become one: merge both, then save if anything was only here */
       const lines = new Set(String(PU.cfg.ansi || '').split(/\n+/).map((s) => s.trim()).filter(Boolean));
       for (const l of SH.ansi.split(/\n+/)) if (l.trim()) lines.add(l.trim());
@@ -23,6 +23,37 @@ async function shLoad() {
     }
   } catch (e) { SH.err = String(e && e.message || e); SH.gen = -1; }
   shApply();
+}
+/* ---------- 0.17.5: check-in every 10 minutes while the page is open and visible; the page Admin sees who uses the tool ---------- */
+function shPing() {
+  clearTimeout(SH.pingT);
+  SH.pingT = setTimeout(async () => {
+    if (LG.state === 'in' && shUrl() && !document.hidden && SH.loaded) { try { await fetch(shUrl() + '?ping=1', { headers: { Authorization: 'Bearer ' + await ensureToken(false), Accept: 'application/json' }, cache: 'no-store' }); } catch (_) { /* next time */ } }
+    if (LG.state === 'in') shPing();
+  }, SH.pingMs || 600000);
+}
+async function shSeenLoad() {
+  const box = $('seenBox'); if (!box || !SH.admin) return;
+  box.textContent = 'Loading…';
+  try {
+    const r = await fetch(shUrl() + '?seen=1', { headers: { Authorization: 'Bearer ' + await ensureToken(false), Accept: 'application/json' }, cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    SH.seen = await r.json(); renderSeen();
+  } catch (e) { box.textContent = 'Could not load the list (' + (e && e.message || e) + ').'; }
+}
+function renderSeen() {
+  const box = $('seenBox'), S = SH.seen; if (!box || !S) return;
+  box.textContent = '';
+  const ago = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+  box.append(el('div', 'str', 'Active now (15 min): ' + S.now + ' · today: ' + S.today + ' · last 7 days: ' + S.week));
+  const canFc = HU.me && HU.me.admin && HU.st === 'in' && !HU.cfg.demo;
+  for (const p of S.pilots || []) {
+    const row = el('div', 'hur'); row.dataset.seen = p.id;
+    row.append(el('span', 'grow', p.name + ' · ' + kbName(p.corp, 'corp #' + p.corp) + ' · ' + ago(p.last)));
+    if (canFc) { const b = el('button', 'btn sm', 'Make FC'); b.type = 'button'; b.addEventListener('click', async () => { if (await huAdmin('grantFC', { id: p.id, name: p.name })) flash(p.name + ' is FC in room ' + huRoom() + '.'); }); row.append(b); }
+    box.append(row);
+  }
+  if (!canFc) box.append(el('div', 'sub', 'Join your HUNTERS room as its Admin to get "Make FC" here.'));
 }
 function shPayload() { return { ansi: String(PU.cfg.ansi || ''), harb: IN.cfg.harb.map((h) => [sysId(h.i), h.kind]) }; }
 function shPayloadText() { return JSON.stringify(shPayload()); }

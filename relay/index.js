@@ -26,18 +26,25 @@
    - 0.17.4: saved battle reports. An FC/Admin can save a finished report (the kill IDs, hashes and values, the systems, and for a fleet
      report the fleet record: pilot names and ship types). It is kept 90 days in its own store ("__reports", not a room) under a random
      16-character ID, and ANYONE with the link can read it, without a login (the user chose this, 15 Dec 2026). At most 20 saves per room
-     per day. No room name, room key or locations are kept with it. */
-const VERSION = "0.17.4";
+     per day. No room name, room key or locations are kept with it.
+   - 0.17.5: a third role, FLEET (line pilots): only FC/Admin see them (and they see themselves). Join links: a pilot who has the room
+     name and key but is not on the allow list is put on a waiting list (name, corporation, alliance, wanted role; no location) until an
+     FC or Admin approves (adds a "char" allow rule) or denies (blocked 24 h); waiting entries go after 24 h. "Pilots using the tool":
+     the alliance store ("__shared") notes each WOMP pilot who opens the page (name, corporation, alliance, first and last seen; pages
+     check in every 10 minutes), forgotten after 7 days; only SHARED_ADMINS can read the list. */
+const VERSION = "0.17.5";
 const ORIGINS = ["https://pritch1.github.io"];
 const JWKS_URL = "https://login.eveonline.com/oauth/jwks";
 const ISSUERS = ["login.eveonline.com", "https://login.eveonline.com"];
 const ESI = "https://esi.evetech.net/latest";
-const UA = "NORTH-BLACK-OPS-relay/" + VERSION + " (+https://github.com/pritch1/N8rth-Black-Ops-Calude)";
+const UA = "NORTH-BLACK-OPS-relay/" + VERSION + " (+https://github.com/pritch1/N8rth-Black-Ops)";
 const BAD_KEY_MAX = 10, BAD_KEY_MS = 15 * 60000; /* 0.16.0: wrong-key lock */
 const KEEP_MS = 90000;             /* 0.15.2: keep the room awake this long after the last request (memory-only roster) */
 const STALE_MS = 75000;            /* a pilot who has not reported for 75 s is shown greyed as "not reporting" (never removed) */
 const VIEWER_MS = 40000;           /* someone who polled the roster in the last 40 s counts as "can see me now" */
-const ROLES = ["hunter", "trouble"];
+const ROLES = ["hunter", "trouble", "fleet"]; /* 0.17.5: fleet = line pilot, seen only by FC/Admin */
+const WAIT_MS = 24 * 3600000, WAIT_MAX = 60, DENY_MS = 24 * 3600000; /* 0.17.5: join requests */
+const SEEN_KEEP_MS = 7 * 86400000, SEEN_WRITE_MS = 5 * 60000, SEEN_MAX = 2000; /* 0.17.5: pilots using the tool */
 const OP_MS = 24 * 3600000;        /* 0.17.0: a shared op is forgotten after 24 h */
 const FLEET_MAX_MS = 12 * 3600000, FLEET_KEEP_MS = 24 * 3600000; /* 0.17.3: a fleet ends by itself after 12 h; its record goes 24 h after the end */
 const FLEET_PILOTS = 300, FLEET_SYS = 300, FLEET_SHIPS = 8, FLEET_SAVE_MS = 120000;
@@ -122,7 +129,7 @@ async function handle(request, env, fetcher = fetch) {
     const r = await env.ROOMS.get(env.ROOMS.idFromName("__reports")).fetch(new Request("https://room/rep-get?id=" + rp[1]));
     return new Response(r.body, { status: r.status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": r.status === 200 ? "public, max-age=300" : "no-store", ...cors(request) } });
   }
-  const m = /^\/r\/([a-z0-9-]{3,40})\/(report|roster|sync|leave|create|admin|me|op|alert|fleet|rep)$/.exec(url.pathname);
+  const m = /^\/r\/([a-z0-9-]{3,40})\/(report|roster|sync|leave|create|admin|me|op|alert|fleet|rep|wait)$/.exec(url.pathname);
   if (!m) return nothing(request);
   const auth = request.headers.get("Authorization") || "", tok = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   const who = tok ? await verifyToken(tok, env, fetcher) : null;
@@ -153,7 +160,8 @@ async function shared(request, env, fetcher) {
   const body = request.method === "POST" ? await request.text() : "";
   if (body.length > 20000) return json(request, { error: "too_big" }, 413);
   const stub = env.ROOMS.get(env.ROOMS.idFromName("__shared"));
-  const r = await stub.fetch(new Request("https://room/shared", { method: request.method, headers: { "Content-Type": "application/json", "X-NBO-Who": JSON.stringify({ ...who, ...info }), "X-NBO-Shared-Admin": admin ? "1" : "" }, body: request.method === "POST" ? body : undefined }));
+  const q = new URL(request.url).searchParams, mode = q.get("seen") === "1" ? "?seen=1" : q.get("ping") === "1" ? "?ping=1" : ""; /* 0.17.5 */
+  const r = await stub.fetch(new Request("https://room/shared" + mode, { method: request.method, headers: { "Content-Type": "application/json", "X-NBO-Who": JSON.stringify({ ...who, ...info }), "X-NBO-Shared-Admin": admin ? "1" : "" }, body: request.method === "POST" ? body : undefined }));
   return new Response(r.body, { status: r.status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors(request) } });
 }
 function cleanShared(b, old) {
@@ -256,7 +264,7 @@ export class Room {
   view(who, myRole) {
     const fc = this.isFc(who), admin = this.isAdmin(who);
     if ((fc || admin) && this.cfg.settings.fcSeeAll) return { hunters: true, trouble: "all", all: true };
-    const row = this.cfg.settings.matrix[myRole || "hunter"] || DEFAULT_MATRIX.hunter;
+    const row = this.cfg.settings.matrix[myRole === "trouble" ? "trouble" : "hunter"] || DEFAULT_MATRIX.hunter; /* 0.17.5: FLEET pilots see what hunters see */
     return { hunters: !!row.hunters, trouble: row.trouble ? "all" : "own", all: false };
   }
   async fetch(request) {
@@ -268,7 +276,11 @@ export class Room {
     (this.lastWho = this.lastWho || new Map()).set(who.id, who);
     if (this.limited(who.id)) return this.out({ error: "slow_down" }, 429);
     if (path === "shared") { /* 0.17.2: the alliance-wide store lives in its own object ("__shared"; rooms cannot have that name) */
-      const admin = request.headers.get("X-NBO-Shared-Admin") === "1", cur = (await this.state.storage.get("shared")) || { ansi: "", harb: [], at: 0, byName: "" };
+      const admin = request.headers.get("X-NBO-Shared-Admin") === "1", sq = new URL(request.url).searchParams;
+      await this.noteSeen(who);
+      if (sq.get("ping") === "1") return this.out({ ok: true });
+      if (sq.get("seen") === "1") return admin ? this.out({ ok: true, ...(await this.seenList()) }) : this.out({ error: "not_found" }, 404);
+      const cur = (await this.state.storage.get("shared")) || { ansi: "", harb: [], at: 0, byName: "" };
       if (request.method === "POST") {
         if (!admin) return this.out({ error: "not_found" }, 404);
         let b = {}; try { b = JSON.parse(await request.text() || "{}"); } catch (_) { return this.out({ error: "bad_body" }, 400); }
@@ -300,9 +312,22 @@ export class Room {
       if (bad.length === BAD_KEY_MAX) { this.audit(who, "locked out for 15 minutes after " + BAD_KEY_MAX + " wrong room keys"); await this.save(); }
       return this.out({ error: "not_found" }, 404);
     }
-    if (!this.allowed(who)) return this.out({ error: "not_found" }, 404);
-    if (this.cfg.names[who.id] !== who.name) { this.cfg.names[who.id] = who.name; await this.save(); }
     const now = Date.now();
+    if (!this.allowed(who)) { /* 0.17.5: right key, not on the allow list: wait for an FC or Admin */
+      this.cfg.waiting = this.cfg.waiting || {}; this.cfg.denied = this.cfg.denied || {};
+      if ((this.cfg.denied[who.id] || 0) > now) return this.out({ error: "denied" }, 403);
+      if (path === "leave") { if (this.cfg.waiting[who.id]) { delete this.cfg.waiting[who.id]; await this.save(); } return this.out({ ok: true }); }
+      const w = this.cfg.waiting[who.id], wantRole = ROLES.includes(body.role) ? body.role : ROLES.includes((body.report || {}).role) ? body.report.role : (w && w.role) || "hunter";
+      if (!w || w.role !== wantRole || now - w.at > 3600000) {
+        for (const [id, x] of Object.entries(this.cfg.waiting)) if (now - x.at > WAIT_MS) delete this.cfg.waiting[id];
+        if (!w && Object.keys(this.cfg.waiting).length >= WAIT_MAX) return this.out({ error: "waiting_full" }, 403);
+        this.cfg.waiting[who.id] = { name: who.name, corp: who.corp || 0, alliance: who.alliance || 0, role: wantRole, at: now };
+        if (!w) this.audit(who, "asked to join (not on the allow list)");
+        await this.save();
+      }
+      return this.out({ error: "waiting" }, 403);
+    }
+    if (this.cfg.names[who.id] !== who.name) { this.cfg.names[who.id] = who.name; await this.save(); }
     if (path === "leave") { this.roster.delete(who.id); return this.out({ ok: true }); }
     /* 0.13.1 "sync" = report (if body.report) + roster in ONE request: halves the Cloudflare free-plan request use */
     if (path === "report" || (path === "sync" && body.report && typeof body.report === "object")) {
@@ -325,6 +350,7 @@ export class Room {
         if (e.hidden && !force) continue;
         if (e.role === "hunter" && !v.hunters) continue;
         if (e.role === "trouble" && v.trouble !== "all") continue;
+        if (e.role === "fleet" && !v.all) continue; /* 0.17.5: line pilots only for FC/Admin */
         list.push({ ...e, stale: now - e.at > STALE_MS });
       }
       /* who can see me: everyone polling now whose view includes my role */
@@ -332,9 +358,10 @@ export class Room {
       if (mine && !mine.hidden) for (const [id, x] of this.viewers) {
         if (id === who.id || now - x.at > VIEWER_MS) continue;
         const xv = this.view({ id, corp: 0, alliance: 0 }, x.role);
-        if ((mine.role === "hunter" && xv.hunters) || (mine.role === "trouble" && xv.trouble === "all")) { canSee++; kinds.add(x.admin ? "Admin" : x.fc ? "FC" : x.role === "trouble" ? "Trouble maker" : "Hunter"); }
+        if ((mine.role === "hunter" && xv.hunters) || (mine.role === "trouble" && xv.trouble === "all") || (mine.role === "fleet" && xv.all)) { canSee++; kinds.add(x.admin ? "Admin" : x.fc ? "FC" : x.role === "trouble" ? "Trouble maker" : "Hunter"); }
       }
-      return this.out({ ok: true, now, op: this.opNow(), fleet: this.fleetBrief(), me: { id: who.id, name: who.name, admin: this.isAdmin(who), fc: this.isFc(who), sharing: !!mine, hidden: !!(mine && mine.hidden), role: myRole, roleLock: (this.cfg.roleLock || {})[who.id] || null, view: v, force },
+      const lead = this.isFc(who) || this.isAdmin(who);
+      return this.out({ ok: true, now, op: this.opNow(), fleet: this.fleetBrief(), waiting: lead ? this.waitList(now) : undefined, me: { id: who.id, name: who.name, admin: this.isAdmin(who), fc: this.isFc(who), sharing: !!mine, hidden: !!(mine && mine.hidden), role: myRole, roleLock: (this.cfg.roleLock || {})[who.id] || null, view: v, force },
         whoSees: { count: canSee, kinds: [...kinds], fcView: this.cfg.settings.fcSeeAll, hidden: !!(mine && mine.hidden) }, roster: list });
     }
     if (path === "op") { /* 0.17.0: FC/Admin set or clear the shared op (target + planned jump route; system IDs only) */
@@ -382,6 +409,26 @@ export class Room {
       this.cfg.repDay.n++; this.audit(who, "saved a battle report (" + rep.kills.length + " kills" + (rep.fleet ? ", fleet of " + rep.fleet.pilots.length : "") + ")"); await this.save();
       return this.out({ ok: true, id: j.id, until: j.until });
     }
+    if (path === "wait") { /* 0.17.5: FC/Admin approve or deny pilots waiting to join */
+      if (!this.isFc(who) && !this.isAdmin(who)) return this.out({ error: "not_found" }, 404);
+      if (request.method === "POST") {
+        const id = +body.id || 0, w = (this.cfg.waiting || {})[id];
+        if (!w) return this.out({ error: "not_waiting" }, 400);
+        delete this.cfg.waiting[id];
+        if (body.op === "approve") {
+          this.cfg.rules.push({ id: this.cfg.nextRule++, kind: "char", value: id, name: w.name, on: true });
+          this.cfg.names[id] = w.name;
+          if (body.lock === true && ROLES.includes(w.role)) { this.cfg.roleLock = this.cfg.roleLock || {}; this.cfg.roleLock[id] = w.role; }
+          this.audit(who, "let in " + w.name + " (allow rule for the character)");
+        } else if (body.op === "deny") {
+          this.cfg.denied = this.cfg.denied || {}; this.cfg.denied[id] = now + DENY_MS;
+          for (const [x, t] of Object.entries(this.cfg.denied)) if (t < now) delete this.cfg.denied[x];
+          this.audit(who, "turned away " + w.name + " (24 hours)");
+        } else return this.out({ error: "bad_op" }, 400);
+        await this.save();
+      }
+      return this.out({ ok: true, waiting: this.waitList(now) });
+    }
     if (path === "alert") { /* 0.17.0: FC/Admin pages ask the room to post an alert to its Discord webhook */
       if (!this.isFc(who) && !this.isAdmin(who)) return this.out({ error: "not_found" }, 404);
       const kind = Object.prototype.hasOwnProperty.call(ALERT_KINDS, body.kind) && body.kind !== "test" ? body.kind : null;
@@ -409,6 +456,7 @@ export class Room {
       } else if (op === "grantFC" || op === "revokeFC") {
         if (!id) return this.out({ error: "bad_id" }, 400);
         this.cfg.fcs = this.cfg.fcs.filter((x) => x !== id); if (op === "grantFC") this.cfg.fcs.push(id);
+        if (op === "grantFC" && !this.cfg.names[id] && body.name) this.cfg.names[id] = plain(body.name, 40); /* 0.17.5: from "Pilots using the tool" */
         this.audit(who, (op === "grantFC" ? "granted FC to " : "revoked FC from ") + nm(id));
       } else if (op === "setRole") {
         if (!id) return this.out({ error: "bad_id" }, 400);
@@ -423,7 +471,7 @@ export class Room {
         this.audit(who, (op === "grantAdmin" ? "made admin: " : "removed admin: ") + nm(id));
       } else if (op === "setting") {
         if (typeof body.fcSeeAll === "boolean") { this.cfg.settings.fcSeeAll = body.fcSeeAll; this.audit(who, "FC/Admin see everything: " + (body.fcSeeAll ? "ON" : "OFF")); }
-        if (body.matrix && typeof body.matrix === "object") for (const r of ROLES) for (const k of ["hunters", "trouble"]) if (body.matrix[r] && typeof body.matrix[r][k] === "boolean" && this.cfg.settings.matrix[r][k] !== body.matrix[r][k]) { this.cfg.settings.matrix[r][k] = body.matrix[r][k]; this.audit(who, r + " sees " + k + ": " + (body.matrix[r][k] ? "yes" : "no")); }
+        if (body.matrix && typeof body.matrix === "object") for (const r of ["hunter", "trouble"]) for (const k of ["hunters", "trouble"]) if (body.matrix[r] && typeof body.matrix[r][k] === "boolean" && this.cfg.settings.matrix[r][k] !== body.matrix[r][k]) { this.cfg.settings.matrix[r][k] = body.matrix[r][k]; this.audit(who, r + " sees " + k + ": " + (body.matrix[r][k] ? "yes" : "no")); }
       } else if (op === "setHook") { /* 0.17.0 */
         const u = String(body.url || "").trim(); if (!HOOK_RE.test(u)) return this.out({ error: "bad_webhook" }, 400);
         this.cfg.hook = u; this.audit(who, "set the Discord webhook");
@@ -461,6 +509,27 @@ export class Room {
     await this.state.storage.put("rep:" + id, { ...rep, at: now });
     await this.state.storage.put("idx", idx);
     return this.out({ ok: true, id, until: now + REP_KEEP_MS });
+  }
+  waitList(now) { return Object.entries(this.cfg.waiting || {}).filter(([id, w]) => now - w.at <= WAIT_MS && !this.allowed({ id: +id, corp: w.corp, alliance: w.alliance })).map(([id, w]) => ({ id: +id, name: w.name, corp: w.corp, alliance: w.alliance, role: w.role, at: w.at })).sort((a, b) => a.at - b.at); }
+  async noteSeen(who) { /* 0.17.5: "__shared" only; one storage key per pilot, written at most every 5 minutes */
+    const now = Date.now(), m = (this.seenMem = this.seenMem || new Map()), had = m.get(who.id);
+    if (had && now - had.wrote < SEEN_WRITE_MS && had.corp === (who.corp || 0)) { had.last = now; return; }
+    const old = had || (await this.state.storage.get("seen:" + who.id)) || { first: now };
+    const v = { name: who.name, corp: who.corp || 0, alliance: who.alliance || 0, first: old.first || now, last: now };
+    await this.state.storage.put("seen:" + who.id, v);
+    m.set(who.id, { ...v, wrote: now }); if (m.size > SEEN_MAX) m.delete(m.keys().next().value);
+  }
+  async seenList() {
+    const now = Date.now(), all = await this.state.storage.list({ prefix: "seen:" }), pilots = [], gone = [];
+    for (const [k, v] of all) {
+      const id = +k.slice(5), mem = this.seenMem && this.seenMem.get(id), last = Math.max(v.last, mem ? mem.last : 0);
+      if (now - last > SEEN_KEEP_MS) { gone.push(k); continue; }
+      pilots.push({ id, name: v.name, corp: v.corp, alliance: v.alliance, first: v.first, last });
+    }
+    for (const k of gone) await this.state.storage.delete(k);
+    pilots.sort((a, b) => b.last - a.last);
+    const day = new Date(now).toISOString().slice(0, 10);
+    return { now: pilots.filter((p) => now - p.last <= 15 * 60000).length, today: pilots.filter((p) => new Date(p.last).toISOString().slice(0, 10) === day).length, week: pilots.length, pilots: pilots.slice(0, 500) };
   }
   stillAllowed(cid) { const w = this.lastWho && this.lastWho.get(cid); if (!w) return true; return this.allowed(w); }
 }

@@ -46,7 +46,7 @@ async function ansiImport() {
   const msg = $('puAnsiMsg'), say = (t) => { msg.textContent = t; };
   if (GT_IMP.busy) return;
   if (LG.state !== 'in') { say('Log in with EVE first (with the Structures permission).'); return; }
-  if (!LG.hasStruct) { say('Tick "Structures" under EVE permissions in the login box (and on your EVE app), then log in again.'); return; }
+  if (!LG.hasStruct) { say('This login has no Structures permission: log out and in again (and check it is ticked on your EVE app).'); return; }
   GT_IMP.busy = true; $('puAnsiImp').disabled = true; say('Searching EVE for Ansiblex bridges…');
   try {
     let ids = [];

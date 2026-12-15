@@ -41,6 +41,9 @@ Write `ok`, `FAIL` or `skip` after each line.
 27. Phone: install the app. It opens with the map in flight mode:
 28. FC: **Ops › Fleet up**. The second pilot sees "Fleet up since". Fly one jump, then **Stand down**. The fleet report lists both pilots, their ships and the systems:
 29. FC: **Save report**, then open the copied link on a phone without logging in. The same report shows:
+30. FC: **HUNTERS › Copy fleet link**, open it on a second device, log in. It joins as FLEET (or waits, then **Approve**). The FC sees it under **Fleet** with jumps:
+31. Login box: no tick boxes; EVE's page lists all permissions:
+32. Admin: **Settings › Show pilots** lists who opened the page; **Make FC** works:
 
 ## Result
 Version:

@@ -46,4 +46,4 @@ function renderStatus() {
   else stRow(box, 'HUNTERS relay', 'OK · v' + r.j.version);
   box.append(el('p', 'sub', 'Checked ' + new Date(ST.at).toTimeString().slice(0, 5) + '.'));
 }
-function bindStatus() { $('stCheck').addEventListener('click', () => statusCheck(true)); renderStatus(); }
+function bindStatus() { $('stCheck').addEventListener('click', () => statusCheck(true)); $('seenLoad').addEventListener('click', shSeenLoad); renderStatus(); }

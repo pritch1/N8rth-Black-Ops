@@ -191,7 +191,7 @@ async function handleReturn() {
   const fail = (t, m) => { LG.state = 'out'; setStatus('bad', t, m, 'login'); openAcct(); return true; };
   if (err) {
     if (err === 'access_denied') return fail('Login cancelled at EVE.', 'Nothing was changed. Press "Log in with EVE" to try again.');
-    if (err === 'invalid_scope') { const ex = permScopes().trim().split(' ').filter(Boolean); return fail(ex.length ? 'EVE says this app does not have one of the permissions you ticked.' : 'EVE says this app does not have the location permission.', adminOr('On developers.eveonline.com open your application, tick esi-location.read_location.v1' + (ex.length ? ' and ' + ex.join(' and ') : '') + ' under scopes, save, then log in again.', 'The EVE app behind this page is missing a permission' + (ex.length ? ' (untick the extra permissions in this login box and log in again)' : '') + '. ' + ASK)); }
+    if (err === 'invalid_scope') { const ex = permScopes().trim().split(' ').filter(Boolean); return fail('EVE says this app does not have one of the permissions this page asks for (location and the others in the list).', adminOr('On developers.eveonline.com open your application, tick esi-location.read_location.v1' + (ex.length ? ' and ' + ex.join(' and ') : '') + ' under scopes, save, then log in again.', 'The EVE app behind this page is missing a permission. ' + ASK)); }
     return fail('EVE login error: ' + err + '.', desc);
   }
   if (!rec) return fail('The login could not be matched to this browser.', 'The page may have been reloaded or storage cleared while you were at EVE. Press "Log in with EVE" again.');
@@ -376,11 +376,7 @@ function onShip(typeId) {
 function bindLogin() {
   loadCfg();
   LG.setup = store.get('nbo.setup') === '1';
-  for (const p of PERMS) { /* M15: one permissions list */
-    const want = 'want' + p.key, box = $(p.box);
-    LG[want] = store.get(p.st) === '1'; box.checked = LG[want];
-    box.addEventListener('change', () => { LG[want] = box.checked; if (LG[want]) store.set(p.st, '1'); else store.del(p.st); renderPerms(); });
-  }
+  for (const p of PERMS) LG['want' + p.key] = true; /* 0.17.5 (user FIX): every permission is asked at login; no tick boxes */
   const sp = new URLSearchParams(location.search);
   if (sp.has('setup')) {
     LG.setup = true; store.set('nbo.setup', '1'); sp.delete('setup');

@@ -21,7 +21,7 @@ It is one HTML file (`index.html`). The map works on its own; login and the two 
 | BLOPS › Timers | Blue and red timers, alert under 10 minutes |
 | BLOPS › Intel | Intel chat feed, camps and gangs, markers, harbours, blues, avoid list |
 | BLOPS › Ops | Shared op target and route, Fleet up / Stand down with a fleet report, ready check, Discord alerts, watchlist, Local / d-scan reader, our fights with one-click battle reports and replay, after-action summary, phone app |
-| HUNTERS | Private rooms: live hunters and trouble makers, distances, alerts |
+| HUNTERS | Private rooms: live hunters, fleet pilots (FC/Admin only) and trouble makers, distances, alerts, join links |
 | PULSE | Activity patterns, ratting, camps, bubble-camp planner (estimates, never certain) |
 | Tools bar | Kills, System, Links, Pins, Settings (with server status) |
 
@@ -30,7 +30,7 @@ It is one HTML file (`index.html`). The map works on its own; login and the two 
 ## Using it (pilots)
 
 1. Open the live page and press **Log in with EVE**.
-2. For HUNTERS: open the **HUNTERS** tab, type the **Room name** and **Room key** your Admin gave you, press **Join**.
+2. For HUNTERS: open the join link your FC or Admin posted (or open the **HUNTERS** tab, type the **Room name** and **Room key**, press **Join**). Pilots not on the room's allow list wait until an FC or Admin presses **Approve**.
 3. Sharing is now **ON**. Press **Share my location** to switch it **OFF**.
 4. **Switch to OFF (or log out) before you close the page.** Closing the page alone leaves your last position in the room.
 

@@ -26,7 +26,7 @@ globalThis.fetch = async (u) => {
 };
 /* in-memory Durable Objects: one Room per name; "restart" drops the instance but keeps storage */
 const stores = new Map(), rooms = new Map();
-const mkState = (name) => { if (!stores.has(name)) stores.set(name, new Map()); const s = stores.get(name); return { storage: { get: async (k) => structuredClone(s.get(k)), put: async (k, v) => { s.set(k, structuredClone(v)); }, delete: async (k) => s.delete(k) } }; };
+const mkState = (name) => { if (!stores.has(name)) stores.set(name, new Map()); const s = stores.get(name); return { storage: { get: async (k) => structuredClone(s.get(k)), put: async (k, v) => { s.set(k, structuredClone(v)); }, delete: async (k) => s.delete(k), list: async ({ prefix }) => new Map([...s].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k, structuredClone(v)])) } }; };
 const env = { SHARED_ALLIANCES: '500', SHARED_ADMINS: 'admin pilot', CREATORS: '98335809', CLIENT_IDS: 'client123', ROOMS: { idFromName: (n) => n, get: (n) => { if (!rooms.has(n)) rooms.set(n, new Room(mkState(n), env)); return rooms.get(n); } } };
 const ORIGIN = 'https://pritch1.github.io';
 async function call(path, { tok, key, body, method, origin = ORIGIN } = {}) {
@@ -61,9 +61,9 @@ check('a room cannot be created twice', r.s === 404);
 r = await call('/r/northerners/roster', { tok: T.hunt, key: 'wrong key' });
 check('wrong key: 404', r.s === 404);
 r = await call('/r/northerners/roster', { tok: T.out, key: KEY });
-check('logged in but not on the allow list: 404', r.s === 404);
+check('logged in with the key but not on the allow list: 403 "waiting" (0.17.5), no roster', r.s === 403 && r.j.error === 'waiting' && !('roster' in r.j));
 r = await call('/r/northerners/report', { tok: T.out, key: KEY, body: { role: 'hunter', system: 30000142 } });
-check('an outsider cannot report', r.s === 404);
+check('an outsider cannot report', r.s === 403 && !rooms.get('northerners').roster.has(4));
 await call('/r/northerners/report', { tok: T.hunt, key: KEY, body: { role: 'hunter', system: 30000001, ship: 11172 } });
 await call('/r/northerners/report', { tok: T.tm, key: KEY, body: { role: 'trouble', system: 30000005 } });
 r = await call('/r/northerners/roster', { tok: T.hunt, key: KEY });
@@ -106,7 +106,7 @@ check('sync reports and returns the roster in one request', r.s === 200 && r.j.r
 r = await call('/r/northerners/sync', { tok: T.tm, key: KEY, body: {} });
 check('sync without a report only reads (OFF pilots)', r.s === 200 && r.j.roster.some((e) => e.me && e.sys === 30000077));
 r = await call('/r/northerners/sync', { tok: T.out, key: KEY, body: { report: { role: 'hunter', system: 1 } } });
-check('sync still refuses outsiders', r.s === 404);
+check('sync still refuses outsiders', r.s === 403 && !('roster' in r.j) && !rooms.get('northerners').roster.has(4));
 
 console.log('OFF removes at once');
 await call('/r/northerners/leave', { tok: T.hunt, key: KEY, body: {} });
@@ -137,7 +137,7 @@ console.log('Allow rules');
 const rule = r.j.rules[0];
 await call('/r/northerners/admin', { tok: T.admin, key: KEY, body: { op: 'toggleRule', id: rule.id } });
 r = await call('/r/northerners/roster', { tok: T.tm, key: KEY });
-check('switching the corporation rule off locks members out (admin keeps access)', r.s === 404 && (await call('/r/northerners/roster', { tok: T.admin, key: KEY })).s === 200);
+check('switching the corporation rule off locks members out (they wait for approval; admin keeps access)', r.s === 403 && r.j.error === 'waiting' && (await call('/r/northerners/roster', { tok: T.admin, key: KEY })).s === 200);
 r = await call('/r/northerners/roster', { tok: T.admin, key: KEY });
 check('...and their roster entries are gone', !r.j.roster.some((e) => e.id === 3));
 await call('/r/northerners/admin', { tok: T.admin, key: KEY, body: { op: 'addRule', kind: 'char', value: 4, name: 'Outsider' } });
@@ -334,6 +334,66 @@ console.log('Saved battle reports (0.17.4)');
   rooms.get('reproom').cfg.repDay.n = 0;
   x = await c('rep', { tok: T.admin, body: rep });
   check('...and old reports are deleted from storage at the next save', x.s === 200 && !st.has('rep:' + id) && st.has('rep:' + x.j.id) && st.get('idx').length === 1);
+}
+console.log('FLEET role, join requests, pilots using the tool (0.17.5)');
+{
+  const K = 'join room key 9', c = (p, o) => call('/r/joinroom/' + p, { key: K, ...o });
+  await c('create', { tok: T.admin, body: {} });
+  await c('admin', { tok: T.admin, body: { op: 'grantFC', id: 5 } });
+  await c('sync', { tok: T.hunt, body: { report: { role: 'fleet', system: 30000142, ship: 22430 } } });
+  await c('sync', { tok: T.tm, body: { report: { role: 'trouble', system: 30000144 } } });
+  let x = await c('sync', { tok: T.fc, body: {} });
+  check('FLEET role: an FC sees fleet pilots with their system', x.j.roster.some((e) => e.id === 2 && e.role === 'fleet' && e.sys === 30000142));
+  x = await c('sync', { tok: T.tm, body: {} });
+  check('...a trouble maker does not see them', !x.j.roster.some((e) => e.id === 2));
+  x = await c('sync', { tok: T.hunt, body: {} });
+  check('...a fleet pilot sees themselves, and trouble makers like a hunter does', x.j.roster.some((e) => e.id === 2 && e.me) && x.j.roster.some((e) => e.id === 3) && x.j.me.role === 'fleet');
+  check('..."who can see me" counts the FC for a fleet pilot', x.j.whoSees.count === 1 && x.j.whoSees.kinds.includes('FC'), JSON.stringify(x.j.whoSees));
+  x = await c('sync', { tok: T.out, body: { report: { role: 'fleet', system: 30000142 } } });
+  check('join request: right key, not on the allow list: "waiting", nothing reported', x.s === 403 && x.j.error === 'waiting' && !rooms.get('joinroom').roster.has(4));
+  x = await c('sync', { tok: T.fc, body: {} });
+  check('...the FC sees the waiting pilot with corp, alliance and wanted role (no location)', x.j.waiting && x.j.waiting.length === 1 && x.j.waiting[0].id === 4 && x.j.waiting[0].name === 'Outsider' && x.j.waiting[0].corp === 777 && x.j.waiting[0].role === 'fleet' && !('sys' in x.j.waiting[0]), JSON.stringify(x.j.waiting));
+  x = await c('sync', { tok: T.hunt, body: {} });
+  check('...an ordinary member does not get the waiting list', !('waiting' in x.j) || x.j.waiting === undefined);
+  x = await c('wait', { tok: T.hunt, body: { op: 'approve', id: 4 } });
+  check('...an ordinary member cannot approve (404)', x.s === 404);
+  x = await call('/r/joinroom/sync', { tok: T.out, key: 'wrong key 123', body: {} });
+  check('...with the wrong key it is still a plain 404 (no waiting entry is made)', x.s === 404);
+  x = await c('wait', { tok: T.fc, body: { op: 'approve', id: 4 } });
+  check('...an FC approves: an allow rule for that character is added', x.s === 200 && x.j.waiting.length === 0 && rooms.get('joinroom').cfg.rules.some((r) => r.kind === 'char' && r.value === 4 && r.name === 'Outsider'));
+  x = await c('sync', { tok: T.out, body: { report: { role: 'fleet', system: 30000142 } } });
+  check('...then the pilot is in', x.s === 200 && x.j.me.role === 'fleet');
+  const K2 = 'deny room key 9', d = (p, o) => call('/r/denyroom/' + p, { key: K2, ...o });
+  await d('create', { tok: T.admin, body: {} });
+  await d('sync', { tok: T.out, body: {} });
+  x = await d('wait', { tok: T.admin, body: { op: 'deny', id: 4 } });
+  check('...an Admin denies', x.s === 200 && x.j.waiting.length === 0);
+  x = await d('sync', { tok: T.out, body: {} });
+  check('...a denied pilot is turned away for 24 hours, without a new waiting entry', x.s === 403 && x.j.error === 'denied' && !Object.keys(rooms.get('denyroom').cfg.waiting).length);
+  x = await d('admin', { tok: T.admin });
+  check('...the audit trail notes the request and the decision', x.j.audit.some((e) => /asked to join/.test(e.what)) && x.j.audit.some((e) => /turned away Outsider/.test(e.what)));
+  const w = rooms.get('denyroom').cfg; w.waiting = { 9: { name: 'Old', corp: 1, alliance: 0, role: 'hunter', at: Date.now() - 25 * 3600000 } };
+  x = await d('wait', { tok: T.admin });
+  check('...waiting entries older than 24 hours are not shown', x.j.waiting.length === 0);
+  x = await call('/r/denyroom/admin', { tok: T.admin, key: K2, body: { op: 'grantFC', id: 77, name: 'New\u0007 Fc' } });
+  check('...Make FC by ID from the pilots list keeps the name', x.s === 200 && rooms.get('denyroom').cfg.fcs.includes(77) && rooms.get('denyroom').cfg.names[77] === 'New  Fc');
+
+  x = await call('/shared?ping=1', { tok: T.hunt });
+  check('pilots using the tool: a check-in answers small', x.s === 200 && x.j.ok && !('ansi' in x.j));
+  await call('/shared', { tok: T.tm });
+  x = await call('/shared?seen=1', { tok: T.hunt });
+  check('...only the page Admin can read the list (404 for others)', x.s === 404);
+  x = await call('/shared?seen=1', { tok: T.admin });
+  check('...the Admin sees counts and names, corp, first and last seen; no locations', x.s === 200 && x.j.now === 3 && x.j.today === 3 && x.j.pilots.some((p) => p.id === 2 && p.name === 'Hunter Pilot' && p.corp === 98335809 && p.first && p.last) && !JSON.stringify(x.j).includes('3000014'), JSON.stringify(x.j).slice(0, 200));
+  x = await call('/shared?seen=1', { tok: T.out });
+  check('...pilots outside the alliance are not seen or let in', x.s === 404);
+  const ss = stores.get('__shared'), v = ss.get('seen:3'); v.last -= 8 * 86400000; ss.set('seen:3', v); rooms.get('__shared').seenMem.delete(3);
+  x = await call('/shared?seen=1', { tok: T.admin });
+  check('...a pilot not seen for 7 days is forgotten (and deleted)', !x.j.pilots.some((p) => p.id === 3) && !ss.has('seen:3'));
+  const before = [...ss.keys()].length; let writes = 0; const put0 = rooms.get('__shared').state.storage.put; rooms.get('__shared').state.storage.put = async (k, v2) => { writes++; return put0(k, v2); };
+  for (let k = 0; k < 5; k++) await call('/shared?ping=1', { tok: T.hunt });
+  check('...check-ins are written at most every 5 minutes per pilot', writes === 0 && [...ss.keys()].length === before, String(writes));
+  rooms.get('__shared').state.storage.put = put0;
 }
 console.log('Alliance bridges and structures (0.17.2)');
 {
