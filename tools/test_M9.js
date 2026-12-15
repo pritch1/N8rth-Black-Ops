@@ -35,7 +35,7 @@ const handle = async (route, rq) => {
   if (/api\/v1\/intelligence/.test(u)) { if (W.status !== 200) await f('{"error":"x"}', W.status); else await f({ generatedAt: W.gen(), camps: W.camps, fights: [], gangs: [] }); return true; }
   if (/r2z2\.zkillboard\.com\/ephemeral\/sequence\.json/.test(u)) { if (R.status !== 200) await f('x', R.status); else await f({ sequence: R.seq }); return true; }
   const m = /r2z2\.zkillboard\.com\/ephemeral\/(\d+)\.json/.exec(u);
-  if (m) { if (R.status !== 200) await f('x', R.status); else if (R.kills.has(+m[1])) await f({ killmail: R.kills.get(+m[1]), zkb: {} }); else await f('', 404); return true; }
+  if (m) { if (R.status !== 200) await f('x', R.status); else if (R.kills.has(+m[1])) { const k = R.kills.get(+m[1]); await f(+m[1] % 2 ? { killmail: k, zkb: {} } : { killmail_id: k.killmail_id, hash: 'h', esi: k, zkb: {}, sequence_id: +m[1] }); } /* v0.16.4: both packet shapes */ else await f('', 404); return true; }
   if (/login\.eveonline\.com\/v2\/oauth\/token/.test(u)) { await f({ access_token: jwt(), refresh_token: 'r', expires_in: 1199 }); return true; }
   if (/characters\/90000001\/location/.test(u)) { await f({ solar_system_id: O[0] }); return true; }
   if (/characters\/90000001\/?(\?|$)/.test(u)) { await f({ alliance_id: 99001, corporation_id: 98000001, name: 'Test Pilot' }); return true; }

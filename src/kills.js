@@ -21,7 +21,7 @@ function kbPut(r) {
   if (!KB.kills.has(r.id)) KB.kills.set(r.id, r);
 }
 function kbFromDoc(doc) { /* a full killmail (R2Z2 packet or ESI /killmails/{id}/{hash}) */
-  const k = doc && (doc.killmail || doc); if (!k || !k.killmail_id) return null;
+  const k = doc && (doc.killmail || doc.esi || doc); /* v0.16.4: R2Z2 now sends it as "esi" */ if (!k || !k.killmail_id) return null;
   const v = k.victim || {}, z = doc.zkb || k.zkb || {}, att = Array.isArray(k.attackers) ? k.attackers : [];
   const s = idById.get(+k.solar_system_id); if (s === undefined) return null;
   const uniq = (f, n) => [...new Set(att.map(f).filter(Boolean))].slice(0, n);
