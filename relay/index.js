@@ -21,7 +21,9 @@
      names or IDs), readable by any logged-in pilot of SHARED_ALLIANCES (or a corporation in CREATORS). No locations of pilots.
    - 0.17.3: "Fleet up / Stand down" (FC/Admin). While a fleet is up (at most 12 h) the room records, with the room settings, the
      names of the pilots who report, the ship types they fly and the systems the fleet passed through (a list of systems, not who
-     was where). HIDDEN pilots are left out (and taken out if they switch to HIDDEN). Only FC/Admin can read the record; members see
+     was where). 0.17.6: the FC's page also sends EVE's fleet member list (fleet boss only) as {id, ship} pairs ("ships"), which
+    fills in the ship type of pilots ALREADY in the record whose own login has no Ship type permission; nobody is added that way.
+    HIDDEN pilots are left out (and taken out if they switch to HIDDEN). Only FC/Admin can read the record; members see
      only that a fleet is up. The record is forgotten 24 h after the fleet ends, or at once when an FC/Admin forgets it.
    - 0.17.4: saved battle reports. An FC/Admin can save a finished report (the kill IDs, hashes and values, the systems, and for a fleet
      report the fleet record: pilot names and ship types). It is kept 90 days in its own store ("__reports", not a room) under a random
@@ -32,7 +34,7 @@
      FC or Admin approves (adds a "char" allow rule) or denies (blocked 24 h); waiting entries go after 24 h. "Pilots using the tool":
      the alliance store ("__shared") notes each WOMP pilot who opens the page (name, corporation, alliance, first and last seen; pages
      check in every 10 minutes), forgotten after 7 days; only SHARED_ADMINS can read the list. */
-const VERSION = "0.17.5";
+const VERSION = "0.17.6";
 const ORIGINS = ["https://pritch1.github.io"];
 const JWKS_URL = "https://login.eveonline.com/oauth/jwks";
 const ISSUERS = ["login.eveonline.com", "https://login.eveonline.com"];
@@ -388,6 +390,18 @@ export class Room {
         } else if (act === "down") {
           if (!f || this.fleetEnd(f)) return this.out({ error: "no_fleet" }, 400);
           f.t1 = now; f.endByName = who.name; this.audit(who, "stand down (" + Object.keys(f.pilots).length + " pilots recorded)");
+        } else if (act === "ships") { /* 0.17.6: ship types from EVE's fleet list, only for pilots already in the record */
+          if (!f || this.fleetEnd(f)) return this.out({ error: "no_fleet" }, 400);
+          const list = Array.isArray(body.members) ? body.members.slice(0, FLEET_PILOTS) : [];
+          let matched = 0, added = 0;
+          for (const m of list) {
+            if (!m || !okInt(m.id, 1, 2147483647) || !okInt(m.ship, 1, 2147483647)) continue;
+            const p = f.pilots[+m.id]; if (!p) continue;
+            matched++;
+            if (!p.s.includes(+m.ship) && p.s.length < FLEET_SHIPS) { p.s.push(+m.ship); added++; }
+          }
+          if (added) { this.fleetSaved = now; await this.save(); }
+          return this.out({ ok: true, matched, added, fleet: this.fleetFull() });
         } else if (act === "forget") {
           if (!this.cfg.fleet) return this.out({ ok: true, fleet: null });
           this.cfg.fleet = null; this.audit(who, "forgot the fleet record");

@@ -211,7 +211,7 @@ function brFleetLines() { /* text lines for the copy-out report */
   const B = BR.cur, F = B.fleet, C = B.fc, R = F.rec, L = [];
   L.push('Fleet: ' + brDay(F.t0) + ' ' + brEt(F.t0) + '-' + brEt(F.t1) + ' EVE, FC ' + (R.byName || '?') + ', ' + C.pilots + ' pilots (peak ' + (R.peak || 0) + ' at once), ' + R.sys.length + ' system' + (R.sys.length === 1 ? '' : 's'));
   for (const G of C.groups) L.push('  ' + G.n + 'x ' + brGroupLabel(G.name) + ': ' + brShipsTxt(G));
-  if (C.noShip) L.push('  ' + C.noShip + ' pilot' + (C.noShip === 1 ? '' : 's') + ' without a ship type (no Ship type permission)');
+  if (C.noShip) L.push('  ' + C.noShip + ' pilot' + (C.noShip === 1 ? '' : 's') + ' without a ship type (no Ship type permission, and not filled in from the EVE fleet list)');
   L.push('  Black Ops bridge: ' + C.bridge + ' can take it, ' + C.conduit + ' conduit only, ' + C.neither + ' cannot be bridged');
   L.push('  Pilots: ' + R.pilots.map((p) => p.name + (p.ships.length ? ' (' + p.ships.map((t) => (SDB.id.get(+t) || [0, kbName(+t, 'ship')])[1]).join('/') + ')' : '')).join(', '));
   return L;
@@ -356,7 +356,7 @@ function renderBrFleet(box) { /* 0.17.3: the fleet part (FC/Admin only: the reco
   fb.append(brMk('b', '', 'Fleet ' + brDay(F.t0).slice(5) + ' ' + brEt(F.t0) + '–' + brEt(F.t1) + ' EVE · FC ' + (R.byName || '?')),
     brMk('div', '', C.pilots + ' pilot' + (C.pilots === 1 ? '' : 's') + ' · peak ' + (R.peak || 0) + ' at once · ' + R.sys.length + ' system' + (R.sys.length === 1 ? '' : 's') + ' · ' + fmtDur((F.t1 - F.t0) / 60)));
   for (const G of C.groups) { const r = brMk('div', 'opr' + (BR_FIRST.includes(G.name) ? ' ok' : '')); r.append(brMk('b', '', G.n + '× ' + brGroupLabel(G.name)), brMk('span', '', brShipsTxt(G))); fb.append(r); }
-  if (C.noShip) fb.append(brMk('div', 'sub', C.noShip + ' pilot' + (C.noShip === 1 ? '' : 's') + ' without a ship type (they did not give the Ship type permission).'));
+  if (C.noShip) fb.append(brMk('div', 'sub', C.noShip + ' pilot' + (C.noShip === 1 ? '' : 's') + ' without a ship type: they did not give the Ship type permission, and their ship was not in an EVE fleet list read by the FC as fleet boss.'));
   if (C.n) fb.append(brMk('div', 'sub', 'Black Ops bridge: ' + C.bridge + ' can take it · ' + C.conduit + ' conduit only · ' + C.neither + ' cannot be bridged.'));
   const d = brMk('details'), sm = brMk('summary', '', 'Pilots (' + C.pilots + ')'); d.append(sm);
   for (const p of R.pilots) { const r = brMk('div', 'opr'); r.append(brMk('b', '', p.name), brMk('span', '', p.ships.length ? p.ships.map((t) => (SDB.id.get(+t) || [0, kbName(+t, 'ship')])[1]).join(', ') : 'no ship type')); d.append(r); }
