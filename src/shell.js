@@ -22,7 +22,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const btn = (cls, text, fn) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', fn); return b; };
 
 /* ---------- tabs ---------- */
-const TITLES = { range: 'Jump range', route: 'Jump route', fleet: 'Fleet', timers: 'Timers', intel: 'Intel', hunters: 'Hunters', pulse: 'Pulse' };
+const TITLES = { range: 'Jump range', route: 'Jump route', fleet: 'Fleet', timers: 'Timers', intel: 'Intel', ops: 'Ops', hunters: 'Hunters', pulse: 'Pulse' };
 function renderTabs() {
   const page = UI.tab === 'blops' ? UI.sub : UI.tab;
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', String(b.dataset.tab === UI.tab));
@@ -31,6 +31,7 @@ function renderTabs() {
   for (const p of rpEl.body.querySelectorAll('[data-page]')) p.hidden = p.dataset.page !== page;
   $('rpTitle').textContent = TITLES[page];
   rpEl.sum.hidden = UI.tab !== 'blops';
+  if (page === 'ops' && typeof OP !== 'undefined' && OP.bound) renderOps(); /* M17 */
 }
 function showSub(sub) { UI.tab = 'blops'; UI.sub = sub; renderTabs(); }
 function setPanelOpen(open) { rpEl.body.hidden = !open; rpEl.head.setAttribute('aria-expanded', String(open)); invalidateFx(); }

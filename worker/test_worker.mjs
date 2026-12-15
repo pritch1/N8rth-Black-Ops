@@ -39,6 +39,15 @@ const row = JSON.parse(sq.prepare('SELECT data FROM kill_min').get().data)[0];
 check('compact kill keeps id, system, attackers, sides, primary org', row[0] === 1 && row[2] === 30002537 && row[7].length === 4 && row[8].includes(99) && row[8].includes(77) && row[9] === 99, JSON.stringify(row));
 check('compact kill (0.11) keeps victim corp/alliance, attacker ships and corps', row.length === 14 && Array.isArray(row[12]) && Array.isArray(row[13]), JSON.stringify(row.slice(10)));
 await W.refreshIntel(DB, minute);
+{ /* 0.17.0: after-action window */
+  const rq = (q) => W.route(new Request('https://w.example/api/v1/kills' + q, { headers: { Origin: 'https://pritch1.github.io' } }), env).then(async (r) => ({ s: r.status, j: await r.json() }));
+  let x = await rq('?from=' + (minute - 30) + '&to=' + (minute + 1));
+  check('after-action: kills in a time window come back as compact rows', x.s === 200 && x.j.kills.length === 12 && x.j.kills[0][2] === 30002537, JSON.stringify(x.j).slice(0, 120));
+  x = await rq('?from=' + (minute - 600) + '&to=' + minute);
+  check('...a window over 6 hours is refused', x.s === 400);
+  x = await rq('?from=' + (minute - 9 * 1440) + '&to=' + (minute - 9 * 1440 + 60));
+  check('...and so is one older than 7 days', x.s === 400);
+}
 const intel = JSON.parse(sq.prepare("SELECT value FROM collector_state WHERE key='intel_cache'").get().value);
 check('intel finds the camp and the gang trail', intel.camps.length === 1 && intel.camps[0].systemId === 30002537 && intel.gangs.length === 1 && intel.gangs[0].orgId === 99, JSON.stringify({ c: intel.camps.length, g: intel.gangs.length }));
 const call = async (p, init = {}) => { const res = await W.default.fetch(new Request('https://x' + p, init), env); return { s: res.status, j: await res.json(), h: res.headers }; };

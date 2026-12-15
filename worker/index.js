@@ -4,7 +4,7 @@
    The old tables (killmails, archive_queue, esi_snapshots) are left untouched and are never queried.
    0.16.0 (M16): the collector counts its own D1 rows read/written per UTC day ("usage:YYYY-MM-DD", one upsert per run) and the
    summary shows them for the page's server status panel; report token compared in constant time; 500s no longer echo errors. */
-const VERSION = "0.16.4";
+const VERSION = "0.17.0";
 const SCHEMA = "2";
 const USER_AGENT = "NORTH-BLACK-OPS-collector/" + VERSION + " (+https://github.com/pritch1/N8rth-Black-Ops-Calude)";
 const ORIGINS = ["https://pritch1.github.io"];
@@ -207,8 +207,23 @@ async function route(request, env) {
     const rows = (await db.prepare("SELECT value FROM collector_state WHERE key>='esi_history:' AND key<'esi_history;' ORDER BY key DESC LIMIT 168").all()).results || [];
     return { history: rows.map((r) => { const s = JSON.parse(r.value); return { hour: new Date(s.sampledAt).toISOString().slice(0, 13), recordedAt: s.sampledAt, kills: s.kills, jumps: s.jumps }; }).reverse() };
   }), 200, 300);
+  if (path === "/api/v1/kills") { /* 0.17.0 (M17 after-action): public kills in a window of up to 6 h within the 7-day store.
+       Windows are rounded to 10 minutes and cached 2 min; at most 30 uncached windows per 10 minutes per server copy (D1 reads). */
+    const q = new URL(request.url).searchParams, nowMin = Math.floor(Date.now() / 60000);
+    let to = Math.min(+q.get("to") || nowMin, nowMin), from = +q.get("from") || to - 60;
+    to = Math.ceil(to / 10) * 10; from = Math.floor(from / 10) * 10;
+    if (!(to > from) || to - from > 360 || from < nowMin - 7 * 1440) return reply(request, { error: "bad_window", max: "6 hours, last 7 days" }, 400);
+    const k = "kills:" + from + ":" + to;
+    if (!memo.has(k)) { const t = Date.now(); kwin.splice(0, kwin.length, ...kwin.filter((x) => t - x < 600000)); if (kwin.length >= 30) return reply(request, { error: "busy", retry: 60 }, 429); kwin.push(t); }
+    return reply(request, await cached(k, 120000, async () => {
+      const rows = (await db.prepare("SELECT data FROM kill_min WHERE minute>=? AND minute<? ORDER BY minute").bind(from, to).all()).results || [];
+      const kills = []; for (const r of rows) { try { for (const x of JSON.parse(r.data)) if (kills.length < 3000) kills.push(x); } catch (_) { /* skip */ } }
+      return { from, to, kills, format: "[id, timeSec, system, victimChar, victimShip, iskMillions, attackerCount, [attacker chars], [sides], primaryOrg, victimCorp, victimAlliance, [attacker ship types], [attacker corps]]" };
+    }), 200, 120);
+  }
   return reply(request, { error: "not_found" }, 404);
 }
+const kwin = [];
 
 /* ---------- 0.16.0: count this collector's own D1 rows (D1 reports rows_read / rows_written per statement) ---------- */
 function metered(db, u) {

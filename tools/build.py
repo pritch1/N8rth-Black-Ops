@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 CSS = ["core.css"]
-JS = ["core.js", "map.js", "range.js", "fuel.js","target.js", "login.js", "me.js", "shell.js", "fleet.js", "timers.js", "intel.js", "chat.js", "plan.js", "gates.js", "kills.js", "hunters.js", "status.js", "pulse.js", "ui.js", "main.js"]
+JS = ["core.js", "map.js", "range.js", "fuel.js","target.js", "login.js", "me.js", "shell.js", "fleet.js", "timers.js", "intel.js", "chat.js", "plan.js", "gates.js", "kills.js", "hunters.js", "ops.js", "status.js", "pulse.js", "ui.js", "main.js"]
 
 
 def read(*p):
@@ -51,6 +51,8 @@ def csp(html):
         "base-uri 'none'",
         "form-action 'none'",
         "object-src 'none'",
+        "worker-src 'self'",
+        "manifest-src 'self'",
     ])
 
 
@@ -78,6 +80,13 @@ def main():
     with open(out, "w", encoding="utf-8") as f:
         f.write(html)
     print("built dist/index.html  v%s  %.0f KB" % (version, os.path.getsize(out) / 1024))
+    # M17: phone app files (manifest, service worker, icons) go next to index.html, in dist/ and in the site root (GitHub Pages)
+    for name in sorted(os.listdir(os.path.join(ROOT, "pwa"))):
+        data = open(os.path.join(ROOT, "pwa", name), "rb").read()
+        if name == "sw.js":
+            data = data.replace(b"__VERSION__", version.encode())
+        for d in (os.path.join(ROOT, "dist"), ROOT):
+            open(os.path.join(d, name), "wb").write(data)
     if "--zip" in sys.argv:
         z = os.path.join(ROOT, "dist", "NORTH-BLACK-OPS-site-v%s.zip" % version)
         with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:

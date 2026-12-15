@@ -12,8 +12,12 @@
      Locations still never touch storage; when nobody has called for 90 s the room may sleep and forget them, as before.
    - 0.16.0 (M16 security review): 10 wrong room keys from one pilot in 15 minutes lock that pilot out of the room for 15 minutes
      (written to the audit trail once); room keys must be 8-100 characters on the server too; oversized bodies are refused before
-     they are read. */
-const VERSION = "0.16.0";
+     they are read.
+   - 0.17.0 (M17 Ops): a shared op (target + planned jump route) set by FC/Admin, stored with the room settings (expires after 24 h);
+     each pilot's blue-timer end may travel with their report (memory only, like the location); an Admin can store a Discord webhook
+     (kept only here, never sent back to any page) and FC/Admin pages can ask the room to post short alerts to it (rate-limited,
+     no @mentions, no links). */
+const VERSION = "0.17.0";
 const ORIGINS = ["https://pritch1.github.io"];
 const JWKS_URL = "https://login.eveonline.com/oauth/jwks";
 const ISSUERS = ["login.eveonline.com", "https://login.eveonline.com"];
@@ -24,6 +28,13 @@ const KEEP_MS = 90000;             /* 0.15.2: keep the room awake this long afte
 const STALE_MS = 75000;            /* a pilot who has not reported for 75 s is shown greyed as "not reporting" (never removed) */
 const VIEWER_MS = 40000;           /* someone who polled the roster in the last 40 s counts as "can see me now" */
 const ROLES = ["hunter", "trouble"];
+const OP_MS = 24 * 3600000;        /* 0.17.0: a shared op is forgotten after 24 h */
+const HOOK_RE = /^https:\/\/(discord\.com|discordapp\.com|ptb\.discord\.com|canary\.discord\.com)\/api\/webhooks\/\d{5,25}\/[\w-]{20,100}$/;
+const ALERT_KINDS = { trouble: "Trouble maker in range", camp: "Camp on the op route", ready: "Fleet ready", test: "Test" };
+const ALERT_SAME_MS = 15 * 60000, ALERT_HOUR_MAX = 12; /* the same alert once per 15 min; at most 12 posts per room per hour */
+function alertText(t) { /* no control characters, no links, no mentions, short */
+  return String(t || "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\b(https?:\/\/|www\.)\S*/gi, "").replace(/@/g, "@\u200b").replace(/\s+/g, " ").trim().slice(0, 280);
+}
 const DEFAULT_MATRIX = { hunter: { hunters: false, trouble: true }, trouble: { hunters: false, trouble: false } }; /* 0.12.2 (user): only FC and Admin see everyone; hunters see trouble makers */
 
 function cors(request) {
@@ -91,7 +102,7 @@ async function handle(request, env, fetcher = fetch) {
   const url = new URL(request.url);
   if (url.pathname === "/health") return json(request, { ok: true, service: "nbo-relay", version: VERSION });
   if (!originOk(request)) return json(request, { error: "forbidden" }, 403);
-  const m = /^\/r\/([a-z0-9-]{3,40})\/(report|roster|sync|leave|create|admin|me)$/.exec(url.pathname);
+  const m = /^\/r\/([a-z0-9-]{3,40})\/(report|roster|sync|leave|create|admin|me|op|alert)$/.exec(url.pathname);
   if (!m) return nothing(request);
   const auth = request.headers.get("Authorization") || "", tok = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   const who = tok ? await verifyToken(tok, env, fetcher) : null;
@@ -117,6 +128,8 @@ export class Room {
     this.cfg = null;
     this.keep = 0;             /* 0.15.2: keep-awake timer */
     this.badKeys = new Map();  /* 0.16.0: charId -> [times of wrong keys] (memory only) */
+    this.sent = new Map();     /* 0.17.0: alert kind+key -> time posted (memory only) */
+    this.posts = [];           /* 0.17.0: times of Discord posts in the last hour */
   }
   keepAwake() { clearTimeout(this.keep); this.keep = setTimeout(() => { this.keep = 0; }, KEEP_MS); }
   async load() {
@@ -133,6 +146,18 @@ export class Room {
   }
   isAdmin(who) { return this.cfg.admins.includes(who.id); }
   isFc(who) { return this.cfg.fcs.includes(who.id); }
+  opNow() { const o = this.cfg.op; return o && Date.now() - o.at < OP_MS ? o : null; }
+  async discord(kind, text, who, room) { /* 0.17.0: returns { sent, why } */
+    if (!this.cfg.hook) return { sent: false, why: "no_webhook" };
+    const now = Date.now(); this.posts = this.posts.filter((t) => now - t < 3600000);
+    if (this.posts.length >= ALERT_HOUR_MAX) return { sent: false, why: "hourly_limit" };
+    const content = "**NØRTH-BLACK-OPS** · " + ALERT_KINDS[kind] + ": " + alertText(text) + " (" + alertText(who.name) + (room ? ", room " + room : "") + ")";
+    let r; try { r = await fetch(this.cfg.hook, { method: "POST", headers: { "Content-Type": "application/json", "User-Agent": UA }, body: JSON.stringify({ username: "NØRTH-BLACK-OPS", content: content.slice(0, 400), allowed_mentions: { parse: [] } }) }); } catch (_) { return { sent: false, why: "discord_unreachable" }; }
+    this.posts.push(now);
+    if (r.status === 404 || r.status === 401) { this.audit(who, "Discord refused the webhook (deleted?)"); await this.save(); return { sent: false, why: "webhook_refused" }; }
+    if (!r.ok) return { sent: false, why: "discord_" + r.status };
+    return { sent: true };
+  }
   allowed(who) {
     if (this.isAdmin(who) || this.isFc(who)) return true;
     return this.cfg.rules.some((r) => r.on && ((r.kind === "char" && r.value === who.id) || (r.kind === "corp" && r.value === who.corp) || (r.kind === "alliance" && who.alliance && r.value === who.alliance)));
@@ -182,7 +207,7 @@ export class Room {
       if (path === "sync") body = body.report;
       const role = ROLES.includes(body.role) ? body.role : "hunter", sys = Number.isSafeInteger(+body.system) && +body.system > 0 ? +body.system : 0;
       const lock = (this.cfg.roleLock || {})[who.id];
-      this.roster.set(who.id, { id: who.id, name: who.name, role: lock || role, locked: !!lock, hidden: body.hidden === true, sys, ship: Number.isSafeInteger(+body.ship) && +body.ship > 0 ? +body.ship : 0, note: String(body.note || "").slice(0, 80), at: now });
+      this.roster.set(who.id, { id: who.id, name: who.name, role: lock || role, locked: !!lock, hidden: body.hidden === true, blue: Number.isSafeInteger(+body.blue) && body.blue !== null ? Math.min(Math.max(+body.blue, 0), now + 6 * 3600000) : null, sys, ship: Number.isSafeInteger(+body.ship) && +body.ship > 0 ? +body.ship : 0, note: String(body.note || "").slice(0, 80), at: now });
       if (path === "report") return this.out({ ok: true });
     }
     if (path === "roster" || path === "me" || path === "sync") {
@@ -205,13 +230,37 @@ export class Room {
         const xv = this.view({ id, corp: 0, alliance: 0 }, x.role);
         if ((mine.role === "hunter" && xv.hunters) || (mine.role === "trouble" && xv.trouble === "all")) { canSee++; kinds.add(x.admin ? "Admin" : x.fc ? "FC" : x.role === "trouble" ? "Trouble maker" : "Hunter"); }
       }
-      return this.out({ ok: true, now, me: { id: who.id, name: who.name, admin: this.isAdmin(who), fc: this.isFc(who), sharing: !!mine, hidden: !!(mine && mine.hidden), role: myRole, roleLock: (this.cfg.roleLock || {})[who.id] || null, view: v, force },
+      return this.out({ ok: true, now, op: this.opNow(), me: { id: who.id, name: who.name, admin: this.isAdmin(who), fc: this.isFc(who), sharing: !!mine, hidden: !!(mine && mine.hidden), role: myRole, roleLock: (this.cfg.roleLock || {})[who.id] || null, view: v, force },
         whoSees: { count: canSee, kinds: [...kinds], fcView: this.cfg.settings.fcSeeAll, hidden: !!(mine && mine.hidden) }, roster: list });
+    }
+    if (path === "op") { /* 0.17.0: FC/Admin set or clear the shared op (target + planned jump route; system IDs only) */
+      if (!this.isFc(who) && !this.isAdmin(who)) return this.out({ error: "not_found" }, 404);
+      const okId = (x) => Number.isSafeInteger(+x) && +x >= 30000000 && +x < 33000000;
+      if (body.clear === true) { this.cfg.op = null; this.audit(who, "cleared the shared op"); }
+      else {
+        if (!okId(body.target)) return this.out({ error: "bad_target" }, 400);
+        const route = Array.isArray(body.route) ? body.route.filter(okId).map(Number).slice(0, 60) : [];
+        this.cfg.op = { target: +body.target, route, ship: String(body.ship || "").slice(0, 30), by: who.id, byName: who.name, at: now };
+        this.audit(who, "set the shared op (target and " + route.length + "-system route)");
+      }
+      await this.save();
+      return this.out({ ok: true, op: this.opNow() });
+    }
+    if (path === "alert") { /* 0.17.0: FC/Admin pages ask the room to post an alert to its Discord webhook */
+      if (!this.isFc(who) && !this.isAdmin(who)) return this.out({ error: "not_found" }, 404);
+      const kind = Object.prototype.hasOwnProperty.call(ALERT_KINDS, body.kind) && body.kind !== "test" ? body.kind : null;
+      if (!kind) return this.out({ error: "bad_kind" }, 400);
+      if (!((this.cfg.settings.discord || {})[kind] ?? true)) return this.out({ ok: true, sent: false, why: "switched_off" });
+      const k = kind + ":" + String(body.key || "").slice(0, 60), last = this.sent.get(k) || 0;
+      if (now - last < ALERT_SAME_MS) return this.out({ ok: true, sent: false, why: "already_sent" });
+      const res = await this.discord(kind, body.text, who, request.headers.get("X-NBO-Room") || "");
+      if (res.sent) { this.sent.set(k, now); if (this.sent.size > 300) this.sent.delete(this.sent.keys().next().value); }
+      return this.out({ ok: true, ...res });
     }
     if (path === "admin") {
       if (!this.isAdmin(who)) return this.out({ error: "not_found" }, 404);
       if (request.method === "GET") return this.out({ ok: true, rules: this.cfg.rules, admins: this.cfg.admins.map((id) => ({ id, name: this.cfg.names[id] || "#" + id })), fcs: this.cfg.fcs.map((id) => ({ id, name: this.cfg.names[id] || "#" + id })),
-        members: Object.entries(this.cfg.names).map(([id, name]) => ({ id: +id, name, role: (this.cfg.roleLock || {})[id] || null })), settings: this.cfg.settings, audit: this.cfg.audit.slice(0, 50) }); /* never locations */
+        members: Object.entries(this.cfg.names).map(([id, name]) => ({ id: +id, name, role: (this.cfg.roleLock || {})[id] || null })), settings: this.cfg.settings, hook: !!this.cfg.hook, audit: this.cfg.audit.slice(0, 50) }); /* never locations; never the webhook address */
       const op = String(body.op || ""), id = +body.id || 0, nm = (x) => this.cfg.names[x] || "#" + x;
       if (op === "addRule") {
         const kind = ["char", "corp", "alliance"].includes(body.kind) ? body.kind : null, value = Number.isSafeInteger(+body.value) && +body.value > 0 ? +body.value : 0;
@@ -239,6 +288,16 @@ export class Room {
       } else if (op === "setting") {
         if (typeof body.fcSeeAll === "boolean") { this.cfg.settings.fcSeeAll = body.fcSeeAll; this.audit(who, "FC/Admin see everything: " + (body.fcSeeAll ? "ON" : "OFF")); }
         if (body.matrix && typeof body.matrix === "object") for (const r of ROLES) for (const k of ["hunters", "trouble"]) if (body.matrix[r] && typeof body.matrix[r][k] === "boolean" && this.cfg.settings.matrix[r][k] !== body.matrix[r][k]) { this.cfg.settings.matrix[r][k] = body.matrix[r][k]; this.audit(who, r + " sees " + k + ": " + (body.matrix[r][k] ? "yes" : "no")); }
+      } else if (op === "setHook") { /* 0.17.0 */
+        const u = String(body.url || "").trim(); if (!HOOK_RE.test(u)) return this.out({ error: "bad_webhook" }, 400);
+        this.cfg.hook = u; this.audit(who, "set the Discord webhook");
+      } else if (op === "clearHook") { this.cfg.hook = ""; this.audit(who, "removed the Discord webhook"); }
+      else if (op === "testHook") {
+        const res = await this.discord("test", "the room's Discord alerts work", who, request.headers.get("X-NBO-Room") || "");
+        return this.out({ ok: true, ...res });
+      } else if (op === "discord") {
+        const d = this.cfg.settings.discord = this.cfg.settings.discord || {};
+        for (const k of ["trouble", "camp", "ready"]) if (typeof body[k] === "boolean" && (d[k] ?? true) !== body[k]) { d[k] = body[k]; this.audit(who, "Discord alert \"" + ALERT_KINDS[k] + "\": " + (body[k] ? "ON" : "OFF")); }
       } else if (op === "rotateKey") {
         const key = String(body.key || ""); if (key.length < 8 || key.length > 100) return this.out({ error: "bad_key" }, 400);
         this.cfg.keyHash = await sha256("nbo-room:" + (request.headers.get("X-NBO-Room") || "") + ":" + key); this.roster.clear(); this.viewers.clear(); this.audit(who, "rotated the room key (everyone must use the new key)");

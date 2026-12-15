@@ -19,7 +19,7 @@ function serve(transform) {
       const f = path.join(DIST, rel === '/' ? 'index.html' : rel);
       fs.readFile(f, (e, b) => {
         if (e) { rsp.writeHead(404); rsp.end(); return; }
-        rsp.writeHead(200, { 'content-type': f.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream' });
+        rsp.writeHead(200, { 'content-type': f.endsWith('.html') ? 'text/html; charset=utf-8' : f.endsWith('.js') ? 'text/javascript' : f.endsWith('.webmanifest') ? 'application/manifest+json' : f.endsWith('.png') ? 'image/png' : 'application/octet-stream' });
         rsp.end(f.endsWith('.html') && transform ? transform(b.toString('utf8')) : b);
       });
     });
@@ -32,6 +32,7 @@ async function open(browser, opts = {}) {
   const ctx = await browser.newContext({
     viewport: opts.viewport || { width: 1280, height: 800 },
     deviceScaleFactor: opts.dpr || 1, hasTouch: !!opts.touch, isMobile: !!opts.mobile,
+    serviceWorkers: opts.sw ? 'allow' : 'block', /* M17: the phone-app service worker only where a test asks for it */
   });
   if (opts.blockStorage) await ctx.addInitScript(() => {
     for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, { get() { throw new Error('storage blocked'); } });

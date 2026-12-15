@@ -42,7 +42,7 @@ function kbPrune() {
   if (KB.kills.size > 3000) { const l = [...KB.kills.values()].sort((a, b) => b.t - a.t).slice(3000); for (const r of l) KB.kills.delete(r.id); }
 }
 const kbList = (maxAgeMin) => { const now = Date.now(), out = []; for (const r of KB.kills.values()) if (now - r.t <= maxAgeMin * 60000 && r.t <= now + 300000) out.push(r); return out; };
-const kbNeeded = () => UI.open.has('kills') || KB.me.open || (IN.started && (LY.kills || UI.open.has('system')));
+const kbNeeded = () => UI.open.has('kills') || KB.me.open || (IN.started && (LY.kills || UI.open.has('system'))) || (OP.cfg.watch.length > 0 && OP.cfg.watchOn); /* M17: watchlist */
 async function kbTick() {
   clearTimeout(KB.timer); KB.timer = 0;
   if (!kbNeeded()) return;
@@ -65,7 +65,7 @@ async function kbTick() {
   KB.busy = false; kbPrune(); kbChanged();
   if (UI.open.has('system') && (IN.started || KB.at)) loadHistory();
 }
-function kbChanged() { if (UI.open.has('kills')) renderKills(); if (UI.open.has('system')) renderSystem(); if (KB.me.open) renderStats(); invalidateFx(); }
+function kbChanged() { opsOnKills(); if (UI.open.has('kills')) renderKills(); if (UI.open.has('system')) renderSystem(); if (KB.me.open) renderStats(); invalidateFx(); }
 function kbStart() { if (!KB.timer && !KB.busy) kbTick(); }
 
 /* ---------- names (characters, corporations, alliances, ship types) via ESI /universe/names ---------- */

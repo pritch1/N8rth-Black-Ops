@@ -16,7 +16,7 @@ const FONT = '11px Bahnschrift,"Segoe UI",system-ui,-apple-system,Roboto,Arial,s
 const REGION_FONT_PX = (px) => px + 'px "NBO Nord",Bahnschrift,"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif';
 
 /* ---------- layers (switched in the Layers tool) ---------- */
-const LY = { gates: true, labels: true, glow: true, regions: true, pins: true, camps: true, harbours: true, zones: true, kills: true, hunters: true, huLines: true, ansiblex: true, chat: true };
+const LY = { gates: true, labels: true, glow: true, regions: true, pins: true, camps: true, harbours: true, zones: true, kills: true, hunters: true, huLines: true, op: true, ansiblex: true, chat: true };
 
 /* ---------- positions (blend t: 0 = 2D schematic, 1 = true space) ---------- */
 const curX = new Float32Array(N), curY = new Float32Array(N);
@@ -281,6 +281,7 @@ function drawFx(now) {
   drawGates(); /* M15: gate route (gates.js) */
   drawIntel(); /* M9: harbours, hunter zones, markers, camp/gang flags (intel.js) */
   drawChat(); /* v0.15.1: intel chat reports (chat.js) */
+  drawOps(); /* M17: shared op route and target (ops.js) */
   drawHunters(now); /* M12: hunter -> trouble maker link lines (hunters.js) */
   drawPins(); /* pinned systems as stars (shell.js) */
   drawMe(now); /* M3: my location ring, pulses, portrait pin / edge arrow (me.js) */
