@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 CSS = ["core.css"]
-JS = ["core.js", "map.js", "range.js", "fuel.js","target.js", "login.js", "me.js", "shell.js", "fleet.js", "timers.js", "intel.js", "chat.js", "plan.js", "gates.js", "kills.js", "hunters.js", "ops.js", "status.js", "pulse.js", "ui.js", "main.js"]
+JS = ["core.js", "map.js", "range.js", "fuel.js","target.js", "login.js", "me.js", "shell.js", "fleet.js", "timers.js", "intel.js", "chat.js", "plan.js", "gates.js", "kills.js", "hunters.js", "ops.js", "br.js", "status.js", "pulse.js", "ui.js", "main.js"]
 
 
 def read(*p):

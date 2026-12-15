@@ -1,7 +1,7 @@
 /* Local test: worker against an in-memory SQLite that mimics D1, with mocked R2Z2 and ESI. Counts rows read/written roughly via changes. */
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
-fs.writeFileSync('./.test_build.mjs', fs.readFileSync('./index.js', 'utf8') + '\nexport { compact, buildIntel, migrate, collect, refreshIntel, prune, collectEsi, route, cron };\n');
+fs.writeFileSync('./.test_build.mjs', fs.readFileSync('./index.js', 'utf8') + '\nexport { compact, buildIntel, migrate, collect, refreshIntel, prune, collectEsi, route, cron, refreshTrack, trackMemo };\n');
 const W = await import('./.test_build.mjs');
 const sq = new DatabaseSync(':memory:');
 sq.exec("CREATE TABLE collector_state(key TEXT PRIMARY KEY, value TEXT, updated_at INTEGER); CREATE TABLE killmails(killmail_id INTEGER PRIMARY KEY, raw_json TEXT); INSERT INTO killmails VALUES(1,'old');");
@@ -26,11 +26,12 @@ global.fetch = async (u) => {
   if (u.includes('/system_jumps/')) return j([{ system_id: 30002537, ship_jumps: 40 }]);
   if (u.includes('/sovereignty/map/')) return j([{ system_id: 30002537, alliance_id: 99 }]);
   if (u.includes('/status/')) return j({ players: 20000 });
+  if (u.includes('/corporations/98335809/')) return j({ alliance_id: 99, name: 'The Northerners' });
   return new Response('', { status: 404 });
 };
 const minute = Math.floor(Date.now() / 60000);
 await W.migrate(DB);
-check('migration creates kill_min and sets schema 2, old table untouched', sq.prepare("SELECT value FROM collector_state WHERE key='schema'").get().value === '2' && sq.prepare('SELECT COUNT(*) n FROM killmails').get().n === 1);
+check('migration creates kill_min, our_kill and sets schema 3, old table untouched', sq.prepare("SELECT value FROM collector_state WHERE key='schema'").get().value === '3' && !!sq.prepare("SELECT name FROM sqlite_master WHERE name='our_kill'").get() && sq.prepare('SELECT COUNT(*) n FROM killmails').get().n === 1);
 check('migration runs once', (await W.migrate(DB)) === false);
 edge = 1000 + 5; /* pointer says 1005; collector starts 5 behind = 1000 */
 const r = await W.collect(DB, minute);
@@ -39,10 +40,36 @@ const row = JSON.parse(sq.prepare('SELECT data FROM kill_min').get().data)[0];
 check('compact kill keeps id, system, attackers, sides, primary org', row[0] === 1 && row[2] === 30002537 && row[7].length === 4 && row[8].includes(99) && row[8].includes(77) && row[9] === 99, JSON.stringify(row));
 check('compact kill (0.11) keeps victim corp/alliance, attacker ships and corps', row.length === 14 && Array.isArray(row[12]) && Array.isArray(row[13]), JSON.stringify(row.slice(10)));
 await W.refreshIntel(DB, minute);
+{ /* 0.17.1: our kills (battle reports) */
+  check('before our alliance is known, nothing is kept as ours', sq.prepare('SELECT COUNT(*) n FROM our_kill').get().n === 0);
+  const a = await W.refreshTrack(DB, {});
+  check('our alliance is looked up from the corporation (The Northerners -> its alliance)', a === 99 && sq.prepare("SELECT value FROM collector_state WHERE key='track_alliance'").get().value === '99');
+  const loss = km(13, 30002538, [7, 8], 55); loss.killmail.victim.alliance_id = 99; loss.killmail.attackers.push({ character_id: 9, corporation_id: 6, alliance_id: 55, ship_type_id: 24690, damage_done: 900, final_blow: true });
+  feed.set(1013, loss); feed.set(1014, km(14, 30002539, [7], 55)); feed.set(1015, km(15, 30002537, Array.from({ length: 700 }, (_, x) => 10000 + x), 99));
+  edge = 1015;
+  const r2 = await W.collect(DB, minute + 1);
+  check('a kill by us and a loss of ours are kept in full; a kill not involving us is not', r2.ours === 2 && sq.prepare('SELECT COUNT(*) n FROM our_kill').get().n === 2, JSON.stringify(r2));
+  const rq = (p) => W.route(new Request('https://w.example' + p, { headers: { Origin: 'https://pritch1.github.io' } }), env).then(async (x) => ({ s: x.status, j: await x.json() }));
+  let x = await rq('/api/v1/ours?days=1');
+  check('"Our fights" list: id, time, system, ISK, loss flag', x.s === 200 && x.j.alliance === 99 && x.j.kills.length === 2 && x.j.kills.some((k) => k[0] === 13 && k[4] === 1) && x.j.kills.some((k) => k[0] === 15 && k[4] === 0), JSON.stringify(x.j));
+  const now = Math.floor(Date.now() / 1000);
+  x = await rq('/api/v1/ours/full?from=' + (now - 3600) + '&to=' + now);
+  const f = x.j.kills && x.j.kills.find((k) => k.id === 13), big = x.j.kills && x.j.kills.find((k) => k.id === 15);
+  check('battle report data: every attacker with corp, alliance, ship, damage and final blow', x.s === 200 && f && f.a.length === 3 && f.a[2][2] === 55 && f.a[2][3] === 24690 && f.a[2][5] === 1 && f.v[2] === 99, JSON.stringify(f));
+  check('...a kill with 700 attackers keeps 500 and the true count', big && big.a.length === 500 && big.n === 700);
+  x = await rq('/api/v1/ours/full?from=' + (now - 20 * 3600) + '&to=' + now);
+  check('...a window over 12 hours is refused', x.s === 400);
+  sq.prepare('INSERT INTO our_kill VALUES(?,?,?,?,?,?)').run(1, now - 91 * 86400, 30002537, 1, 0, '{}');
+  await W.prune(DB, minute); check('prune removes our kills older than 90 days', !sq.prepare('SELECT 1 FROM our_kill WHERE id=1').get() && sq.prepare('SELECT COUNT(*) n FROM our_kill').get().n === 2);
+  sq.prepare("UPDATE collector_state SET value='2' WHERE key='schema'").run(); sq.prepare('DROP TABLE our_kill').run();
+  const seq0 = sq.prepare("SELECT value FROM collector_state WHERE key='r2z2_sequence'").get().value;
+  await W.migrate(DB);
+  check('upgrading from schema 2 adds our_kill and keeps the live-feed position', !!sq.prepare("SELECT name FROM sqlite_master WHERE name='our_kill'").get() && sq.prepare("SELECT value FROM collector_state WHERE key='r2z2_sequence'").get().value === seq0);
+}
 { /* 0.17.0: after-action window */
   const rq = (q) => W.route(new Request('https://w.example/api/v1/kills' + q, { headers: { Origin: 'https://pritch1.github.io' } }), env).then(async (r) => ({ s: r.status, j: await r.json() }));
   let x = await rq('?from=' + (minute - 30) + '&to=' + (minute + 1));
-  check('after-action: kills in a time window come back as compact rows', x.s === 200 && x.j.kills.length === 12 && x.j.kills[0][2] === 30002537, JSON.stringify(x.j).slice(0, 120));
+  check('after-action: kills in a time window come back as compact rows', x.s === 200 && x.j.kills.length === 15 && x.j.kills[0][2] === 30002537, JSON.stringify(x.j).slice(0, 120));
   x = await rq('?from=' + (minute - 600) + '&to=' + minute);
   check('...a window over 6 hours is refused', x.s === 400);
   x = await rq('?from=' + (minute - 9 * 1440) + '&to=' + (minute - 9 * 1440 + 60));
@@ -64,7 +91,7 @@ check('reports with token: saved', a.s === 200 && a.j.report.systemName === 'Ama
 a = await call('/api/v1/reports', { method: 'POST', headers: { Authorization: 'Bearer secret-token' }, body: 'nonsense' }); check('bad report body: 400, no crash', a.s === 400);
 a = await call('/api/v1/nope'); check('unknown path 404', a.s === 404);
 sq.prepare('INSERT INTO kill_min VALUES(?,?,?)').run(minute - 8 * 1440, 1, '[]');
-await W.prune(DB, minute); check('prune removes batches older than 7 days', sq.prepare('SELECT COUNT(*) n FROM kill_min').get().n === 1);
+await W.prune(DB, minute); check('prune removes batches older than 7 days', sq.prepare('SELECT COUNT(*) n FROM kill_min').get().n === 2);
 /* CPU: a realistic 2-hour window (~3000 kills, 20 attackers each) */
 const big = []; for (let m = 0; m < 120; m++) { const l = []; for (let i = 0; i < 25; i++) l.push([m * 100 + i, Math.floor(Date.now() / 1000) - m * 60, 30000000 + (i % 300), 1, 587, 12.5, 20, Array.from({ length: 20 }, (_, x) => 100 + x + i), [1, 2], 99]); big.push({ data: JSON.stringify(l) }); }
 let t = performance.now(); for (let n = 0; n < 5; n++) W.buildIntel(big, Date.now()); t = (performance.now() - t) / 5;

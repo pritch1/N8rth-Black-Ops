@@ -281,6 +281,7 @@ function drawFx(now) {
   drawGates(); /* M15: gate route (gates.js) */
   drawIntel(); /* M9: harbours, hunter zones, markers, camp/gang flags (intel.js) */
   drawChat(); /* v0.15.1: intel chat reports (chat.js) */
+  drawBr(now); /* v0.17.1: battle report replay (br.js) */
   drawOps(); /* M17: shared op route and target (ops.js) */
   drawHunters(now); /* M12: hunter -> trouble maker link lines (hunters.js) */
   drawPins(); /* pinned systems as stars (shell.js) */
@@ -296,9 +297,9 @@ function frame(now) {
   raf = 0;
   if (modeAnim) stepMode(now); else if (cam) stepCam(now);
   if (dirty) { draw(); dirty = false; fxDirty = true; }
-  const fxAnim = pulses.length || mePulses.length || huAnim();
+  const fxAnim = pulses.length || mePulses.length || huAnim() || brAnim();
   if (fxDirty || (fxAnim && now - lastFx >= 32)) { drawFx(now); lastFx = now; fxDirty = false; }
-  M.busy = !!(cam || modeAnim || pulses.length || mePulses.length || huAnim());
+  M.busy = !!(cam || modeAnim || pulses.length || mePulses.length || huAnim() || brAnim());
   if (M.busy) { dirty = !!(cam || modeAnim) || dirty; kick(); }
 }
 

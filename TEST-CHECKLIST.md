@@ -37,7 +37,8 @@ Write `ok`, `FAIL` or `skip` after each line.
 23. **Watchlist**: add a hostile alliance. A kill by them nearby gives one alert:
 24. **Local / d-scan reader**: paste Local. Pilots are grouped by alliance:
 25. **After-action summary** for the last 2 hours. Totals look right against zKillboard:
-26. Phone: install the app. It opens with the map in flight mode:
+26. After a fight: **Our fights** lists it within a few minutes. The battle report and replay look right against zKillboard:
+27. Phone: install the app. It opens with the map in flight mode:
 
 ## Result
 Version:

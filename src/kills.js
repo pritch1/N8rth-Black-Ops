@@ -65,7 +65,7 @@ async function kbTick() {
   KB.busy = false; kbPrune(); kbChanged();
   if (UI.open.has('system') && (IN.started || KB.at)) loadHistory();
 }
-function kbChanged() { opsOnKills(); if (UI.open.has('kills')) renderKills(); if (UI.open.has('system')) renderSystem(); if (KB.me.open) renderStats(); invalidateFx(); }
+function kbChanged() { opsOnKills(); renderBr(); renderBrWin(); if (UI.open.has('kills')) renderKills(); if (UI.open.has('system')) renderSystem(); if (KB.me.open) renderStats(); invalidateFx(); }
 function kbStart() { if (!KB.timer && !KB.busy) kbTick(); }
 
 /* ---------- names (characters, corporations, alliances, ship types) via ESI /universe/names ---------- */
