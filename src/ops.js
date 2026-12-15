@@ -69,17 +69,53 @@ function opDemoFleet(action) {
   else if (action === 'forget') OP.demoFleet = null;
   const F = OP.demoFleet; HU.fleet = F ? { t0: F.t0, t1: F.t1, byName: F.byName, n: F.pilots.length } : null; renderOps();
 }
+/* 0.17.6: ship types from EVE's fleet list. EVE gives the member list to the fleet boss only (Fleet permission). The relay uses it
+   only to fill in the ships of pilots already in the fleet record (their own login has no Ship type permission); nobody is added. */
+async function opFleetShips(force) {
+  const F = HU.fleet, now = Date.now(), st = OP.fleetShips || (OP.fleetShips = { at: 0 });
+  if (HU.cfg.demo || !opLead() || !F || F.t1 || LG.state !== 'in') return;
+  if (!LG.hasFleet) { if (st.why !== 'perm') { st.why = 'perm'; renderOps(); } return; }
+  if (st.busy || (!force && now - st.at < 60000)) return;
+  st.busy = true; st.at = now;
+  try {
+    const f = await esiAuth('/characters/' + LG.id + '/fleet');
+    if (f.status === 404) st.why = 'nofleet';
+    else if (f.status !== 200 || !f.json || !f.json.fleet_id) st.why = 'esi';
+    else {
+      const m = await esiAuth('/fleets/' + f.json.fleet_id + '/members');
+      if (m.status === 403 || m.status === 404) st.why = 'boss';
+      else if (m.status !== 200 || !Array.isArray(m.json)) st.why = 'esi';
+      else {
+        const members = m.json.filter((x) => x && +x.character_id > 0 && +x.ship_type_id > 0).slice(0, 300).map((x) => ({ id: +x.character_id, ship: +x.ship_type_id }));
+        const { s, j } = await huCall('fleet', { action: 'ships', members });
+        if (s === 200 && j && j.ok) { st.why = ''; st.n = members.length; st.matched = j.matched; st.added = (st.added || 0) + (+j.added || 0); st.when = now; if (j.fleet) HU.fleet = { t0: j.fleet.t0, t1: j.fleet.t1, byName: j.fleet.byName, n: j.fleet.pilots.length }; }
+        else st.why = 'relay';
+      }
+    }
+  } catch (_) { st.why = 'esi'; }
+  st.busy = false; renderOps();
+}
+function opFleetShipsLine() {
+  const st = OP.fleetShips; if (!st) return '';
+  if (st.why === 'perm') return 'Ships of pilots without the Ship type permission are not filled in: your login has no Fleet permission (log out and in again).';
+  if (st.why === 'nofleet') return 'Ships from the EVE fleet: EVE says you are not in a fleet.';
+  if (st.why === 'boss') return 'Ships from the EVE fleet: EVE gives the member list to the fleet boss only. Make yourself boss to fill in pilots without the Ship type permission.';
+  if (st.why === 'esi' || st.why === 'relay') return 'Ships from the EVE fleet: could not be read just now; it tries again every minute.';
+  if (st.when) return 'Ships from the EVE fleet at ' + new Date(st.when).toISOString().slice(11, 16) + ' EVE: ' + st.n + ' in the fleet, ' + st.matched + ' in the record' + (st.n > st.matched ? ' (the others do not report in this room, so they are not recorded)' : '') + '.';
+  return '';
+}
 async function opFleet(action) {
   if (!opLead()) { flash('Only an FC or Admin runs Fleet up.'); return; }
   if (HU.cfg.demo) { opDemoFleet(action); return; }
   if (OP.fleetBusy) return;
   OP.fleetBusy = true; renderOps();
   try {
+    if (action === 'down') await opFleetShips(true); /* the last ships before the record closes */
     const { s, j } = action === 'read' ? await huCall('fleet') : await huCall('fleet', { action });
     if (s !== 200 || !j || !j.ok) flash(j && j.error === 'no_fleet' ? 'No fleet is up (a fleet ends by itself after 12 hours).' : 'The relay refused that (' + ((j && j.error) || s) + ').');
     else {
       const F = j.fleet; HU.fleet = F ? { t0: F.t0, t1: F.t1, byName: F.byName, n: F.pilots.length } : null;
-      if (action === 'up') flash('Fleet up: the room now records who reports, their ships and the systems.');
+      if (action === 'up') { flash('Fleet up: the room now records who reports, their ships and the systems.'); OP.fleetShips = null; setTimeout(() => opFleetShips(true), 0); }
       else if (action === 'forget') flash('Fleet record forgotten.');
       else if (F) brOpenFleet(F); else flash('There is no fleet record (it goes 24 hours after the fleet ends).');
     }
@@ -103,6 +139,7 @@ function renderOpFleet() {
     B.append(r);
     if (!F) B.append(opMk('div', 'sub', 'Fleet up records who reports in this room, their ship types and the systems the fleet passes through. Stand down opens the fleet report: the fleet by ship type, and the kills its pilots were on, with ISK. An FC or Admin can save the report with its own link for 90 days.'));
   }
+  if (up && lead && opFleetShipsLine()) B.append(opMk('div', 'sub', opFleetShipsLine()));
   if (up && !lead) B.append(opMk('div', 'sub', 'While the fleet is up, your name and ship type are recorded for the FC\'s fleet report (kept 24 hours after it ends). HIDDEN and OFF are not recorded.'));
 }
 
@@ -128,6 +165,7 @@ async function opPost(kind, key, text) {
   try { const { j } = await huCall('alert', { kind, key, text }); if (j && j.sent) OP.lastPost = { at: Date.now(), text }; else if (j && j.why === 'no_webhook') OP.cfg.discordNone = true; } catch (_) { /* best effort */ }
 }
 function opsAfterRoster() {
+  opFleetShips(false); /* 0.17.6: at most once a minute while a fleet is up */
   const R = opReadyList();
   if (R.ready && !OP.wasReady && R.known >= 1 && opInRoom()) {
     const text = 'Fleet ready: ' + R.known + ' pilot' + (R.known === 1 ? '' : 's') + ' under ' + OP.cfg.readyMin + ' min blue' + (R.unknown ? ', ' + R.unknown + ' without a shared timer' : '');
