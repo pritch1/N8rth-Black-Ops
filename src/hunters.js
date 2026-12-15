@@ -527,7 +527,7 @@ function drawHunters() {
   box.hidden = !on;
   if (!on) return;
   const f = huFocus(), r = Math.min(7, 1 + M.scale * 0.05);
-  for (const L of HU.lines) {
+  if (LY.huLines) for (const L of HU.lines) { /* v0.16.3: Links › lines switch hides only the lines, not the portraits */
     const pts = L.path.map((p) => [toScreenX(curX[p]), toScreenY(curY[p])]), col = L.stale ? 'rgba(150,160,170,0.6)' : jumpCol(L.jumps);
     fxc.save(); fxc.beginPath(); pts.forEach(([x, y], k) => (k ? fxc.lineTo(x, y) : fxc.moveTo(x, y)));
     fxc.strokeStyle = 'rgba(7,11,18,0.75)'; fxc.lineWidth = 4.5; fxc.stroke();

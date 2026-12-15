@@ -16,7 +16,7 @@ const FONT = '11px Bahnschrift,"Segoe UI",system-ui,-apple-system,Roboto,Arial,s
 const REGION_FONT_PX = (px) => px + 'px "NBO Nord",Bahnschrift,"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif';
 
 /* ---------- layers (switched in the Layers tool) ---------- */
-const LY = { gates: true, labels: true, glow: true, regions: true, pins: true, camps: true, harbours: true, zones: true, kills: true, hunters: true, ansiblex: true, chat: true };
+const LY = { gates: true, labels: true, glow: true, regions: true, pins: true, camps: true, harbours: true, zones: true, kills: true, hunters: true, huLines: true, ansiblex: true, chat: true };
 
 /* ---------- positions (blend t: 0 = 2D schematic, 1 = true space) ---------- */
 const curX = new Float32Array(N), curY = new Float32Array(N);
