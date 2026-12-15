@@ -54,6 +54,58 @@ async function opShare(clear) {
 function opUse() { const o = opSys(); if (!o) return; if (o.t === RG.origin) { flash('You are already at the op target.'); return; } setTarget(o.t, 'card'); }
 function opChanged() { renderOps(); invalidateFx(); }
 
+/* ---------- 0.17.3: Fleet up / Stand down (FC/Admin). While a fleet is up the room records who reports, the ship types they fly and
+   the systems the fleet passes through; Stand down ends it and opens the fleet report (battle report window). Members see only that a
+   fleet is up. The record goes 24 h after the end. ---------- */
+const OP_DEMO_SHIPS = [22430, 22436, 11969, 12038, 11957, 22440];
+function opDemoFleet(action) {
+  const now = Date.now(), D = OP.demoFleet;
+  if (action === 'up') {
+    const pilots = HU.roster.filter((e) => !e.stale).map((e, k) => ({ id: e.id, name: e.name, ships: [OP_DEMO_SHIPS[k % OP_DEMO_SHIPS.length]], first: now, last: now }));
+    OP.demoFleet = { t0: now, t1: 0, byName: 'You (demo)', endByName: '', peak: pilots.length, sys: [...new Set(HU.roster.filter((e) => !e.stale).map((e) => e.sys))], pilots };
+    flash('Fleet up (demo: nothing is sent).');
+  } else if (action === 'down') { if (!D || D.t1) return; D.t1 = now; D.endByName = 'You (demo)'; brOpenFleet(D); }
+  else if (action === 'read') { if (D) brOpenFleet(D); }
+  else if (action === 'forget') OP.demoFleet = null;
+  const F = OP.demoFleet; HU.fleet = F ? { t0: F.t0, t1: F.t1, byName: F.byName, n: F.pilots.length } : null; renderOps();
+}
+async function opFleet(action) {
+  if (!opLead()) { flash('Only an FC or Admin runs Fleet up.'); return; }
+  if (HU.cfg.demo) { opDemoFleet(action); return; }
+  if (OP.fleetBusy) return;
+  OP.fleetBusy = true; renderOps();
+  try {
+    const { s, j } = action === 'read' ? await huCall('fleet') : await huCall('fleet', { action });
+    if (s !== 200 || !j || !j.ok) flash(j && j.error === 'no_fleet' ? 'No fleet is up (a fleet ends by itself after 12 hours).' : 'The relay refused that (' + ((j && j.error) || s) + ').');
+    else {
+      const F = j.fleet; HU.fleet = F ? { t0: F.t0, t1: F.t1, byName: F.byName, n: F.pilots.length } : null;
+      if (action === 'up') flash('Fleet up: the room now records who reports, their ships and the systems.');
+      else if (action === 'forget') flash('Fleet record forgotten.');
+      else if (F) brOpenFleet(F); else flash('There is no fleet record (it goes 24 hours after the fleet ends).');
+    }
+  } catch (_) { flash('The relay could not be reached.'); }
+  OP.fleetBusy = false; renderOps();
+}
+function renderOpFleet() {
+  const B = $('opFleet'); if (!B) return;
+  B.textContent = '';
+  if (!opInRoom()) { B.append(opMk('div', 'sub', 'Needs a HUNTERS room.')); return; }
+  const F = HU.fleet, up = !!(F && !F.t1), lead = opLead(), hm = (ms) => new Date(ms).toISOString().slice(11, 16);
+  if (up) B.append(opMk('div', 'tgs ok', 'Fleet up since ' + opT(F.t0) + ' · ' + (F.byName || 'FC') + ' · ' + F.n + ' pilot' + (F.n === 1 ? '' : 's') + ' recorded'));
+  else if (F) B.append(opMk('div', 'tgs', 'Last fleet ' + hm(F.t0) + '–' + hm(F.t1) + ' EVE · ' + (F.byName || 'FC') + ' · ' + F.n + ' pilot' + (F.n === 1 ? '' : 's')));
+  else if (!lead) B.append(opMk('div', 'sub', 'No fleet is up.'));
+  if (lead) {
+    const r = opMk('div', 'row');
+    r.append(up ? opBtn('Stand down', () => opFleet('down'), 'warn', 'opFleetDown') : opBtn('Fleet up', () => opFleet('up'), 'pri', 'opFleetUp'));
+    if (F) r.append(opBtn('Fleet report', () => opFleet('read'), '', 'opFleetRep'));
+    if (F && !up) r.append(opBtn('Forget', () => opFleet('forget'), '', 'opFleetForget'));
+    if (OP.fleetBusy) r.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    B.append(r);
+    if (!F) B.append(opMk('div', 'sub', 'Fleet up records who reports in this room, their ship types and the systems the fleet passes through. Stand down opens the fleet report: our kills there, ISK, and the fleet by ship type.'));
+  }
+  if (up && !lead) B.append(opMk('div', 'sub', 'While the fleet is up, your name and ship type are recorded for the FC\'s fleet report (kept 24 hours after it ends). HIDDEN and OFF are not recorded.'));
+}
+
 /* ---------- ready check ---------- */
 function opReadyList() {
   const thr = OP.cfg.readyMin * 60000, now = opNow(), out = [];
@@ -257,6 +309,7 @@ function renderOps() {
     r.append(opBtn('Share my target and route', () => opShare(false), 'pri', 'opSet')); if (o) r.append(opBtn('Clear the op', () => opShare(true), '', 'opClear'));
     B.append(r, opMk('div', 'sub', 'You are ' + (HU.cfg.demo ? 'in Demo mode' : HU.me.admin ? 'Admin' : 'FC') + ': this shares your current target and jump route (Route tab) with the room.'));
   }
+  renderOpFleet(); /* 0.17.3 */
   /* ready check */
   const RB = $('opReady'); RB.textContent = '';
   if (!opInRoom()) RB.append(opMk('div', 'sub', 'Needs a HUNTERS room.'));

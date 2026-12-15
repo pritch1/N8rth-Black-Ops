@@ -20,7 +20,7 @@ It is one HTML file (`index.html`). The map works on its own; login and the two 
 | BLOPS › Fleet | Bridge and conduit fuel from a pasted d-scan or your fleet |
 | BLOPS › Timers | Blue and red timers, alert under 10 minutes |
 | BLOPS › Intel | Intel chat feed, camps and gangs, markers, harbours, blues, avoid list |
-| BLOPS › Ops | Shared op target and route, ready check, Discord alerts, watchlist, Local / d-scan reader, our fights with one-click battle reports and replay, after-action summary, phone app |
+| BLOPS › Ops | Shared op target and route, Fleet up / Stand down with a fleet report, ready check, Discord alerts, watchlist, Local / d-scan reader, our fights with one-click battle reports and replay, after-action summary, phone app |
 | HUNTERS | Private rooms: live hunters and trouble makers, distances, alerts |
 | PULSE | Activity patterns, ratting, camps, bubble-camp planner (estimates, never certain) |
 | Tools bar | Kills, System, Links, Pins, Settings (with server status) |
@@ -63,6 +63,7 @@ Each extra permission must be ticked on the EVE app first. Then tick it in the l
 - 10 wrong keys from one pilot in 15 minutes lock that pilot out for 15 minutes.
 - **Shared op (FC/Admin):** set a target in Route, then **BLOPS › Ops › Share my target and route**.
 - **Alliance bridges and structures:** the page Admin's Ansiblex bridges and pinned Keepstars/Fortizars are saved on the relay and shown to every logged-in alliance pilot (relay settings `SHARED_ALLIANCES`, `SHARED_ADMINS`).
+- **Fleet up / Stand down (FC/Admin):** **BLOPS › Ops › Fleet up** when the fleet forms; the room records who reports, their ship types and the fleet's systems. **Stand down** opens the fleet report (fleet by ship type, Black Ops first, pilots and ships, our kills in the fleet's systems). Pilots need the Ship type permission for their ship to show.
 - **Battle reports:** the intel server records every kill by or against our alliance (the alliance of corporation `TRACK_CORP` in `worker/index.js`) for 90 days. **BLOPS › Ops › Our fights**, then press a fight.
 - **Discord (Admin):** in Discord, open **Server Settings › Integrations › Webhooks**, create one and press **Copy Webhook URL**. Paste it in **BLOPS › Ops › Discord alerts**, press **Save**, then **Send test message**. FC and Admin pages post the alerts; the relay allows 12 an hour.
 
@@ -129,7 +130,7 @@ The full text is in the page (**Privacy** at the bottom). In short:
 - Your blue-timer end goes to the room only if you gave the Jump fatigue permission.
 - Discord alerts are seen by everyone in that Discord channel.
 - **HIDDEN** hides you from members and FCs. A room Admin can still see you; that is written to the audit trail, and you are not told on screen.
-- The relay keeps locations in memory only. It stores room settings, member names and an audit trail (no locations).
+- The relay keeps locations in memory only. It stores room settings, member names and an audit trail (no locations). While a fleet is up it also stores the fleet record (pilot names, ship types, the list of systems the fleet passed through) until 24 hours after the fleet ends.
 - The relay receives your short-lived EVE login pass with each request, checks it and does not store it.
 - Log out and "Leave the room on this browser" remove you and your extra characters at once. Closing the page does not.
 
@@ -137,7 +138,7 @@ The full text is in the page (**Privacy** at the bottom). In short:
 
 ## Known limits
 
-- **Not yet checked in the live game:** fleet read, structure search and import, ship type following, Ansiblex rules, two-pilot room use, intel chat folder watching, Discord posts from the relay, blue timers shared by several pilots, phone app install on iPhone and Android. Use `TEST-CHECKLIST.md`.
+- **Not yet checked in the live game:** fleet read, structure search and import, ship type following, Ansiblex rules, two-pilot room use, intel chat folder watching, Discord posts from the relay, blue timers shared by several pilots, Fleet up / Stand down with real pilots, phone app install on iPhone and Android. Use `TEST-CHECKLIST.md`.
 - ESI kill and jump numbers are hourly. A quiet system is not proven safe.
 - The page cannot type into EVE chat.
 - The intel server's public addresses have no rate limit of their own, so heavy outside traffic could use up the daily allowance.

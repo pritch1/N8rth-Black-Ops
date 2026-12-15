@@ -81,7 +81,7 @@ async function huPoll0() {
     if (s === 429) { HU.pollT = setTimeout(huPoll, 15000); return; }
     if (s !== 200 || !j || !j.ok) throw new Error('relay answered ' + s);
     const first = HU.st !== 'in';
-    HU.st = 'in'; HU.err = ''; HU.me = j.me; HU.whoSees = j.whoSees; if ((HU.op && HU.op.at) !== (j.op && j.op.at)) { HU.op = j.op || null; invalidateFx(); } /* M17 */ HU.roster = Array.isArray(j.roster) ? j.roster : []; HU.at = Date.now(); HU.skew = Date.now() - (+j.now || Date.now());
+    HU.st = 'in'; HU.err = ''; HU.me = j.me; HU.whoSees = j.whoSees; if ((HU.op && HU.op.at) !== (j.op && j.op.at)) { HU.op = j.op || null; invalidateFx(); } /* M17 */ HU.fleet = j.fleet || null; /* 0.17.3 */ HU.roster = Array.isArray(j.roster) ? j.roster : []; HU.at = Date.now(); HU.skew = Date.now() - (+j.now || Date.now());
     if (body.report) HU.reports = (HU.reports || 0) + 1;
     if (!HU.cfg.joined) { HU.cfg.joined = true; saveHu(); }
     if (j.me && j.me.roleLock && j.me.roleLock !== HU.cfg.role) { HU.cfg.role = j.me.roleLock; saveHu(); } /* role assigned by an Admin */
@@ -106,7 +106,7 @@ async function huLeaveAll(mainTok) {
     for (const a of HU.alts) if (a.share !== 'off') jobs.push(huCall('leave', {}, 'POST', a));
     const res = await Promise.all(jobs.map((p) => p.then((r) => r.s === 200, () => false)));
     return res.every(Boolean);
-  } finally { HU.leaving = false; HU.roster = []; HU.lines = []; HU.me = null; HU.whoSees = null; HU.op = null; invalidateFx(); renderOps(); }
+  } finally { HU.leaving = false; HU.roster = []; HU.lines = []; HU.me = null; HU.whoSees = null; HU.op = null; HU.fleet = null; invalidateFx(); renderOps(); }
 }
 async function huLeaveRoom() { /* the "Leave the room on this browser" button: leaves, then forgets the key; OFF is remembered */
   const ok = await huLeaveAll();
@@ -241,7 +241,7 @@ function demoTick() {
 }
 function setDemo(on) {
   HU.cfg.demo = on; saveHu(); huStop();
-  if (on) demoStart(); else { HU.demo = null; HU.roster = []; HU.lines = []; HU.me = null; HU.op = null; HU.st = 'idle'; invalidateFx(); huJoin(); }
+  if (on) demoStart(); else { HU.demo = null; HU.roster = []; HU.lines = []; HU.me = null; HU.op = null; HU.fleet = null; HU.st = 'idle'; invalidateFx(); huJoin(); }
   renderHunters(); renderToolsChip();
 }
 

@@ -267,6 +267,8 @@
       <div class="sp ops" data-page="ops" hidden>
         <h3 class="sh">Shared op</h3>
         <div id="opShared"></div>
+        <h3 class="sh">Fleet</h3>
+        <div id="opFleet" aria-live="polite"></div>
         <h3 class="sh">Ready check</h3>
         <div class="row"><div class="fld"><label for="opReadyMin">Ready when blue is under</label><select id="opReadyMin"><option value="0">0 min (gone)</option><option value="5">5 min</option><option value="10">10 min</option></select></div></div>
         <div id="opReady" aria-live="polite"></div>
@@ -382,6 +384,7 @@
       <h3>Ops: shared op and Discord</h3>
       <ul>
         <li>An FC or Admin can share a target and planned jump route with the room. Every member sees it. It is kept with the room settings for up to 24 hours.</li>
+        <li><b>Fleet up:</b> while an FC or Admin has a fleet up (at most 12 hours), the room records the name of every pilot who reports, the ship types they fly, and the list of systems the fleet passes through (not who was where). HIDDEN and OFF pilots are not recorded. Only FC and Admin can read it, for the fleet report; members see only that a fleet is up. It is kept with the room settings until 24 hours after the fleet ends, or until an FC or Admin presses Forget.</li>
         <li>A room Admin can store a Discord webhook on the relay. FC and Admin pages then post short alerts there (trouble maker in range, camp on the op route, fleet ready), with system and pilot names. <b>Anyone who can read that Discord channel sees them.</b> The webhook address is never sent back to any page.</li>
         <li>The watchlist stays in this browser. Names pasted into the Local reader are sent to EVE (ESI) to look up their corporations; a d-scan stays in this browser.</li>
         <li>The installed phone app keeps a copy of this page on your device, so the map opens offline. Nothing else is kept.</li>
@@ -391,7 +394,7 @@
       <h3>What the servers keep, and for how long</h3>
       <ul>
         <li><b>Locations and blue timers:</b> HUNTERS keeps them in memory only, never on disk. They go when you switch OFF, when the room key is changed, or when the room goes to sleep.</li>
-        <li><b>Room settings</b> (kept until changed, with no automatic expiry): a fingerprint of the room key (not the key), allow rules, Admin, FC and assigned roles, settings, the Discord webhook address (if set), and the name and ID of every pilot who has been admitted. The shared op is kept for up to 24 hours.</li>
+        <li><b>Room settings</b> (kept until changed, with no automatic expiry): a fingerprint of the room key (not the key), allow rules, Admin, FC and assigned roles, settings, the Discord webhook address (if set), and the name and ID of every pilot who has been admitted. The shared op is kept for up to 24 hours. A fleet record (pilot names, ship types, the fleet's systems) is kept until 24 hours after the fleet ends.</li>
         <li><b>Audit trail:</b> the last 200 admin actions and lock-outs, with names. No locations.</li>
         <li><b>Alliance bridges and structures:</b> the Ansiblex bridges and Keepstars/Fortizars the page Admin pins are kept on our relay and shown to logged-in pilots of our alliance. No pilot locations.</li>
         <li><b>Intel server:</b> public EVE data only. Every public kill by or against our alliance in full (pilots, ships, corporations) for 90 days, for battle reports. Other kill reports for 7 days, hourly system numbers and its own usage counts for 14 days. Older public kill data from an earlier version is still stored and not used. It gets no login from this page.</li>
