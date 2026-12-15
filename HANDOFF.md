@@ -1,11 +1,13 @@
 # NØRTH-BLACK-OPS: hand-off after M17 sign-off (15 Dec 2026)
 
 ## Where things stand
-- **Live page:** https://pritch1.github.io/N8rth-Black-Ops-Calude/ (GitHub Pages publishes `main` / root). Push `main` only. The sandbox cannot open github.io or workers.dev: ask the user to read the version in the header.
-- **Repo:** `pritch1/N8rth-Black-Ops-Calude` (add_repo with access push; clone; work from the clone). `main` = **v0.17.4** (task-and-tweak). Tag pushes are refused: sign-offs are branches (`m9-`, `m13-`, `m14-`, `m15-`, `m16-`, `m17-signed-off`).
+- **Live page:** https://pritch1.github.io/N8rth-Black-Ops/ (GitHub Pages publishes `main` / root). Push `main` only. The sandbox cannot open github.io or workers.dev: ask the user to read the version in the header.
+- **Repo:** `pritch1/N8rth-Black-Ops` (renamed from N8rth-Black-Ops-Calude on 15 Dec 2026) (add_repo with access push; clone; work from the clone). `main` = **v0.17.4** (task-and-tweak). Tag pushes are refused: sign-offs are branches (`m9-`, `m13-`, `m14-`, `m15-`, `m16-`, `m17-signed-off`).
 - **Milestones:** M1–M17 signed off. M16 = v0.16.0–0.16.4 (signed off 15 Dec 07:42). **M17 Ops = v0.17.0–0.17.2, signed off 15 Dec 13:46.** Task-and-tweak: v0.17.3 Fleet up / Stand down + fleet report; v0.17.4 fleet kill rule, zKill fallback, saved reports (15 Dec).
 - **Next:** the task-and-tweak phase (0.17.x, ROADMAP.md). Gate 0 first: Sonnet Medium for one bug or one screen; Opus High for anything touching the relay, login, route maths or the intel server.
 - **Version rule:** stay 0.x alpha. Never 1.0.0. "Version 2" is looked at only after the task-and-tweak phase.
+
+- **After the rename (15 Dec):** the EVE app's callback must be the new page address. The servers check only the origin (`https://pritch1.github.io`), so they need no change. The user agent strings in worker/index.js and relay/index.js still name the old repo: update them with the next server release (GitHub redirects the old address).
 
 ## Tests (all green 15 Dec, v0.17.4)
 M1 34, M2 32, M3 103, M4 74, M5 79, M6 61, M7 27, M8 47, M9 36, M10 40, M11 40, M12 68, M13 25, M14 18, M15 35, M15b 22, M16 27, M17 58, M17b 28, worker 32, relay 114.
