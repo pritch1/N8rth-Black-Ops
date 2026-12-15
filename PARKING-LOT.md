@@ -8,14 +8,19 @@
 - Other characters' portraits down the right (admin only?): options given 14 Dec, waiting for the user's choice.
 - M14 instruction (14 Dec 2026): remove the need for a background (no procedural nebula); change nothing in the colour palette.
 
-## Revisit: after-action / battle reports (user ideas, 15 Dec 2026; built so far: v0.17.1 "Our fights" + battle report + replay)
+## Revisit: after-action / battle reports (user ideas, 15 Dec 2026; built so far: v0.17.1 "Our fights" + battle report + replay; v0.17.3 Fleet up / Stand down + fleet report)
 Keep the Ops tab uncluttered: anything big goes on its own page, not in the panel.
 1. Separate battle report page (own address, e.g. report.html?br=...): sides, pilots, ships, ISK killed and lost, etc. Shareable.
+   User chose (15 Dec): a separate light report.html with no map; "Replay on map" opens the main page. Next after v0.17.3.
 2. Show more pilots; option to count blues as "us" (server would need the blue list: room Admin sets it, or the page sends it).
+   User asked (15 Dec): can the blue list come from ESI? Possible with the EVE permission esi-alliances.read_contacts.v1 (alliance contacts,
+   +5/+10); a login change (Opus). To verify live which characters may read it. Undecided: whether the server also records blue-only fights.
 3. FC fleet start / end: "Fleet up" starts tracking time and location; "Stand down" ends it and builds the report for that window.
+   BUILT v0.17.3 (names + ships + fleet systems kept 24 h after the end, FC/Admin only; HIDDEN/OFF not recorded). Not yet tested in the game.
 4. Low clutter (see above).
 5. Sign-in-only link (no map): a small page that only asks for the EVE login and then reports to the room. Uses: fleet numbers, tracking alts,
    and the actual ships flown by hunters and trouble makers (ship type permission). Feasible: same relay, a cut-down page.
 6. Fleet composition without d-scan: ship types and numbers. Feasible two ways: (a) the FC's own EVE fleet read (fleet permission; EVE may
    allow only the fleet boss), (b) every pilot's reported ship type in the room. Black Ops first: bridge mass/fuel, cyno ships, conduit-able.
+   (b) BUILT v0.17.3 inside the fleet report (Black Ops, Force Recon, rest; bridge / conduit-only / cannot). (a) not yet merged in.
 Note: this tool is a Black Ops tool first; build for that game play, not a generic tool.

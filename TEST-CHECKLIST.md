@@ -39,6 +39,7 @@ Write `ok`, `FAIL` or `skip` after each line.
 25. **After-action summary** for the last 2 hours. Totals look right against zKillboard:
 26. After a fight: **Our fights** lists it within a few minutes. The battle report and replay look right against zKillboard:
 27. Phone: install the app. It opens with the map in flight mode:
+28. FC: **Ops › Fleet up**. The second pilot sees "Fleet up since". Fly one jump, then **Stand down**. The fleet report lists both pilots, their ships and the systems:
 
 ## Result
 Version:

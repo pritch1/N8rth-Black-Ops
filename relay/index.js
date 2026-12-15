@@ -18,8 +18,12 @@
      (kept only here, never sent back to any page) and FC/Admin pages can ask the room to post short alerts to it (rate-limited,
      no @mentions, no links).
    - 0.17.2: one alliance-wide store (not a room): Ansiblex bridges and pinned structures set by the page Admin (SHARED_ADMINS: character
-     names or IDs), readable by any logged-in pilot of SHARED_ALLIANCES (or a corporation in CREATORS). No locations of pilots. */
-const VERSION = "0.17.2";
+     names or IDs), readable by any logged-in pilot of SHARED_ALLIANCES (or a corporation in CREATORS). No locations of pilots.
+   - 0.17.3: "Fleet up / Stand down" (FC/Admin). While a fleet is up (at most 12 h) the room records, with the room settings, the
+     names of the pilots who report, the ship types they fly and the systems the fleet passed through (a list of systems, not who
+     was where). HIDDEN pilots are left out (and taken out if they switch to HIDDEN). Only FC/Admin can read the record; members see
+     only that a fleet is up. The record is forgotten 24 h after the fleet ends, or at once when an FC/Admin forgets it. */
+const VERSION = "0.17.3";
 const ORIGINS = ["https://pritch1.github.io"];
 const JWKS_URL = "https://login.eveonline.com/oauth/jwks";
 const ISSUERS = ["login.eveonline.com", "https://login.eveonline.com"];
@@ -31,6 +35,8 @@ const STALE_MS = 75000;            /* a pilot who has not reported for 75 s is s
 const VIEWER_MS = 40000;           /* someone who polled the roster in the last 40 s counts as "can see me now" */
 const ROLES = ["hunter", "trouble"];
 const OP_MS = 24 * 3600000;        /* 0.17.0: a shared op is forgotten after 24 h */
+const FLEET_MAX_MS = 12 * 3600000, FLEET_KEEP_MS = 24 * 3600000; /* 0.17.3: a fleet ends by itself after 12 h; its record goes 24 h after the end */
+const FLEET_PILOTS = 300, FLEET_SYS = 300, FLEET_SHIPS = 8, FLEET_SAVE_MS = 120000;
 const HOOK_RE = /^https:\/\/(discord\.com|discordapp\.com|ptb\.discord\.com|canary\.discord\.com)\/api\/webhooks\/\d{5,25}\/[\w-]{20,100}$/;
 const ALERT_KINDS = { trouble: "Trouble maker in range", camp: "Camp on the op route", ready: "Fleet ready", test: "Test" };
 const ALERT_SAME_MS = 15 * 60000, ALERT_HOUR_MAX = 12; /* the same alert once per 15 min; at most 12 posts per room per hour */
@@ -105,7 +111,7 @@ async function handle(request, env, fetcher = fetch) {
   if (url.pathname === "/health") return json(request, { ok: true, service: "nbo-relay", version: VERSION });
   if (!originOk(request)) return json(request, { error: "forbidden" }, 403);
   if (url.pathname === "/shared") return shared(request, env, fetcher);
-  const m = /^\/r\/([a-z0-9-]{3,40})\/(report|roster|sync|leave|create|admin|me|op|alert)$/.exec(url.pathname);
+  const m = /^\/r\/([a-z0-9-]{3,40})\/(report|roster|sync|leave|create|admin|me|op|alert|fleet)$/.exec(url.pathname);
   if (!m) return nothing(request);
   const auth = request.headers.get("Authorization") || "", tok = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   const who = tok ? await verifyToken(tok, env, fetcher) : null;
@@ -174,6 +180,28 @@ export class Room {
   isAdmin(who) { return this.cfg.admins.includes(who.id); }
   isFc(who) { return this.cfg.fcs.includes(who.id); }
   opNow() { const o = this.cfg.op; return o && Date.now() - o.at < OP_MS ? o : null; }
+  /* ---------- 0.17.3: fleet record ---------- */
+  fleetEnd(f) { return f.t1 || (Date.now() - f.t0 >= FLEET_MAX_MS ? f.t0 + FLEET_MAX_MS : 0); } /* 0 = still up */
+  fleetNow() { const f = this.cfg.fleet; if (!f) return null; const e = this.fleetEnd(f); return e && Date.now() - e > FLEET_KEEP_MS ? null : f; }
+  fleetBrief() { const f = this.fleetNow(); return f ? { t0: f.t0, t1: this.fleetEnd(f), byName: f.byName, n: Object.keys(f.pilots).length } : null; }
+  fleetFull() {
+    const f = this.fleetNow(); if (!f) return null;
+    return { t0: f.t0, t1: this.fleetEnd(f), byName: f.byName, endByName: f.endByName || "", peak: f.peak || 0, sys: f.sys.slice(),
+      pilots: Object.entries(f.pilots).map(([id, p]) => ({ id: +id, name: p.n, ships: p.s.slice(), first: p.f, last: p.l })).sort((a, b) => a.first - b.first) };
+  }
+  fleetNote(e, now) { /* a report while the fleet is up; returns true when something worth storing changed */
+    const f = this.cfg.fleet; if (!f || this.fleetEnd(f)) return false;
+    if (e.hidden) { if (!f.pilots[e.id]) return false; delete f.pilots[e.id]; return true; }
+    let ch = false;
+    if (e.sys && !f.sys.includes(e.sys) && f.sys.length < FLEET_SYS) { f.sys.push(e.sys); ch = true; }
+    let p = f.pilots[e.id];
+    if (!p) { if (Object.keys(f.pilots).length >= FLEET_PILOTS) return ch; p = f.pilots[e.id] = { n: e.name, s: [], f: now, l: now }; ch = true; }
+    p.l = now;
+    if (e.ship && !p.s.includes(e.ship) && p.s.length < FLEET_SHIPS) { p.s.push(e.ship); ch = true; }
+    let live = 0; for (const x of this.roster.values()) if (!x.hidden && now - x.at <= STALE_MS) live++;
+    if (live > (f.peak || 0)) { f.peak = live; ch = true; }
+    return ch;
+  }
   async discord(kind, text, who, room) { /* 0.17.0: returns { sent, why } */
     if (!this.cfg.hook) return { sent: false, why: "no_webhook" };
     const now = Date.now(); this.posts = this.posts.filter((t) => now - t < 3600000);
@@ -245,7 +273,9 @@ export class Room {
       if (path === "sync") body = body.report;
       const role = ROLES.includes(body.role) ? body.role : "hunter", sys = Number.isSafeInteger(+body.system) && +body.system > 0 ? +body.system : 0;
       const lock = (this.cfg.roleLock || {})[who.id];
-      this.roster.set(who.id, { id: who.id, name: who.name, role: lock || role, locked: !!lock, hidden: body.hidden === true, blue: Number.isSafeInteger(+body.blue) && body.blue !== null ? Math.min(Math.max(+body.blue, 0), now + 6 * 3600000) : null, sys, ship: Number.isSafeInteger(+body.ship) && +body.ship > 0 ? +body.ship : 0, note: String(body.note || "").slice(0, 80), at: now });
+      const entry = { id: who.id, name: who.name, role: lock || role, locked: !!lock, hidden: body.hidden === true, blue: Number.isSafeInteger(+body.blue) && body.blue !== null ? Math.min(Math.max(+body.blue, 0), now + 6 * 3600000) : null, sys, ship: Number.isSafeInteger(+body.ship) && +body.ship > 0 ? +body.ship : 0, note: String(body.note || "").slice(0, 80), at: now };
+      this.roster.set(who.id, entry);
+      if (this.cfg.fleet && !this.fleetEnd(this.cfg.fleet) && (this.fleetNote(entry, now) || now - (this.fleetSaved || 0) > FLEET_SAVE_MS)) { this.fleetSaved = now; await this.save(); } /* 0.17.3 */
       if (path === "report") return this.out({ ok: true });
     }
     if (path === "roster" || path === "me" || path === "sync") {
@@ -268,7 +298,7 @@ export class Room {
         const xv = this.view({ id, corp: 0, alliance: 0 }, x.role);
         if ((mine.role === "hunter" && xv.hunters) || (mine.role === "trouble" && xv.trouble === "all")) { canSee++; kinds.add(x.admin ? "Admin" : x.fc ? "FC" : x.role === "trouble" ? "Trouble maker" : "Hunter"); }
       }
-      return this.out({ ok: true, now, op: this.opNow(), me: { id: who.id, name: who.name, admin: this.isAdmin(who), fc: this.isFc(who), sharing: !!mine, hidden: !!(mine && mine.hidden), role: myRole, roleLock: (this.cfg.roleLock || {})[who.id] || null, view: v, force },
+      return this.out({ ok: true, now, op: this.opNow(), fleet: this.fleetBrief(), me: { id: who.id, name: who.name, admin: this.isAdmin(who), fc: this.isFc(who), sharing: !!mine, hidden: !!(mine && mine.hidden), role: myRole, roleLock: (this.cfg.roleLock || {})[who.id] || null, view: v, force },
         whoSees: { count: canSee, kinds: [...kinds], fcView: this.cfg.settings.fcSeeAll, hidden: !!(mine && mine.hidden) }, roster: list });
     }
     if (path === "op") { /* 0.17.0: FC/Admin set or clear the shared op (target + planned jump route; system IDs only) */
@@ -283,6 +313,25 @@ export class Room {
       }
       await this.save();
       return this.out({ ok: true, op: this.opNow() });
+    }
+    if (path === "fleet") { /* 0.17.3: FC/Admin: "up" starts a fleet record, "down" ends it, "forget" deletes it; GET reads it */
+      if (!this.isFc(who) && !this.isAdmin(who)) return this.out({ error: "not_found" }, 404);
+      if (request.method === "POST") {
+        const act = String(body.action || ""), f = this.fleetNow();
+        if (act === "up") {
+          this.cfg.fleet = { t0: now, t1: 0, by: who.id, byName: who.name, sys: [], pilots: {}, peak: 0 };
+          for (const e of this.roster.values()) if (now - e.at <= STALE_MS) this.fleetNote(e, now); /* pilots already reporting count from the start */
+          this.audit(who, "fleet up" + (f && !this.fleetEnd(f) ? " (the fleet before it was ended)" : ""));
+        } else if (act === "down") {
+          if (!f || this.fleetEnd(f)) return this.out({ error: "no_fleet" }, 400);
+          f.t1 = now; f.endByName = who.name; this.audit(who, "stand down (" + Object.keys(f.pilots).length + " pilots recorded)");
+        } else if (act === "forget") {
+          if (!this.cfg.fleet) return this.out({ ok: true, fleet: null });
+          this.cfg.fleet = null; this.audit(who, "forgot the fleet record");
+        } else return this.out({ error: "bad_action" }, 400);
+        this.fleetSaved = now; await this.save();
+      } else if (this.cfg.fleet && !this.fleetNow()) { this.cfg.fleet = null; await this.save(); } /* expired: drop it from storage */
+      return this.out({ ok: true, fleet: this.fleetFull() });
     }
     if (path === "alert") { /* 0.17.0: FC/Admin pages ask the room to post an alert to its Discord webhook */
       if (!this.isFc(who) && !this.isAdmin(who)) return this.out({ error: "not_found" }, 404);

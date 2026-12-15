@@ -58,7 +58,7 @@ function brSides(kills) {
   for (const g of all) if (!side.has(g)) side.set(g, (fB.get(g) || 0) > 0 ? 'B' : 'C');
   return side;
 }
-function brBuild(kills, title) {
+function brBuild(kills, title, fleet) {
   kills = kills.filter((k) => idById.get(+k.s) !== undefined).sort((a, b) => a.t - b.t);
   const side = brSides(kills), S = {};
   for (const x of ['A', 'B', 'C']) S[x] = { pilots: new Set(), groups: new Map(), lost: 0, iskLost: 0, iskKilled: 0, ships: new Map() };
@@ -76,7 +76,57 @@ function brBuild(kills, title) {
   }
   for (const x of ['A', 'B', 'C']) { const s = S[x]; s.eff = s.iskKilled + s.iskLost > 0 ? Math.round(100 * s.iskKilled / (s.iskKilled + s.iskLost)) : null; }
   const sys = new Map(); for (const k of kills) { const i = idById.get(+k.s); sys.set(i, (sys.get(i) || 0) + 1); }
-  return { kills, side, S, sys, t0: kills.length ? kills[0].t : 0, t1: kills.length ? kills[kills.length - 1].t : 0, title, partial: kills.some((k) => k.n > k.a.length) };
+  return { kills, side, S, sys, t0: kills.length ? kills[0].t : fleet ? fleet.t0 : 0, t1: kills.length ? kills[kills.length - 1].t : fleet ? fleet.t1 : 0, title, partial: kills.some((k) => k.n > k.a.length),
+    fleet: fleet || null, fc: fleet ? brFleetComp(fleet.rec) : null };
+}
+
+/* ---------- 0.17.3: fleet report (FC/Admin; record from the room: pilots, ship types, systems) ---------- */
+/* our kills during the fleet in the systems it passed through, and 1 gate jump around them; plus the fleet itself */
+async function brOpenFleet(rec) {
+  const u = inUrl(), t0 = Math.floor(rec.t0 / 1000), t1 = Math.ceil((rec.t1 || Date.now()) / 1000);
+  const area = new Set();
+  for (const sid of rec.sys) { const i = idById.get(+sid); if (i === undefined) continue; area.add(i); const h = brHops(i); for (let k = 0; k < N; k++) if (h[k] === 1) area.add(k); }
+  const req = ++BR.req; BR.cur = { busy: true }; brShow(); renderBrWin();
+  let kills = [], kerr = '';
+  if (!u) kerr = 'no intel server is set on this copy of the page';
+  else if (!area.size) kerr = '';
+  else try {
+    const to = t1 + 60, from = Math.max(t0 - 60, to - 12 * 3600); /* the server gives at most 12 hours at a time */
+    const r = await fetch(u + '/api/v1/ours/full?from=' + from + '&to=' + to, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json(); if (req !== BR.req) return;
+    if (j.alliance) BR.alliance = +j.alliance;
+    kills = (j.kills || []).filter((k) => area.has(idById.get(+k.s)) && k.t >= t0 - 60 && k.t <= t1 + 60);
+  } catch (e) { kerr = 'our kills could not be read from the intel server (' + (e && e.message || e) + ')'; }
+  if (req !== BR.req) return;
+  BR.cur = brBuild(kills, '', { rec, t0, t1, kerr }); BR.rp = { on: false, playing: false, cur: BR.cur.t0, speed: 10, last: 0 };
+  const m = [...BR.cur.sys].sort((a, b) => b[1] - a[1])[0], f0 = idById.get(+rec.sys[0]);
+  if (m) focusSystem(m[0]); else if (f0 !== undefined) focusSystem(f0);
+  renderBrWin(); invalidateFx();
+}
+const BR_FIRST = ['Black Ops', 'Force Recon Ship']; /* Black Ops first: bridgers, then the usual covert cyno ships */
+function brFleetComp(rec) { /* every ship type a pilot flew counts once for that pilot */
+  const groups = new Map(); let n = 0, bridge = 0, conduit = 0, neither = 0;
+  for (const p of rec.pilots) for (const t of p.ships) {
+    const s = SDB.id.get(+t), g = s ? SDB.groups[s[3]] || 'Other' : 'Other', nm = s ? s[1] : kbName(+t, 'ship');
+    const G = groups.get(g) || { name: g, n: 0, ships: new Map() }; G.n++; G.ships.set(nm, (G.ships.get(nm) || 0) + 1); groups.set(g, G); n++;
+    if (g === 'Black Ops') continue; /* they jump themselves */
+    if (s && s[4] & 2) bridge++; else if (s && s[4] & 4) conduit++; else neither++;
+  }
+  const rank = (g) => { const k = BR_FIRST.indexOf(g.name); return k < 0 ? 9 : k; };
+  return { pilots: rec.pilots.length, n, noShip: rec.pilots.filter((p) => !p.ships.length).length, bridge, conduit, neither,
+    groups: [...groups.values()].sort((a, b) => rank(a) - rank(b) || b.n - a.n || a.name.localeCompare(b.name)) };
+}
+const brGroupLabel = (g) => (g === 'Black Ops' ? 'Black Ops (bridgers)' : g === 'Force Recon Ship' ? 'Force Recon (cyno)' : g);
+const brShipsTxt = (G) => [...G.ships].sort((a, b) => b[1] - a[1]).map(([nm, k]) => nm + (k > 1 ? ' ' + k : '')).join(', ');
+function brFleetLines() { /* text lines for the copy-out report */
+  const B = BR.cur, F = B.fleet, C = B.fc, R = F.rec, L = [];
+  L.push('Fleet: ' + brDay(F.t0) + ' ' + brEt(F.t0) + '-' + brEt(F.t1) + ' EVE, FC ' + (R.byName || '?') + ', ' + C.pilots + ' pilots (peak ' + (R.peak || 0) + ' at once), ' + R.sys.length + ' system' + (R.sys.length === 1 ? '' : 's'));
+  for (const G of C.groups) L.push('  ' + G.n + 'x ' + brGroupLabel(G.name) + ': ' + brShipsTxt(G));
+  if (C.noShip) L.push('  ' + C.noShip + ' pilot' + (C.noShip === 1 ? '' : 's') + ' without a ship type (no Ship type permission)');
+  L.push('  Black Ops bridge: ' + C.bridge + ' can take it, ' + C.conduit + ' conduit only, ' + C.neither + ' cannot be bridged');
+  L.push('  Pilots: ' + R.pilots.map((p) => p.name + (p.ships.length ? ' (' + p.ships.map((t) => (SDB.id.get(+t) || [0, kbName(+t, 'ship')])[1]).join('/') + ')' : '')).join(', '));
+  return L;
 }
 async function brOpen(f, sysIds) { /* f: a fight from the list, or { t0, t1 } plus system ids (share link) */
   const u = inUrl(); if (!u) return;
@@ -95,19 +145,21 @@ async function brOpen(f, sysIds) { /* f: a fight from the list, or { t0, t1 } pl
   renderBrWin(); invalidateFx();
 }
 function brShareUrl() {
-  const B = BR.cur; if (!B || !B.kills) return '';
+  const B = BR.cur; if (!B || !B.kills || !B.kills.length) return '';
   return location.origin + location.pathname + '?br=' + B.t0 + '-' + B.t1 + '-' + [...B.sys.keys()].map(sysId).join('.');
 }
 function brText() {
   const B = BR.cur; if (!B || !B.kills) return '';
+  if (!B.kills.length) return ['NØRTH-BLACK-OPS fleet report', ...(B.fleet ? brFleetLines() : []), '', 'No kills by or against our alliance in the fleet\'s systems during the fleet.'].join('\n');
   const sysTxt = [...B.sys].sort((a, b) => b[1] - a[1]).map(([i, n]) => sName[i] + (B.sys.size > 1 ? ' (' + n + ')' : '')).join(', ');
   const L = ['NØRTH-BLACK-OPS battle report', brDay(B.t0) + ' ' + brEt(B.t0) + '-' + brEt(B.t1) + ' EVE, ' + sysTxt, B.kills.length + ' kills, ' + iskText(B.kills.reduce((t, k) => t + k.isk, 0)) + ' destroyed'];
+  if (B.fleet) L.push('', ...brFleetLines()); /* 0.17.3 */
   for (const x of ['A', 'B', 'C']) {
     const s = B.S[x]; if (!s.pilots.size && !s.lost) continue;
     L.push('', (x === 'A' ? 'Us' : x === 'B' ? 'Enemy' : 'Third party') + ': ' + s.pilots.size + ' pilots seen, lost ' + s.lost + ' ships (' + iskText(s.iskLost) + ')' + (s.eff !== null ? ', efficiency ' + s.eff + '%' : ''));
     L.push('  ' + [...s.groups].sort((a, b) => b[1].size - a[1].size).slice(0, 8).map(([g, p]) => kbName(g) + ' ' + p.size).join(', '));
   }
-  L.push('', 'Pilots seen = on a killmail. Public killmail data. ' + brShareUrl());
+  L.push('', 'Pilots seen = on a killmail. Public killmail data.' + (B.fleet ? ' Fleet = the room\'s reports while the fleet was up.' : '') + ' ' + brShareUrl());
   return L.join('\n');
 }
 
@@ -169,6 +221,11 @@ function renderBrWin() {
   box.textContent = ''; const B = BR.cur;
   if (!B || B.busy) { box.append(brMk('div', 'sub', 'Building the battle report…')); return; }
   if (B.err) { box.append(brMk('div', 'sub warnl', B.err)); return; }
+  if (B.fleet) renderBrFleet(box); /* 0.17.3 */
+  if (!B.kills.length) {
+    if (!(B.fleet && B.fleet.kerr)) box.append(brMk('div', 'sub', 'No kills by or against ' + kbName(BR.alliance, 'our alliance') + ' in the fleet\'s systems (or 1 jump around them) during the fleet.'));
+    brTextBox(box); return;
+  }
   const sysTxt = [...B.sys].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([i, n]) => sName[i] + (B.sys.size > 1 ? ' ' + n : '')).join(' · ') + (B.sys.size > 4 ? ' +' + (B.sys.size - 4) : '');
   box.append(brMk('div', 'tgs', brDay(B.t0) + ' ' + brEt(B.t0) + '–' + brEt(B.t1) + ' EVE · ' + sysTxt), brMk('div', 'sub', B.kills.length + ' kills · ' + iskText(B.kills.reduce((t, k) => t + k.isk, 0)) + ' destroyed · ' + fmtDur((B.t1 - B.t0) / 60)));
   const tb = brMk('div', 'brsides');
@@ -191,12 +248,29 @@ function renderBrWin() {
   sl.addEventListener('input', () => { R.on = true; R.cur = +sl.value; R.playing = false; brLive(); invalidateFx(); $('brPlay').textContent = '▶ Replay'; });
   box.append(rc, sl, brMk('div', 'sub', '')); box.lastChild.id = 'brClock';
   const live = brMk('div', 'brlive'); live.id = 'brLive'; box.append(live);
-  /* text, share */
+  brTextBox(box);
+  box.append(brMk('div', 'sub', 'Sides come from who shot whom: us (' + kbName(BR.alliance, 'our alliance') + ' and blues), their enemies, and a third party. Only pilots on killmails are counted.' + (B.partial ? ' Some kills had over 500 attackers; only 500 are kept.' : '')));
+  brLive();
+}
+function brTextBox(box) { /* text, share */
   const ta = brMk('textarea'); ta.id = 'brText'; ta.rows = 6; ta.readOnly = true; ta.value = brText(); ta.setAttribute('aria-label', 'Battle report text');
   const cr = brMk('div', 'row');
-  cr.append(brBtn('Copy report', () => brCopy(ta.value, ta), '', 'brCopy'), brBtn('Copy share link', () => brCopy(brShareUrl()), '', 'brShare'));
-  box.append(ta, cr, brMk('div', 'sub', 'Sides come from who shot whom: us (' + kbName(BR.alliance, 'our alliance') + ' and blues), their enemies, and a third party. Only pilots on killmails are counted.' + (B.partial ? ' Some kills had over 500 attackers; only 500 are kept.' : '')));
-  brLive();
+  cr.append(brBtn('Copy report', () => brCopy(ta.value, ta), '', 'brCopy'));
+  if (brShareUrl()) cr.append(brBtn('Copy share link', () => brCopy(brShareUrl()), '', 'brShare'));
+  box.append(ta, cr);
+}
+function renderBrFleet(box) { /* 0.17.3: the fleet part (FC/Admin only: the record comes from the room) */
+  const B = BR.cur, F = B.fleet, C = B.fc, R = F.rec, fb = brMk('div', 'brfleet'); fb.id = 'brFleet';
+  fb.append(brMk('b', '', 'Fleet ' + brDay(F.t0).slice(5) + ' ' + brEt(F.t0) + '–' + brEt(F.t1) + ' EVE · FC ' + (R.byName || '?')),
+    brMk('div', '', C.pilots + ' pilot' + (C.pilots === 1 ? '' : 's') + ' · peak ' + (R.peak || 0) + ' at once · ' + R.sys.length + ' system' + (R.sys.length === 1 ? '' : 's') + ' · ' + fmtDur((F.t1 - F.t0) / 60)));
+  for (const G of C.groups) { const r = brMk('div', 'opr' + (BR_FIRST.includes(G.name) ? ' ok' : '')); r.append(brMk('b', '', G.n + '× ' + brGroupLabel(G.name)), brMk('span', '', brShipsTxt(G))); fb.append(r); }
+  if (C.noShip) fb.append(brMk('div', 'sub', C.noShip + ' pilot' + (C.noShip === 1 ? '' : 's') + ' without a ship type (they did not give the Ship type permission).'));
+  if (C.n) fb.append(brMk('div', 'sub', 'Black Ops bridge: ' + C.bridge + ' can take it · ' + C.conduit + ' conduit only · ' + C.neither + ' cannot be bridged.'));
+  const d = brMk('details'), sm = brMk('summary', '', 'Pilots (' + C.pilots + ')'); d.append(sm);
+  for (const p of R.pilots) { const r = brMk('div', 'opr'); r.append(brMk('b', '', p.name), brMk('span', '', p.ships.length ? p.ships.map((t) => (SDB.id.get(+t) || [0, kbName(+t, 'ship')])[1]).join(', ') : 'no ship type')); d.append(r); }
+  fb.append(d, brMk('div', 'sub', 'From the room\'s reports while the fleet was up (pilots who were OFF or HIDDEN are not in it). A pilot who changed ship counts once per ship type.'));
+  if (F.kerr) fb.append(brMk('div', 'sub warnl', 'Kills: ' + F.kerr + '.'));
+  box.append(fb);
 }
 async function brCopy(text, ta) { try { await navigator.clipboard.writeText(text); flash('Copied.'); } catch (_) { if (ta) { ta.focus(); ta.select(); } flash('Copy did not work here: select the text and press Ctrl+C.'); } }
 
