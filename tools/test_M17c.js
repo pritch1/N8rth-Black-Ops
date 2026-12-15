@@ -24,9 +24,10 @@ const REP = { ok: true, id: 'ABCDEFGHIJKLMNOP', v: 1, t0: T0 - 300, t1: T0 + 180
     { id: 1, name: 'Bridger One', ships: [22428], first: (T0 - 300) * 1000, last: (T0 + 1700) * 1000 },
     { id: 2, name: 'Cyno Two', ships: [11957], first: (T0 - 300) * 1000, last: (T0 + 1700) * 1000 },
     { id: 3, name: 'Bomber Three', ships: [12034], first: (T0 - 200) * 1000, last: (T0 + 300) * 1000 }] } };
-const S = { rep404: false, intelDown: false, esi: [], names: 0, intel: [], relay: [] };
+const S = { zk: [], zkEmpty: false, zkDown: false, rep404: false, intelDown: false, esi: [], names: 0, intel: [], relay: [] };
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200, h = J) => route.fulfill({ status: s, headers: h, body: typeof b === 'string' || Buffer.isBuffer(b) ? b : JSON.stringify(b) });
+  if (/zkillboard\.com\/api\/systemID\/(\d+)\/startTime\/(\d{12})\/endTime\/(\d{12})\//.test(u)) { S.zk.push(u); if (S.zkDown) await f({ error: 'x' }, 500); else await f(S.zkEmpty ? [] : KILLS.map((k) => ({ killmail_id: k.id, zkb: { hash: k.h, totalValue: k.isk } }))); return true; }
   if (/images\.evetech\.net\//.test(u)) { await f(PNG, 200, { 'content-type': 'image/png', 'access-control-allow-origin': '*' }); return true; }
   if (/north-black-ops-relay\.northblackops\.workers\.dev\/rep\/(.+)$/.test(u)) { S.relay.push(u); if (S.rep404 || !/ABCDEFGHIJKLMNOP$/.test(u)) await f({ error: 'not_found' }, 404); else await f(REP); return true; }
   if (/north-black-ops-intel\.northblackops\.workers\.dev\/api\/v1\/ours\/full/.test(u)) { S.intel.push(u); if (S.intelDown) await f({ error: 'down' }, 500); else await f({ alliance: OWN, kills: KILLS }); return true; }
@@ -86,6 +87,30 @@ const handle = async (route, rq) => {
   check('?br= reads the window from the intel server and builds the report', S.intel.length >= 1 && /Kill window|Battle report/.test(await txt(page, '#subline')) && /Moros/.test(await txt(page, '#kotn')));
   check('without a fleet record the presence section is hidden and the scorecard says what it needs', !(await page.isVisible('#pres')) && /fleet record/.test(await txt(page, '#bcards')));
   check('"Replay on map" opens the main page with the same kill window', /^index\.html\?br=/.test(await page.getAttribute('#onmap', 'href')));
+
+  console.log('zKillboard related link (?zk=)');
+  const zt = new Date((T0 - 600) * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 12), zurl = base + '?zk=' + SYS1 + '-' + zt;
+  S.zk.length = 0; S.intel.length = 0; S.esi.length = 0;
+  await page.goto(zurl, { waitUntil: 'load' }); await until(async () => /Moros/.test(await txt(page, '#kotn')), 10000);
+  check('?zk= reads the kills from zKillboard (one system, a time window) and the full killmails from EVE', S.zk.length === 1 && S.esi.length === 4 && /Moros/.test(await txt(page, '#kotn')), 'zk ' + S.zk.length + ' esi ' + S.esi.length);
+  check('it says where the report came from; no fleet parts; our alliance is in the fight so no neutral note', /from zKillboard/i.test(await txt(page, '#subline')) && !(await page.isVisible('#pres')) && !(await page.isVisible('#banner')));
+  check('"Replay on map" opens the main page with exactly the kills that were found', /^index\.html\?br=\d+-\d+-30000142$/.test(await page.getAttribute('#onmap', 'href')));
+  S.intelDown = true;
+  await page.goto(zurl, { waitUntil: 'load' }); await until(async () => /Moros/.test(await txt(page, '#kotn')), 10000);
+  check('if our alliance is not known the biggest side is drawn as "us" and the page says so', await page.isVisible('#banner') && /not in this fight/.test(await txt(page, '#banner')));
+  S.intelDown = false;
+  await page.goto(base + '?zk=https://zkillboard.com/related/' + SYS1 + '/' + zt + '/', { waitUntil: 'load' }); await until(async () => /Moros/.test(await txt(page, '#kotn')), 10000);
+  check('a whole zKillboard related link works as well as the short form', /Moros/.test(await txt(page, '#kotn')));
+  S.zkEmpty = true; await page.goto(zurl, { waitUntil: 'load' }); await until(async () => page.isVisible('#err'));
+  check('no kills in that system and time gives a plain message', /has no kills for that system and time/.test(await txt(page, '#errtxt')));
+  S.zkEmpty = false; S.zkDown = true; await page.goto(zurl, { waitUntil: 'load' }); await until(async () => page.isVisible('#err'));
+  check('zKillboard down gives a plain message', /zKillboard could not be read/.test(await txt(page, '#errtxt')));
+  S.zkDown = false;
+  await page.goto(base + '?zk=nonsense', { waitUntil: 'load' }); await until(async () => page.isVisible('#err'));
+  check('a link that is not a zKillboard related link is refused', /not a zKillboard related link/.test(await txt(page, '#errtxt')));
+  await page.goto(base, { waitUntil: 'load' }); await until(async () => page.isVisible('#hero'));
+  await page.fill('#zkin', 'https://zkillboard.com/related/' + SYS1 + '/' + zt + '/'); await page.click('#zkgo'); await until(async () => /Moros/.test(await txt(page, '#kotn')), 10000);
+  check('the paste box opens a fight from a pasted zKillboard link', /zk=30000142-/.test(page.url()) && /Moros/.test(await txt(page, '#kotn')));
 
   console.log('Links that cannot be opened');
   S.rep404 = true;
