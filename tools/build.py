@@ -63,7 +63,7 @@ def report_csp(html):
     digest = base64.b64encode(hashlib.sha256(runs[0].encode("utf-8")).digest()).decode()
     cfg = json.load(open(os.path.join(ROOT, "data", "config.json"), encoding="utf-8"))
     own = sorted({"%s://%s" % (urlparse(cfg[k]).scheme, urlparse(cfg[k]).netloc) for k in ("relayUrl", "intelUrl") if cfg.get(k)})
-    connect = ["'self'", "https://esi.evetech.net"] + own
+    connect = ["'self'", "https://esi.evetech.net", "https://zkillboard.com"] + own
     return "; ".join(["default-src 'none'", "script-src 'sha256-%s'" % digest, "style-src 'unsafe-inline'", "img-src data: https://images.evetech.net", "font-src data:",
                       "connect-src " + " ".join(dict.fromkeys(connect)), "base-uri 'none'", "form-action 'none'", "object-src 'none'"])
 
