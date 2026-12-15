@@ -33,7 +33,7 @@ const ratio = (a, b) => { const x = Lum(a), y = Lum(b); return (Math.max(x, y) +
   await page.click('[data-tool="settings"] .tb');
   check('Settings lists the keyboard keys', /arrow keys pan/.test(await page.textContent('#win-settings')));
   await page.click('[data-tool="links"] .tb');
-  check('Links is no longer empty: line switches and a way to the bridges', (await page.$$('#win-links [data-layer]')).length === 2 && await page.isVisible('#lkAnsi'));
+  check('Links is no longer empty: line switches and a way to the bridges', (await page.$$('#win-links [data-layer]')).length === 2 && (await page.$('#win-links [data-layer="huLines"]')) !== null && await page.isVisible('#lkAnsi'));
   await page.uncheck('#win-links [data-layer="ansiblex"]');
   check('a switch in Links and the same one in Layers stay in step', !(await page.isChecked('#win-layers [data-layer="ansiblex"]')) && await page.evaluate(() => JSON.parse(localStorage.getItem('nbo.layers')).ansiblex === false));
   await page.check('#win-links [data-layer="ansiblex"]');
