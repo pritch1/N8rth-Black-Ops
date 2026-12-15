@@ -1,7 +1,7 @@
 {
   "name": "NØRTH-BLACK-OPS",
   "short_name": "NØRTH",
-  "description": "Unofficial EVE Online Black Ops and capital intel map (alpha). Not affiliated with CCP hf.",
+  "description": "Unofficial EVE Online Black Ops and capital intel map (alpha). Not affiliated with Fenris Creations (formerly CCP Games).",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

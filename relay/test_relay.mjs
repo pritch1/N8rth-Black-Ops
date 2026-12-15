@@ -27,7 +27,7 @@ globalThis.fetch = async (u) => {
 /* in-memory Durable Objects: one Room per name; "restart" drops the instance but keeps storage */
 const stores = new Map(), rooms = new Map();
 const mkState = (name) => { if (!stores.has(name)) stores.set(name, new Map()); const s = stores.get(name); return { storage: { get: async (k) => structuredClone(s.get(k)), put: async (k, v) => { s.set(k, structuredClone(v)); } } }; };
-const env = { CREATORS: '98335809', CLIENT_IDS: 'client123', ROOMS: { idFromName: (n) => n, get: (n) => { if (!rooms.has(n)) rooms.set(n, new Room(mkState(n), env)); return rooms.get(n); } } };
+const env = { SHARED_ALLIANCES: '500', SHARED_ADMINS: 'admin pilot', CREATORS: '98335809', CLIENT_IDS: 'client123', ROOMS: { idFromName: (n) => n, get: (n) => { if (!rooms.has(n)) rooms.set(n, new Room(mkState(n), env)); return rooms.get(n); } } };
 const ORIGIN = 'https://pritch1.github.io';
 async function call(path, { tok, key, body, method, origin = ORIGIN } = {}) {
   const h = { Origin: origin }; if (tok) h.Authorization = 'Bearer ' + tok; if (key) h['X-Room-Key'] = key;
@@ -238,6 +238,27 @@ console.log('M17 Ops (0.17.0): shared op, readiness, Discord');
   x = await c('admin', { tok: T.admin, body: { op: 'clearHook' } });
   check('...and can be removed', x.s === 200 && (await c('admin', { tok: T.admin })).j.hook === false);
   globalThis.fetch = f0;
+  for (const r of rooms.values()) clearTimeout(r.keep);
+}
+console.log('Alliance bridges and structures (0.17.2)');
+{
+  const S = (tok, body) => call('/shared', { tok, body });
+  let x = await call('/shared');
+  check('no login: nothing (404)', x.s === 404);
+  x = await S(T.out);
+  check('a pilot outside the alliance gets nothing (404)', x.s === 404);
+  x = await S(T.hunt);
+  check('an alliance pilot reads the (empty) list, and is not an editor', x.s === 200 && x.j.ansi === '' && x.j.harb.length === 0 && x.j.admin === false);
+  x = await S(T.hunt, { ansi: '1DQ1-A » T5ZI-S', harb: [[30004759, 'K']] });
+  check('...and cannot change it (404)', x.s === 404);
+  x = await S(T.admin, { ansi: '1DQ1-A » T5ZI-S\n\u0007bad', harb: [[30004759, 'K'], [1, 'K'], [30000142, 'Z'], [30000144, 'F']] });
+  check('the page Admin saves bridges and structures (bad entries dropped)', x.s === 200 && x.j.admin === true && x.j.harb.length === 2 && !/\u0007/.test(x.j.ansi) && x.j.byName === 'Admin Pilot', JSON.stringify(x.j));
+  x = await S(T.fc);
+  check('every alliance pilot now sees them, on any device', x.s === 200 && x.j.harb.some((h) => h[0] === 30004759 && h[1] === 'K') && /1DQ1-A » T5ZI-S/.test(x.j.ansi));
+  rooms.delete('__shared');
+  x = await S(T.hunt);
+  check('kept on the server (survive a restart)', x.s === 200 && x.j.harb.length === 2);
+  check('stored apart from every room', !!stores.get('__shared') && !JSON.stringify(stores.get('northerners').get('cfg')).includes('30004759'));
   for (const r of rooms.values()) clearTimeout(r.keep);
 }
 console.log('\n' + pass + ' passed, ' + fails + ' failed');

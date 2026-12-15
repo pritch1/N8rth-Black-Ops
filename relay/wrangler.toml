@@ -6,6 +6,8 @@ workers_dev = true
 
 [vars]
 CREATORS = "98335809"                              # who may create rooms: The Northerners (corporation ID)
+SHARED_ALLIANCES = "99010468"                      # 0.17.2: who may read the alliance bridges/structures (WOMP)
+SHARED_ADMINS = "pritch1"                          # 0.17.2: who may change them (character names or IDs)
 CLIENT_IDS = "b4d97134ac434742ae9beb799a91fdcf"     # only tokens issued to the tool's EVE app
 
 [[durable_objects.bindings]]

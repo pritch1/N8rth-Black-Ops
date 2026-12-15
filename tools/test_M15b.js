@@ -25,7 +25,7 @@ const ts = (d) => { const p = (n) => String(n).padStart(2, '0'); return d.getUTC
   console.log('Ansiblex lines with "-" in system names');
   await page.evaluate(() => __nbo.gates.setAnsi('1DQ1-A » T5ZI-S\nMJ-5F9 - 9-F0B2\n1DQ1-A > T5ZI-S - Main line\nNot A » System'));
   const an = await page.evaluate(() => ({ n: __nbo.pulse.PU.ansi.map(([a, b]) => __nbo.name(a) + '|' + __nbo.name(b)), bad: __nbo.pulse.PU.ansiBad }));
-  check('null-sec names split right ("1DQ1-A » T5ZI-S", "MJ-5F9 - 9-F0B2", bridge name after " - " ignored)', JSON.stringify(an.n) === JSON.stringify(['1DQ1-A|T5ZI-S', 'MJ-5F9|9-F0B2', '1DQ1-A|T5ZI-S']) && an.bad.length === 1, JSON.stringify(an));
+  check('null-sec names split right ("1DQ1-A » T5ZI-S", "MJ-5F9 - 9-F0B2", bridge name after " - " ignored; v0.17.2: the same bridge twice counts once)', JSON.stringify(an.n) === JSON.stringify(['1DQ1-A|T5ZI-S', 'MJ-5F9|9-F0B2']) && an.bad.length === 1, JSON.stringify(an));
   check('the Ansiblex layer is on, so the lines are drawn', await page.evaluate(() => __nbo.shell.LY.ansiblex === true));
   await page.fill('#q', '1DQ1-A'); await page.press('#q', 'Enter'); await sleep(1200);
   await page.screenshot({ path: path.join(SHOTS, 'ansiblex-lines.jpg'), type: 'jpeg', quality: 80 });

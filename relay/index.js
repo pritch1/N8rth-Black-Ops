@@ -16,8 +16,10 @@
    - 0.17.0 (M17 Ops): a shared op (target + planned jump route) set by FC/Admin, stored with the room settings (expires after 24 h);
      each pilot's blue-timer end may travel with their report (memory only, like the location); an Admin can store a Discord webhook
      (kept only here, never sent back to any page) and FC/Admin pages can ask the room to post short alerts to it (rate-limited,
-     no @mentions, no links). */
-const VERSION = "0.17.0";
+     no @mentions, no links).
+   - 0.17.2: one alliance-wide store (not a room): Ansiblex bridges and pinned structures set by the page Admin (SHARED_ADMINS: character
+     names or IDs), readable by any logged-in pilot of SHARED_ALLIANCES (or a corporation in CREATORS). No locations of pilots. */
+const VERSION = "0.17.2";
 const ORIGINS = ["https://pritch1.github.io"];
 const JWKS_URL = "https://login.eveonline.com/oauth/jwks";
 const ISSUERS = ["login.eveonline.com", "https://login.eveonline.com"];
@@ -102,6 +104,7 @@ async function handle(request, env, fetcher = fetch) {
   const url = new URL(request.url);
   if (url.pathname === "/health") return json(request, { ok: true, service: "nbo-relay", version: VERSION });
   if (!originOk(request)) return json(request, { error: "forbidden" }, 403);
+  if (url.pathname === "/shared") return shared(request, env, fetcher);
   const m = /^\/r\/([a-z0-9-]{3,40})\/(report|roster|sync|leave|create|admin|me|op|alert)$/.exec(url.pathname);
   if (!m) return nothing(request);
   const auth = request.headers.get("Authorization") || "", tok = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
@@ -116,6 +119,30 @@ async function handle(request, env, fetcher = fetch) {
   const inner = new Request("https://room/" + m[2] + url.search, { method: request.method, headers: { "Content-Type": "application/json", "X-NBO-Who": JSON.stringify({ ...who, ...info }), "X-NBO-KeyHash": key ? await sha256("nbo-room:" + m[1] + ":" + key) : "", "X-NBO-Creators": String(env.CREATORS || ""), "X-NBO-Room": m[1] }, body: request.method === "POST" ? body : undefined });
   const r = await stub.fetch(inner);
   return new Response(r.body, { status: r.status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors(request) } });
+}
+
+/* ---------- 0.17.2: alliance-wide bridges and structures ---------- */
+const list = (v) => String(v || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+async function shared(request, env, fetcher) {
+  const auth = request.headers.get("Authorization") || "", tok = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  const who = tok ? await verifyToken(tok, env, fetcher) : null;
+  if (!who) return nothing(request);
+  let info; try { info = await charInfo(who.id, fetcher); } catch (_) { return json(request, { error: "eve_unreachable" }, 503); }
+  const allis = list(env.SHARED_ALLIANCES).map(Number), corps = list(env.CREATORS).map(Number);
+  if (!((info.alliance && allis.includes(info.alliance)) || corps.includes(info.corp))) return nothing(request);
+  const admins = list(env.SHARED_ADMINS), admin = admins.includes(who.name.toLowerCase()) || admins.includes(String(who.id));
+  if (+(request.headers.get("Content-Length") || 0) > 20000) return json(request, { error: "too_big" }, 413);
+  const body = request.method === "POST" ? await request.text() : "";
+  if (body.length > 20000) return json(request, { error: "too_big" }, 413);
+  const stub = env.ROOMS.get(env.ROOMS.idFromName("__shared"));
+  const r = await stub.fetch(new Request("https://room/shared", { method: request.method, headers: { "Content-Type": "application/json", "X-NBO-Who": JSON.stringify({ ...who, ...info }), "X-NBO-Shared-Admin": admin ? "1" : "" }, body: request.method === "POST" ? body : undefined }));
+  return new Response(r.body, { status: r.status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors(request) } });
+}
+function cleanShared(b, old) {
+  const out = { ansi: old.ansi || "", harb: old.harb || [] };
+  if (typeof b.ansi === "string") out.ansi = b.ansi.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ").slice(0, 8000);
+  if (Array.isArray(b.harb)) out.harb = b.harb.filter((h) => Array.isArray(h) && Number.isSafeInteger(+h[0]) && +h[0] >= 30000000 && +h[0] < 33000000 && ["K", "F", "O"].includes(h[1])).slice(0, 500).map((h) => [+h[0], h[1]]);
+  return out;
 }
 
 /* ---------- Durable Object: one room ---------- */
@@ -176,6 +203,17 @@ export class Room {
     if (!who || !who.id) return this.out({ error: "not_found" }, 404);
     (this.lastWho = this.lastWho || new Map()).set(who.id, who);
     if (this.limited(who.id)) return this.out({ error: "slow_down" }, 429);
+    if (path === "shared") { /* 0.17.2: the alliance-wide store lives in its own object ("__shared"; rooms cannot have that name) */
+      const admin = request.headers.get("X-NBO-Shared-Admin") === "1", cur = (await this.state.storage.get("shared")) || { ansi: "", harb: [], at: 0, byName: "" };
+      if (request.method === "POST") {
+        if (!admin) return this.out({ error: "not_found" }, 404);
+        let b = {}; try { b = JSON.parse(await request.text() || "{}"); } catch (_) { return this.out({ error: "bad_body" }, 400); }
+        const next = { ...cleanShared(b, cur), at: Date.now(), byName: who.name };
+        await this.state.storage.put("shared", next);
+        return this.out({ ok: true, admin, ...next });
+      }
+      return this.out({ ok: true, admin, ...cur });
+    }
     const keyHash = request.headers.get("X-NBO-KeyHash") || "";
     let body = {}; if (request.method === "POST") { try { body = JSON.parse(await request.text() || "{}"); } catch (_) { body = {}; } }
     await this.load();
