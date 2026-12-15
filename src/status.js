@@ -6,6 +6,7 @@ async function stGet(url) {
   catch (e) { return { s: 0, j: null }; }
 }
 async function statusCheck(force) {
+  if (!advancedVisible()) { renderStatus(); return; } /* 0.17.7: server status is for the page Admin only (or ?setup on this browser) */
   if (ST.busy || (!force && ST.at && Date.now() - ST.at < 60000)) { renderStatus(); return; }
   ST.busy = true; renderStatus();
   const iu = inUrl(), ru = huUrl();
@@ -21,6 +22,7 @@ function stBar(box, label, used, free) {
 }
 function renderStatus() {
   const box = $('stBox'); if (!box) return;
+  $('stWrap').hidden = $('stNote').hidden = !advancedVisible(); if (!advancedVisible()) return;
   box.textContent = ''; $('stCheck').disabled = ST.busy;
   if (ST.busy && !ST.at) { box.append(el('p', 'sub', 'Checking…')); return; }
   if (!ST.at) { box.append(el('p', 'sub', 'Not checked yet.')); return; }
