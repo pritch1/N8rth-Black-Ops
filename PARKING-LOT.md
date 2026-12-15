@@ -29,4 +29,8 @@ Keep the Ops tab uncluttered: anything big goes on its own page, not in the pane
 9. (15 Dec, user) Before the report page mock-up (Sonnet chat): research existing battle report tools (what works, what to do better).
    Not a copy: a visual of the fight, ships used, a timeline, a battle recreation / replay.
 10. (15 Dec, user) A zKillboard-based battle report page for any fight (no fleet of ours needed); could become a separate tool.
+11. (15 Dec, user) Pull fleet members and ships via the alliance's SeAT or Alliance Auth (their stored EVE logins) instead of pilots
+   opening the page. PARKED, revisit. Notes: the FC's own EVE fleet read (fleet boss) already lists every member's ship and system
+   without SeAT; check that first. SeAT/Auth risks: a different use than pilots agreed to (no OFF/HIDDEN, no opt-out), a powerful
+   SeAT API key stored on our server, EVE developer terms on passing data on, and the SeAT admins must agree.
 Note: this tool is a Black Ops tool first; build for that game play, not a generic tool.
