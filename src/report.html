@@ -261,7 +261,8 @@ const IMG = 'https://images.evetech.net', ESI = 'https://esi.evetech.net/latest'
 const $ = (id) => document.getElementById(id);
 const E = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function rng(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-let D = null, N = null, SH = null, CFG = null;
+let D = null, N = null, SH = null, CFG = null, LITE = false;
+const prog = (m) => { const b = $('banner'); if (b && !b.hidden) b.textContent = m; };
 const S = { P: 0, a: 0, b: 30, speed: 10, playing: false, last: 0, sel: -1 }, L = { W: 600, ml: 40, pw: 550 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const roleCol = (cls) => ROLE_COL[cls] || COL.A;
@@ -280,10 +281,10 @@ const num = (n) => Number(n).toLocaleString('en-GB');
 
 /* ---------- pictures: CCP's image server in a real report; drawn placeholders in the demo or when a picture does not load ---------- */
 function port(name, cls, id) {
-  return '<div class="port ' + (cls || '') + '" style="background:hsl(' + hue(name) + ',38%,26%)" aria-hidden="true">' + E(init2(name)) + (id && !D.demo ? '<img loading="lazy" alt="" src="' + IMG + '/characters/' + (+id) + '/portrait?size=128">' : '') + '</div>';
+  return '<div class="port ' + (cls || '') + '" style="background:hsl(' + hue(name) + ',38%,26%)" aria-hidden="true">' + E(init2(name)) + (id && !D.demo && !D.lite ? '<img loading="lazy" alt="" src="' + IMG + '/characters/' + (+id) + '/portrait?size=128">' : '') + '</div>';
 }
 function ico(ship, cls, foe, size, sid) {
-  const pic = sid && !D.demo ? '<img loading="lazy" alt="" src="' + IMG + '/types/' + (+sid) + '/icon?size=64">' : '';
+  const pic = sid && !D.demo && !D.lite ? '<img loading="lazy" alt="" src="' + IMG + '/types/' + (+sid) + '/icon?size=64">' : '';
   if (foe) return '<div class="ico foe ' + (size || '') + '" aria-hidden="true">' + E(String(ship).slice(0, 2).toUpperCase()) + pic + '</div>';
   return '<div class="ico ' + (size || '') + '" style="background:' + roleCol(cls) + ';border-color:#fff3" aria-hidden="true">' + E(String(ship).slice(0, 2).toUpperCase()) + pic + '</div>';
 }
@@ -350,6 +351,7 @@ function sidesOf(kills, ours) { /* who is "us", "enemy", "third party": from who
 
 const parseZk = (str) => { str = String(str || ''); const k = /zkillboard\.com\/kill\/(\d{3,12})/.exec(str) || /^k(\d{3,12})$/.exec(str); if (k) return { kill: +k[1] }; const m = /(\d{8})\D+(\d{12})\b/.exec(str); if (!m) return null; const d = m[2], t = Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8), +d.slice(8, 10), +d.slice(10, 12)) / 1000; return t > 0 ? { sys: +m[1], t } : null; };
 async function loadReal(kind, arg) {
+  prog('Opening the report…');
   CFG = await jget('data/config.json'); const sj = await jget('data/ships.json');
   SH = { groups: sj.groups, byId: new Map(sj.ships.map((s) => [s[0], { name: s[1], group: sj.groups[s[3]] || '', flags: s[4] }])) };
   const relay = (CFG.relayUrl || '').replace(/\/$/, '');
@@ -399,6 +401,7 @@ async function loadReal(kind, arg) {
     const got = []; let past = 0;
     for (let i = lo; i < list.length && got.length < 200 && past < 3; i += 5) { const part = await esiKills(list.slice(i, i + 5)); for (const k of part) { if (k.t > t1) past++; else if (k.t >= t0) got.push(k); } }
     raw = got.sort((a, b) => a.t - b.t);
+    prog('Read ' + raw.length + ' kills from EVE; building the report…');
     if (!raw.length) throw new Error('zKillboard has no kills for that system and time');
     let cl = [[raw[0]]]; for (const k of raw.slice(1)) { const c = cl[cl.length - 1]; if (k.t - c[c.length - 1].t <= 900) c.push(k); else cl.push([k]); }
     cl.sort((a, b) => b.length - a.length); const main = cl[0]; if (cl.length > 1) notes.push('the busiest stretch is shown (' + main.length + ' of ' + raw.length + ' kills); other kills in the hour were separate');
@@ -408,6 +411,8 @@ async function loadReal(kind, arg) {
     if (!ours || !cnt.has(ours)) { ours = [...cnt.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0])[0] || 0; neutral = true; }
   }
   raw = raw.filter((k) => k && k.v && Array.isArray(k.a)).sort((a, b) => a.t - b.t);
+  if (LITE) { notes.push('lite mode (your browser restarted the page while opening it): no pictures' + (raw.length > 60 ? ', and only the biggest 60 of ' + raw.length + ' kills' : '')); if (raw.length > 60) raw = raw.sort((a, b) => b.isk - a.isk).slice(0, 60).sort((a, b) => a.t - b.t); }
+  raw.forEach((k) => { if (k.a.length > 40) k.a = k.a.slice().sort((x, y) => y[4] - x[4]).slice(0, 40); }); /* keep the 40 hardest hitters of a huge kill */
   if (!ours && fleet) { const ids = new Set(fleet.pilots.map((p) => p.id)), c = new Map(); for (const k of raw) for (const x of [k.v, ...k.a]) if (ids.has(x[0]) && x[2]) c.set(x[2], (c.get(x[2]) || 0) + 1); ours = [...c.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0])[0] || 0; }
   const side = sidesOf(raw, ours), sideOf = (c, a) => side.get(gOf(c, a)) || 'C';
   /* systems in the order they first saw a kill, then the fleet's other systems */
@@ -443,7 +448,7 @@ async function loadReal(kind, arg) {
   const bo = P.filter((p) => p.cls === 'Black Ops'), arrive = bo.length ? Math.max(0, Math.min(...bo.map((p) => p.j))) : null;
   const route = sysOrder.map((s, i) => { const f = K.find((k) => k.s === i); return [f ? f.t : null, i, f ? 'first kill' : 'fleet only']; });
   const link = kind === 'rep' ? 'index.html?rep=' + encodeURIComponent(arg) : 'index.html?br=' + encodeURIComponent(brArg || arg);
-  return { demo: false, T0, sys: sysOrder.map(sysName), sysIds: sysOrder, route, P, K, end, fleet: !!fleet, fleetRec: fleet, arrive, arriveReal: false, fuelIsk: null, fuelUnits: null, nights: null, dropsKnown: false, ours, repId: kind === 'rep' ? arg : '', meta, notes: notes.filter(Boolean), link, kind, neutral, win: [t0, t1], oursName: names.get(ours) || '' };
+  return { demo: false, lite: LITE, T0, sys: sysOrder.map(sysName), sysIds: sysOrder, route, P, K, end, fleet: !!fleet, fleetRec: fleet, arrive, arriveReal: false, fuelIsk: null, fuelUnits: null, nights: null, dropsKnown: false, ours, repId: kind === 'rep' ? arg : '', meta, notes: notes.filter(Boolean), link, kind, neutral, win: [t0, t1], oursName: names.get(ours) || '' };
 }
 
 /* ---------- numbers ---------- */
@@ -528,7 +533,7 @@ function drawTimeline() {
     if (up) {
       s += '<line x1="' + cx + '" x2="' + cx + '" y1="' + (cy - tk / 2) + '" y2="' + axisY + '" stroke="' + stroke + '" stroke-opacity=".25"/>';
       s += '<rect class="mk" data-i="' + i + '" x="' + (cx - sz / 2) + '" y="' + (cy - sz / 2) + '" width="' + sz + '" height="' + sz + '" rx="6" fill="' + fill + '" stroke="' + (S.sel === i ? '#fff' : stroke) + '" stroke-width="' + (S.sel === i ? 3 : 2) + '" style="cursor:pointer"/><text x="' + cx + '" y="' + (cy + 4) + '" text-anchor="middle" font-size="' + (tk > 28 ? 11 : 9.5) + '" font-weight="700" fill="' + (foe ? '#ffd3d3' : '#06121a') + '" pointer-events="none">' + E(k.ship.slice(0, 2).toUpperCase()) + '</text>';
-      if (!D.demo && k.sid) s += '<image href="' + IMG + '/types/' + (+k.sid) + '/icon?size=64" x="' + (cx - sz / 2 + 2) + '" y="' + (cy - sz / 2 + 2) + '" width="' + (sz - 4) + '" height="' + (sz - 4) + '" pointer-events="none"/>';
+      if (!D.demo && !D.lite && k.sid) s += '<image href="' + IMG + '/types/' + (+k.sid) + '/icon?size=64" x="' + (cx - sz / 2 + 2) + '" y="' + (cy - sz / 2 + 2) + '" width="' + (sz - 4) + '" height="' + (sz - 4) + '" pointer-events="none"/>';
     } else s += '<rect x="' + (cx - tk / 2) + '" y="' + (cy - tk / 2) + '" width="' + tk + '" height="' + tk + '" rx="6" fill="none" stroke="#2a4058" stroke-dasharray="3 3"/>';
   });
   s += '<line x1="' + x(S.P) + '" x2="' + x(S.P) + '" y1="' + mt + '" y2="' + (H - 4) + '" stroke="' + COL.C + '" stroke-width="1.6" stroke-dasharray="4 3"/></g></svg>';
@@ -670,10 +675,14 @@ async function start() {
   const links = [...document.querySelectorAll('#mini a')], secs = links.map((a) => document.querySelector(a.getAttribute('href')));
   if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) links.forEach((a, i) => a.classList.toggle('on', secs[i] === e.target)); }), { rootMargin: '-45% 0px -50% 0px' }); secs.forEach((s) => io.observe(s)); }
   requestAnimationFrame(tick);
+  const shown = (m) => { const b = $('banner'); b.hidden = false; b.textContent = m; };
+  window.addEventListener('error', (e) => { if (e.target && e.target !== window) return; shown('Page error: ' + (e.message || 'unknown') + (e.lineno ? ' (line ' + e.lineno + ')' : '')); });
+  window.addEventListener('unhandledrejection', (e) => shown('Page error: ' + ((e.reason && e.reason.message) || e.reason || 'unknown')));
   const q = new URLSearchParams(location.search), rep = q.get('rep'), br = q.get('br'), zk = q.get('zk');
   $('zkgo').addEventListener('click', () => { const z = parseZk($('zkin').value); if (!z) { toast('Paste a zKillboard link: a related link (zkillboard.com/related/30003978/202612132000/) or a single kill link (zkillboard.com/kill/140467806/)'); return; } location.href = location.pathname + '?zk=' + (z.kill ? 'k' + z.kill : z.sys + '-' + new Date(z.t * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 12)); });
   $('zkin').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('zkgo').click(); });
   if (rep || br || zk) {
+    try { const k = 'nbo.rpt.busy', old = JSON.parse(sessionStorage.getItem(k) || 'null'); if (old && old.q === location.search && Date.now() - old.t < 90000) LITE = true; sessionStorage.setItem(k, JSON.stringify({ q: location.search, t: Date.now() })); } catch (_) {}
     $('banner').hidden = false; $('banner').textContent = 'Opening the report…'; $('chipMode').hidden = true;
     try {
       if (rep && !/^[A-Za-z0-9_-]{16}$/.test(rep)) throw new Error('that is not a valid saved-report link');
@@ -682,6 +691,7 @@ async function start() {
     } catch (e) { D = mkDemo(); derive(); showError(e && e.message ? e.message : String(e)); return; }
   } else { D = mkDemo(); }
   showData();
+  try { sessionStorage.removeItem('nbo.rpt.busy'); } catch (_) {}
 }
 start();
 </script>
