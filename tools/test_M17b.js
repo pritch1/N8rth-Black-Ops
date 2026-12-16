@@ -154,7 +154,9 @@ const txt = (page, sel) => page.textContent(sel);
 
   console.log('Opening a saved link (no login)');
   await page.evaluate(() => { localStorage.removeItem('nbo.auth'); localStorage.removeItem('nbo.roomkey'); localStorage.removeItem('nbo.hunters'); });
-  await page.goto(url + '?rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
+  await page.goto(url + '?br=1797453933-1797457225-30003978.30004009', { waitUntil: 'commit' }).catch(() => {}); await sleep(1500);
+  check('an old map link with ?br= (or ?rep=) now opens the report page, not the map', /report\.html\?br=1797453933-1797457225-30003978\.30004009/.test(page.url()), page.url());
+  await page.goto(url + '?map=1&rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
   await until(async () => (await page.isVisible('#brFleet')) && /kills/.test(await txt(page, '#brBody')), 10000);
   const sb = await txt(page, '#brBody');
   check('?rep= opens the saved report for anyone: the fleet part and the kills (one read from EVE by ID and hash)', R.repRead >= 1 && /FC Test Pilot/.test(sb) && /3 kills/.test(sb) && /Saved by Test Pilot/.test(sb), sb.slice(0, 240));

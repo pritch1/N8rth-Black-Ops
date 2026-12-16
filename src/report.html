@@ -468,7 +468,7 @@ async function loadReal(kind, arg) {
   }
   const bo = P.filter((p) => p.cls === 'Black Ops'), arrive = bo.length ? Math.max(0, Math.min(...bo.map((p) => p.j))) : null;
   const route = sysOrder.map((s, i) => { const f = K.find((k) => k.s === i); return [f ? f.t : null, i, f ? 'first kill' : 'fleet only']; });
-  const link = kind === 'rep' ? 'index.html?rep=' + encodeURIComponent(arg) : 'index.html?br=' + encodeURIComponent(brArg || arg);
+  const link = kind === 'rep' ? 'index.html?map=1&rep=' + encodeURIComponent(arg) : 'index.html?map=1&br=' + encodeURIComponent(brArg || arg);
   return { demo: false, lite: LITE, T0, sys: sysOrder.map(sysName), sysIds: sysOrder, route, P, K, end, fleet: !!fleet, fleetRec: fleet, arrive, arriveReal: false, fuelIsk: null, fuelUnits: null, nights: null, dropsKnown: false, ours, repId: kind === 'rep' ? arg : '', meta, notes: notes.filter(Boolean), link, kind, neutral, win: [t0, t1], oursName: names.get(ours) || '' };
 }
 
