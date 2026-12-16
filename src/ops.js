@@ -69,8 +69,14 @@ function opDemoFleet(action) {
   else if (action === 'forget') OP.demoFleet = null;
   const F = OP.demoFleet; HU.fleet = F ? { t0: F.t0, t1: F.t1, byName: F.byName, n: F.pilots.length } : null; renderOps();
 }
-/* 0.17.6: ship types from EVE's fleet list. EVE gives the member list to the fleet boss only (Fleet permission). The relay uses it
-   only to fill in the ships of pilots already in the fleet record (their own login has no Ship type permission); nobody is added. */
+/* 0.17.6 + 0.17.8: EVE's fleet list (EVE gives it to the fleet boss only, Fleet permission). The boss's page sends every member's
+   ship, system and name once a minute; the relay places members who do not report themselves on FC/Admin maps (as FLEET, "EVE fleet")
+   and in the fleet record. Only the boss needs the page open. */
+const OP_NAMES = new Map();
+async function opFleetNames(ids) {
+  const need = ids.filter((id) => !OP_NAMES.has(id));
+  for (let k = 0; k < need.length; k += 900) { try { for (const x of await opPost2('/universe/names', need.slice(k, k + 900))) OP_NAMES.set(x.id, x.name); } catch (_) { /* sent without a name; the relay may know it */ } }
+}
 async function opFleetShips(force) {
   const F = HU.fleet, now = Date.now(), st = OP.fleetShips || (OP.fleetShips = { at: 0 });
   if (HU.cfg.demo || !opLead() || !F || F.t1 || LG.state !== 'in') return;
@@ -86,9 +92,11 @@ async function opFleetShips(force) {
       if (m.status === 403 || m.status === 404) st.why = 'boss';
       else if (m.status !== 200 || !Array.isArray(m.json)) st.why = 'esi';
       else {
-        const members = m.json.filter((x) => x && +x.character_id > 0 && +x.ship_type_id > 0).slice(0, 300).map((x) => ({ id: +x.character_id, ship: +x.ship_type_id }));
+        const raw = m.json.filter((x) => x && +x.character_id > 0 && +x.ship_type_id > 0).slice(0, 300);
+        await opFleetNames(raw.map((x) => +x.character_id));
+        const members = raw.map((x) => ({ id: +x.character_id, ship: +x.ship_type_id, sys: +x.solar_system_id || 0, name: OP_NAMES.get(+x.character_id) || '' }));
         const { s, j } = await huCall('fleet', { action: 'ships', members });
-        if (s === 200 && j && j.ok) { st.why = ''; st.n = members.length; st.matched = j.matched; st.added = (st.added || 0) + (+j.added || 0); st.when = now; if (j.fleet) HU.fleet = { t0: j.fleet.t0, t1: j.fleet.t1, byName: j.fleet.byName, n: j.fleet.pilots.length }; }
+        if (s === 200 && j && j.ok) { st.why = ''; st.n = members.length; st.matched = j.matched; st.placed = +j.placed || 0; if (typeof huPoll === 'function') huPoll(); st.added = (st.added || 0) + (+j.added || 0); st.when = now; if (j.fleet) HU.fleet = { t0: j.fleet.t0, t1: j.fleet.t1, byName: j.fleet.byName, n: j.fleet.pilots.length }; }
         else st.why = 'relay';
       }
     }
@@ -99,9 +107,9 @@ function opFleetShipsLine() {
   const st = OP.fleetShips; if (!st) return '';
   if (st.why === 'perm') return 'Ships of pilots without the Ship type permission are not filled in: your login has no Fleet permission (log out and in again).';
   if (st.why === 'nofleet') return 'Ships from the EVE fleet: EVE says you are not in a fleet.';
-  if (st.why === 'boss') return 'Ships from the EVE fleet: EVE gives the member list to the fleet boss only. Make yourself boss to fill in pilots without the Ship type permission.';
+  if (st.why === 'boss') return 'EVE fleet: EVE gives the member list to the fleet boss only. The fleet boss must run Fleet up (or be FC here) with this page open to show the whole fleet.';
   if (st.why === 'esi' || st.why === 'relay') return 'Ships from the EVE fleet: could not be read just now; it tries again every minute.';
-  if (st.when) return 'Ships from the EVE fleet at ' + new Date(st.when).toISOString().slice(11, 16) + ' EVE: ' + st.n + ' in the fleet, ' + st.matched + ' in the record' + (st.n > st.matched ? ' (the others do not report in this room, so they are not recorded)' : '') + '.';
+  if (st.when) return 'EVE fleet read at ' + new Date(st.when).toISOString().slice(11, 16) + ' EVE: ' + st.n + ' in the fleet' + (st.placed ? ', ' + st.placed + ' shown on the map from EVE (they do not run the tool)' : '') + '. Every member is in the fleet record. Keep this page open while you are fleet boss.';
   return '';
 }
 async function opFleet(action) {

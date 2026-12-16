@@ -51,7 +51,7 @@ const handle = async (route, rq) => {
         if (body.action === 'up') R.fleet = { t0: Date.now(), t1: 0, byName: 'Test Pilot', endByName: '', peak: 2, sys: [O[0]], pilots: [pilot(1, 'Test Pilot', [22430]), pilot(2, 'Hunter Two', [22436])] };
         else if (body.action === 'down') { if (!R.fleet || R.fleet.t1) { await f({ error: 'no_fleet' }, 400); return true; } R.fleet = JSON.parse(JSON.stringify(REC)); }
         else if (body.action === 'forget') R.fleet = null;
-        else if (body.action === 'ships') { R.ships.push(body); let matched = 0, added = 0; for (const x of body.members || []) { const p = R.fleet && R.fleet.pilots.find((q) => q.id === x.id); if (p) { matched++; if (!p.ships.includes(x.ship)) { p.ships.push(x.ship); added++; } } } await f({ ok: true, matched, added, fleet: R.fleet }); return true; }
+        else if (body.action === 'ships') { R.ships.push(body); let matched = 0, added = 0; for (const x of body.members || []) { const p = R.fleet && R.fleet.pilots.find((q) => q.id === x.id); if (p) { matched++; if (!p.ships.includes(x.ship)) { p.ships.push(x.ship); added++; } } } await f({ ok: true, matched, added, placed: (body.members || []).filter((x) => x.id === 77).length, fleet: R.fleet }); return true; }
       }
       await f({ ok: true, fleet: R.fleet }); return true;
     }
@@ -67,6 +67,7 @@ const handle = async (route, rq) => {
   if (/workers\.dev\/api\/v1\/ours\/full/.test(u) && R.down) { await f({ error: 'x' }, 500); return true; }
   if (/workers\.dev\/api\/v1\/ours\/full/.test(u)) { R.fullUrl = u; const q = new URL(u).searchParams; await f({ alliance: OWN_ALLI, kills: KILLS.filter((k) => k.t >= +q.get('from') && k.t <= +q.get('to')) }); return true; }
   if (/workers\.dev\/api\/v1\//.test(u)) { await f({}, 404); return true; }
+  if (/universe\/names/.test(u)) { R.names = (R.names || 0) + 1; const ids = JSON.parse(rq.postData()); await f(ids.map((id) => ({ id, name: id === 77 ? 'Line Pilot' : 'Pilot ' + id, category: 'character' }))); return true; }
   if (/characters\/90000001\/fleet/.test(u)) { R.esiFleet = (R.esiFleet || 0) + 1; if (!R.inFleet) await f({ error: 'not in fleet' }, 404); else await f({ fleet_id: 777, role: 'fleet_commander' }); return true; }
   if (/fleets\/777\/members/.test(u)) { if (!R.boss) await f({ error: 'not boss' }, 403); else await f(R.members); return true; }
   if (/login\.eveonline\.com\/v2\/oauth\/token/.test(u)) { await f({ access_token: jwt(), refresh_token: 'r', expires_in: 1199 }); return true; }
@@ -96,21 +97,29 @@ const txt = (page, sel) => page.textContent(sel);
   await page.click('#opFleetUp');
   await until(async () => R.ships.length >= 1);
   const sent = R.ships[0];
-  check('Fleet up reads the EVE fleet list and sends every member as {id, ship} (nothing else)', sent && sent.members.length === 3 && sent.members.every((m) => Object.keys(m).join() === 'id,ship') && sent.members.find((m) => m.id === 2).ship === 11957, JSON.stringify(sent));
+  check('Fleet up reads the EVE fleet list and sends every member as {id, ship, system, name} (nothing else)', sent && sent.members.length === 3 && sent.members.every((m) => Object.keys(m).join() === 'id,ship,sys,name') && sent.members.find((m) => m.id === 2).ship === 11957 && sent.members.find((m) => m.id === 77).sys === O[0] && sent.members.find((m) => m.id === 77).name === 'Line Pilot', JSON.stringify(sent));
   check('...the relay fills in the ship of a recorded pilot', R.fleet.pilots.find((p) => p.id === 2).ships.includes(11957));
-  await until(async () => /Ships from the EVE fleet at/.test(await txt(page, '#opFleet')));
+  await until(async () => /EVE fleet read at/.test(await txt(page, '#opFleet')));
   const t1 = await txt(page, '#opFleet');
-  check('...the Ops box says how many were in the EVE fleet and how many are in the record, and why the rest are not', /3 in the fleet, 2 in the record/.test(t1) && /do not report in this room/.test(t1), t1);
+  check('...the Ops box says how many are in the EVE fleet and how many are shown from EVE', /3 in the fleet, 1 shown on the map from EVE/.test(t1) && /Keep this page open while you are fleet boss/.test(t1), t1);
+  const n0 = R.names; await page.evaluate(() => { __nbo.ops.OP.fleetShips.at = 0; __nbo.ops.afterRoster(); }); await until(async () => R.ships.length >= 2);
+  check('...names are looked up once, not every minute', R.names === n0, String(R.names));
   const n1 = R.ships.length;
   await page.evaluate(() => __nbo.ops.afterRoster()); await sleep(400);
   check('...it is read again at most once a minute', R.ships.length === n1, String(R.ships.length));
   await page.evaluate(() => { __nbo.ops.OP.fleetShips.at = 0; __nbo.ops.afterRoster(); }); await until(async () => R.ships.length > n1);
   check('...and again after a minute while the fleet is up', R.ships.length === n1 + 1);
+  const n1b = R.ships.length;
 
+  R.roster.set(77, { id: 77, name: 'Line Pilot', role: 'fleet', sys: O[0], ship: 12038, at: Date.now(), blue: null, eve: true });
+  await page.evaluate(() => __nbo.hunters && __nbo.hunters.poll ? __nbo.hunters.poll() : null); await page.click('#tabs [data-tab="hunters"]');
+  await until(async () => /Line Pilot/.test(await txt(page, '#huFleetBox, #hunters, body')), 15000);
+  check('a fleet member placed from EVE shows in the FC\'s fleet list, marked "from EVE fleet"', /Line Pilot[\s\S]{0,120}from EVE fleet/.test(await txt(page, 'body')), (await txt(page, 'body')).match(/Line Pilot.{0,120}/s)?.[0]);
+  await page.click('#tabs [data-tab="blops"]'); await page.click('#subtabs [data-sub="ops"]');
   console.log('Not the fleet boss');
   R.boss = false; await page.evaluate(() => { __nbo.ops.OP.fleetShips.at = 0; __nbo.ops.afterRoster(); });
   await until(async () => /fleet boss only/.test(await txt(page, '#opFleet')));
-  check('when EVE refuses the member list, the FC is told to make themself boss; nothing is sent', /fleet boss only/.test(await txt(page, '#opFleet')) && R.ships.length === n1 + 1);
+  check('when EVE refuses the member list, the FC is told the fleet boss must run it; nothing is sent', /fleet boss only/.test(await txt(page, '#opFleet')) && R.ships.length === n1b);
   R.boss = true;
 
   console.log('Stand down');
