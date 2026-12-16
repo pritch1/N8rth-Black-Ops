@@ -265,6 +265,21 @@ console.log('Fleet up / Stand down (0.17.3)');
   check('...the record keeps every ship a pilot flew and every system, once', hp && hp.ships.join() === '22430,22436' && x.j.fleet.sys.join() === '30000142,30000144', JSON.stringify(x.j.fleet));
   check('...a HIDDEN pilot is left out', !x.j.fleet.pilots.some((p) => p.id === 3));
   check('...peak counts pilots reporting at once (not hidden)', x.j.fleet.peak === 2, String(x.j.fleet.peak));
+  { /* 0.17.11: landing times from EVE's last jump */
+    const f0 = rooms.get('fleetroom').cfg.fleet.t0, j1 = f0 + 5000;
+    await c('sync', { tok: T.hunt, body: { report: { role: 'hunter', system: 30000144, ship: 22436, jump: j1 } } });
+    await c('sync', { tok: T.hunt, body: { report: { role: 'hunter', system: 30000144, ship: 22436, jump: j1 } } });
+    await c('sync', { tok: T.hunt, body: { report: { role: 'hunter', system: 30000144, ship: 22436, jump: f0 - 60000 } } });
+    await c('sync', { tok: T.hunt, body: { report: { role: 'hunter', system: 30000144, ship: 22436, jump: Date.now() + 3600000 } } });
+    await c('sync', { tok: T.hunt, body: { report: { role: 'hunter', system: 30000144, ship: 22436, jump: 'x' } } });
+    await c('sync', { tok: T.tm, body: { report: { role: 'trouble', system: 30000144, ship: 11957, hidden: true, jump: j1 } } });
+    x = await c('fleet', { tok: T.admin });
+    const jp = x.j.fleet.pilots.find((p) => p.id === 2);
+    check('0.17.11 a jump after Fleet up is kept once, with the system (earlier, future and bad times ignored)', jp && JSON.stringify(jp.jumps) === JSON.stringify([[j1, 30000144]]), JSON.stringify(jp));
+    check('...a HIDDEN pilot\'s jump is never kept', !x.j.fleet.pilots.some((p) => p.id === 3));
+    x = await c('sync', { tok: T.fc, body: {} });
+    check('...jump times are not shown on the map roster', !JSON.stringify(x.j.roster || []).includes(String(j1)));
+  }
   await c('sync', { tok: T.hunt, body: { report: { role: 'hunter', system: 30000144, ship: 22436, hidden: true } } });
   x = await c('fleet', { tok: T.admin });
   check('...a pilot who switches to HIDDEN is taken out of the record', !x.j.fleet.pilots.some((p) => p.id === 2));
@@ -339,7 +354,7 @@ console.log('Saved battle reports (0.17.4)');
   await c('admin', { tok: T.admin, body: { op: 'grantFC', id: 5 } });
   const now = Math.floor(Date.now() / 1000), H = 'a'.repeat(40);
   const rep = { t0: now - 3600, t1: now - 1800, kills: [[101, H, 5e8], [102, 'B'.repeat(40), 1e6], ['x', H, 1], [103, 'not a hash!', 3]], sys: [30000142, 'x', 30000142],
-    fleet: { byName: 'Fc Pilot', endByName: 'Fc Pilot', peak: 4, sys: [30000142], pilots: [{ id: 2, name: 'Hunter\u0007 Pilot', ships: [22430, 22430, -1], first: (now - 3600) * 1000, last: (now - 1800) * 1000 }, { id: 'bad' }] }, room: 'reproom', key: K, extra: 'x' };
+    fleet: { byName: 'Fc Pilot', endByName: 'Fc Pilot', peak: 4, sys: [30000142], pilots: [{ id: 2, name: 'Hunter\u0007 Pilot', ships: [22430, 22430, -1], first: (now - 3600) * 1000, last: (now - 1800) * 1000, jumps: [[(now - 3000) * 1000, 30000142], [(now - 3000) * 1000, 'x'], 'junk', [1, 30000142]] }, { id: 'bad' }] }, room: 'reproom', key: K, extra: 'x' };
   let x = await c('rep', { tok: T.hunt, body: rep });
   check('saved reports: an ordinary pilot cannot save one (404)', x.s === 404);
   x = await c('rep', { tok: T.fc, body: { t0: now - 100 * 86400, t1: now - 100 * 86400 + 60, kills: [[1, H, 1]] } });
@@ -352,6 +367,7 @@ console.log('Saved battle reports (0.17.4)');
   let g = await call('/rep/' + id);
   check('...anyone can read it without a login', g.s === 200 && g.j.t0 === rep.t0 && g.j.byName === 'Fc Pilot');
   check('...bad kills, systems and pilots are dropped; names cleaned; hashes lower case', g.j.kills.length === 2 && g.j.kills[1][1] === 'b'.repeat(40) && g.j.sys.join() === '30000142' && g.j.fleet.pilots.length === 1 && g.j.fleet.pilots[0].name === 'Hunter  Pilot' && g.j.fleet.pilots[0].ships.join() === '22430', JSON.stringify(g.j));
+  check('0.17.11 ...landing times are kept with the saved report (bad ones dropped)', JSON.stringify(g.j.fleet.pilots[0].jumps) === JSON.stringify([[(now - 3000) * 1000, 30000142]]), JSON.stringify(g.j.fleet.pilots[0].jumps));
   check('...no room name, room key or stray fields are kept', !JSON.stringify(g.j).includes('reproom') && !JSON.stringify(g.j).includes(K) && !('extra' in g.j) && !JSON.stringify([...stores.get('__reports').values()]).includes('reproom'));
   g = await call('/rep/AAAAAAAAAAAAAAAA');
   check('...an unknown ID is 404', g.s === 404);

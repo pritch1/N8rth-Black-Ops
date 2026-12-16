@@ -104,6 +104,8 @@ const dashes = (page) => page.evaluate(() => __nbo.ops.dashes());
   await until(async () => R.reports.some((r) => r.blue > 0), 15000);
   const rep = R.reports.filter((r) => r.blue > 0).pop();
   check('my report carries my blue-timer end (Jump fatigue permission)', rep && Math.abs(rep.blue - R.fatigue) < 120000, rep && String(rep.blue - R.fatigue));
+  await until(async () => R.reports.some((r) => r.jump > 0), 15000);
+  { const rj = R.reports.filter((r) => r.jump > 0).pop(); check('0.17.22 ...and EVE\'s last jump time (for the fleet\'s landing times)', rj && Math.abs(rj.jump - (Date.now() - 600000)) < 60000, rj && String(rj.jump)); }
   await page.click('#tabs [data-tab="blops"]'); await page.click('#subtabs [data-sub="ops"]'); await sleep(300);
   let t = await txt(page, '#opReady');
   check('ready check: fleet ready time = the last pilot (minus 10 min), pilots without a timer listed', /Fleet ready at/.test(t) && /Hunter Two/.test(t) && /Trouble Four.*no timer shared/.test(t), t.slice(0, 200));

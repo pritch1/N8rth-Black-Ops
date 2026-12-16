@@ -55,6 +55,11 @@ Write `ok`, `FAIL` or `skip` after each line.
 4. HUNTERS > Room: click the search box and the key box. The browser must not offer to fill a saved name into the search box.
 5. The Black Ops line reads "Black Ops" with nothing after it.
 
+## 7. v0.17.24 landing times (in a real fight)
+1. Before the fight, the FC presses **Fleet up**. Bridgers have the tool open, logged in with the jump fatigue permission, not HIDDEN.
+2. After the fight: **Stand down**, open the Fleet report, **Save**.
+3. Open the saved link: the bridge scorecard should read "first jump in (pilot, mm:ss) to first kill", not "Fleet up".
+
 ## Result
 Version:
 Date:

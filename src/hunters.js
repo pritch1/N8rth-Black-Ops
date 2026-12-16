@@ -81,7 +81,7 @@ async function huPoll0() {
   if (HU.cfg.demo || HU.leaving || LG.state !== 'in' || !huReady()) return;
   try {
     let body = {};
-    if (HU.cfg.share !== 'off') body = { report: { role: HU.cfg.role, system: LG.loc.sys >= 0 ? DATA.systems[LG.loc.sys][0] : 0, ship: HU.ship || 0, note: HU.cfg.note || '', hidden: HU.cfg.share === 'hidden', blue: opBlue() } }; /* M17: blue-timer end (Jump fatigue permission only) */
+    if (HU.cfg.share !== 'off') body = { report: { role: HU.cfg.role, system: LG.loc.sys >= 0 ? DATA.systems[LG.loc.sys][0] : 0, ship: HU.ship || 0, note: HU.cfg.note || '', hidden: HU.cfg.share === 'hidden', blue: opBlue(), jump: LG.hasFat && TM.lastJump > 0 && HU.cfg.share !== 'hidden' ? Math.round(TM.lastJump) : undefined } }; /* 0.17.22: EVE's last jump time, for the fleet's landing times */ /* M17: blue-timer end (Jump fatigue permission only) */
     const { s, j } = await huCall('sync?role=' + HU.cfg.role + (HU.force && HU.me && HU.me.admin ? '&force=1' : ''), body);
     if (s === 404) { HU.st = 'denied'; HU.roster = []; HU.lines = []; HU.me = null; huStop(); renderHunters(); invalidateFx(); renderToolsChip(); return; }
     if (s === 403) { /* 0.17.5: right key, not on the allow list: wait for an FC or Admin (or turned away for 24 h) */
@@ -399,10 +399,10 @@ async function altReport(a) {
     const H = { headers: { Authorization: 'Bearer ' + tok, Accept: 'application/json' }, cache: 'no-store' }, sc = a.scopes || [];
     if (sc.includes(SCOPE_SHIP)) { try { const x = await fetch(ESI_BASE + '/characters/' + a.id + '/ship' + esiQ(), H); if (x.ok) { const t = +(await x.json()).ship_type_id || 0; if (t && t !== a.ship) { a.ship = t; if (RF.id === a.id) shipFollow(true); } } } catch (_) { /* next time */ } }
     if (sc.includes(SCOPE_FAT) && Date.now() - (a.fatAt || 0) > 120000) {
-      try { const x = await fetch(ESI_BASE + '/characters/' + a.id + '/fatigue' + esiQ(), H); if (x.ok) { a.fatAt = Date.now(); const e = Date.parse((await x.json()).jump_fatigue_expire_date || '') || 0; a.blueEnd = e > Date.now() ? e : 0; } else if (x.status === 404) { a.fatAt = Date.now(); a.blueEnd = 0; } } catch (_) { /* next time */ }
+      try { const x = await fetch(ESI_BASE + '/characters/' + a.id + '/fatigue' + esiQ(), H); if (x.ok) { a.fatAt = Date.now(); const fj = await x.json(), e = Date.parse(fj.jump_fatigue_expire_date || '') || 0; a.blueEnd = e > Date.now() ? e : 0; a.lastJump = Date.parse(fj.last_jump_date || '') || 0; } else if (x.status === 404) { a.fatAt = Date.now(); a.blueEnd = 0; } } catch (_) { /* next time */ }
     }
     if (a.share !== 'off' && HU.st === 'in' && huReady()) { /* reported to the room only while you are in one */
-      const { s } = await huCall('report', { role: a.role, system: a.sys >= 0 ? DATA.systems[a.sys][0] : 0, ship: a.ship || 0, hidden: a.share === 'hidden', blue: a.blueEnd === undefined ? undefined : a.blueEnd ? Math.round(a.blueEnd - (HU.skew || 0)) : 0 }, 'POST', a);
+      const { s } = await huCall('report', { role: a.role, system: a.sys >= 0 ? DATA.systems[a.sys][0] : 0, ship: a.ship || 0, hidden: a.share === 'hidden', blue: a.blueEnd === undefined ? undefined : a.blueEnd ? Math.round(a.blueEnd - (HU.skew || 0)) : 0, jump: a.lastJump > 0 && a.share !== 'hidden' ? a.lastJump : undefined }, 'POST', a);
       if (s === 404 || s === 403) a.err = 'not admitted to the room (allow rules)';
     }
   } catch (e) { a.err = e && e.kind === 'expired' || (e && e.code === 'invalid_grant') ? 'login expired: remove and add again' : 'could not reach EVE or the relay'; }
