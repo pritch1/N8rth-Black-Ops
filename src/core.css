@@ -95,6 +95,7 @@ h1 i{font-style:normal;color:var(--accent);opacity:.75}
 .fm{color:#ffd699;font-size:12px;margin-top:-4px}
 .fbox summary{cursor:pointer;color:var(--muted);font-size:11.5px;letter-spacing:.05em;text-transform:uppercase}
 .fb{display:flex;flex-direction:column;gap:9px;padding-top:4px}
+.mask{-webkit-text-security:disc;text-security:disc}
 .pb input[type=text],.pb input[type=password]{flex:1;height:30px;border-radius:7px;border:1px solid var(--line2);background:#0a111b;padding:0 8px;min-width:0}
 .pb input[type=text]:focus,.pb input[type=password]:focus{border-color:var(--accent)}
 .pb input[type=search],.pb select{height:30px;border-radius:7px;border:1px solid var(--line2);background:#0a111b;padding:0 8px;min-width:0}

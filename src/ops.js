@@ -415,7 +415,7 @@ function renderOps() {
       if (!A) { DB.append(opMk('div', 'sub', 'Loading the room settings…')); if (!OP.adminAsk) { OP.adminAsk = true; huAdminLoad().then(() => { OP.adminAsk = false; if (HU.admin) renderOps(); }); } }
       else {
         DB.append(opMk('div', 'tgs' + (A.hook ? ' ok' : ''), A.hook ? 'A webhook is set on the relay.' : 'No webhook set.'));
-        const r = opMk('div', 'row'), u = opMk('input'); u.type = 'password'; u.id = 'opHookUrl'; u.placeholder = 'https://discord.com/api/webhooks/…'; u.autocomplete = 'off';
+        const r = opMk('div', 'row'), u = opMk('input'); maskField(u); u.id = 'opHookUrl'; u.placeholder = 'https://discord.com/api/webhooks/…';
         r.append(u, opBtn('Save', () => opHook('setHook', { url: u.value.trim() }), 'pri', 'opHookSave')); DB.append(r);
         const r2 = opMk('div', 'row'); r2.append(opBtn('Send test message', () => opHook('testHook'), '', 'opHookTest'), opBtn('Remove webhook', () => opHook('clearHook'), 'warn', 'opHookDel')); DB.append(r2);
         const d = A.settings.discord || {};

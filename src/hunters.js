@@ -571,7 +571,7 @@ async function huBackHome() { /* 0.17.21: leave the other room, then join N8RTH 
 function huSetup(box, enabled) {
   const d = huMk('details', 'fbox'); d.open = enabled; d.append(huMk('summary', '', 'Room'));
   const fb = huMk('div', 'fb');
-  const fld = (label, id, val, type) => { const f = huMk('div', 'fld'), l = huMk('label', '', label), i = huMk('input'); l.htmlFor = id; i.id = id; i.type = type || 'text'; i.value = val; i.autocomplete = 'off'; i.spellcheck = false; i.disabled = !enabled; f.append(l, i); fb.append(f); return i; };
+  const fld = (label, id, val, type) => { const f = huMk('div', 'fld'), l = huMk('label', '', label), i = huMk('input'); l.htmlFor = id; i.id = id; i.type = 'text'; i.value = val; i.autocomplete = 'off'; i.spellcheck = false; if (type === 'password') maskField(i); i.disabled = !enabled; f.append(l, i); fb.append(f); return i; };
   const room = fld('Room name (letters, digits, -)', 'huRoom', HU.cfg.room), key = fld('Room key (8+ characters; kept only in this browser)', 'huKey', HU.key, 'password');
   const row = huMk('div', 'row');
   const take = () => { HU.cfg.room = huClean(room.value); room.value = HU.cfg.room; HU.key = key.value; HU.err = ''; saveHu(); };
@@ -633,7 +633,7 @@ function huAdminPanel(box) {
   fb.append(rr, gr, huMk('div', 'sub', 'Hunter / Trouble maker: the pilot cannot change it. FC sees everyone shared. Admin runs this panel. Now: ' + (A.members.map((m) => { const t = tags(m); return t ? m.name + ' ' + t : ''; }).filter(Boolean).join(', ') || 'no roles granted') + '.'));
   fb.append(huBtn('Revoke all FC now', () => huAdmin('revokeAllFC'), 'warn'));
   fb.append(huMk('h3', 'sh', 'Room key'));
-  const kr = huMk('div', 'row'), ki = huMk('input'); ki.type = 'password'; ki.placeholder = 'New key (8+ characters)'; ki.id = 'huNewKey';
+  const kr = huMk('div', 'row'), ki = huMk('input'); maskField(ki); ki.placeholder = 'New key (8+ characters)'; ki.id = 'huNewKey';
   kr.append(ki, huBtn('Rotate key', async () => { const k = ki.value; if (k.length < 8) { flash('The new key needs 8 or more characters.'); return; } await huAdmin('rotateKey', { key: k }); }));
   fb.append(kr, huMk('div', 'sub', 'Rotating kicks everyone who does not get the new key.'));
   fb.append(huMk('h3', 'sh', 'Audit trail (no locations)'));

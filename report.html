@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-report-version" content="0.17.21">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-GnVFfvCsX8DahZWT6AjmfY56Jsi63a/AUuWo27i0YFQ='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-report-version" content="0.17.22">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dBUhRz6DGz2xZT/k7p5pUTxvVNuzha+GGz6BTKqbnQs='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -78,6 +78,19 @@ section>.sub{margin:0 0 10px}
 .hl .nm{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hl>div:last-child{min-width:0}
 .nr{color:var(--muted);font-style:italic}
+.vc.k{padding:16px;border-color:var(--amber)}
+.vc.k .vhead{gap:16px}
+.vc.k .port.big{width:128px;height:128px;font-size:44px;border-width:3px}
+.vc.k .vhead .vn{font-size:32px}
+.vc.k .vhead .vval{font-size:42px}
+.vc.k .vbody{gap:16px;margin:14px 0}
+.vc.k .ico.xl{width:112px;height:112px;font-size:34px;border-radius:18px}
+.vc.k .vbody b{font-size:22px!important}
+.vc.k .hl{padding:10px;gap:12px}
+.vc.k .hl .port{width:56px;height:56px;font-size:18px}
+.vc.k .hl .nm{font-size:16px}
+.vc.k .roast{margin-top:10px;font-style:italic;color:var(--amber);font-size:14px}
+@media(max-width:640px){.vc.k .port.big{width:84px;height:84px;font-size:28px}.vc.k .vhead .vn{font-size:22px}.vc.k .vhead .vval{font-size:26px}.vc.k .ico.xl{width:76px;height:76px}.vc.k .vbody b{font-size:17px!important}}
 .vc.empty{color:var(--muted);text-align:center;padding:18px}
 /* tools */
 .tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
@@ -149,7 +162,7 @@ footer{margin-top:20px;color:var(--muted);font-size:11.5px;text-align:center}
 <body>
 <header class="top"><div class="wrap">
   <div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div>
-  <div><span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.21</span></div>
+  <div><span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.22</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
   <a href="#hero">Result</a><a href="#trophies">Trophies</a><a href="#tl">Replay</a><a href="#bridge">Bridge</a><a href="#pres">Presence</a><a href="#ships">Ships</a><a href="#camp">Campaign</a><a href="#share">Share</a>
@@ -246,7 +259,7 @@ footer{margin-top:20px;color:var(--muted);font-size:11.5px;text-align:center}
   <div class="sub warn" style="margin-top:6px">Pilots seen = on a killmail or in the fleet record. Pilots who were OFF or HIDDEN in the room are not in it. Public killmail data.</div>
 </section>
 
-<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.21 · ship and pilot pictures © CCP Games.</footer>
+<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.22 · ship and pilot pictures © CCP Games.</footer>
 </main>
 <div class="toast" id="toast" role="status"></div>
 
@@ -256,7 +269,14 @@ footer{margin-top:20px;color:var(--muted);font-size:11.5px;text-align:center}
    With neither it shows an invented DEMO fight. No map is loaded here; "Replay on map" opens the main page. */
 const COL = { A: '#4fd1e8', B: '#ff5d5d', C: '#ffb454' };
 const ROLE_RANK = { 'Black Ops': 0, 'Force Recon Ship': 1 };
-const ROLE_LABEL = { 'Black Ops': 'Black Ops (bridgers)', 'Force Recon Ship': 'Force Recon (cyno)', 'Stealth Bomber': 'Stealth Bombers' };
+/* 0.17.22: banter. Comms-style ribbing about the play, never about the person. bant() is deterministic per report so a link reads the same every time. */
+const bant = (arr, seed) => arr[hue(String(seed)) * 7 % arr.length];
+const PUN = { win: (m) => ['We took ' + m, m + ': came, saw, bridged', 'Bridge over troubled ' + m, 'Black Ops at ' + m + ', no returns', m + ' got the Northern treatment', 'Dark night at ' + m + ' (ours)'], big: (m) => ['A massacre at ' + m, m + ' will be needing a new paint job', 'Closed for repairs: ' + m, 'Nothing but wrecks at ' + m], brawl: (m) => ['A brawl at ' + m, 'Handbags at dawn in ' + m, m + ': it got spicy'], bad: (m) => ['Rough night at ' + m, m + ' did not go to plan', 'We do not talk about ' + m, 'Lessons were learned at ' + m], quiet: (m) => ['Quiet at ' + m, 'Nothing to see at ' + m + ' (that is the point)'] };
+const ROAST_SPOON = ['was mostly there for moral support', 'brought the guns but forgot the ammo', 'tickled the target, nothing more', 'was admiring the scenery', 'did the damage of a sneeze', 'was on a very long reload', 'has been told that the guns go pew pew'];
+const ROAST_OUCH = ['flew it like a bridge, sadly the wrong way', 'was last seen as a very expensive firework', 'gave the other side an early Christmas', 'paid the tax on a very bold line', 'is now a conversation piece at the bottom of the killboard', 'went out with a very loud bang'];
+const ROAST_KILL = ['Do not worry, they will be back in a new one.', 'They did not see that coming. Nobody does.', 'A moment of silence, then a loot party.', 'That one was definitely a skill issue (theirs).'];
+const CHANG = ['Chang-Chang award', 'for splitting of guns'];
+const ROLE_LABEL = { 'Black Ops': 'Black Ops', 'Force Recon Ship': 'Force Recon (cyno)', 'Stealth Bomber': 'Stealth Bombers' };
 const ROLE_COL = { 'Black Ops': '#ffb454', 'Force Recon Ship': '#e8f6fa' };
 const IMG = 'https://images.evetech.net', ESI = 'https://esi.evetech.net/latest';
 const $ = (id) => document.getElementById(id);
@@ -453,6 +473,14 @@ async function loadReal(kind, arg) {
 }
 
 /* ---------- numbers ---------- */
+function changOf(wins) { /* the pilot on the most kills (any attacker on the killmail counts) */
+  const m = new Map();
+  for (const k of wins) for (const x of k.at || []) { if (x.foe) continue; const key = x.id || x.n, e = m.get(key) || { x, kills: 0, dmg: 0 }; e.kills++; e.dmg += x.dmg || 0; m.set(key, e); }
+  const top = [...m.values()].filter((e) => e.kills > 1).sort((a, b) => b.kills - a.kills || b.dmg - a.dmg)[0];
+  if (!top) return null;
+  const p = D.P.find((q) => (top.x.id && q.id === top.x.id) || q.n === top.x.n) || top.x;
+  return { n: top.x.n, ship: p.ship || top.x.ship || '', cls: p.cls || '', sid: p.sid || top.x.sid || 0, kills: top.kills, dmg: top.dmg };
+}
 function derive() {
   const wins = D.K.filter((k) => k.v === 'B'), losses = D.K.filter((k) => k.v === 'A'), other = D.K.filter((k) => k.v === 'C'), sum = (a, f) => a.reduce((t, k) => t + f(k), 0);
   const iskK = sum(wins, (k) => k.isk), iskL = sum(losses, (k) => k.isk), eff = iskK + iskL > 0 ? Math.round(100 * iskK / (iskK + iskL)) : 0;
@@ -462,7 +490,7 @@ function derive() {
   N = { wins, losses, other, iskK, iskL, eff, everBehind, lastBehind, bo, cyno, hit, totDmg, firstKill, arrive: D.arrive,
     best: by(wins, (a, b) => b.isk - a.isk)[0] || null, ouch: by(losses, (a, b) => b.isk - a.isk)[0] || null, biggest: by(D.K, (a, b) => b.isk - a.isk)[0] || null,
     bestDrop: D.dropsKnown ? by(wins, (a, b) => b.drop - a.drop)[0] || null : null, drops: D.dropsKnown ? sum(wins, (k) => k.drop) : null,
-    topDmg: by(hit, (a, b) => b.dmg - a.dmg)[0] || null, spoon: hit.length > 1 ? by(hit, (a, b) => a.dmg - b.dmg)[0] : null, topFb: by(D.P.filter((p) => p.fb > 0), (a, b) => b.fb - a.fb)[0] || null,
+    topDmg: by(hit, (a, b) => b.dmg - a.dmg)[0] || null, spoon: hit.length > 1 ? by(hit, (a, b) => a.dmg - b.dmg)[0] : null, topFb: by(D.P.filter((p) => p.fb > 0), (a, b) => b.fb - a.fb)[0] || null, chang: changOf(wins),
     t0: D.K.length ? D.K[0].t : 0, t1: D.K.length ? D.K[D.K.length - 1].t : D.end };
 }
 const sysAt = (t) => { let s = 0; for (const r of D.route) if (r[0] !== null && t >= r[0]) s = r[1]; return s; };
@@ -472,7 +500,8 @@ const mainSys = () => { const c = new Map(); for (const k of D.K) c.set(k.s, (c.
 function renderHero() {
   const ms = mainSys(); $('kick').textContent = dayTxt() + ' · ' + hm(0) + '–' + hm(D.end) + ' EVE · ' + D.sys.slice(0, 3).map(E).join(' → ').replace(/&amp;/g, '&') + (D.sys.length > 3 ? ' +' + (D.sys.length - 3) : '') + (D.demo ? ' (DEMO)' : '');
   const e = N.eff, nW = N.wins.length;
-  $('heroH').textContent = !D.K.length ? 'Quiet at ' + ms : !nW ? 'Rough night at ' + ms : e >= 75 ? 'A massacre at ' + ms : e >= 55 ? 'We took ' + ms : e >= 45 ? 'A brawl at ' + ms : 'Rough night at ' + ms;
+  const pk = (kind) => bant(PUN[kind](ms), ms + D.T0);
+  $('heroH').textContent = !D.K.length ? pk('quiet') : !nW ? pk('bad') : e >= 75 ? pk('big') : e >= 55 ? pk('win') : e >= 45 ? pk('brawl') : pk('bad');
   let deck;
   if (!D.K.length) deck = 'No kills were recorded for this fleet.';
   else if (D.demo || D.arriveReal) deck = 'The first bridger landed, ' + dur(N.firstKill - N.arrive) + ' later the first enemy ship went up. ' + N.best.ship + ' (' + iskS(N.best.isk) + ') was the best kill; ' + (N.everBehind ? 'it was a swingy one.' : 'we never trailed on ISK.');
@@ -484,15 +513,15 @@ function renderHero() {
 }
 
 /* ---------- kill card ---------- */
-function hl(tag, x, k) { if (!x) return ''; return '<div class="hl">' + (x.foe ? ico(x.ship, '', true, 'sm', x.sid) : ico(x.ship, x.cls, false, 'sm', x.sid)) + '<div><span class="tag">' + tag + '</span><div class="nm">' + E(x.n) + '</div><div class="sub">' + E(x.ship) + ' · ' + num(x.dmg) + ' dmg' + (k.tdmg ? ' (' + Math.round(100 * x.dmg / k.tdmg) + '%)' : '') + '</div></div></div>'; }
+function hl(tag, x, k) { if (!x) return ''; return '<div class="hl">' + (x.id ? port(x.n, '', x.id) : '') + (x.foe ? ico(x.ship, '', true, 'sm', x.sid) : ico(x.ship, x.cls, false, 'sm', x.sid)) + '<div><span class="tag">' + tag + '</span><div class="nm">' + E(x.n) + '</div><div class="sub">' + E(x.ship) + ' · ' + num(x.dmg) + ' dmg' + (k.tdmg ? ' (' + Math.round(100 * x.dmg / k.tdmg) + '%)' : '') + '</div></div></div>'; }
 function vcard(k, label) {
   const ours = k.v === 'A', other = k.v === 'C', lab = ours ? '(ours, we lost it)' : other ? '(third party)' : '(enemy, we got it)', labc = ours ? COL.A : other ? COL.C : COL.B;
   const drop = k.drop === null ? '<span class="nr">dropped / destroyed: not recorded yet</span>' : 'dropped ' + iskS(k.drop) + ' · destroyed ' + iskS(k.isk - k.drop) + (D.demo ? ' (demo split)' : '');
   const arr = N.arrive !== null && (D.demo || D.arriveReal) ? ' · ' + dur(k.t - N.arrive) + ' after the first bridger' : '';
-  return '<div class="vc">' + (label ? '<div class="kick" style="margin-bottom:8px">' + E(label) + '</div>' : '') +
+  return '<div class="vc k">' + (label ? '<div class="kick" style="margin-bottom:8px">' + E(label) + '</div>' : '') +
     '<div class="vhead">' + port(k.vn, 'big', k.vid) + '<div style="min-width:0"><div class="vn">' + E(k.vn) + '</div><div class="sub">' + E(k.corp) + '</div></div><div class="vval">' + iskS(k.isk) + '<div class="sub" style="font-family:var(--font)">ISK</div></div></div>' +
     '<div class="vbody">' + (ours ? ico(k.ship, k.cls, false, 'xl', k.sid) : ico(k.ship, '', true, 'xl', k.sid)) + '<div><b style="font-size:17px">' + E(k.ship) + '</b> <span style="color:' + labc + '">' + lab + '</span><div class="sub">' + E(D.sys[k.s]) + ' · ' + hm(k.t, true) + ' EVE' + arr + '</div><div class="sub">' + (k.n || k.at.length) + ' attacker' + ((k.n || k.at.length) === 1 ? '' : 's') + ' · ' + drop + '</div></div></div>' +
-    '<div class="vhl">' + hl('FINAL BLOW', k.fbx, k) + hl('TOP DAMAGE', k.top, k) + '</div></div>';
+    '<div class="vhl">' + hl('FINAL BLOW', k.fbx, k) + hl('TOP DAMAGE', k.top, k) + '</div>' + (ours || other ? '' : '<div class="roast">' + E(bant(ROAST_KILL, k.vn + k.t)) + '</div>') + '</div>';
 }
 
 /* ---------- trophies ---------- */
@@ -504,11 +533,12 @@ function renderTrophies() {
   $('kotn').innerHTML = first ? vcard(first, N.best ? 'Kill of the night' : 'Biggest ship lost') : '<div class="vc empty">No kills to show.</div>';
   const out = [];
   if (N.topDmg) out.push(t('🏆 Top damage', N.topDmg.n, N.topDmg.ship + ' · ' + num(N.topDmg.dmg) + (N.totDmg ? ' (' + Math.round(100 * N.topDmg.dmg / N.totDmg) + '% of ours)' : ''), pc(N.topDmg)));
+  if (N.chang) out.push(t('🔫 ' + CHANG[0], N.chang.n, CHANG[1] + ' · ' + N.chang.kills + ' kill' + (N.chang.kills === 1 ? '' : 's') + ' (' + N.chang.ship + ')', pc(N.chang)));
   if (N.topFb) out.push(t('🎯 Most final blows', N.topFb.n, N.topFb.ship + ' · ' + N.topFb.fb + ' killing blow' + (N.topFb.fb === 1 ? '' : 's'), pc(N.topFb)));
-  if (N.spoon) out.push(t('🥄 Wooden spoon', N.spoon.n, N.spoon.ship + ' · only ' + num(N.spoon.dmg) + ' damage', pc(N.spoon)));
+  if (N.spoon) out.push(t('🥄 Wooden spoon', N.spoon.n, N.spoon.ship + ' · only ' + num(N.spoon.dmg) + ' damage, ' + bant(ROAST_SPOON, N.spoon.n), pc(N.spoon)));
   if (D.dropsKnown && N.bestDrop) { out.push(t('💰 Best drop', N.bestDrop.ship + ' · ' + iskS(N.bestDrop.drop), 'dropped from a ' + iskS(N.bestDrop.isk) + ' kill', ico(N.bestDrop.ship, '', true, '', N.bestDrop.sid))); out.push(t('📦 Everything dropped', iskS(N.drops), 'across ' + N.wins.length + ' kills', '<div class="ico" style="background:var(--amber);border-color:#fff3;font-size:20px" aria-hidden="true">$</div>')); }
   else { out.push(nr('💰 Best drop', 'The server does not keep dropped value yet.')); out.push(nr('📦 Everything dropped', 'Comes with the dropped-value update.')); }
-  if (N.ouch) out.push(t('💥 Ouch of the night', N.ouch.ship + ' · ' + iskS(N.ouch.isk), N.ouch.vn + ' at ' + mmss(N.ouch.t), ico(N.ouch.ship, N.ouch.cls, false, '', N.ouch.sid)));
+  if (N.ouch) out.push(t('💥 Ouch of the night', N.ouch.ship + ' · ' + iskS(N.ouch.isk), N.ouch.vn + ' at ' + mmss(N.ouch.t) + ': ' + bant(ROAST_OUCH, N.ouch.vn), ico(N.ouch.ship, N.ouch.cls, false, '', N.ouch.sid)));
   $('tro').innerHTML = out.join('');
   $('dropnote').textContent = D.dropsKnown ? 'Dropped = what the killmails show fell into space. It does not say who picked it up.' : 'Dropped loot is not stored yet, so those two tiles stay empty rather than guess. Even when it is, a killmail shows what dropped, not who picked it up.';
 }

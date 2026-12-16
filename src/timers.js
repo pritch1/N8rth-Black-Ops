@@ -117,7 +117,7 @@ function tmTick() {
 }
 function fireAlert(left) {
   const msg = 'Jump fatigue (blue) is under 10 minutes' + (left > 0 ? ': ' + fmtDur(left) + ' left.' : '.');
-  flash(msg); openTimers(true); TM.alerts++;
+  flash(msg); if ($('win-br').hidden) openTimers(true); TM.alerts++; /* 0.17.21: not on top of an open Battle Report */
   if (TM.sound) {
     try { const A = window.AudioContext || window.webkitAudioContext, a = new A(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.value = 0.12; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + 0.35); }
     catch (_) { /* no sound available */ }
