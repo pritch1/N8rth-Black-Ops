@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.18 | 2026-12-16 | Browser tab: just "NØRTH-BLACK-OPS" with the NØRTH logo (main page and report page); the version stays in the header
 0.17.17 | 2026-12-16 | Server status: shows only new and current collector errors (with a time, from the last 24 h; marked "fixed since" once the feed has read after it). The stale 14 Dec D1 limit error was removed from the intel database
 0.17.16 | 2026-12-16 | Settings: the page Admin's parts (Feedback from pilots, Server status) appear as soon as the login is confirmed, not only on the next reload; opening Settings retries the alliance check; Feedback from pilots sits with the other Admin parts
 0.17.15 | 2026-12-16 | Phone: tool windows (Settings and the rest) scroll with a finger again; the map no longer grabs touches and mouse-wheel scrolling over a window
