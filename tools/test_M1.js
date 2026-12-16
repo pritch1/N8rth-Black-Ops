@@ -15,7 +15,8 @@ const settle = (page) => page.waitForFunction(() => window.__nbo.settled(), null
     console.log('Desktop 1280x800');
     const { ctx, page, log } = await open(browser, { dpr: 2, mocks: [LOGO_MOCK] });
     await page.goto(url); await page.waitForFunction(() => window.__nbo);
-    check('title shows version', (await page.title()) === 'NØRTH-BLACK-OPS v' + VER, await page.title());
+    check('tab title is just the name (v0.17.18: version only in the header)', (await page.title()) === 'NØRTH-BLACK-OPS', await page.title());
+    check('tab icon is the NØRTH logo', /images\.evetech\.net\/corporations\/98335809\/logo/.test(await page.getAttribute('link[rel=icon]', 'href')));
     check('header chip shows version', (await page.textContent('#verBtn')) === 'v' + VER);
     const d = await page.evaluate(() => ({ N: __nbo.N, G: __nbo.G, R: __nbo.R, mode: __nbo.M.mode, inView: __nbo.allInView(), pressed: document.getElementById('m2d').getAttribute('aria-pressed') }));
     check('5,432 systems / 6,888 gates / 69 regions', d.N === 5432 && d.G === 6888 && d.R === 69, d.N + '/' + d.G + '/' + d.R);

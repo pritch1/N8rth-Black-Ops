@@ -33,7 +33,7 @@ const inkCount = (page) => page.evaluate(() => { const c = document.getElementBy
   let c = await boot(), page = c.page;
 
   console.log('Version and tabs');
-  check('version ' + VERSION + ' in the header, the tab title and the meta tag', (await page.textContent('#verBtn')) === 'v' + VERSION && (await page.title()).includes('v' + VERSION));
+  check('version ' + VERSION + ' in the header (the tab title is just the name since 0.17.18)', (await page.textContent('#verBtn')) === 'v' + VERSION && (await page.title()) === 'NØRTH-BLACK-OPS');
   await page.click('#verBtn'); check('...and at the top of Version history', RegExp('v' + VERSION.replace(/\./g, '\\.')).test(await page.textContent('#histList li:first-child'))); await page.click('#histX');
   check('disclaimer kept', /Unofficial fan tool\. Not affiliated with Fenris Creations \(formerly CCP Games\)\./.test(await page.textContent('#foot')));
   check('top tabs BLOPS | HUNTERS | PULSE and six sub-tabs (M17: Ops)', (await page.$$eval('#tabs button', (b) => b.map((x) => x.textContent).join('|'))) === 'BLOPS|HUNTERS|PULSE' && (await page.$$eval('#subtabs button', (b) => b.map((x) => x.textContent).join('|'))) === 'Range|Route|Fleet|Timers|Intel|Ops');
