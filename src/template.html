@@ -29,7 +29,7 @@
       <button id="verBtn" class="chip" type="button" aria-haspopup="dialog" title="Version history">v{{VERSION}}</button>
     </div>
     <nav id="tabs" class="tabs" aria-label="Main sections">
-      <button type="button" data-tab="blops" aria-pressed="true">BLOPS</button><button type="button" data-tab="hunters" aria-pressed="false">HUNTERS</button><button type="button" data-tab="pulse" aria-pressed="false">PULSE</button>
+      <button type="button" data-tab="blops" aria-pressed="true">BLOPS</button><button type="button" data-tab="hunters" aria-pressed="false">HUNTERS</button><button type="button" data-tab="pulse" aria-pressed="false">PULSE</button><a id="reportLink" class="tablink" href="report.html" target="_blank" rel="noopener" hidden title="Battle report page (Admin only for now)">REPORT ↗</a>
     </nav>
     <div class="controls">
       <label class="search">
@@ -57,7 +57,7 @@
       <div class="who"><span class="av"><img id="whoImg" class="pimg" alt="" width="48" height="48" decoding="async" referrerpolicy="no-referrer"><span class="mi" aria-hidden="true"></span></span>
         <div class="wi"><b id="whoName"></b><div id="whoRole" class="role" hidden>Admin</div><div id="whoWhere"></div><div id="whoAgo" class="ago"></div></div></div>
       <div class="row"><button id="locBtn2" class="btn" type="button">Back to my location</button><button id="logoutBtn" class="btn" type="button">Log out</button><button id="whoStats" class="btn" type="button">My stats</button></div>
-      <p id="permUse" class="pp sm">Permission in use: read your location. Nothing is posted in the game.</p>
+      <div id="acctAlts" class="acctalts"></div>
     </div>
     <fieldset id="perms" class="perms"><legend>EVE permissions (all asked at login)</legend>
       <ul class="permlist sm">
@@ -69,7 +69,6 @@
         <li id="fleetRow"><b>Fleet</b> · read your fleet into the Fleet tab (EVE gives the list to the fleet boss only) <i class="pst" data-perm="Fleet"></i></li>
         <li id="structRow"><b>Structures</b> · find the Ansiblex bridges you can see in the game (experimental) <i class="pst" data-perm="Struct"></i></li>
       </ul>
-      <p class="pp sm">Your EVE app must have all of these ticked (developers.eveonline.com), or EVE says "invalid_scope". If you logged in before, log out and in once to give the new ones. Nothing is ever posted in the game.</p>
     </fieldset>
     <div id="acctMsg" class="amsg" role="status" hidden></div>
     <details id="adv"><summary>Advanced (admins)</summary>

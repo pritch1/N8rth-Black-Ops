@@ -416,6 +416,7 @@ async function removeAlt(a) {
   HU.alts = HU.alts.filter((x) => x !== a); saveAlts(); renderHunters(); flash(a.name + ' removed from this browser.');
 }
 function altSection(box) {
+  box.textContent = '';
   box.append(huMk('h3', 'sh', 'My characters on this browser (' + (1 + HU.alts.length) + ')'));
   for (const a of HU.alts) {
     const row = huMk('div', 'hur alt' + (a.share === 'off' ? ' stale' : ''));
@@ -451,6 +452,7 @@ function huBoxes() {
 /* full = also rebuild the alert settings and the admin panel (not on every roster poll, so typing there is never interrupted) */
 function renderHunters(full) {
   const D = huBoxes(); if (!D) return;
+  const ab = $('acctAlts'); if (ab) altSection(ab); /* 0.17.9: extra characters live in the EVE login box */
   const box = D.main;
   box.textContent = '';
   const inRoom = HU.cfg.demo || HU.st === 'in';
@@ -469,7 +471,7 @@ function renderHunters(full) {
   dm.append(dc, document.createTextNode(' Demo mode (simulated pilots, no server, no login)')); box.append(dm);
   if (HU.cfg.demo) st('tgs warn', 'DEMO: these pilots are not real.');
   else if (LG.state !== 'in') { st('tgs', 'HUNTERS is private. Log in with EVE first; then join your room with its name and key.'); huSetup(box, false); return; }
-  else if (HU.st === 'setup' || HU.st === 'idle') { st('tgs', 'Type your room name and key, then press Join (or Create room).'); if (HU.err) st('tgs warn', HU.err); huSetup(box, true); altSection(box); return; }
+  else if (HU.st === 'setup' || HU.st === 'idle') { st('tgs', 'Type your room name and key, then press Join (or Create room).'); if (HU.err) st('tgs warn', HU.err); huSetup(box, true); return; }
   else if (HU.st === 'denied') { st('tgs warn', 'Not admitted. Either the room name or key is wrong, the room does not exist, or you are not on its allow list. (The relay does not say which.)'); huSetup(box, true); return; }
   else if (HU.st === 'joining') { st('tgs', 'Joining…'); return; }
   else if (HU.st === 'waiting') { st('tgs', 'Waiting for an FC or Admin to let you in to room ' + huRoom() + ' as ' + HU_ROLE[HU.cfg.role] + '. Keep this page open; it checks every 15 seconds.'); const lv = huBtn('Stop waiting', huLeaveRoom); lv.id = 'huStopWait'; box.append(lv); return; }
@@ -479,7 +481,6 @@ function renderHunters(full) {
   /* who can see me */
   const w = HU.whoSees;
   if (w) st('huwho', sh === 'off' ? 'You are not sharing: nothing is sent and nobody can see you.' : sh === 'hidden' ? 'HIDDEN: your location still goes to the room, but nobody sees you on the map. Admins can switch on "see hidden pilots" (written to the audit trail).' : 'Who can see me now: ' + w.count + ' pilot' + (w.count === 1 ? '' : 's') + (w.kinds.length ? ' (' + w.kinds.join(', ') + ')' : '') + '. FC/Admin "see everything": ' + (w.fcView ? 'ON' : 'OFF') + '.');
-  altSection(box);
   if (HU.me) st('sub', 'You: ' + HU.me.name + (HU.me.admin ? ' · Admin' : '') + (HU.me.fc ? ' · FC' : '') + ' · room ' + (HU.cfg.demo ? 'demo' : huRoom()));
   const lead = !!(HU.me && (HU.me.fc || HU.me.admin));
   if (lead && !HU.cfg.demo) { /* 0.17.5 */

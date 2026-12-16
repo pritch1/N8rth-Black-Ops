@@ -86,7 +86,7 @@ function renderPerms() {
     t.textContent = !inn ? '' : has ? '✓ in use' : want ? 'next login' : '';
   }
   const use = PERMS.filter((p) => LG['has' + p.key]).map((p) => p.name.toLowerCase());
-  $('permUse').textContent = 'Permissions in use: location' + (use.length ? ', ' + use.join(', ') : '') + '. Nothing is posted in the game.';
+  $('reportLink').hidden = !isAdmin();
 }
 
 /* ---------- Back to my location ---------- */

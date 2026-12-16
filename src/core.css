@@ -266,6 +266,9 @@ h1 i{font-style:normal;color:var(--accent);opacity:.75}
 .tabs{display:flex;gap:4px}
 .tabs button{height:30px;padding:0 12px;border:0;border-bottom:2px solid transparent;background:none;cursor:pointer;color:var(--muted);font:400 14px var(--nord);letter-spacing:.12em}
 .tabs button:hover{color:#fff}
+.tabs .tablink{align-self:center;padding:0 8px;font:400 12px var(--nord);letter-spacing:.1em;color:var(--accent);text-decoration:none;opacity:.8}
+.tabs .tablink:hover{opacity:1}
+.acctalts{margin:10px 0}
 .tabs button[aria-pressed="true"]{color:#fff;border-bottom-color:var(--accent)}
 .subtabs{display:flex;padding:6px 6px 0;gap:2px}
 .subtabs button{flex:1;min-width:0;height:28px;padding:0;border:0;border-radius:7px;background:none;cursor:pointer;color:var(--muted);font-size:12px}
