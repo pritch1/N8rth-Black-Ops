@@ -33,8 +33,12 @@
      name and key but is not on the allow list is put on a waiting list (name, corporation, alliance, wanted role; no location) until an
      FC or Admin approves (adds a "char" allow rule) or denies (blocked 24 h); waiting entries go after 24 h. "Pilots using the tool":
      the alliance store ("__shared") notes each WOMP pilot who opens the page (name, corporation, alliance, first and last seen; pages
-     check in every 10 minutes), forgotten after 7 days; only SHARED_ADMINS can read the list. */
-const VERSION = "0.17.6";
+     check in every 10 minutes), forgotten after 7 days; only SHARED_ADMINS can read the list.
+   - 0.17.7: pilot feedback ("__feedback" store). POST /feedback with a short note (up to 1000 characters), the page and version; the
+     EVE login is optional (with it, the character name is kept). Limits: 3 notes per 10 minutes and 20 per day from one address (kept
+     only as a hash, in memory), 100 notes a day in all, at most 300 kept, each forgotten after 90 days. Only SHARED_ADMINS read (GET)
+     or delete (POST ?del=<id>) them. */
+const VERSION = "0.17.7";
 const ORIGINS = ["https://pritch1.github.io"];
 const JWKS_URL = "https://login.eveonline.com/oauth/jwks";
 const ISSUERS = ["login.eveonline.com", "https://login.eveonline.com"];
@@ -50,6 +54,7 @@ const SEEN_KEEP_MS = 7 * 86400000, SEEN_WRITE_MS = 5 * 60000, SEEN_MAX = 2000; /
 const OP_MS = 24 * 3600000;        /* 0.17.0: a shared op is forgotten after 24 h */
 const FLEET_MAX_MS = 12 * 3600000, FLEET_KEEP_MS = 24 * 3600000; /* 0.17.3: a fleet ends by itself after 12 h; its record goes 24 h after the end */
 const FLEET_PILOTS = 300, FLEET_SYS = 300, FLEET_SHIPS = 8, FLEET_SAVE_MS = 120000;
+const FB_KEEP_MS = 90 * 86400000, FB_TOTAL = 300, FB_DAY_ALL = 100, FB_IP_10 = 3, FB_IP_DAY = 20, FB_TEXT = 1000; /* 0.17.7 */
 const REP_KEEP_MS = 90 * 86400000, REP_DAY_MAX = 20, REP_KILLS = 600, REP_MAX_BYTES = 120000, REP_TOTAL = 5000; /* 0.17.4 */
 const HOOK_RE = /^https:\/\/(discord\.com|discordapp\.com|ptb\.discord\.com|canary\.discord\.com)\/api\/webhooks\/\d{5,25}\/[\w-]{20,100}$/;
 const ALERT_KINDS = { trouble: "Trouble maker in range", camp: "Camp on the op route", ready: "Fleet ready", test: "Test" };
@@ -125,6 +130,7 @@ async function handle(request, env, fetcher = fetch) {
   if (url.pathname === "/health") return json(request, { ok: true, service: "nbo-relay", version: VERSION });
   if (!originOk(request)) return json(request, { error: "forbidden" }, 403);
   if (url.pathname === "/shared") return shared(request, env, fetcher);
+  if (url.pathname === "/feedback") return feedback(request, env, fetcher);
   const rp = /^\/rep\/([A-Za-z0-9_-]{16})$/.exec(url.pathname); /* 0.17.4: a saved battle report, readable by anyone with the link */
   if (rp) {
     if (request.method !== "GET") return nothing(request);
@@ -171,6 +177,24 @@ function cleanShared(b, old) {
   if (typeof b.ansi === "string") out.ansi = b.ansi.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ").slice(0, 8000);
   if (Array.isArray(b.harb)) out.harb = b.harb.filter((h) => Array.isArray(h) && Number.isSafeInteger(+h[0]) && +h[0] >= 30000000 && +h[0] < 33000000 && ["K", "F", "O"].includes(h[1])).slice(0, 500).map((h) => [+h[0], h[1]]);
   return out;
+}
+
+/* ---------- 0.17.7: pilot feedback ---------- */
+async function feedback(request, env, fetcher) {
+  const auth = request.headers.get("Authorization") || "", tok = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  const who = tok ? await verifyToken(tok, env, fetcher) : null;
+  const admins = list(env.SHARED_ADMINS), admin = !!who && (admins.includes(who.name.toLowerCase()) || admins.includes(String(who.id)));
+  const q = new URL(request.url).searchParams, del = q.get("del") || "";
+  if (request.method === "GET" || del) { if (!admin) return nothing(request); }
+  else if (request.method !== "POST") return nothing(request);
+  if (+(request.headers.get("Content-Length") || 0) > 4000) return json(request, { error: "too_big" }, 413);
+  const body = request.method === "POST" ? await request.text() : "";
+  if (body.length > 4000) return json(request, { error: "too_big" }, 413);
+  const ip = await sha256("nbo-fb:" + (request.headers.get("CF-Connecting-IP") || "none"));
+  const path = request.method === "GET" ? "fb-list" : del ? "fb-del?id=" + encodeURIComponent(del) : "fb-add";
+  const stub = env.ROOMS.get(env.ROOMS.idFromName("__feedback"));
+  const r = await stub.fetch(new Request("https://room/" + path, { method: request.method, headers: { "Content-Type": "application/json", "X-NBO-Fb-Who": who ? JSON.stringify(who) : "", "X-NBO-Fb-Ip": ip }, body: request.method === "POST" ? body : undefined }));
+  return new Response(r.body, { status: r.status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors(request) } });
 }
 
 /* ---------- 0.17.4: saved battle reports ---------- */
@@ -272,6 +296,7 @@ export class Room {
   async fetch(request) {
     const path = new URL(request.url).pathname.slice(1);
     if (path === "rep-get" || path === "rep-save") return this.reports(request, path); /* 0.17.4: only in the "__reports" object */
+    if (path === "fb-add" || path === "fb-list" || path === "fb-del") return this.feedback(request, path); /* 0.17.7: only in "__feedback" */
     this.keepAwake();
     let who; try { who = JSON.parse(request.headers.get("X-NBO-Who") || "null"); } catch (_) { who = null; }
     if (!who || !who.id) return this.out({ error: "not_found" }, 404);
@@ -523,6 +548,37 @@ export class Room {
     await this.state.storage.put("rep:" + id, { ...rep, at: now });
     await this.state.storage.put("idx", idx);
     return this.out({ ok: true, id, until: now + REP_KEEP_MS });
+  }
+  async feedback(request, path) { /* 0.17.7: the "__feedback" store; only reached through feedback() above */
+    const now = Date.now(), url = new URL(request.url);
+    const all = (await this.state.storage.get("fbidx")) || [], fresh = all.filter(([, at]) => now - at <= FB_KEEP_MS);
+    if (path === "fb-add") for (const [x, at] of all) if (now - at > FB_KEEP_MS) await this.state.storage.delete("fb:" + x); /* forgotten after 90 days */
+    if (path === "fb-list") {
+      const notes = [];
+      for (const [id] of fresh.slice().reverse()) { const n = await this.state.storage.get("fb:" + id); if (n) notes.push({ id, ...n }); }
+      return this.out({ ok: true, notes });
+    }
+    if (path === "fb-del") {
+      const id = url.searchParams.get("id") || "";
+      if (!/^[A-Za-z0-9_-]{16}$/.test(id) || !fresh.some(([x]) => x === id)) return this.out({ error: "not_found" }, 404);
+      await this.state.storage.delete("fb:" + id); await this.state.storage.put("fbidx", fresh.filter(([x]) => x !== id));
+      return this.out({ ok: true });
+    }
+    let b; try { b = JSON.parse(await request.text() || "{}"); } catch (_) { return this.out({ error: "bad_body" }, 400); }
+    const text = String((b && b.text) || "").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, " ").trim().slice(0, FB_TEXT);
+    if (text.length < 2) return this.out({ error: "empty" }, 400);
+    const ip = request.headers.get("X-NBO-Fb-Ip") || "none", rl = (this.fbRate = this.fbRate || new Map());
+    const hits = (rl.get(ip) || []).filter((t) => now - t < 86400000);
+    const day = fresh.filter(([, at]) => now - at < 86400000).length;
+    if (hits.filter((t) => now - t < 600000).length >= FB_IP_10 || hits.length >= FB_IP_DAY || day >= FB_DAY_ALL) return this.out({ error: "slow_down" }, 429);
+    hits.push(now); rl.set(ip, hits); if (rl.size > 2000) rl.delete(rl.keys().next().value);
+    let who = null; try { who = JSON.parse(request.headers.get("X-NBO-Fb-Who") || "null"); } catch (_) { who = null; }
+    const note = { at: now, text, page: plain(b.page, 20), ver: /^\d+\.\d+\.\d+$/.test(String(b.ver || "")) ? String(b.ver) : "", name: who ? plain(who.name, 40) : "", cid: who && okInt(who.id, 1, 2147483647) ? +who.id : 0 };
+    const id = repId(), idx = fresh;
+    while (idx.length >= FB_TOTAL) { const [old] = idx.shift(); await this.state.storage.delete("fb:" + old); }
+    idx.push([id, now]);
+    await this.state.storage.put("fb:" + id, note); await this.state.storage.put("fbidx", idx);
+    return this.out({ ok: true });
   }
   waitList(now) { return Object.entries(this.cfg.waiting || {}).filter(([id, w]) => now - w.at <= WAIT_MS && !this.allowed({ id: +id, corp: w.corp, alliance: w.alliance })).map(([id, w]) => ({ id: +id, name: w.name, corp: w.corp, alliance: w.alliance, role: w.role, at: w.at })).sort((a, b) => a.at - b.at); }
   async noteSeen(who) { /* 0.17.5: "__shared" only; one storage key per pilot, written at most every 5 minutes */

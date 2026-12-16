@@ -12,7 +12,7 @@ async function shLoad() {
     if (r.status === 404) { SH.err = 'not in the alliance'; SH.loaded = false; shApply(); return; }
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
-    SH.ansi = String(j.ansi || ''); SH.harb = Array.isArray(j.harb) ? j.harb : []; SH.at = +j.at || 0; SH.byName = j.byName || ''; SH.admin = !!j.admin; SH.loaded = true; SH.err = ''; shPing(); { const w = $('seenWrap'); if (w) w.hidden = !SH.admin; } /* 0.17.5 */
+    SH.ansi = String(j.ansi || ''); SH.harb = Array.isArray(j.harb) ? j.harb : []; SH.at = +j.at || 0; SH.byName = j.byName || ''; SH.admin = !!j.admin; SH.loaded = true; SH.err = ''; shPing(); { const w = $('seenWrap'); if (w) w.hidden = !SH.admin; } fbRender(); /* 0.17.5 */
     if (SH.admin) { /* the Admin's browser and the alliance list become one: merge both, then save if anything was only here */
       const lines = new Set(String(PU.cfg.ansi || '').split(/\n+/).map((s) => s.trim()).filter(Boolean));
       for (const l of SH.ansi.split(/\n+/)) if (l.trim()) lines.add(l.trim());
