@@ -385,8 +385,10 @@ function pinchInfo() {
   return { d: Math.hypot(dx, dy) || 1, mx: (a[0].x + a[1].x) / 2, my: (a[0].y + a[1].y) / 2 };
 }
 function bindInput() {
+  const inWin = (e) => !!(e.target && e.target.closest && e.target.closest('#wins')); /* v0.17.15: windows scroll themselves (phone) */
   stage.addEventListener('pointerdown', (e) => {
     if (e.button > 0 && e.pointerType === 'mouse') return;
+    if (inWin(e)) return;
     finishAnims(); clearMsgFocus();
     const p = rel(e); ptrs.set(e.pointerId, p);
     try { stage.setPointerCapture(e.pointerId); } catch (_) { /* not fatal */ }
@@ -448,6 +450,7 @@ function bindInput() {
     e.preventDefault();
   });
   stage.addEventListener('wheel', (e) => {
+    if (inWin(e)) return;
     e.preventDefault(); finishAnims();
     const p = rel(e), k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
     zoomAt(p.x, p.y, Math.exp(-e.deltaY * k * 0.0016));

@@ -44,6 +44,8 @@ const showSettings = (page) => page.evaluate(() => { document.getElementById('wi
   check('on a phone the Send button sits above the text box (stays in view with the keyboard open)', vis);
   const top = await page.evaluate(() => { const w = document.querySelector('#win-settings .wb'), r = (q) => document.querySelector(q).getBoundingClientRect(); return r('#fbText').bottom < r('#win-settings [data-about]').top && w.firstElementChild.textContent === 'Send feedback'; });
   check('Send feedback is first in Settings, above About and privacy', top);
+  const scr = await page.evaluate(() => { const w = document.getElementById('wins'), b = document.getElementById('fbText'); const ev = new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'touch', pointerId: 7 }); b.dispatchEvent(ev); const wh = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 200 }); b.dispatchEvent(wh); return { tooTall: w.scrollHeight > w.clientHeight, pd: ev.defaultPrevented, wd: wh.defaultPrevented, ta: getComputedStyle(w).touchAction }; });
+  check('on a phone the window stack scrolls: the map leaves touches and the wheel over a window alone', scr.tooTall && !scr.pd && !scr.wd && /pan-y/.test(scr.ta), JSON.stringify(scr));
   await page.setViewportSize({ width: 1280, height: 800 });
   check('the Admin feedback list is hidden', !(await page.isVisible('#fbAdminWrap')));
   await page.click('#fbSend'); await sleep(200);
