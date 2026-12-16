@@ -68,8 +68,8 @@ const txt = (page, sel) => page.textContent(sel);
   check('...a character added without the ship/fatigue permissions is still located, and not asked for them', al[1].ship === 0 && al[1].blue === undefined);
   check('...nothing goes to the relay without a room', !E.reports.length && !E.syncs.length);
   await page.click('#tabs [data-tab="hunters"]'); await sleep(300);
-  const hb = await txt(page, '#huBody');
-  check('HUNTERS shows My characters outside a room, with ship, blue and a hint for missing permissions', /Alt Pilot · Amamake · Sin · blue \d+:\d\d|Alt Pilot · Amamake · Sin · blue 4\d:\d\d/.test(hb) && /Old Alt · Tama · no ship\/fatigue permission: remove and add again/.test(hb), hb.slice(0, 400));
+  const hb = await page.evaluate(() => document.getElementById('acctAlts').innerText); /* 0.17.9: the list is in the EVE login box */
+  check('the EVE login box shows My characters outside a room, with ship, blue and a hint for missing permissions', /Alt Pilot · Amamake · Sin · blue \d+:\d\d|Alt Pilot · Amamake · Sin · blue 4\d:\d\d/.test(hb) && /Old Alt · Tama · no ship\/fatigue permission: remove and add again/.test(hb), hb.slice(0, 400));
 
   console.log('Range from');
   await page.click('#tabs [data-tab="blops"]').catch(() => {}); await page.evaluate(() => { const b = document.querySelector('[data-sub="range"]'); if (b) b.click(); });

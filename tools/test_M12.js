@@ -176,15 +176,20 @@ const login = async (page, url) => {
   await until(async () => page.evaluate(() => __nbo.hunters.HU.st === 'in'), 9000); await page.click('#tabs [data-tab="hunters"]');
   await until(async () => R.altReports.length > 0);
   check('an extra character on this browser reports as its own pilot, ON by default', R.altReports.length > 0 && R.altReports[0].system === TM[0] && R.altReports[0].hidden === false, JSON.stringify(R.altReports[0]));
-  check('"My characters" lists it with its own system', /My characters on this browser \(2\)/.test(await txt(page)) && (await txt(page)).includes('Alt Pilot') && (await txt(page)).includes(TM[1]));
-  check('"+ Add character" is offered', await page.isVisible('#huAddAlt'));
+  const alts = await page.evaluate(() => document.getElementById('acctAlts').textContent);
+  check('"My characters" (now in the EVE login box) lists it with its own system', /My characters on this browser \(2\)/.test(alts) && alts.includes('Alt Pilot') && /Alt Pilot · [A-Za-z0-9-]+ ·/.test(alts) && !/My characters/.test(await txt(page)));
+  await page.click('#acctBtn'); await sleep(200);
+  check('"+ Add character" is offered in the EVE login box, not in HUNTERS', await page.isVisible('#huAddAlt') && !(await page.$('#huBody #huAddAlt')));
   await page.click('[data-alt-share="90000002:off"]'); await until(async () => R.altLeaves > 0);
   check('switching the extra character OFF removes it at once', R.altLeaves === 1);
+  await page.click('#acctBtn'); await sleep(150); /* close the login box again */
   const na = R.altReports.length; await sleep(6500);
   check('...and it stops reporting', R.altReports.length === na);
 
   console.log('Log out and Leave the room (v0.16.2)');
+  await page.click('#acctBtn'); await sleep(150);
   await page.click('[data-alt-share="90000002:on"]'); await until(async () => R.altReports.length > na);
+  await page.click('#acctBtn'); await sleep(150);
   await until(async () => R.roster.has(1)); const lv0 = R.leaves, al0 = R.altLeaves;
   await page.click('#acctBtn'); await page.click('#logoutBtn');
   await until(async () => R.leaves > lv0 && R.altLeaves > al0);
