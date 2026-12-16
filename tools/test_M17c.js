@@ -71,7 +71,7 @@ const handle = async (route, rq) => {
   check('dropped loot is shown as "Not recorded yet", not invented', /Not recorded yet/.test(tro) && !/\$/.test(await page.$eval('#tro', (e) => e.innerHTML.match(/class="ico" style="background:var\(--amber\)/) ? '$' : '')));
   check('the campaign says "Not recorded yet" and shows no invented nights', /Not recorded yet/.test(await txt(page, '#cnote')) && (await page.$$('.night')).length === 0);
   check('fleet presence lines and the bridge scorecard are built from the fleet record', await page.isVisible('#pres') && /3 pilots|1 of 3|Got out alive/.test(await txt(page, '#survline')) && /Fleet up/.test(await txt(page, '#bcards')), (await txt(page, '#survline')));
-  check('"Replay on map" opens the main page with the same saved report', (await page.getAttribute('#onmap', 'href')) === 'index.html?rep=ABCDEFGHIJKLMNOP');
+  check('"Replay on map" opens the main page with the same saved report', (await page.getAttribute('#onmap', 'href')) === 'index.html?map=1&rep=ABCDEFGHIJKLMNOP');
   check('pilot names from EVE are escaped: nothing was injected into the page', !(await page.$('img[src="x"]')) && (await page.content()).indexOf('onerror=alert') === -1 || (await page.$eval('#kotn', (e) => e.innerHTML.indexOf('<img src=x') === -1)));
   check('pictures come only from images.evetech.net', c.log.external.every((u) => /images\.evetech\.net|workers\.dev|esi\.evetech\.net/.test(u)) || c.log.external.length === 0, c.log.external.slice(0, 3).join(' '));
   const keep = await txt(page, '#keep'); check('says how long the saved report is kept', /kept until/.test(keep), keep);
@@ -87,7 +87,7 @@ const handle = async (route, rq) => {
   await page.goto(base + '?br=' + (T0 - 60) + '-' + (T0 + 1000) + '-' + SYS1 + '.' + SYS2, { waitUntil: 'load' }); await until(async () => /Moros/.test(await txt(page, '#kotn')), 10000);
   check('?br= reads the window from the intel server and builds the report', S.intel.length >= 1 && /Kill window|Battle report/.test(await txt(page, '#subline')) && /Moros/.test(await txt(page, '#kotn')));
   check('without a fleet record the presence section is hidden and the scorecard says what it needs', !(await page.isVisible('#pres')) && /fleet record/.test(await txt(page, '#bcards')));
-  check('"Replay on map" opens the main page with the same kill window', /^index\.html\?br=/.test(await page.getAttribute('#onmap', 'href')));
+  check('"Replay on map" opens the main page with the same kill window', /^index\.html\?map=1&br=/.test(await page.getAttribute('#onmap', 'href')));
 
   console.log('zKillboard related link (?zk=)');
   const zt = new Date((T0 - 600) * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 12), zurl = base + '?zk=' + SYS1 + '-' + zt;
@@ -95,7 +95,7 @@ const handle = async (route, rq) => {
   await page.goto(zurl, { waitUntil: 'load' }); await until(async () => /Moros/.test(await txt(page, '#kotn')), 10000);
   check('?zk= reads the system list from zKillboard (pastSeconds form) and the killmails from EVE', S.zk.length === 1 && /pastSeconds/.test(S.zk[0]) && S.esi.length >= 4 && /Moros/.test(await txt(page, '#kotn')), 'zk ' + S.zk.length + ' esi ' + S.esi.length);
   check('it says where the report came from; no fleet parts; our alliance is in the fight so no neutral note', /from zKillboard/i.test(await txt(page, '#subline')) && !(await page.isVisible('#pres')) && !(await page.isVisible('#banner')));
-  check('"Replay on map" opens the main page with exactly the kills that were found', /^index\.html\?br=\d+-\d+-30000142$/.test(await page.getAttribute('#onmap', 'href')));
+  check('"Replay on map" opens the main page with exactly the kills that were found', /^index\.html\?map=1&br=\d+-\d+-30000142$/.test(await page.getAttribute('#onmap', 'href')));
   S.intelDown = true;
   await page.goto(zurl, { waitUntil: 'load' }); await until(async () => /Moros/.test(await txt(page, '#kotn')), 10000);
   check('if our alliance is not known the biggest side is drawn as "us" and the page says so', await page.isVisible('#banner') && /not in this fight/.test(await txt(page, '#banner')));

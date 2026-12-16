@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-report-version" content="0.17.22">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dBUhRz6DGz2xZT/k7p5pUTxvVNuzha+GGz6BTKqbnQs='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-report-version" content="0.17.23">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SCNYOFS+5zRWvZxgCBzDVNPlgxg/XbBY9qYyKSZQROY='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -162,7 +162,7 @@ footer{margin-top:20px;color:var(--muted);font-size:11.5px;text-align:center}
 <body>
 <header class="top"><div class="wrap">
   <div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div>
-  <div><span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.22</span></div>
+  <div><span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.23</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
   <a href="#hero">Result</a><a href="#trophies">Trophies</a><a href="#tl">Replay</a><a href="#bridge">Bridge</a><a href="#pres">Presence</a><a href="#ships">Ships</a><a href="#camp">Campaign</a><a href="#share">Share</a>
@@ -259,7 +259,7 @@ footer{margin-top:20px;color:var(--muted);font-size:11.5px;text-align:center}
   <div class="sub warn" style="margin-top:6px">Pilots seen = on a killmail or in the fleet record. Pilots who were OFF or HIDDEN in the room are not in it. Public killmail data.</div>
 </section>
 
-<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.22 · ship and pilot pictures © CCP Games.</footer>
+<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.23 · ship and pilot pictures © CCP Games.</footer>
 </main>
 <div class="toast" id="toast" role="status"></div>
 
@@ -468,7 +468,7 @@ async function loadReal(kind, arg) {
   }
   const bo = P.filter((p) => p.cls === 'Black Ops'), arrive = bo.length ? Math.max(0, Math.min(...bo.map((p) => p.j))) : null;
   const route = sysOrder.map((s, i) => { const f = K.find((k) => k.s === i); return [f ? f.t : null, i, f ? 'first kill' : 'fleet only']; });
-  const link = kind === 'rep' ? 'index.html?rep=' + encodeURIComponent(arg) : 'index.html?br=' + encodeURIComponent(brArg || arg);
+  const link = kind === 'rep' ? 'index.html?map=1&rep=' + encodeURIComponent(arg) : 'index.html?map=1&br=' + encodeURIComponent(brArg || arg);
   return { demo: false, lite: LITE, T0, sys: sysOrder.map(sysName), sysIds: sysOrder, route, P, K, end, fleet: !!fleet, fleetRec: fleet, arrive, arriveReal: false, fuelIsk: null, fuelUnits: null, nights: null, dropsKnown: false, ours, repId: kind === 'rep' ? arg : '', meta, notes: notes.filter(Boolean), link, kind, neutral, win: [t0, t1], oursName: names.get(ours) || '' };
 }
 

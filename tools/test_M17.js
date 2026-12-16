@@ -205,7 +205,7 @@ const dashes = (page) => page.evaluate(() => __nbo.ops.dashes());
   await page.screenshot({ path: path.join(SHOTS, 'battle-report.jpg'), type: 'jpeg', quality: 80 });
   const link = /(\?br=[\d.-]+)/.exec(brt)[1];
   const c2 = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle }); const p2 = c2.page;
-  await p2.goto(url + link, { waitUntil: 'load' }); await p2.waitForFunction(() => window.__nbo);
+  await p2.goto(url + '?map=1&' + link.slice(1), { waitUntil: 'load' }); await p2.waitForFunction(() => window.__nbo);
   await until(async () => p2.isVisible('#brPlay'));
   check('the share link opens the same battle report', /4 kills/.test(await p2.textContent('#brBody')));
   check('no page errors (battle reports)', !realErrors(c.log).length && !realErrors(c2.log).length, realErrors(c.log).concat(realErrors(c2.log)).join(' | '));
