@@ -454,6 +454,33 @@ console.log('Alliance bridges and structures (0.17.2)');
   check('stored apart from every room', !!stores.get('__shared') && !JSON.stringify(stores.get('northerners').get('cfg')).includes('30004759'));
   for (const r of rooms.values()) clearTimeout(r.keep);
 }
+console.log('0.17.10: the alliance room N8RTH (no key)');
+{
+  const c = (p, o) => call('/r/n8rth/' + p, o);
+  let x = await c('create', { tok: T.hunt, key: 'some key 123', body: {} });
+  check('N8RTH cannot be created by a pilot (it makes itself)', x.s === 404);
+  x = await c('sync', { tok: T.hunt, body: { report: { role: 'hunter', system: 30000142 } } });
+  check('an alliance pilot is in N8RTH with no key and no link', x.s === 200 && x.j.ok && x.j.me && !x.j.me.admin, JSON.stringify(x.j).slice(0, 200));
+  const cfg = stores.get('n8rth').get('cfg');
+  check('...N8RTH was made on first use: allow rule = the alliance, no key', cfg && cfg.home && cfg.keyHash === '' && cfg.rules.some((r) => r.kind === 'alliance' && r.value === 500));
+  await c('sync', { tok: T.tm, body: { report: { role: 'trouble', system: 30000144 } } });
+  await c('sync', { tok: T.fc, body: { report: { role: 'fleet', system: 30000144 } } });
+  x = await c('sync', { tok: T.hunt, body: { report: { role: 'hunter', system: 30000142 } } });
+  check('...by default a pilot sees only their own pin', x.j.roster.length === 1 && x.j.roster[0].me, JSON.stringify(x.j.roster.map((e) => e.name)));
+  x = await c('sync', { tok: T.admin, body: { report: { role: 'hunter', system: 30000142 } } });
+  check('...the page Admin is Admin of N8RTH and sees everyone', x.j.me.admin === true && x.j.roster.length === 4, JSON.stringify(x.j.me));
+  x = await c('admin', { tok: T.admin, body: { op: 'grantFC', id: 5 } });
+  const y = await c('sync', { tok: T.fc, body: { report: { role: 'fleet', system: 30000144 } } });
+  check('...the Admin makes a pilot FC once; the FC sees everyone', x.s === 200 && y.j.me.fc === true && y.j.roster.length === 4);
+  x = await c('sync', { tok: T.out, body: { report: { role: 'hunter', system: 30000142 } } });
+  check('...a pilot outside the alliance is not let in (waits for an FC or Admin)', x.s === 403 && x.j.error === 'waiting');
+  x = await c('admin', { tok: T.admin, body: { op: 'rotateKey', key: 'new key 12345' } });
+  check('...N8RTH has no key to rotate', x.s === 400 && x.j.error === 'no_key_room');
+  x = await c('sync', { tok: T.hunt, key: 'wrong key 999', body: { report: { role: 'hunter', system: 30000142 } } });
+  check('...a stray key does not matter in N8RTH', x.s === 200);
+  x = await call('/r/fleetroom/roster', { tok: T.hunt });
+  check('other rooms still need their key', x.s === 404);
+}
 console.log('0.17.9: the server reads the EVE fleet itself (fleet key)');
 {
   const K = 'fleet room key 1', c = (p, o) => call('/r/fleetroom/' + p, { key: K, ...o }), room = () => rooms.get('fleetroom');
