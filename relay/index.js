@@ -41,8 +41,13 @@
    - 0.17.8: the fleet boss's EVE fleet list places EVERY fleet member: a member with no live report of their own is added to the
      roster as FLEET (seen only by FC/Admin, marked "eve") with the system and ship EVE gives, and to the fleet record. A pilot who
      reports HIDDEN is never added; a pilot reporting live keeps their own entry. EVE entries go when the member leaves the fleet and
-     are not listed 10 minutes after the last fleet read. Fleet requests may be up to 32 KB (300 members). */
-const VERSION = "0.17.8";
+     are not listed 10 minutes after the last fleet read. Fleet requests may be up to 32 KB (300 members).
+   - 0.17.9: the server reads the EVE fleet itself. An FC/Admin may give the room a fleet-only EVE key (one extra EVE login that asks
+     only for esi-fleets.read_fleet.v1; POST /r/<room>/fleetkey). The refresh token is kept ENCRYPTED (AES-GCM, key from the worker
+     secret FLEETKEY_SECRET, tied to the character ID) in the room's storage, never sent back to any page, deleted by "Stop", when EVE
+     revokes it, or after 30 days unused. While a fleet is up the room wakes every minute (Durable Object alarm), and for each key
+     reads that pilot's fleet; the boss's member list places every member exactly as the boss's page does (0.17.8). */
+const VERSION = "0.17.9";
 const ORIGINS = ["https://pritch1.github.io"];
 const JWKS_URL = "https://login.eveonline.com/oauth/jwks";
 const ISSUERS = ["login.eveonline.com", "https://login.eveonline.com"];
@@ -58,6 +63,7 @@ const SEEN_KEEP_MS = 7 * 86400000, SEEN_WRITE_MS = 5 * 60000, SEEN_MAX = 2000; /
 const OP_MS = 24 * 3600000;        /* 0.17.0: a shared op is forgotten after 24 h */
 const FLEET_MAX_MS = 12 * 3600000, FLEET_KEEP_MS = 24 * 3600000; /* 0.17.3: a fleet ends by itself after 12 h; its record goes 24 h after the end */
 const EVE_STALE_MS = 150000, EVE_DROP_MS = 600000; /* 0.17.8 */
+const FK_EVERY_MS = 60000, FK_KEEP_MS = 30 * 86400000, FK_MAX = 10, FK_SCOPE = "esi-fleets.read_fleet.v1", TOKEN_URL = "https://login.eveonline.com/v2/oauth/token"; /* 0.17.9 */
 const FLEET_PILOTS = 300, FLEET_SYS = 300, FLEET_SHIPS = 8, FLEET_SAVE_MS = 120000;
 const FB_KEEP_MS = 90 * 86400000, FB_TOTAL = 300, FB_DAY_ALL = 100, FB_IP_10 = 3, FB_IP_DAY = 20, FB_TEXT = 1000; /* 0.17.7 */
 const REP_KEEP_MS = 90 * 86400000, REP_DAY_MAX = 20, REP_KILLS = 600, REP_MAX_BYTES = 120000, REP_TOTAL = 5000; /* 0.17.4 */
@@ -142,7 +148,7 @@ async function handle(request, env, fetcher = fetch) {
     const r = await env.ROOMS.get(env.ROOMS.idFromName("__reports")).fetch(new Request("https://room/rep-get?id=" + rp[1]));
     return new Response(r.body, { status: r.status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": r.status === 200 ? "public, max-age=300" : "no-store", ...cors(request) } });
   }
-  const m = /^\/r\/([a-z0-9-]{3,40})\/(report|roster|sync|leave|create|admin|me|op|alert|fleet|rep|wait)$/.exec(url.pathname);
+  const m = /^\/r\/([a-z0-9-]{3,40})\/(report|roster|sync|leave|create|admin|me|op|alert|fleet|fleetkey|rep|wait)$/.exec(url.pathname);
   if (!m) return nothing(request);
   const auth = request.headers.get("Authorization") || "", tok = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   const who = tok ? await verifyToken(tok, env, fetcher) : null;
@@ -225,6 +231,25 @@ function cleanReport(b, now) { /* null if not a sensible report */
 }
 function repId() { const b = new Uint8Array(12); crypto.getRandomValues(b); return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_"); }
 
+/* ---------- 0.17.9: fleet keys, encrypted at rest ---------- */
+const b64e = (u8) => btoa(String.fromCharCode(...u8));
+const b64d = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+async function fkCryptoKey(env) {
+  const sec = String(env.FLEETKEY_SECRET || ""); if (sec.length < 32) return null;
+  return crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", new TextEncoder().encode("nbo-fleetkey:" + sec)), "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+async function fkSeal(env, id, rt) {
+  const k = await fkCryptoKey(env); if (!k) throw Object.assign(new Error("no_secret"), { kind: "setup" });
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const c = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: new TextEncoder().encode(String(id)) }, k, new TextEncoder().encode(rt)));
+  return { c: b64e(c), iv: b64e(iv) };
+}
+async function fkOpen(env, id, box) {
+  const k = await fkCryptoKey(env); if (!k) throw Object.assign(new Error("no_secret"), { kind: "setup" });
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(box.iv), additionalData: new TextEncoder().encode(String(id)) }, k, b64d(box.c)));
+}
+const jwtScopes = (t) => { try { return [].concat(b64uJson(String(t).split(".")[1]).scp || []).map(String); } catch (_) { return []; } };
+
 /* ---------- Durable Object: one room ---------- */
 export class Room {
   constructor(state, env) {
@@ -263,6 +288,95 @@ export class Room {
     return { t0: f.t0, t1: this.fleetEnd(f), byName: f.byName, endByName: f.endByName || "", peak: f.peak || 0, sys: f.sys.slice(),
       pilots: Object.entries(f.pilots).map(([id, p]) => ({ id: +id, name: p.n, ships: p.s.slice(), first: p.f, last: p.l })).sort((a, b) => a.first - b.first) };
   }
+  fleetPlace(f, members, now) { /* 0.17.8 (moved in 0.17.9): one EVE fleet member list -> ships, roster (as FLEET "eve"), record */
+    const list = members.slice(0, FLEET_PILOTS), inFleet = new Set();
+    let matched = 0, added = 0, placed = 0, ch = false;
+    for (const m of list) {
+      if (!m || !okInt(m.id, 1, 2147483647) || !okInt(m.ship, 1, 2147483647)) continue;
+      const id = +m.id, ship = +m.ship, sys = okInt(m.sys, 30000000, 33000000) ? +m.sys : 0, own = this.roster.get(id);
+      inFleet.add(id);
+      if (own && !own.eve && own.hidden) continue; /* chose HIDDEN: never placed */
+      if (own && !own.eve && now - own.at <= STALE_MS) { /* reports live: keep their own entry, only fill the ship */
+        const p = f.pilots[id]; if (!p) continue;
+        matched++;
+        if (!p.s.includes(ship) && p.s.length < FLEET_SHIPS) { p.s.push(ship); added++; ch = true; }
+        continue;
+      }
+      if (f.pilots[id]) matched++;
+      const name = plain(m.name, 40) || this.cfg.names[id] || own && own.name || "";
+      if (!name) continue;
+      const e = { id, name, role: "fleet", locked: false, hidden: false, blue: null, sys, ship, note: "", at: now, eve: true };
+      this.roster.set(id, e); placed++;
+      const had = f.pilots[id] ? f.pilots[id].s.length : -1;
+      if (this.fleetNote(e, now)) ch = true;
+      if (f.pilots[id] && f.pilots[id].s.length > Math.max(had, 0)) added++;
+    }
+    for (const [id, e] of this.roster) if (e.eve && !inFleet.has(id)) this.roster.delete(id); /* left the fleet */
+    return { matched, added, placed, ch };
+  }
+  /* ---------- 0.17.9: the server reads the EVE fleet itself ---------- */
+  async fkAccess(id, k) { /* a fresh access token from the stored refresh token; keeps the new refresh token if EVE rotates it */
+    const mem = (this.fkTok = this.fkTok || new Map()), hit = mem.get(id);
+    if (hit && hit.exp > Date.now()) return hit.at;
+    const rt = await fkOpen(this.env, id, k);
+    const r = await fetch(TOKEN_URL, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json", "User-Agent": UA }, body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(rt) + "&client_id=" + encodeURIComponent(k.cid) });
+    let j = null; try { j = await r.json(); } catch (_) { j = null; }
+    if (!r.ok || !j || !j.access_token) throw Object.assign(new Error(j && j.error === "invalid_grant" ? "revoked" : "login " + r.status), { kind: j && j.error === "invalid_grant" ? "revoked" : "net" });
+    const who = await verifyToken(j.access_token, this.env, fetch);
+    if (!who || who.id !== id) throw Object.assign(new Error("wrong_character"), { kind: "revoked" });
+    if (!jwtScopes(j.access_token).includes(FK_SCOPE)) throw Object.assign(new Error("no_fleet_scope"), { kind: "revoked" });
+    if (j.refresh_token && j.refresh_token !== rt) { const box = await fkSeal(this.env, id, String(j.refresh_token)); k.c = box.c; k.iv = box.iv; k.rot = true; }
+    mem.set(id, { at: j.access_token, exp: Date.now() + Math.max(60, (+j.expires_in || 1200) - 90) * 1000 });
+    return j.access_token;
+  }
+  async fleetPull(f, now) { /* one read: the first key whose pilot is fleet boss places the fleet */
+    const keys = (await this.state.storage.get("fk")) || {}, st = (this.srvFleet = this.srvFleet || {});
+    const ids = Object.keys(keys).sort((a, b) => (keys[b].ok || 0) - (keys[a].ok || 0)), why = [];
+    let dirty = false, done = false, removed = false;
+    for (const sid of ids) {
+      const id = +sid, k = keys[sid];
+      if (now - (k.used || k.set || 0) > FK_KEEP_MS) { delete keys[sid]; dirty = true; continue; }
+      if (done) continue;
+      const h = { Accept: "application/json", "User-Agent": UA };
+      try {
+        h.Authorization = "Bearer " + await this.fkAccess(id, k);
+        if (k.rot) { delete k.rot; dirty = true; }
+        const r1 = await fetch(ESI + "/characters/" + id + "/fleet/", { headers: h });
+        if (r1.status === 404) { why.push(k.name + ": not in a fleet"); continue; }
+        if (!r1.ok) { why.push(k.name + ": EVE " + r1.status); continue; }
+        const fid = (await r1.json()).fleet_id;
+        if (!okInt(fid, 1, Number.MAX_SAFE_INTEGER)) { why.push(k.name + ": no fleet"); continue; }
+        const r2 = await fetch(ESI + "/fleets/" + fid + "/members/", { headers: h });
+        if (r2.status === 403 || r2.status === 404) { why.push(k.name + ": not fleet boss"); continue; }
+        if (!r2.ok) { why.push(k.name + ": EVE " + r2.status); continue; }
+        const raw = await r2.json(), list = Array.isArray(raw) ? raw.slice(0, FLEET_PILOTS) : [];
+        const names = (this.fkNames = this.fkNames || new Map()), need = list.map((x) => +x.character_id).filter((x) => x > 0 && !names.has(x) && !this.cfg.names[x]);
+        for (let i = 0; i < need.length; i += 1000) {
+          try { const rn = await fetch(ESI + "/universe/names/", { method: "POST", headers: { Accept: "application/json", "User-Agent": UA, "Content-Type": "application/json" }, body: JSON.stringify(need.slice(i, i + 1000)) }); if (rn.ok) for (const x of await rn.json()) if (x && x.category === "character") names.set(+x.id, plain(x.name, 40)); } catch (_) { /* names next minute */ }
+        }
+        if (names.size > 3000) names.clear();
+        const members = list.map((x) => ({ id: +x.character_id, ship: +x.ship_type_id, sys: +x.solar_system_id || 0, name: names.get(+x.character_id) || "" }));
+        const res = this.fleetPlace(f, members, now);
+        if (res.ch && (res.added || now - (this.fleetSaved || 0) > FLEET_SAVE_MS)) { this.fleetSaved = now; await this.save(); }
+        k.used = k.ok = now; dirty = true; done = true;
+        this.srvFleet = { at: now, n: members.length, placed: res.placed, by: k.name, err: "" };
+      } catch (e) {
+        if (e && e.kind === "revoked") { delete keys[sid]; dirty = true; removed = true; this.audit({ id, name: k.name }, "fleet key removed (" + e.message + ")"); why.push(k.name + ": key no longer works, removed"); }
+        else why.push(k.name + ": " + String(e && e.message || e).slice(0, 60));
+      }
+    }
+    if (!done) this.srvFleet = { ...st, err: ids.length ? why.join("; ").slice(0, 300) : "no fleet key", errAt: now };
+    if (dirty) await this.state.storage.put("fk", keys);
+    if (removed) await this.save(); /* the audit line */
+  }
+  async alarm() { /* 0.17.9: every minute while a fleet is up */
+    await this.load(); if (!this.cfg) return;
+    const f = this.cfg.fleet, now = Date.now();
+    if (!f || this.fleetEnd(f)) return;
+    try { await this.fleetPull(f, now); } catch (e) { this.srvFleet = { ...(this.srvFleet || {}), err: String(e && e.message || e).slice(0, 120), errAt: now }; }
+    const g = this.cfg.fleet; if (g && !this.fleetEnd(g) && this.state.storage.setAlarm) await this.state.storage.setAlarm(Date.now() + FK_EVERY_MS);
+  }
+  fkWake() { if (this.state.storage.setAlarm) return this.state.storage.setAlarm(Date.now() + 2000); }
   fleetNote(e, now) { /* a report while the fleet is up; returns true when something worth storing changed */
     const f = this.cfg.fleet; if (!f || this.fleetEnd(f)) return false;
     if (e.hidden) { if (!f.pilots[e.id]) return false; delete f.pilots[e.id]; return true; }
@@ -395,7 +509,8 @@ export class Room {
         if ((mine.role === "hunter" && xv.hunters) || (mine.role === "trouble" && xv.trouble === "all") || (mine.role === "fleet" && xv.all)) { canSee++; kinds.add(x.admin ? "Admin" : x.fc ? "FC" : x.role === "trouble" ? "Trouble maker" : "Hunter"); }
       }
       const lead = this.isFc(who) || this.isAdmin(who);
-      return this.out({ ok: true, now, op: this.opNow(), fleet: this.fleetBrief(), waiting: lead ? this.waitList(now) : undefined, me: { id: who.id, name: who.name, admin: this.isAdmin(who), fc: this.isFc(who), sharing: !!mine, hidden: !!(mine && mine.hidden), role: myRole, roleLock: (this.cfg.roleLock || {})[who.id] || null, view: v, force },
+      let fk; if (lead) { const keys = (await this.state.storage.get("fk")) || {}; fk = { mine: !!keys[who.id], names: Object.values(keys).map((k) => k.name).slice(0, FK_MAX), srv: this.srvFleet || null }; } /* 0.17.9 */
+      return this.out({ ok: true, now, fk, op: this.opNow(), fleet: this.fleetBrief(), waiting: lead ? this.waitList(now) : undefined, me: { id: who.id, name: who.name, admin: this.isAdmin(who), fc: this.isFc(who), sharing: !!mine, hidden: !!(mine && mine.hidden), role: myRole, roleLock: (this.cfg.roleLock || {})[who.id] || null, view: v, force },
         whoSees: { count: canSee, kinds: [...kinds], fcView: this.cfg.settings.fcSeeAll, hidden: !!(mine && mine.hidden) }, roster: list });
     }
     if (path === "op") { /* 0.17.0: FC/Admin set or clear the shared op (target + planned jump route; system IDs only) */
@@ -411,6 +526,23 @@ export class Room {
       await this.save();
       return this.out({ ok: true, op: this.opNow() });
     }
+    if (path === "fleetkey") { /* 0.17.9: FC/Admin give (or stop) a fleet-only EVE key so the server reads their fleet */
+      if (!this.isFc(who) && !this.isAdmin(who)) return this.out({ error: "not_found" }, 404);
+      if (request.method !== "POST") return this.out({ error: "not_found" }, 404);
+      const keys = (await this.state.storage.get("fk")) || {};
+      if (body.stop === true) { if (keys[who.id]) { delete keys[who.id]; await this.state.storage.put("fk", keys); (this.fkTok || new Map()).delete(who.id); this.audit(who, "stopped the server reading their EVE fleet"); await this.save(); } return this.out({ ok: true, fk: false }); }
+      const rt = String(body.rt || ""), cid = String(body.cid || "");
+      if (rt.length < 8 || rt.length > 2000 || !list(this.env.CLIENT_IDS).map((x) => x.toLowerCase()).includes(cid.toLowerCase())) return this.out({ error: "bad_key" }, 400);
+      if (!keys[who.id] && Object.keys(keys).length >= FK_MAX) return this.out({ error: "too_many_keys" }, 403);
+      let box; try { box = await fkSeal(this.env, who.id, rt); } catch (_) { return this.out({ error: "not_set_up" }, 503); }
+      const k = { name: who.name, cid, ...box, set: now, used: now };
+      (this.fkTok || new Map()).delete(who.id);
+      try { await this.fkAccess(who.id, k); } catch (e) { return this.out({ error: e && e.kind === "revoked" ? String(e.message) : "eve_unreachable" }, e && e.kind === "revoked" ? 400 : 503); }
+      delete k.rot; keys[who.id] = k; await this.state.storage.put("fk", keys);
+      this.audit(who, "let the server read their EVE fleet"); await this.save();
+      const ff = this.fleetNow(); if (ff && !this.fleetEnd(ff)) await this.fkWake();
+      return this.out({ ok: true, fk: true });
+    }
     if (path === "fleet") { /* 0.17.3: FC/Admin: "up" starts a fleet record, "down" ends it, "forget" deletes it; GET reads it */
       if (!this.isFc(who) && !this.isAdmin(who)) return this.out({ error: "not_found" }, 404);
       if (request.method === "POST") {
@@ -419,36 +551,15 @@ export class Room {
           this.cfg.fleet = { t0: now, t1: 0, by: who.id, byName: who.name, sys: [], pilots: {}, peak: 0 };
           for (const e of this.roster.values()) if (now - e.at <= STALE_MS) this.fleetNote(e, now); /* pilots already reporting count from the start */
           this.audit(who, "fleet up" + (f && !this.fleetEnd(f) ? " (the fleet before it was ended)" : ""));
+          this.srvFleet = null; await this.fkWake(); /* 0.17.9 */
         } else if (act === "down") {
           if (!f || this.fleetEnd(f)) return this.out({ error: "no_fleet" }, 400);
           f.t1 = now; f.endByName = who.name; this.audit(who, "stand down (" + Object.keys(f.pilots).length + " pilots recorded)");
         } else if (act === "ships") { /* 0.17.6 + 0.17.8: the fleet boss's EVE fleet list: fill ships, and place members who do not report */
           if (!f || this.fleetEnd(f)) return this.out({ error: "no_fleet" }, 400);
-          const list = Array.isArray(body.members) ? body.members.slice(0, FLEET_PILOTS) : [], inFleet = new Set();
-          let matched = 0, added = 0, placed = 0, ch = false;
-          for (const m of list) {
-            if (!m || !okInt(m.id, 1, 2147483647) || !okInt(m.ship, 1, 2147483647)) continue;
-            const id = +m.id, ship = +m.ship, sys = okInt(m.sys, 30000000, 33000000) ? +m.sys : 0, own = this.roster.get(id);
-            inFleet.add(id);
-            if (own && !own.eve && own.hidden) continue; /* chose HIDDEN: never placed */
-            if (own && !own.eve && now - own.at <= STALE_MS) { /* reports live: keep their own entry, only fill the ship */
-              const p = f.pilots[id]; if (!p) continue;
-              matched++;
-              if (!p.s.includes(ship) && p.s.length < FLEET_SHIPS) { p.s.push(ship); added++; ch = true; }
-              continue;
-            }
-            if (f.pilots[id]) matched++;
-            const name = plain(m.name, 40) || this.cfg.names[id] || own && own.name || "";
-            if (!name) continue;
-            const e = { id, name, role: "fleet", locked: false, hidden: false, blue: null, sys, ship, note: "", at: now, eve: true };
-            this.roster.set(id, e); placed++;
-            const had = f.pilots[id] ? f.pilots[id].s.length : -1;
-            if (this.fleetNote(e, now)) ch = true;
-            if (f.pilots[id] && f.pilots[id].s.length > Math.max(had, 0)) added++;
-          }
-          for (const [id, e] of this.roster) if (e.eve && !inFleet.has(id)) this.roster.delete(id); /* left the fleet */
-          if (ch && (added || now - (this.fleetSaved || 0) > FLEET_SAVE_MS)) { this.fleetSaved = now; await this.save(); }
-          return this.out({ ok: true, matched, added, placed, fleet: this.fleetFull() });
+          const res = this.fleetPlace(f, Array.isArray(body.members) ? body.members : [], now);
+          if (res.ch && (res.added || now - (this.fleetSaved || 0) > FLEET_SAVE_MS)) { this.fleetSaved = now; await this.save(); }
+          return this.out({ ok: true, matched: res.matched, added: res.added, placed: res.placed, fleet: this.fleetFull() });
         } else if (act === "forget") {
           if (!this.cfg.fleet) return this.out({ ok: true, fleet: null });
           this.cfg.fleet = null; this.audit(who, "forgot the fleet record");

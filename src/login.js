@@ -164,12 +164,12 @@ async function startLogin(mode) { /* mode 'alt' (v0.12.2): add another character
   if (bad) { setStatus('bad', bad[0], bad[1], 'login'); if (!LG.clientId && advancedVisible()) openAdvanced(); return; }
   try {
     const verifier = rnd(48), state = rnd(24), challenge = await challengeOf(verifier);
-    const rec = JSON.stringify({ v: verifier, s: state, cb: LG.callback, cid: LG.clientId, t: Date.now(), alt: mode === 'alt' });
+    const rec = JSON.stringify({ v: verifier, s: state, cb: LG.callback, cid: LG.clientId, t: Date.now(), alt: mode === 'alt', fk: mode === 'fleetkey' });
     const a = store.sset('nbo.pkce', rec), b = store.set('nbo.pkce', rec);
     if (!a && !b) { setStatus('bad', 'Your browser is blocking site storage.', 'The login cannot finish after EVE sends you back. Allow site data for this page and try again.', 'login'); return; }
-    if (mode !== 'alt') LG.state = 'busy';
-    setStatus('info', mode === 'alt' ? 'Sending you to EVE to add a character… (pick the character on EVE\'s page; for another EVE account, log out there first)' : 'Sending you to EVE to log in…', adminOr('If EVE says "redirect URL does not match", the callback address in Advanced must be identical to the one on your EVE app, including the final "/".', 'If EVE says "redirect URL does not match", ' + ASK.toLowerCase().replace('tell', 'tell')), 'login');
-    const q = ['response_type=code', 'redirect_uri=' + enc(LG.callback), 'client_id=' + enc(LG.clientId), 'scope=' + enc(SSO.scope + permScopes()),
+    if (mode !== 'alt' && mode !== 'fleetkey') LG.state = 'busy';
+    setStatus('info', mode === 'fleetkey' ? 'Sending you to EVE: allow the server to read your fleet (one permission, fleet only)… Pick ' + LG.name + ' on EVE\'s page.' : mode === 'alt' ? 'Sending you to EVE to add a character… (pick the character on EVE\'s page; for another EVE account, log out there first)' : 'Sending you to EVE to log in…', adminOr('If EVE says "redirect URL does not match", the callback address in Advanced must be identical to the one on your EVE app, including the final "/".', 'If EVE says "redirect URL does not match", ' + ASK.toLowerCase().replace('tell', 'tell')), 'login');
+    const q = ['response_type=code', 'redirect_uri=' + enc(LG.callback), 'client_id=' + enc(LG.clientId), 'scope=' + enc(mode === 'fleetkey' ? SCOPE_FLEET : SSO.scope + permScopes()),
       'state=' + enc(state), 'code_challenge=' + enc(challenge), 'code_challenge_method=S256'].join('&');
     location.assign(SSO.auth + '?' + q);
   } catch (e) {
@@ -198,6 +198,7 @@ async function handleReturn() {
   if (!st || st !== rec.s) return fail('The login was rejected: the security check did not match.', 'Press "Log in with EVE" again. If it keeps happening, clear this site\'s data and retry.');
   if (Date.now() - rec.t > 20 * 60 * 1000) return fail('The login took too long.', 'Press "Log in with EVE" again.');
   if (rec.alt) { await altReturn(code, rec); restoreSession(); return true; } /* v0.12.2: an extra character for HUNTERS */
+  if (rec.fk) { restoreSession(); await opFleetKeyReturn(code, rec); return true; } /* 0.17.9: a fleet-only key for the server */
   LG.state = 'busy'; setStatus('info', 'Finishing your login…', '', 'login'); openAcct();
   try {
     const j = await tokenCall({ grant_type: 'authorization_code', code, client_id: rec.cid, code_verifier: rec.v });

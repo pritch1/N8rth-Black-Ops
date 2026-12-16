@@ -130,6 +130,33 @@ async function opFleet(action) {
   } catch (_) { flash('The relay could not be reached.'); }
   OP.fleetBusy = false; renderOps();
 }
+/* 0.17.9: the server reads the EVE fleet itself. An FC/Admin gives a fleet-only EVE key once (one extra EVE login, fleet permission
+   only); the relay keeps it encrypted and reads the fleet every minute while a fleet is up. No page has to stay open. */
+async function opFleetKeyReturn(code, rec) {
+  try {
+    const j = await tokenCall({ grant_type: 'authorization_code', code, client_id: rec.cid, code_verifier: rec.v });
+    const who = readIdentity(j.access_token, rec.cid);
+    if (LG.id && who.id !== LG.id) { flash('You picked ' + who.name + ' on EVE\'s page: pick ' + LG.name + ' (the character logged in here).'); return; }
+    if (!j.refresh_token) { flash('EVE gave no lasting key; try again.'); return; }
+    for (let i = 0; i < 40 && !(HU.st === 'in' && huReady()); i++) await new Promise((r) => setTimeout(r, 250)); /* the room comes back after the reload */
+    const { s, j: k } = await huCall('fleetkey', { rt: j.refresh_token, cid: rec.cid });
+    if (s === 200 && k && k.ok) { flash('Done: the server now reads your EVE fleet while a fleet is up. Nobody needs this page open.'); HU.fk = { ...(HU.fk || {}), mine: true }; }
+    else flash('The server refused the fleet key (' + ((k && k.error) || s) + ').');
+  } catch (e) { flash('The fleet key could not be set up: ' + String(e && e.message || e)); }
+  renderOps();
+}
+async function opFleetKeyStop() {
+  const { s, j } = await huCall('fleetkey', { stop: true });
+  if (s === 200 && j && j.ok) { flash('Stopped: the server deleted your fleet key.'); HU.fk = { ...(HU.fk || {}), mine: false }; } else flash('Could not stop (' + ((j && j.error) || s) + ').');
+  renderOps();
+}
+function opFleetSrvLine() {
+  const K = HU.fk; if (!K) return '';
+  const v = K.srv, hm = (ms) => new Date(ms).toISOString().slice(11, 16), who = (K.names || []).join(', ');
+  if (v && v.at && !v.err) return 'Server read the EVE fleet at ' + hm(v.at) + ' EVE (' + v.by + ' is boss): ' + v.n + ' in the fleet, on the map for FC/Admin.';
+  if (v && v.err) return 'Server fleet read' + (v.errAt ? ' at ' + hm(v.errAt) + ' EVE' : '') + ': ' + v.err + (/not fleet boss|not in a fleet/.test(v.err) ? '. The pilot who gave the key must be fleet boss in game.' : '') + '.';
+  return who ? 'Fleet keys on the server: ' + who + '. The server reads the fleet every minute while a fleet is up.' : '';
+}
 function renderOpFleet() {
   const B = $('opFleet'); if (!B) return;
   B.textContent = '';
@@ -147,6 +174,13 @@ function renderOpFleet() {
     B.append(r);
     if (!F) B.append(opMk('div', 'sub', 'Fleet up records who reports in this room, their ship types and the systems the fleet passes through. Stand down opens the fleet report: the fleet by ship type, and the kills its pilots were on, with ISK. An FC or Admin can save the report with its own link for 90 days.'));
   }
+  if (lead && HU.me && !HU.cfg.demo) { /* 0.17.9 */
+    const K = HU.fk || {}, r2 = opMk('div', 'row');
+    r2.append(K.mine ? opBtn('Stop server fleet read', opFleetKeyStop, '', 'opFkStop') : opBtn('Let the server read my fleet', () => startLogin('fleetkey'), '', 'opFkGive'));
+    B.append(r2);
+    B.append(opMk('div', 'sub', K.mine ? 'The server holds your fleet-only EVE key (encrypted). When you are fleet boss and a fleet is up, it shows the whole fleet with nobody\'s page open.' : 'Fleet bosses: press this once (an EVE login that asks only for the fleet permission). Then Fleet up shows the whole fleet even when your page is closed.'));
+  }
+  if (up && lead && opFleetSrvLine()) B.append(opMk('div', 'sub', opFleetSrvLine()));
   if (up && lead && opFleetShipsLine()) B.append(opMk('div', 'sub', opFleetShipsLine()));
   if (up && !lead) B.append(opMk('div', 'sub', 'While the fleet is up, your name and ship type are recorded for the FC\'s fleet report (kept 24 hours after it ends). HIDDEN and OFF are not recorded.'));
 }

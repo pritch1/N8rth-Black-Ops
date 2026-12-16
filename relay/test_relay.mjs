@@ -12,7 +12,7 @@ const pub = await subtle.exportKey('jwk', kp.publicKey);
 const evil = await subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
 async function token(id, name, opt = {}) {
   const h = b64u(Buffer.from(JSON.stringify({ alg: 'RS256', kid: 'JWT-Signature-Key', typ: 'JWT' })));
-  const p = b64u(Buffer.from(JSON.stringify({ sub: 'CHARACTER:EVE:' + id, name, iss: 'https://login.eveonline.com', aud: ['client123', 'EVE Online'], exp: Math.floor(Date.now() / 1000) + (opt.exp ?? 1000), scp: ['esi-location.read_location.v1'] })));
+  const p = b64u(Buffer.from(JSON.stringify({ sub: 'CHARACTER:EVE:' + id, name, iss: 'https://login.eveonline.com', aud: ['client123', 'EVE Online'], exp: Math.floor(Date.now() / 1000) + (opt.exp ?? 1000), scp: opt.scp || ['esi-location.read_location.v1'] })));
   const sig = new Uint8Array(await subtle.sign('RSASSA-PKCS1-v1_5', (opt.key || kp).privateKey, new TextEncoder().encode(h + '.' + p)));
   return h + '.' + p + '.' + b64u(sig);
 }
@@ -26,8 +26,9 @@ globalThis.fetch = async (u) => {
 };
 /* in-memory Durable Objects: one Room per name; "restart" drops the instance but keeps storage */
 const stores = new Map(), rooms = new Map();
-const mkState = (name) => { if (!stores.has(name)) stores.set(name, new Map()); const s = stores.get(name); return { storage: { get: async (k) => structuredClone(s.get(k)), put: async (k, v) => { s.set(k, structuredClone(v)); }, delete: async (k) => s.delete(k), list: async ({ prefix }) => new Map([...s].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k, structuredClone(v)])) } }; };
-const env = { SHARED_ALLIANCES: '500', SHARED_ADMINS: 'admin pilot', CREATORS: '98335809', CLIENT_IDS: 'client123', ROOMS: { idFromName: (n) => n, get: (n) => { if (!rooms.has(n)) rooms.set(n, new Room(mkState(n), env)); return rooms.get(n); } } };
+const mkState = (name) => { if (!stores.has(name)) stores.set(name, new Map()); const s = stores.get(name); return { storage: { get: async (k) => structuredClone(s.get(k)), put: async (k, v) => { s.set(k, structuredClone(v)); }, delete: async (k) => s.delete(k), list: async ({ prefix }) => new Map([...s].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k, structuredClone(v)])), setAlarm: async (t) => { alarms.set(name, t); }, deleteAlarm: async () => { alarms.delete(name); } } }; };
+const alarms = new Map();
+const env = { SHARED_ALLIANCES: '500', SHARED_ADMINS: 'admin pilot', CREATORS: '98335809', CLIENT_IDS: 'client123', FLEETKEY_SECRET: 'test-secret-0123456789abcdef0123456789abcdef', ROOMS: { idFromName: (n) => n, get: (n) => { if (!rooms.has(n)) rooms.set(n, new Room(mkState(n), env)); return rooms.get(n); } } };
 const ORIGIN = 'https://pritch1.github.io';
 async function call(path, { tok, key, body, method, origin = ORIGIN } = {}) {
   const h = { Origin: origin }; if (tok) h.Authorization = 'Bearer ' + tok; if (key) h['X-Room-Key'] = key;
@@ -452,6 +453,71 @@ console.log('Alliance bridges and structures (0.17.2)');
   check('kept on the server (survive a restart)', x.s === 200 && x.j.harb.length === 2);
   check('stored apart from every room', !!stores.get('__shared') && !JSON.stringify(stores.get('northerners').get('cfg')).includes('30004759'));
   for (const r of rooms.values()) clearTimeout(r.keep);
+}
+console.log('0.17.9: the server reads the EVE fleet itself (fleet key)');
+{
+  const K = 'fleet room key 1', c = (p, o) => call('/r/fleetroom/' + p, { key: K, ...o }), room = () => rooms.get('fleetroom');
+  const F = { tokCalls: [], rts: { 'rt-boss-1': 5 }, boss: 5, inFleet: true, members: [{ character_id: 5, ship_type_id: 22430, solar_system_id: 30000142 }, { character_id: 88, ship_type_id: 12038, solar_system_id: 30000144 }], esiAuth: [] };
+  const f0 = globalThis.fetch;
+  globalThis.fetch = async (u, o = {}) => {
+    u = String(u);
+    if (u.includes('/v2/oauth/token')) {
+      const q = new URLSearchParams(o.body); F.tokCalls.push(q.get('refresh_token'));
+      const id = F.rts[q.get('refresh_token')]; if (!id) return new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 });
+      delete F.rts[q.get('refresh_token')]; const nrt = 'rt-boss-' + (F.tokCalls.length + 1); F.rts[nrt] = id; /* EVE rotates */
+      return new Response(JSON.stringify({ access_token: await token(id, id === 5 ? 'Fc Pilot' : 'Admin Pilot', { scp: F.noScope ? ['esi-location.read_location.v1'] : ['esi-fleets.read_fleet.v1'] }), expires_in: 1199, refresh_token: nrt }));
+    }
+    if (/characters\/\d+\/fleet\//.test(u)) { F.esiAuth.push((o.headers || {}).Authorization || ''); return F.inFleet ? new Response(JSON.stringify({ fleet_id: 4242, role: 'fleet_commander' })) : new Response('{}', { status: 404 }); }
+    if (/fleets\/4242\/members\//.test(u)) { const id = +/CHARACTER:EVE:(\d+)/.exec(Buffer.from(String((o.headers || {}).Authorization).split('.')[1], 'base64url').toString())[1]; return id === F.boss ? new Response(JSON.stringify(F.members)) : new Response('{}', { status: 403 }); }
+    if (u.includes('/universe/names/')) { F.names = (F.names || 0) + 1; return new Response(JSON.stringify(JSON.parse(o.body).map((id) => ({ id, name: id === 88 ? 'Line Eighty' : 'P' + id, category: 'character' })))); }
+    return f0(u, o);
+  };
+  let x = await c('fleetkey', { tok: T.hunt, body: { rt: 'rt-boss-1', cid: 'client123' } });
+  check('fleet key: an ordinary pilot cannot give one (404)', x.s === 404);
+  x = await c('fleetkey', { tok: T.fc, body: { rt: 'rt-unknown', cid: 'client123' } });
+  check('...a key EVE does not accept is refused', x.s === 400 && x.j.error === 'revoked', JSON.stringify(x.j));
+  x = await c('fleetkey', { tok: T.fc, body: { rt: 'rt-boss-1', cid: 'other-app' } });
+  check('...a key for another EVE app is refused', x.s === 400 && x.j.error === 'bad_key');
+  F.rts['rt-admin-1'] = 1;
+  x = await c('fleetkey', { tok: T.fc, body: { rt: 'rt-admin-1', cid: 'client123' } });
+  check('...a key for another character is refused (an FC cannot give someone else\'s)', x.s === 400 && x.j.error === 'wrong_character', JSON.stringify(x.j));
+  F.noScope = true; F.rts['rt-nofleet'] = 5;
+  x = await c('fleetkey', { tok: T.fc, body: { rt: 'rt-nofleet', cid: 'client123' } });
+  check('...a key without the fleet permission is refused', x.s === 400 && x.j.error === 'no_fleet_scope', JSON.stringify(x.j)); F.noScope = false;
+  x = await c('fleetkey', { tok: T.fc, body: { rt: 'rt-boss-1', cid: 'client123' } });
+  const st = stores.get('fleetroom').get('fk');
+  check('...an FC gives their own fleet key: kept encrypted, never in plain text', x.s === 200 && x.j.fk === true && st && st[5] && !JSON.stringify(stores.get('fleetroom')).includes('rt-boss') && st[5].c && st[5].iv, JSON.stringify(st));
+  check('...the key is not in the room settings and never sent to a page', !JSON.stringify(stores.get('fleetroom').get('cfg')).includes(st[5].c));
+  let r = await c('roster', { tok: T.fc });
+  check('...the FC sees that the server holds their key; hunters see nothing about it', r.j.fk && r.j.fk.mine === true && r.j.fk.names.join() === 'Fc Pilot' && !JSON.stringify(r.j).includes(st[5].c) && (await c('roster', { tok: T.hunt })).j.fk === undefined);
+  { const box = st[5]; const swapped = { ...st, 1: { ...box, name: 'x' } }; stores.get('fleetroom').set('fk', swapped); room().fkTok.clear(); let bad = false; try { await room().fkAccess(1, swapped[1]); } catch (_) { bad = true; } check('...an encrypted key copied to another character cannot be opened', bad); stores.get('fleetroom').set('fk', st); }
+  x = await c('fleet', { tok: T.admin, body: { action: 'up' } });
+  check('Fleet up (by anyone FC/Admin) wakes the server reader', x.s === 200 && alarms.get('fleetroom') > Date.now() - 1000);
+  room().fkTok.clear(); await room().alarm();
+  r = await c('roster', { tok: T.admin });
+  const e88 = r.j.roster.find((e) => e.id === 88);
+  check('...the server reads the boss\'s EVE fleet with no page open: every member on FC/Admin maps', !!e88 && e88.eve && e88.name === 'Line Eighty' && e88.sys === 30000144 && e88.ship === 12038, JSON.stringify(r.j.roster));
+  check('...and in the fleet record', (await c('fleet', { tok: T.admin })).j.fleet.pilots.some((p) => p.id === 88));
+  check('...the status says when and how many (FC/Admin)', r.j.fk.srv && r.j.fk.srv.n === 2 && r.j.fk.srv.by === 'Fc Pilot' && !r.j.fk.srv.err, JSON.stringify(r.j.fk));
+  check('...it wakes again a minute later while the fleet is up', alarms.get('fleetroom') - Date.now() > 50000);
+  check('...EVE\'s new refresh token is kept (encrypted) and the old one is not reused', !JSON.stringify(stores.get('fleetroom').get('fk')).includes('rt-boss') && stores.get('fleetroom').get('fk')[5].c !== st[5].c);
+  const nTok = F.tokCalls.length; await room().alarm();
+  check('...the access token is reused while valid (no new login each minute); names are looked up once', F.tokCalls.length === nTok && F.names === 1, F.tokCalls.length + ' ' + F.names);
+  F.boss = 1; await room().alarm(); r = await c('roster', { tok: T.admin });
+  check('...when the key holder is not boss, the status says so', /not fleet boss/.test(r.j.fk.srv.err), JSON.stringify(r.j.fk.srv)); F.boss = 5;
+  room().fkTok.clear(); F.rts = {}; await room().alarm(); r = await c('roster', { tok: T.admin });
+  check('...a key EVE revoked is deleted and logged', !stores.get('fleetroom').get('fk')[5] && /key no longer works/.test(r.j.fk.srv.err) && stores.get('fleetroom').get('cfg').audit.some((a) => /fleet key removed/.test(a.what || JSON.stringify(a))), JSON.stringify(r.j.fk.srv));
+  F.rts['rt-boss-9'] = 5; await c('fleetkey', { tok: T.fc, body: { rt: 'rt-boss-9', cid: 'client123' } });
+  x = await c('fleetkey', { tok: T.fc, body: { stop: true } });
+  check('Stop deletes the key at once', x.s === 200 && x.j.fk === false && !stores.get('fleetroom').get('fk')[5]);
+  F.rts['rt-boss-10'] = 5; await c('fleetkey', { tok: T.fc, body: { rt: 'rt-boss-10', cid: 'client123' } });
+  { const ks = stores.get('fleetroom').get('fk'); ks[5].used = Date.now() - 31 * 86400000; stores.get('fleetroom').set('fk', ks); }
+  await room().alarm();
+  check('a key unused for 30 days is deleted', !stores.get('fleetroom').get('fk')[5]);
+  await c('fleet', { tok: T.admin, body: { action: 'down' } }); alarms.delete('fleetroom');
+  await room().alarm();
+  check('after Stand down the reader stops (no new wake-up)', !alarms.has('fleetroom'));
+  globalThis.fetch = f0;
 }
 console.log('0.17.7: pilot feedback');
 {
