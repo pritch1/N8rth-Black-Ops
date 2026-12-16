@@ -286,7 +286,7 @@ h1 i{font-style:normal;color:var(--accent);opacity:.75}
 .tool .md{border-top:1px solid var(--line);font:600 8.5px var(--mono);letter-spacing:.03em;color:var(--muted);height:16px}
 .tool .md:hover{color:var(--amber);background:#1a1710}
 .tool button:hover{color:#fff}
-#wins{position:absolute;top:66px;right:12px;bottom:88px;z-index:7;width:270px;display:flex;flex-direction:column;gap:8px;overflow:auto;pointer-events:none}
+#wins{position:absolute;top:66px;right:12px;bottom:88px;z-index:7;width:270px;display:flex;flex-direction:column;gap:8px;overflow:auto;pointer-events:none;touch-action:pan-y;overscroll-behavior:contain}
 .win{pointer-events:auto;flex:none;border-radius:11px;border:1px solid var(--line2);background:#0a1019;box-shadow:0 8px 26px rgba(0,0,0,.5)}
 .wh{display:flex;align-items:center;justify-content:space-between;padding:7px 8px 6px 12px;border-bottom:1px solid var(--line)}
 .wh h2{margin:0;font:400 13px/1 var(--nord);letter-spacing:.1em;text-transform:uppercase}
@@ -325,7 +325,7 @@ h1 i{font-style:normal;color:var(--accent);opacity:.75}
   .tool .md{font-size:8px;height:19px}
   #strip{left:8px;right:64px;top:66px;bottom:auto;max-width:none;flex-wrap:wrap;align-content:flex-start}
   .fab{top:66px;bottom:auto;right:8px}
-  #wins{left:8px;right:8px;top:112px;width:auto;bottom:auto;max-height:42%}
+  #wins{left:8px;right:8px;top:112px;width:auto;bottom:auto;max-height:42%;pointer-events:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
   #msg{top:112px;width:max-content}
   #note{display:block}
 }
