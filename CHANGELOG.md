@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.14 | 2026-12-16 | Settings: Send feedback moved to the top (the text box shows on a phone without scrolling); About and privacy and the tool-closing tip below it
 0.17.13 | 2026-12-16 | Send feedback: the Send button sits above the text box, so it stays in view on a phone with the keyboard open; the keyboard closes after sending
 0.17.12 | 2026-12-16 | Send feedback box in Settings (any pilot; EVE login optional, adds the character name); page Admin sees Feedback from pilots in Settings with Copy all and Delete. Relay 0.17.7 keeps the notes 90 days (3 per 10 min and 20 a day per address, 100 a day in all, 300 kept)
 0.17.11 | 2026-12-16 | Report page: shows what it is doing while it loads, shows any page error on screen instead of silently resetting, and if the browser restarted the page mid-load (phone memory) the next load is a lite one (no pictures, at most the biggest 60 kills, 40 attackers per kill); big fights keep only the 40 hardest hitters per kill
