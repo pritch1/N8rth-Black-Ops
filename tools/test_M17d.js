@@ -111,7 +111,9 @@ const LINK = '#join=invite-room&k=invite-key-1&role=fleet';
   await page.click('[data-seen="91"] button'); await until(() => R.admins.length > 0);
   check('..."Make FC" grants FC in the room by ID, with the name', R.admins[0].op === 'grantFC' && R.admins[0].id === 91 && R.admins[0].name === 'Fresh Pilot', JSON.stringify(R.admins[0]));
   await page.evaluate(() => { __nbo.shared.pingMs(200); }); await sleep(900);
-  check('the page checks in on its own while open (every 10 minutes; shortened here)', R.pings >= 2, String(R.pings));
+  check('the page checks in on its own while open (every 5 minutes; shortened here)', R.pings >= 2, String(R.pings));
+  { const p0 = R.pings; await page.evaluate(() => Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })); await sleep(900);
+    check('...also with the tab in the background (game in front)', R.pings > p0, String(R.pings - p0)); }
 
   console.log('Not the page Admin');
   await c.ctx.close();

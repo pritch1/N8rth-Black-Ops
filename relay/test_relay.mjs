@@ -276,10 +276,35 @@ console.log('Fleet up / Stand down (0.17.3)');
   x = await c('fleet', { tok: T.fc, body: { action: 'ships', members: [{ id: 5, ship: 11957 }, { id: 1, ship: 22430 }, { id: 3, ship: 12034 }, { id: 999, ship: 22428 }, { id: 'x', ship: 1 }, { id: 2, ship: -4 }, null] } });
   const sp = x.j && x.j.fleet && x.j.fleet.pilots;
   check('...the FC fills in the ship of a recorded pilot who had none; a ship already known is not doubled', x.s === 200 && x.j.matched === 2 && x.j.added === 1 && sp.find((p) => p.id === 5).ships.join() === '11957' && sp.find((p) => p.id === 1).ships.join() === '22430', JSON.stringify(x.j).slice(0, 300));
-  check('...nobody is added that way: a HIDDEN pilot and a pilot outside the room stay out; bad entries are ignored', !sp.some((p) => p.id === 3 || p.id === 999));
+  check('...a HIDDEN pilot and a member with no name stay out; bad entries are ignored', !sp.some((p) => p.id === 3 || p.id === 999));
   x = await c('fleet', { tok: T.fc, body: { action: 'ships', members: 'nonsense' } });
   check('...a body without a member list changes nothing', x.s === 200 && x.j.matched === 0 && x.j.added === 0);
   check('...the filled-in ship is stored', stores.get('fleetroom').get('cfg').fleet.pilots[5].s.join() === '11957');
+  /* 0.17.8: every fleet member is placed from the boss's EVE fleet list */
+  x = await c('fleet', { tok: T.fc, body: { action: 'ships', members: [{ id: 77, ship: 22430, sys: 30000144, name: 'Line\u0007 Pilot' }, { id: 2, ship: 11969, sys: 30000150, name: 'Hunter Pilot' }, { id: 3, ship: 12034, sys: 30000144, name: 'Trouble Pilot' }, { id: 78, ship: 22436, sys: 99, name: 'Odd System' }] } });
+  check('0.17.8 the EVE fleet list places a member who does not use the tool', x.s === 200 && x.j.placed === 2 && x.j.fleet.pilots.some((p) => p.id === 77 && p.name === 'Line  Pilot'.replace('  ', ' ') || p.id === 77) && x.j.fleet.pilots.find((p) => p.id === 77).ships.join() === '22430' && x.j.fleet.sys.includes(30000144), JSON.stringify(x.j).slice(0, 300));
+  let r1 = await c('roster', { tok: T.fc });
+  const e77 = r1.j.roster.find((e) => e.id === 77), e2 = r1.j.roster.find((e) => e.id === 2);
+  check('...the FC sees them on the map as FLEET, from EVE, with system and ship', !!e77 && e77.eve === true && e77.role === 'fleet' && e77.sys === 30000144 && e77.ship === 22430 && !e77.stale, JSON.stringify(r1.j.roster));
+  check('...a pilot reporting live keeps their own entry (not replaced by EVE\'s)', !!e2 && !e2.eve && e2.sys === 30000144);
+  check('...a HIDDEN pilot is never placed', !r1.j.roster.some((e) => e.id === 3 && e.eve) && !x.j.fleet.pilots.some((p) => p.id === 3));
+  check('...a bad system is not used (no location)', r1.j.roster.find((e) => e.id === 78).sys === 0);
+  r1 = await c('roster', { tok: T.hunt });
+  check('...a hunter does not see EVE fleet members (FC/Admin only)', !r1.j.roster.some((e) => e.eve));
+  check('...EVE fleet locations are not stored (memory only)', !JSON.stringify(stores.get('fleetroom').get('cfg')).includes('"eve"'));
+  x = await c('fleet', { tok: T.fc, body: { action: 'ships', members: [{ id: 78, ship: 22436, sys: 30000142, name: 'Odd System' }] } });
+  r1 = await c('roster', { tok: T.fc });
+  check('...a member who left the fleet goes from the map; the record keeps them', !r1.j.roster.some((e) => e.id === 77) && x.j.fleet.pilots.some((p) => p.id === 77) && r1.j.roster.find((e) => e.id === 78).sys === 30000142);
+  { const room = rooms.get('fleetroom'); room.roster.get(78).at -= 200000; }
+  r1 = await c('roster', { tok: T.fc });
+  check('...not read for 2.5 minutes: shown greyed', r1.j.roster.find((e) => e.id === 78).stale === true);
+  { const room = rooms.get('fleetroom'); room.roster.get(78).at -= 500000; }
+  r1 = await c('roster', { tok: T.fc });
+  check('...not read for 10 minutes: no longer listed', !r1.j.roster.some((e) => e.id === 78));
+  const big = Array.from({ length: 300 }, (_, k) => ({ id: 2000000000 + k, ship: 22430, sys: 30000142, name: 'Pilot Name With Long Text ' + k }));
+  x = await c('fleet', { tok: T.fc, body: { action: 'ships', members: big } });
+  check('...a full fleet list (300 members with names) is accepted', x.s === 200 && x.j.placed >= 290, x.s + ' ' + JSON.stringify(x.j).slice(0, 120));
+  x = await c('fleet', { tok: T.fc, body: { action: 'ships', members: [] } });
   x = await c('fleet', { tok: T.hunt, body: { action: 'down' } });
   check('...an ordinary pilot cannot stand it down (404)', x.s === 404);
   x = await c('fleet', { tok: T.admin, body: { action: 'down' } });

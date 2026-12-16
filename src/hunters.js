@@ -507,13 +507,13 @@ function renderHunters(full) {
   if (fl.length || lead) {
     const ref = huFleetRef(huFocus());
     box.append(huMk('h3', 'sh', 'Fleet (' + fl.length + ')' + (ref >= 0 ? ' → ' + sName[ref] : '')));
-    if (!fl.length) st('soon', 'Nobody is sharing as FLEET. Post the fleet link.');
+    if (!fl.length) st('soon', 'Nobody is sharing as FLEET. Post the fleet link, or have the in-game fleet boss open this page and press Fleet up (Ops): then every fleet member shows from EVE.');
     for (const e of fl) {
       const s = huSys(e), row = huMk('div', 'hur' + (e.stale ? ' stale' : '')); row.dataset.fleet = e.id;
       const b = huMk('button', 'hun'); b.type = 'button'; if (s !== undefined) b.dataset.i = s;
       const d = huMk('span', 'hd');
       if (e.fj !== undefined) { d.textContent = (e.fj >= 0 ? e.fj + ' jump' + (e.fj === 1 ? '' : 's') : 'no gate route') + ' · ' + e.fly.toFixed(1) + ' ly'; d.style.color = e.fj >= 0 ? jumpCol(e.fj) : '#ff5d5d'; }
-      b.append(huMk('b', '', e.name + (e.me ? ' (you)' : '')), huMk('span', '', (s !== undefined ? sName[s] : 'location unknown') + (e.ship ? ' · ' + kbName(e.ship, 'ship') : '')), d, huMk('span', 'st', e.stale ? 'not reporting' : 'live'));
+      b.append(huMk('b', '', e.name + (e.me ? ' (you)' : '')), huMk('span', '', (s !== undefined ? sName[s] : 'location unknown') + (e.ship ? ' · ' + kbName(e.ship, 'ship') : '')), d, huMk('span', 'st', e.eve ? (e.stale ? 'EVE fleet, not read lately' : 'from EVE fleet') : e.stale ? 'not reporting' : 'live'));
       row.append(b); box.append(row);
     }
   }
@@ -671,7 +671,7 @@ function drawHunters() {
       seen.add(e.id); const p = huPin(e);
       if (!vis || k > 1) { p.hidden = true; return; }
       p.hidden = false; p.className = 'hpin ' + e.role + (e.stale ? ' stale' : '') + (f && e.id === f.id ? ' foc' : '');
-      p.title = e.name + ' · ' + (e.role === 'hunter' ? 'Hunter' : e.role === 'fleet' ? 'Fleet' : 'Trouble maker') + ' · ' + sName[sy] + (e.stale ? ' · not reporting' : '');
+      p.title = e.name + ' · ' + (e.role === 'hunter' ? 'Hunter' : e.role === 'fleet' ? 'Fleet' : 'Trouble maker') + (e.eve ? ' (from the EVE fleet)' : '') + ' · ' + sName[sy] + (e.stale ? ' · not reporting' : '');
       p.style.zIndex = String(3 - k);
       p.style.transform = 'translate(' + (x + r + 4 + k * 11).toFixed(1) + 'px,' + (y - 30).toFixed(1) + 'px)';
     });

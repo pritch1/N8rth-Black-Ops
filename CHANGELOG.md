@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.19 | 2026-12-16 | Fleet up: the in-game fleet boss's page reads EVE's fleet list once a minute and every member shows on FC/Admin maps (FLEET, "from EVE fleet") with system and ship, and goes into the fleet record, even if they never open the tool (relay 0.17.8; HIDDEN pilots left out). Large fleets (up to 300) no longer refused for size. "Pilots using the tool now" also counts pages left open behind the game (check-in every 5 minutes)
 0.17.18 | 2026-12-16 | Browser tab: just "NØRTH-BLACK-OPS" with the NØRTH logo (main page and report page); the version stays in the header
 0.17.17 | 2026-12-16 | Server status: shows only new and current collector errors (with a time, from the last 24 h; marked "fixed since" once the feed has read after it). The stale 14 Dec D1 limit error was removed from the intel database
 0.17.16 | 2026-12-16 | Settings: the page Admin's parts (Feedback from pilots, Server status) appear as soon as the login is confirmed, not only on the next reload; opening Settings retries the alliance check; Feedback from pilots sits with the other Admin parts

@@ -28,9 +28,9 @@ async function shLoad() {
 function shPing() {
   clearTimeout(SH.pingT);
   SH.pingT = setTimeout(async () => {
-    if (LG.state === 'in' && shUrl() && !document.hidden && SH.loaded) { try { await fetch(shUrl() + '?ping=1', { headers: { Authorization: 'Bearer ' + await ensureToken(false), Accept: 'application/json' }, cache: 'no-store' }); } catch (_) { /* next time */ } }
+    if (LG.state === 'in' && shUrl() && SH.loaded) { /* 0.17.19: also with the tab in the background (game in front) */ try { await fetch(shUrl() + '?ping=1', { headers: { Authorization: 'Bearer ' + await ensureToken(false), Accept: 'application/json' }, cache: 'no-store' }); } catch (_) { /* next time */ } }
     if (LG.state === 'in') shPing();
-  }, SH.pingMs || 600000);
+  }, SH.pingMs || 300000); /* 0.17.19: every 5 minutes, so "now" (15 min) holds */
 }
 async function shSeenLoad() {
   const box = $('seenBox'); if (!box || !SH.admin) return;

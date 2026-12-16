@@ -37,8 +37,12 @@
    - 0.17.7: pilot feedback ("__feedback" store). POST /feedback with a short note (up to 1000 characters), the page and version; the
      EVE login is optional (with it, the character name is kept). Limits: 3 notes per 10 minutes and 20 per day from one address (kept
      only as a hash, in memory), 100 notes a day in all, at most 300 kept, each forgotten after 90 days. Only SHARED_ADMINS read (GET)
-     or delete (POST ?del=<id>) them. */
-const VERSION = "0.17.7";
+     or delete (POST ?del=<id>) them.
+   - 0.17.8: the fleet boss's EVE fleet list places EVERY fleet member: a member with no live report of their own is added to the
+     roster as FLEET (seen only by FC/Admin, marked "eve") with the system and ship EVE gives, and to the fleet record. A pilot who
+     reports HIDDEN is never added; a pilot reporting live keeps their own entry. EVE entries go when the member leaves the fleet and
+     are not listed 10 minutes after the last fleet read. Fleet requests may be up to 32 KB (300 members). */
+const VERSION = "0.17.8";
 const ORIGINS = ["https://pritch1.github.io"];
 const JWKS_URL = "https://login.eveonline.com/oauth/jwks";
 const ISSUERS = ["login.eveonline.com", "https://login.eveonline.com"];
@@ -53,6 +57,7 @@ const WAIT_MS = 24 * 3600000, WAIT_MAX = 60, DENY_MS = 24 * 3600000; /* 0.17.5: 
 const SEEN_KEEP_MS = 7 * 86400000, SEEN_WRITE_MS = 5 * 60000, SEEN_MAX = 2000; /* 0.17.5: pilots using the tool */
 const OP_MS = 24 * 3600000;        /* 0.17.0: a shared op is forgotten after 24 h */
 const FLEET_MAX_MS = 12 * 3600000, FLEET_KEEP_MS = 24 * 3600000; /* 0.17.3: a fleet ends by itself after 12 h; its record goes 24 h after the end */
+const EVE_STALE_MS = 150000, EVE_DROP_MS = 600000; /* 0.17.8 */
 const FLEET_PILOTS = 300, FLEET_SYS = 300, FLEET_SHIPS = 8, FLEET_SAVE_MS = 120000;
 const FB_KEEP_MS = 90 * 86400000, FB_TOTAL = 300, FB_DAY_ALL = 100, FB_IP_10 = 3, FB_IP_DAY = 20, FB_TEXT = 1000; /* 0.17.7 */
 const REP_KEEP_MS = 90 * 86400000, REP_DAY_MAX = 20, REP_KILLS = 600, REP_MAX_BYTES = 120000, REP_TOTAL = 5000; /* 0.17.4 */
@@ -144,7 +149,7 @@ async function handle(request, env, fetcher = fetch) {
   if (!who) return nothing(request);
   let info; try { info = await charInfo(who.id, fetcher); } catch (_) { return json(request, { error: "eve_unreachable" }, 503); }
   const raw = request.headers.get("X-Room-Key") || "", key = raw.length >= 8 && raw.length <= 100 ? raw : ""; /* 0.16.0: same rule as the page */
-  const maxBody = m[2] === "rep" ? REP_MAX_BYTES : 4000; /* 0.17.4: a saved report may be larger */
+  const maxBody = m[2] === "rep" ? REP_MAX_BYTES : m[2] === "fleet" ? 32000 : 4000; /* 0.17.8: fleet list of up to 300 */ /* 0.17.4: a saved report may be larger */
   if (+(request.headers.get("Content-Length") || 0) > maxBody) return json(request, { error: "too_big" }, 413);
   const stub = env.ROOMS.get(env.ROOMS.idFromName(m[1]));
   const body = request.method === "POST" ? await request.text() : "";
@@ -373,12 +378,14 @@ export class Room {
       this.viewers.set(who.id, { at: now, role: myRole, fc: this.isFc(who), admin: this.isAdmin(who) });
       const list = [];
       for (const e of this.roster.values()) {
-        if (e.id === who.id) { list.push({ ...e, stale: now - e.at > STALE_MS, me: true }); continue; }
+        if (e.eve && now - e.at > EVE_DROP_MS) continue; /* 0.17.8: the fleet boss stopped reading the EVE fleet */
+        const stl = now - e.at > (e.eve ? EVE_STALE_MS : STALE_MS);
+        if (e.id === who.id) { list.push({ ...e, stale: stl, me: true }); continue; }
         if (e.hidden && !force) continue;
         if (e.role === "hunter" && !v.hunters) continue;
         if (e.role === "trouble" && v.trouble !== "all") continue;
         if (e.role === "fleet" && !v.all) continue; /* 0.17.5: line pilots only for FC/Admin */
-        list.push({ ...e, stale: now - e.at > STALE_MS });
+        list.push({ ...e, stale: stl });
       }
       /* who can see me: everyone polling now whose view includes my role */
       let canSee = 0; const kinds = new Set();
@@ -415,18 +422,33 @@ export class Room {
         } else if (act === "down") {
           if (!f || this.fleetEnd(f)) return this.out({ error: "no_fleet" }, 400);
           f.t1 = now; f.endByName = who.name; this.audit(who, "stand down (" + Object.keys(f.pilots).length + " pilots recorded)");
-        } else if (act === "ships") { /* 0.17.6: ship types from EVE's fleet list, only for pilots already in the record */
+        } else if (act === "ships") { /* 0.17.6 + 0.17.8: the fleet boss's EVE fleet list: fill ships, and place members who do not report */
           if (!f || this.fleetEnd(f)) return this.out({ error: "no_fleet" }, 400);
-          const list = Array.isArray(body.members) ? body.members.slice(0, FLEET_PILOTS) : [];
-          let matched = 0, added = 0;
+          const list = Array.isArray(body.members) ? body.members.slice(0, FLEET_PILOTS) : [], inFleet = new Set();
+          let matched = 0, added = 0, placed = 0, ch = false;
           for (const m of list) {
             if (!m || !okInt(m.id, 1, 2147483647) || !okInt(m.ship, 1, 2147483647)) continue;
-            const p = f.pilots[+m.id]; if (!p) continue;
-            matched++;
-            if (!p.s.includes(+m.ship) && p.s.length < FLEET_SHIPS) { p.s.push(+m.ship); added++; }
+            const id = +m.id, ship = +m.ship, sys = okInt(m.sys, 30000000, 33000000) ? +m.sys : 0, own = this.roster.get(id);
+            inFleet.add(id);
+            if (own && !own.eve && own.hidden) continue; /* chose HIDDEN: never placed */
+            if (own && !own.eve && now - own.at <= STALE_MS) { /* reports live: keep their own entry, only fill the ship */
+              const p = f.pilots[id]; if (!p) continue;
+              matched++;
+              if (!p.s.includes(ship) && p.s.length < FLEET_SHIPS) { p.s.push(ship); added++; ch = true; }
+              continue;
+            }
+            if (f.pilots[id]) matched++;
+            const name = plain(m.name, 40) || this.cfg.names[id] || own && own.name || "";
+            if (!name) continue;
+            const e = { id, name, role: "fleet", locked: false, hidden: false, blue: null, sys, ship, note: "", at: now, eve: true };
+            this.roster.set(id, e); placed++;
+            const had = f.pilots[id] ? f.pilots[id].s.length : -1;
+            if (this.fleetNote(e, now)) ch = true;
+            if (f.pilots[id] && f.pilots[id].s.length > Math.max(had, 0)) added++;
           }
-          if (added) { this.fleetSaved = now; await this.save(); }
-          return this.out({ ok: true, matched, added, fleet: this.fleetFull() });
+          for (const [id, e] of this.roster) if (e.eve && !inFleet.has(id)) this.roster.delete(id); /* left the fleet */
+          if (ch && (added || now - (this.fleetSaved || 0) > FLEET_SAVE_MS)) { this.fleetSaved = now; await this.save(); }
+          return this.out({ ok: true, matched, added, placed, fleet: this.fleetFull() });
         } else if (act === "forget") {
           if (!this.cfg.fleet) return this.out({ ok: true, fleet: null });
           this.cfg.fleet = null; this.audit(who, "forgot the fleet record");
