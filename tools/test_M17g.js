@@ -39,6 +39,10 @@ const showSettings = (page) => page.evaluate(() => { document.getElementById('wi
   console.log('Logged out');
   check('Settings has a Send feedback box for everyone', await page.isVisible('#fbText') && await page.isVisible('#fbSend'));
   check('it says the note goes without a name when logged out', /without a name/.test(await page.textContent('#fbWho')));
+  await page.setViewportSize({ width: 390, height: 520 }); await showSettings(page); await page.focus('#fbText');
+  const vis = await page.evaluate(() => { const b = document.getElementById('fbSend').getBoundingClientRect(), t = document.getElementById('fbText').getBoundingClientRect(); return b.bottom <= t.top + 1; });
+  check('on a phone the Send button sits above the text box (stays in view with the keyboard open)', vis);
+  await page.setViewportSize({ width: 1280, height: 800 });
   check('the Admin feedback list is hidden', !(await page.isVisible('#fbAdminWrap')));
   await page.click('#fbSend'); await sleep(200);
   check('an empty note is not sent', R.posts.length === 0);
