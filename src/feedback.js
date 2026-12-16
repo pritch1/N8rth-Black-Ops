@@ -22,7 +22,7 @@ async function fbSend() {
     const r = await fetch(fbUrl(), { method: 'POST', headers: await fbHeaders(true), body: JSON.stringify({ text, page: 'tool', ver: VERSION }), cache: 'no-store' });
     if (r.status === 429) throw new Error('too many notes just now; try again in 10 minutes');
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    t.value = ''; flash('Thanks, your note was sent.');
+    t.value = ''; t.blur(); flash('Thanks, your note was sent.');
   } catch (e) { flash('Could not send: ' + (e && e.message || e)); }
   FB.sending = false; $('fbSend').disabled = false; fbRender();
 }
