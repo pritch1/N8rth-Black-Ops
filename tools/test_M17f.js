@@ -31,7 +31,7 @@ const ZK = { id: 301, h: 'c'.repeat(40), t: T0 + 100 }; /* on zKillboard only: a
 const pilot = (id, name, ships) => ({ id, name, ships, first: T0 * 1000, last: (T0 + 1800) * 1000 });
 const REC = { t0: (T0 - 600) * 1000, t1: (T0 + 1800) * 1000, byName: 'Test Pilot', endByName: 'Test Pilot', peak: 5, sys: [O[0]],
   pilots: [pilot(1, 'Test Pilot', [22430]), pilot(2, 'Hunter Two', [22436, 11969]), pilot(3, 'Cyno Three', [11957]), pilot(4, 'Bomber Four', [12038]), { ...pilot(5, 'Guard Five', [11987]), first: (T0 + 1000) * 1000 }, pilot(6, 'No Ship Six', [])] };
-const R = { boss: true, inFleet: true, members: [], ships: [], me: { admin: true, fc: false }, fleet: null, posts: [], fullUrl: '', roster: new Map(), down: false, zk: [], saves: [] };
+const R = { fk: [], boss: true, inFleet: true, members: [], ships: [], me: { admin: true, fc: false }, fleet: null, posts: [], fullUrl: '', roster: new Map(), down: false, zk: [], saves: [] };
 R.roster.set(2, { id: 2, name: 'Hunter Two', role: 'hunter', sys: NEAR[0], at: Date.now(), blue: null });
 const brief = () => (R.fleet ? { t0: R.fleet.t0, t1: R.fleet.t1, byName: R.fleet.byName, n: R.fleet.pilots.length } : null);
 const handle = async (route, rq) => {
@@ -55,6 +55,7 @@ const handle = async (route, rq) => {
       }
       await f({ ok: true, fleet: R.fleet }); return true;
     }
+    if (m[2] === 'fleetkey') { R.fk.push(body); await f({ ok: true, fk: !body.stop }); return true; }
     if (m[2] === 'leave') { await f({ ok: true }); return true; }
     if (m[2] === 'rep') { R.saves.push(body); await f({ ok: true, id: 'ABCDEFGHIJKLMNOP', until: Date.now() + 90 * 86400000 }); return true; }
     if (m[2] === 'sync') {
@@ -70,7 +71,8 @@ const handle = async (route, rq) => {
   if (/universe\/names/.test(u)) { R.names = (R.names || 0) + 1; const ids = JSON.parse(rq.postData()); await f(ids.map((id) => ({ id, name: id === 77 ? 'Line Pilot' : 'Pilot ' + id, category: 'character' }))); return true; }
   if (/characters\/90000001\/fleet/.test(u)) { R.esiFleet = (R.esiFleet || 0) + 1; if (!R.inFleet) await f({ error: 'not in fleet' }, 404); else await f({ fleet_id: 777, role: 'fleet_commander' }); return true; }
   if (/fleets\/777\/members/.test(u)) { if (!R.boss) await f({ error: 'not boss' }, 403); else await f(R.members); return true; }
-  if (/login\.eveonline\.com\/v2\/oauth\/token/.test(u)) { await f({ access_token: jwt(), refresh_token: 'r', expires_in: 1199 }); return true; }
+  if (/login\.eveonline\.com\/v2\/oauth\/token/.test(u)) { const q = new URLSearchParams(rq.postData() || ''); await f({ access_token: jwt(), refresh_token: q.get('grant_type') === 'authorization_code' ? 'fleet-rt-1' : 'r', expires_in: 1199 }); return true; }
+  if (/login\.eveonline\.com\/v2\/oauth\/authorize/.test(u)) { R.authUrl = u; await route.fulfill({ status: 200, headers: { 'content-type': 'text/html' }, body: '<title>EVE (mock)</title>' }); return true; }
   if (/characters\/90000001\/location/.test(u)) { await f({ solar_system_id: O[0] }); return true; }
   if (/characters\/90000001\/?(\?|$)/.test(u)) { await f({ alliance_id: OWN_ALLI, corporation_id: 98000001, name: 'Test Pilot' }); return true; }
   if (/universe\/names/.test(u)) { await f([{ id: FRAT, name: 'Fraternity.', category: 'alliance' }, { id: OWN_ALLI, name: 'Test Alliance', category: 'alliance' }]); return true; }
@@ -131,6 +133,18 @@ const txt = (page, sel) => page.textContent(sel);
   await page.evaluate(() => { __nbo.ops.OP.fleetShips && (__nbo.ops.OP.fleetShips.at = 0); __nbo.ops.afterRoster(); }); await sleep(500);
   check('...after Stand down nothing more is read', R.ships.length === n2 + 1);
 
+  console.log('Server fleet read (0.17.9)');
+  await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await until(async () => page.evaluate(() => __nbo.me().state === 'in'));
+  await page.click('#tabs [data-tab="blops"]'); await page.click('#subtabs [data-sub="ops"]');
+  await until(async () => page.isVisible('#opFkGive'));
+  check('Ops shows "Let the server read my fleet" to an FC/Admin', await page.isVisible('#opFkGive'));
+  const pk = await (async () => { await page.click('#opFkGive'); await until(async () => !!R.authUrl, 8000); return null; })();
+  const aq = new URL(R.authUrl || 'https://x/').searchParams;
+  check('...it sends you to EVE asking ONLY for the fleet permission', aq.get('scope') === 'esi-fleets.read_fleet.v1', R.authUrl);
+  await page.goto(url + '?code=abc&state=' + encodeURIComponent(aq.get('state')), { waitUntil: 'load' });
+  await until(async () => R.fk.length > 0, 15000);
+  check('...back from EVE, the new fleet-only key goes to the room (and only that)', R.fk.length === 1 && R.fk[0].rt === 'fleet-rt-1' && R.fk[0].cid === CFG.clientId && Object.keys(R.fk[0]).sort().join() === 'cid,rt', JSON.stringify(R.fk));
+  check('...your main login is kept (not replaced by the fleet key)', await page.evaluate(() => __nbo.me().state === 'in' && JSON.parse(localStorage.getItem('nbo.auth')).rt !== 'fleet-rt-1'));
   check('no page errors', realErrors(c.log).length === 0, realErrors(c.log).join(' | ').slice(0, 300));
   await browser.close(); srv.close();
   process.exit(summary() ? 0 : 1);
