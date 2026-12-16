@@ -10,7 +10,7 @@ async function fbHeaders(json) {
 function fbRender() {
   const nm = $('fbWho'); if (nm) nm.textContent = LG.state === 'in' ? 'Sent with your character name (' + LG.name + ') and the page version. Nothing else.' : 'Sent without a name (log in with EVE to add your character name). Only the note and the page version are sent.';
   const n = $('fbText'), c = $('fbCount'); if (n && c) c.textContent = n.value.length + ' / 1000';
-  const w = $('fbAdminWrap'); if (w) w.hidden = !(SH.admin && LG.state === 'in');
+  const w = $('fbAdminWrap'); if (w) w.hidden = !(LG.state === 'in' && (SH.admin || isAdmin())); /* 0.17.16: page Admin too (the relay still checks) */
 }
 async function fbSend() {
   const t = $('fbText'), text = t.value.trim();
