@@ -20,7 +20,7 @@ function stBar(box, label, used, free) {
   const p = stPct(used, free), d = stRow(box, label, used.toLocaleString('en-GB') + ' of ' + free.toLocaleString('en-GB') + ' (' + (p < 0.1 && used ? '<0.1' : p.toFixed(1)) + '%)', p >= 80 ? 'bad' : p >= 50 ? 'warn' : '');
   const b = el('div', 'stbar'), i = el('i'); i.style.width = Math.max(p, used ? 1 : 0).toFixed(1) + '%'; b.append(i); d.append(b);
 }
-function renderStatus() {
+function renderStatus() { if (typeof fbRender === 'function') fbRender();
   const box = $('stBox'); if (!box) return;
   $('stWrap').hidden = $('stNote').hidden = !advancedVisible(); if (!advancedVisible()) return;
   box.textContent = ''; $('stCheck').disabled = ST.busy;
@@ -48,4 +48,4 @@ function renderStatus() {
   else stRow(box, 'HUNTERS relay', 'OK · v' + r.j.version);
   box.append(el('p', 'sub', 'Checked ' + new Date(ST.at).toTimeString().slice(0, 5) + '.'));
 }
-function bindStatus() { $('stCheck').addEventListener('click', () => statusCheck(true)); $('seenLoad').addEventListener('click', shSeenLoad); renderStatus(); }
+function bindStatus() { $('stCheck').addEventListener('click', () => statusCheck(true)); $('seenLoad').addEventListener('click', shSeenLoad); bindFeedback(); renderStatus(); }
