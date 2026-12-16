@@ -34,6 +34,7 @@ async function open(browser, opts = {}) {
     deviceScaleFactor: opts.dpr || 1, hasTouch: !!opts.touch, isMobile: !!opts.mobile,
     serviceWorkers: opts.sw ? 'allow' : 'block', /* M17: the phone-app service worker only where a test asks for it */
   });
+  if (!opts.home) await ctx.addInitScript(() => { try { if (!localStorage.getItem('nbo.home1')) localStorage.setItem('nbo.home1', '1'); } catch (_) { /* storage blocked */ } }); /* 0.17.21: older tests keep their own rooms; opts.home tests the move to N8RTH */
   if (opts.blockStorage) await ctx.addInitScript(() => {
     for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, { get() { throw new Error('storage blocked'); } });
   });

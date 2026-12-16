@@ -15,6 +15,7 @@ const huRoleOk = (r) => (r === 'trouble' || r === 'fleet' ? r : 'hunter');
 const huEl = (id) => $(id);
 const huUrl = () => (HU.cfg.url || CONFIG.relayUrl || '').replace(/\/$/, '');
 const huRoom = () => String(HU.cfg.room || '').trim().toLowerCase();
+const HU_HOME = 'n8rth', huHome = () => huRoom() === HU_HOME; /* 0.17.20: the alliance room, no key */
 function saveHu() { store.set('nbo.hunters', JSON.stringify(HU.cfg)); if (HU.key) store.set('nbo.roomkey', HU.key); else store.del('nbo.roomkey'); }
 function loadHu() {
   const o = readJson('nbo.hunters');
@@ -28,6 +29,9 @@ function loadHu() {
     if (typeof o.note === 'string') c.note = o.note.slice(0, 80);
   }
   HU.key = store.get('nbo.roomkey') || '';
+  if (!store.get('nbo.home1')) { /* 0.17.21: once, everyone moves into N8RTH (another room can still be joined with its link) */
+    store.set('nbo.home1', '1'); HU.cfg.room = HU_HOME; HU.cfg.joined = true; HU.key = ''; saveHu();
+  }
   loadAlts();
 }
 
@@ -50,7 +54,7 @@ function huWhyNot() {
   if (LG.state !== 'in') return 'Log in with EVE first (button at the top right).';
   if (!huUrl()) return 'No relay address is set on this copy of the page.';
   if (!/^[a-z0-9-]{3,40}$/.test(huRoom())) return 'Room name: 3 to 40 letters, digits or "-" (no spaces or other signs). "' + (HU.cfg.room || '') + '" does not fit.';
-  if (HU.key.length < 8) return 'Room key: 8 or more characters (yours has ' + HU.key.length + ').';
+  if (!huHome() && HU.key.length < 8) return 'Room key: 8 or more characters (yours has ' + HU.key.length + ').';
   return '';
 }
 async function huJoin() {
@@ -108,7 +112,7 @@ async function huLeaveAll(mainTok) {
     if (HU.pollP) { try { await HU.pollP; } catch (_) { /* finished */ } }
     for (let t = 0; HU.alts.some((a) => a.busy) && t < 50; t++) await new Promise((r) => setTimeout(r, 100));
     huStop();
-    if (HU.cfg.demo || !huRoom() || HU.key.length < 8) return true;
+    if (HU.cfg.demo || !huRoom() || (!huHome() && HU.key.length < 8)) return true; /* 0.17.21: N8RTH has no key */
     const jobs = [];
     if (HU.cfg.share !== 'off') jobs.push(huCall('leave', {}, 'POST', null, mainTok));
     for (const a of HU.alts) if (a.share !== 'off') jobs.push(huCall('leave', {}, 'POST', a));
@@ -244,7 +248,7 @@ async function huDecide(w, op) {
   } catch (_) { flash('The relay could not be reached.'); }
   renderHunters(); huPoll();
 }
-const huInvite = (role) => location.origin + location.pathname + '#join=' + encodeURIComponent(huRoom()) + '&k=' + encodeURIComponent(HU.key) + '&role=' + role;
+const huInvite = (role) => location.origin + location.pathname + '#join=' + encodeURIComponent(huRoom()) + (huHome() ? '' : '&k=' + encodeURIComponent(HU.key)) + '&role=' + role;
 async function huCopyInvite(role) {
   const u = huInvite(role);
   try { await navigator.clipboard.writeText(u); flash(HU_ROLE[role] + ' link copied. Pilots on the allow list get straight in; others wait for an FC or Admin.'); }
@@ -254,7 +258,7 @@ function huTakeInvite() { /* a join link opened: remember room, key and role, th
   const h = new URLSearchParams(location.hash.replace(/^#/, '')), room = huClean(h.get('join') || ''), key = h.get('k') || '';
   if (!room) return false;
   try { history.replaceState(null, '', location.pathname + location.search); } catch (_) { /* not fatal */ }
-  if (!/^[a-z0-9-]{3,40}$/.test(room) || key.length < 8 || key.length > 100) { flash('That join link is not complete.'); return false; }
+  if (!/^[a-z0-9-]{3,40}$/.test(room) || (room !== HU_HOME && (key.length < 8 || key.length > 100))) { flash('That join link is not complete.'); return false; }
   HU.cfg.room = room; HU.key = key; HU.cfg.role = huRoleOk(h.get('role')); HU.cfg.joined = true; HU.cfg.share = 'on'; HU.cfg.demo = false; saveHu();
   HU.invited = true;
   flash(LG.state === 'in' ? 'Joining room ' + room + ' as ' + HU_ROLE[HU.cfg.role] + '.' : 'Join link for room ' + room + ' (' + HU_ROLE[HU.cfg.role] + '): log in with EVE and you join it.');
@@ -556,8 +560,13 @@ function renderHuFixed(inRoom) {
   if (!HU.cfg.demo) {
     const lv = huBtn('Leave the room on this browser', huLeaveRoom); lv.id = 'huLeave';
     box.append(lv);
+    if (!huHome()) { const hb = huBtn('Back to N8RTH (alliance room)', huBackHome); hb.id = 'huHome'; box.append(hb); } /* 0.17.21 */
   }
   if (HU.me && HU.me.admin && !HU.cfg.demo) huAdminPanel(box);
+}
+async function huBackHome() { /* 0.17.21: leave the other room, then join N8RTH */
+  if (HU.st === 'in') { try { await huLeaveAll(); } catch (_) { /* gone anyway */ } }
+  HU.cfg.room = HU_HOME; HU.key = ''; HU.cfg.joined = true; HU.err = ''; saveHu(); huJoin();
 }
 function huSetup(box, enabled) {
   const d = huMk('details', 'fbox'); d.open = enabled; d.append(huMk('summary', '', 'Room'));
@@ -568,7 +577,8 @@ function huSetup(box, enabled) {
   const take = () => { HU.cfg.room = huClean(room.value); room.value = HU.cfg.room; HU.key = key.value; HU.err = ''; saveHu(); };
   const jb = huBtn('Join', () => { take(); huJoin(); }, 'pri'), cb = huBtn('Create room', () => { take(); huCreate(); });
   jb.id = 'huJoin'; cb.id = 'huCreate'; jb.disabled = cb.disabled = !enabled; row.append(jb, cb);
-  fb.append(row, huMk('div', 'sub', 'Rooms are private and not listed anywhere. Only pilots with the key, an EVE login and an allow rule get in. Creating a room needs an allowed corporation; you become its Admin.'));
+  if (!huHome()) { const hb = huBtn('Back to N8RTH (alliance room)', huBackHome); hb.id = 'huHome'; hb.disabled = !enabled; row.append(hb); }
+  fb.append(row, huMk('div', 'sub', (huHome() ? 'You are in N8RTH, the alliance room: every alliance pilot who logs in is in it, no key. You see your own pin (and what the Admin allows); FC and Admin see everyone. ' : '') + 'Rooms are private and not listed anywhere. Only pilots with the key, an EVE login and an allow rule get in. Creating a room needs an allowed corporation; you become its Admin.'));
   if (isAdmin()) { const u = fld('Relay address (admins)', 'huUrl', HU.cfg.url || CONFIG.relayUrl || ''); u.addEventListener('change', () => { if (/^https:\/\/\S+$/.test(u.value.trim())) { HU.cfg.url = u.value.trim(); saveHu(); } }); }
   d.append(fb); box.append(d);
 }

@@ -46,8 +46,11 @@
      only for esi-fleets.read_fleet.v1; POST /r/<room>/fleetkey). The refresh token is kept ENCRYPTED (AES-GCM, key from the worker
      secret FLEETKEY_SECRET, tied to the character ID) in the room's storage, never sent back to any page, deleted by "Stop", when EVE
      revokes it, or after 30 days unused. While a fleet is up the room wakes every minute (Durable Object alarm), and for each key
-     reads that pilot's fleet; the boss's member list places every member exactly as the boss's page does (0.17.8). */
-const VERSION = "0.17.9";
+     reads that pilot's fleet; the boss's member list places every member exactly as the boss's page does (0.17.8).
+   - 0.17.10: the alliance room "n8rth" (HOME_ROOM). No key: every pilot of SHARED_ALLIANCES is in it (allow rules = those alliances),
+     the page Admin (SHARED_ADMINS) is its Admin, it is created on first use, and by default each pilot sees only their own pin
+     (FC and Admin always see everyone). FC and the other roles are given there once and follow the pilot. Other rooms work as before. */
+const VERSION = "0.17.10";
 const ORIGINS = ["https://pritch1.github.io"];
 const JWKS_URL = "https://login.eveonline.com/oauth/jwks";
 const ISSUERS = ["login.eveonline.com", "https://login.eveonline.com"];
@@ -73,6 +76,7 @@ const ALERT_SAME_MS = 15 * 60000, ALERT_HOUR_MAX = 12; /* the same alert once pe
 function alertText(t) { /* no control characters, no links, no mentions, short */
   return String(t || "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\b(https?:\/\/|www\.)\S*/gi, "").replace(/@/g, "@\u200b").replace(/\s+/g, " ").trim().slice(0, 280);
 }
+const HOME_ROOM = "n8rth", HOME_MATRIX = { hunter: { hunters: false, trouble: false }, trouble: { hunters: false, trouble: false } }; /* 0.17.10 */
 const DEFAULT_MATRIX = { hunter: { hunters: false, trouble: true }, trouble: { hunters: false, trouble: false } }; /* 0.12.2 (user): only FC and Admin see everyone; hunters see trouble makers */
 
 function cors(request) {
@@ -160,7 +164,7 @@ async function handle(request, env, fetcher = fetch) {
   const stub = env.ROOMS.get(env.ROOMS.idFromName(m[1]));
   const body = request.method === "POST" ? await request.text() : "";
   if (body.length > maxBody) return json(request, { error: "too_big" }, 413);
-  const inner = new Request("https://room/" + m[2] + url.search, { method: request.method, headers: { "Content-Type": "application/json", "X-NBO-Who": JSON.stringify({ ...who, ...info }), "X-NBO-KeyHash": key ? await sha256("nbo-room:" + m[1] + ":" + key) : "", "X-NBO-Creators": String(env.CREATORS || ""), "X-NBO-Room": m[1] }, body: request.method === "POST" ? body : undefined });
+  const inner = new Request("https://room/" + m[2] + url.search, { method: request.method, headers: { "Content-Type": "application/json", "X-NBO-Who": JSON.stringify({ ...who, ...info }), "X-NBO-KeyHash": key ? await sha256("nbo-room:" + m[1] + ":" + key) : "", "X-NBO-Creators": String(env.CREATORS || ""), "X-NBO-Room": m[1], ...(m[1] === HOME_ROOM ? { "X-NBO-Home": "1", "X-NBO-Alliances": String(env.SHARED_ALLIANCES || ""), "X-NBO-Admins": String(env.SHARED_ADMINS || "") } : {}) }, body: request.method === "POST" ? body : undefined });
   const r = await stub.fetch(inner);
   return new Response(r.body, { status: r.status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors(request) } });
 }
@@ -440,7 +444,7 @@ export class Room {
     let body = {}; if (request.method === "POST") { try { body = JSON.parse(await request.text() || "{}"); } catch (_) { body = {}; } }
     await this.load();
     if (path === "create") {
-      if (this.cfg) return this.out({ error: "not_found" }, 404);
+      if (this.cfg || request.headers.get("X-NBO-Home") === "1") return this.out({ error: "not_found" }, 404); /* 0.17.10: N8RTH makes itself */
       const creators = String(request.headers.get("X-NBO-Creators") || "").split(",").map((s) => +s.trim()).filter(Boolean);
       if (!keyHash || !creators.length || !(creators.includes(who.corp) || creators.includes(who.alliance) || creators.includes(who.id))) return this.out({ error: "not_found" }, 404);
       this.cfg = { created: Date.now(), keyHash, admins: [who.id], fcs: [], names: { [who.id]: who.name },
@@ -450,10 +454,21 @@ export class Room {
       await this.save();
       return this.out({ ok: true, created: true });
     }
+    const home = request.headers.get("X-NBO-Home") === "1"; /* 0.17.10: the alliance room, no key */
+    if (home) {
+      const allis = list(request.headers.get("X-NBO-Alliances")).map(Number).filter((x) => x > 0), adm = list(request.headers.get("X-NBO-Admins"));
+      let ch = false;
+      if (!this.cfg) { this.cfg = { created: Date.now(), home: true, keyHash: "", admins: [], fcs: [], names: {}, rules: [], nextRule: 1, settings: { fcSeeAll: true, matrix: JSON.parse(JSON.stringify(HOME_MATRIX)) }, audit: [] }; this.audit(who, "the alliance room N8RTH was created (first use)"); ch = true; }
+      if (!this.cfg.home) { this.cfg.home = true; this.cfg.settings.matrix = JSON.parse(JSON.stringify(HOME_MATRIX)); ch = true; }
+      for (const a of allis) if (!this.cfg.rules.some((r) => r.kind === "alliance" && r.value === a)) { this.cfg.rules.push({ id: this.cfg.nextRule++, kind: "alliance", value: a, name: "the alliance", on: true }); ch = true; }
+      if ((adm.includes(String(who.name).toLowerCase()) || adm.includes(String(who.id))) && !this.cfg.admins.includes(who.id)) { this.cfg.admins.push(who.id); this.cfg.names[who.id] = who.name; this.audit(who, "is Admin of N8RTH (page Admin)"); ch = true; }
+      if (!this.cfg.settings.fcSeeAll) { this.cfg.settings.fcSeeAll = true; ch = true; }
+      if (ch) await this.save();
+    }
     if (!this.cfg) return this.out({ error: "not_found" }, 404);
     const bad = (this.badKeys.get(who.id) || []).filter((t) => Date.now() - t < BAD_KEY_MS);
     if (bad.length >= BAD_KEY_MAX) return this.out({ error: "not_found" }, 404); /* locked: the right key does not help either */
-    if (!keyHash || keyHash !== this.cfg.keyHash) {
+    if (!home && (!keyHash || keyHash !== this.cfg.keyHash)) {
       bad.push(Date.now()); this.badKeys.set(who.id, bad); if (this.badKeys.size > 500) this.badKeys.delete(this.badKeys.keys().next().value);
       if (bad.length === BAD_KEY_MAX) { this.audit(who, "locked out for 15 minutes after " + BAD_KEY_MAX + " wrong room keys"); await this.save(); }
       return this.out({ error: "not_found" }, 404);
@@ -654,6 +669,7 @@ export class Room {
       } else if (op === "discord") {
         const d = this.cfg.settings.discord = this.cfg.settings.discord || {};
         for (const k of ["trouble", "camp", "ready"]) if (typeof body[k] === "boolean" && (d[k] ?? true) !== body[k]) { d[k] = body[k]; this.audit(who, "Discord alert \"" + ALERT_KINDS[k] + "\": " + (body[k] ? "ON" : "OFF")); }
+      } else if (op === "rotateKey" && this.cfg.home) { return this.out({ error: "no_key_room" }, 400); /* 0.17.10: N8RTH has no key */
       } else if (op === "rotateKey") {
         const key = String(body.key || ""); if (key.length < 8 || key.length > 100) return this.out({ error: "bad_key" }, 400);
         this.cfg.keyHash = await sha256("nbo-room:" + (request.headers.get("X-NBO-Room") || "") + ":" + key); this.roster.clear(); this.viewers.clear(); this.audit(who, "rotated the room key (everyone must use the new key)");
