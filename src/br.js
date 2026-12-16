@@ -170,7 +170,8 @@ async function brSave() {
   } catch (_) { flash('The relay could not be reached.'); }
   B.saving = false; renderBrWin();
 }
-const brSavedUrl = (id) => location.origin + location.pathname + '?rep=' + id;
+const brPageBase = () => location.origin + location.pathname.replace(/[^/]*$/, '') + 'report.html'; /* 0.17.21: links open the report page */
+const brSavedUrl = (id) => brPageBase() + '?rep=' + id;
 async function brOpenSaved(id) {
   const req = ++BR.req; BR.cur = { busy: true }; brShow(); renderBrWin();
   try {
@@ -205,7 +206,7 @@ function brFleetComp(rec) { /* every ship type a pilot flew counts once for that
   return { pilots: rec.pilots.length, n, noShip: rec.pilots.filter((p) => !p.ships.length).length, bridge, conduit, neither,
     groups: [...groups.values()].sort((a, b) => rank(a) - rank(b) || b.n - a.n || a.name.localeCompare(b.name)) };
 }
-const brGroupLabel = (g) => (g === 'Black Ops' ? 'Black Ops (bridgers)' : g === 'Force Recon Ship' ? 'Force Recon (cyno)' : g);
+const brGroupLabel = (g) => (g === 'Black Ops' ? 'Black Ops' : g === 'Force Recon Ship' ? 'Force Recon (cyno)' : g);
 const brShipsTxt = (G) => [...G.ships].sort((a, b) => b[1] - a[1]).map(([nm, k]) => nm + (k > 1 ? ' ' + k : '')).join(', ');
 function brFleetLines() { /* text lines for the copy-out report */
   const B = BR.cur, F = B.fleet, C = B.fc, R = F.rec, L = [];
@@ -234,7 +235,7 @@ async function brOpen(f, sysIds) { /* f: a fight from the list, or { t0, t1 } pl
 }
 function brShareUrl() {
   const B = BR.cur; if (!B || !B.kills || !B.kills.length) return '';
-  return location.origin + location.pathname + '?br=' + B.t0 + '-' + B.t1 + '-' + [...B.sys.keys()].map(sysId).join('.');
+  return brPageBase() + '?br=' + B.t0 + '-' + B.t1 + '-' + [...B.sys.keys()].map(sysId).join('.');
 }
 function brText() {
   const B = BR.cur; if (!B || !B.kills) return '';

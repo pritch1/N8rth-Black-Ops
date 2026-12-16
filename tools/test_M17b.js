@@ -111,7 +111,7 @@ const txt = (page, sel) => page.textContent(sel);
   const fb = await txt(page, '#brFleet');
   check('...the battle report window opens with the Fleet part: FC, pilots, peak', await page.isVisible('#win-br') && /FC Test Pilot/.test(fb) && /6 pilots · peak 5 at once · 1 system/.test(fb), fb.slice(0, 200));
   const rows = await page.$$eval('#brFleet .opr b', (bs) => bs.map((b) => b.textContent));
-  check('...ship types grouped Black Ops first: bridgers, then Force Recon (cyno), then the rest', rows[0] === '2× Black Ops (bridgers)' && rows[1] === '2× Force Recon (cyno)' && rows.includes('1× Stealth Bomber') && rows.includes('1× Logistics'), JSON.stringify(rows.slice(0, 6)));
+  check('...ship types grouped Black Ops first: bridgers, then Force Recon (cyno), then the rest', rows[0] === '2× Black Ops' && rows[1] === '2× Force Recon (cyno)' && rows.includes('1× Stealth Bomber') && rows.includes('1× Logistics'), JSON.stringify(rows.slice(0, 6)));
   check('...a pilot who changed ship counts once per ship type; pilots without a ship type are counted', /Sin, Widow/.test(fb) && /1 pilot without a ship type/.test(fb));
   check('...Black Ops bridge counts (Black Ops hulls jump themselves)', /Black Ops bridge: 3 can take it · 0 conduit only · 1 cannot be bridged/.test(fb), (fb.match(/Black Ops bridge:[^.]*/) || [''])[0]);
   check('...the pilot list shows each pilot with the ships flown', /Hunter Two.*Widow, Arazu/.test(fb) && /No Ship Six.*no ship type/.test(fb));
@@ -120,7 +120,7 @@ const txt = (page, sel) => page.textContent(sel);
   const body = await txt(page, '#brBody');
   check('...kill rule: our kill in the fleet system, and a fleet pilot\'s kill elsewhere, are in; elsewhere without a fleet pilot, before a pilot\'s time, and after the fleet are out', /2 kills · 380\.0M ISK destroyed/.test(body) && !R.zk.length, body.slice(0, 300));
   const rt = await page.inputValue('#brText');
-  check('...the copy text has the fleet part and the kills', /Fleet: .* FC Test Pilot, 6 pilots \(peak 5 at once\), 1 system\b/.test(rt) && /2x Black Ops \(bridgers\): Sin, Widow/.test(rt) && /Pilots: Test Pilot \(Sin\), Hunter Two \(Widow\/Arazu\)/.test(rt) && /2 kills/.test(rt) && /Fleet = the room's reports/.test(rt), rt.slice(0, 400));
+  check('...the copy text has the fleet part and the kills', /Fleet: .* FC Test Pilot, 6 pilots \(peak 5 at once\), 1 system\b/.test(rt) && /2x Black Ops: Sin, Widow/.test(rt) && /Pilots: Test Pilot \(Sin\), Hunter Two \(Widow\/Arazu\)/.test(rt) && /2 kills/.test(rt) && /Fleet = the room's reports/.test(rt), rt.slice(0, 400));
   check('...the kills still have the share link and the replay', await page.isVisible('#brShare') && await page.isVisible('#brPlay'));
 
   console.log('zKillboard (0.17.4)');
@@ -172,7 +172,7 @@ const txt = (page, sel) => page.textContent(sel);
     await page.click('#opFleetUp'); await sleep(200); await page.click('#opFleetDown');
     await until(async () => page.isVisible('#brFleet'));
     const d = await txt(page, '#brFleet');
-    check('Demo mode: Fleet up and Stand down work without sending anything; demo ships, Black Ops first', R.posts.length === before && /Black Ops \(bridgers\)/.test(d) && /You \(demo\)/.test(d), d.slice(0, 160));
+    check('Demo mode: Fleet up and Stand down work without sending anything; demo ships, Black Ops first', R.posts.length === before && /Black Ops/.test(d) && /You \(demo\)/.test(d), d.slice(0, 160));
   } else check('Demo mode: Fleet up button shows', false, 'demo did not start');
 
   check('no page errors', realErrors(c.log).length === 0, realErrors(c.log).join(' | ').slice(0, 300));

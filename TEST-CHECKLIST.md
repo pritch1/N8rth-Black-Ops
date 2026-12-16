@@ -48,6 +48,13 @@ Write `ok`, `FAIL` or `skip` after each line.
 34. **Timers** shows a blue timer for each of your characters; as FC also the fleet's:
 35. The sharing chip under your portrait cycles ON → HIDDEN → OFF; a standard pilot does not see Settings › Server status:
 
+## 6. v0.17.22 (3 min)
+1. Open a saved fleet report, press **Copy saved link**, paste it in a new tab: it must open the report page (not the map).
+2. On the report page, the **Kill of the night** card is big: large pilot picture, ship, ISK, final blow and top damage pilots with portraits.
+3. Trophies show **Chang-Chang award** (the pilot on the most kills); Wooden spoon and Ouch of the night have a joke line. Reload: the same lines stay.
+4. HUNTERS > Room: click the search box and the key box. The browser must not offer to fill a saved name into the search box.
+5. The Black Ops line reads "Black Ops" with nothing after it.
+
 ## Result
 Version:
 Date:

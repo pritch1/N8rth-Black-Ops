@@ -48,7 +48,7 @@ const handle = async (route, rq) => {
   console.log('Demo fight (no link)');
   await page.goto(base, { waitUntil: 'load' }); await until(async () => page.isVisible('#hero'));
   check('opens with no link: the DEMO chip and banner are shown, nothing is loaded from our servers', await page.isVisible('#chipMode') && /DEMO/.test(await txt(page, '#banner')) && S.relay.length === 0 && S.intel.length === 0);
-  check('demo shows the headline, the kill of the night card, trophies and the bridge scorecard', /DEMO-2/.test(await txt(page, '#heroH')) && /KILL OF THE NIGHT/i.test(await txt(page, '#kotn')) && (await page.$$('.tro')).length === 6 && (await page.$$('#bcards .stat')).length === 5);
+  check('demo shows the headline, the kill of the night card, trophies and the bridge scorecard', /DEMO-2/.test(await txt(page, '#heroH')) && /KILL OF THE NIGHT/i.test(await txt(page, '#kotn')) && (await page.$$('.tro')).length === 7 && /Chang-Chang/i.test(await txt(page, '#tro')) && (await page.$$('#bcards .stat')).length === 5);
   check('demo dropped loot and the campaign are shown (demo values)', /Best drop/i.test(await txt(page, '#tro')) && (await page.$$('.night')).length === 5);
   const ghost0 = await page.$$eval('#tlsvg .mk', (n) => n.length);
   await page.click('[data-sp="60"]'); await page.click('#play'); await sleep(2500); await page.click('#play');
