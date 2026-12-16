@@ -157,7 +157,7 @@ footer{margin-top:20px;color:var(--muted);font-size:11.5px;text-align:center}
 <main class="wrap">
 <div class="banner" id="banner">DEMO: an invented fight with invented pilots. Portraits and ship icons are drawn as placeholders here; the real page loads CCP's own pictures. Nothing here is a real battle, and real reports (<code>?rep=</code>, <code>?br=</code>) are not loaded yet.</div>
 
-<div class="tools" id="zkbox" style="margin-top:10px"><input id="zkin" type="text" inputmode="url" autocomplete="off" placeholder="Paste a zKillboard related link to open that fight" aria-label="zKillboard related link"><button class="btn pri" id="zkgo" type="button">Open fight</button></div>
+<div class="tools" id="zkbox" style="margin-top:10px"><input id="zkin" type="text" inputmode="url" autocomplete="off" placeholder="Paste a zKillboard related link or kill link" aria-label="zKillboard related link"><button class="btn pri" id="zkgo" type="button">Open fight</button></div>
 
 <section id="err" hidden aria-live="polite"><h2>Report</h2><p id="errtxt"></p><div class="tools"><a class="btn pri" href="index.html">Open the map</a></div></section>
 
@@ -348,7 +348,7 @@ function sidesOf(kills, ours) { /* who is "us", "enemy", "third party": from who
   for (const g of all) if (!side.has(g)) side.set(g, (fB.get(g) || 0) > 0 ? 'B' : 'C');
   return side; }
 
-const parseZk = (str) => { const m = /(\d{8})\D+(\d{12})\b/.exec(String(str || '')); if (!m) return null; const d = m[2], t = Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8), +d.slice(8, 10), +d.slice(10, 12)) / 1000; return t > 0 ? { sys: +m[1], t } : null; };
+const parseZk = (str) => { str = String(str || ''); const k = /zkillboard\.com\/kill\/(\d{3,12})/.exec(str) || /^k(\d{3,12})$/.exec(str); if (k) return { kill: +k[1] }; const m = /(\d{8})\D+(\d{12})\b/.exec(str); if (!m) return null; const d = m[2], t = Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8), +d.slice(8, 10), +d.slice(10, 12)) / 1000; return t > 0 ? { sys: +m[1], t } : null; };
 async function loadReal(kind, arg) {
   CFG = await jget('data/config.json'); const sj = await jget('data/ships.json');
   SH = { groups: sj.groups, byId: new Map(sj.ships.map((s) => [s[0], { name: s[1], group: sj.groups[s[3]] || '', flags: s[4] }])) };
@@ -372,14 +372,34 @@ async function loadReal(kind, arg) {
     ours = w.alliance; const set = new Set(sysIds); raw = w.kills.filter((k) => !set.size || set.has(+k.s));
     if (!raw.length) throw new Error('no kills found for that window');
   } else { /* zKillboard related link: any fight, no fleet record needed */
-    const z = parseZk(arg); if (!z) throw new Error('that is not a zKillboard related link');
-    t0 = z.t - 1800; t1 = z.t + 7200; sysIds = [z.sys];
-    const fmt = (x) => new Date(x * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 12);
-    let j; try { j = await jget('https://zkillboard.com/api/systemID/' + z.sys + '/startTime/' + fmt(t0) + '/endTime/' + fmt(t1) + '/'); } catch (e) { throw new Error('zKillboard could not be read (' + (e.message || e) + ')'); }
-    const refs = (Array.isArray(j) ? j : []).filter((x) => x && x.killmail_id && x.zkb && x.zkb.hash).slice(0, 200).map((x) => [+x.killmail_id, String(x.zkb.hash), +x.zkb.totalValue || 0]);
-    if (!refs.length) throw new Error('zKillboard has no kills for that system and time');
-    raw = (await esiKills(refs)).sort((a, b) => a.t - b.t);
-    if (!raw.length) throw new Error('the kills could not be read from EVE');
+    let z = parseZk(arg); if (!z) throw new Error('that is not a zKillboard link');
+    const zget = async (path) => { try { return await jget('https://zkillboard.com/api/' + path); } catch (e) { throw new Error('zKillboard could not be read (' + (e.message || e) + ')'); } };
+    if (z.kill) { /* a single kill: find its system and time from EVE, then open the fight around it */
+      const j = await zget('killID/' + z.kill + '/'), h = Array.isArray(j) && j[0] && j[0].zkb && j[0].zkb.hash;
+      if (!h) throw new Error('zKillboard does not know that kill');
+      const one = (await esiKills([[z.kill, String(h), 0]]))[0]; if (!one) throw new Error('that kill could not be read from EVE');
+      z = { sys: one.s, t: one.t, around: true };
+    }
+    sysIds = [z.sys]; t0 = z.t - (z.around ? 2700 : 1800); t1 = z.t + (z.around ? 2700 : 7200);
+    const now = Math.floor(Date.now() / 1000), tails = [];
+    if (now - t0 <= 604800 - 3600) tails.push('pastSeconds/' + Math.min(604800, Math.ceil((now - t0 + 60) / 3600) * 3600) + '/');
+    else { const a = new Date(t0 * 1000), b = new Date(t1 * 1000); tails.push('year/' + a.getUTCFullYear() + '/month/' + (a.getUTCMonth() + 1) + '/'); if (b.getUTCMonth() !== a.getUTCMonth()) tails.push('year/' + b.getUTCFullYear() + '/month/' + (b.getUTCMonth() + 1) + '/'); }
+    const refMap = new Map(); let first = true;
+    for (const tail of tails) for (let pg = 1; pg <= 3; pg++) { /* zKillboard lists newest first, 200 a page; stop once a page reaches back before the window */
+      if (!first) await new Promise((r) => setTimeout(r, 1100)); first = false;
+      const j = await zget('systemID/' + z.sys + '/' + tail + (pg > 1 ? 'page/' + pg + '/' : '')); if (!Array.isArray(j) || !j.length) break;
+      for (const x of j) if (x && x.killmail_id && x.zkb && x.zkb.hash) refMap.set(+x.killmail_id, [+x.killmail_id, String(x.zkb.hash), +x.zkb.totalValue || 0]);
+      if (j.length < 200) break; const idsP = j.map((x) => +x.killmail_id), lowest = Math.min(...idsP), e0 = (await esiKills([refMap.get(lowest)]))[0]; if (e0 && e0.t < t0) break;
+    }
+    const list = [...refMap.values()].sort((a, b) => a[0] - b[0]);
+    if (!list.length) throw new Error('zKillboard has no kills for that system and time');
+    /* kill ids rise with time: find the first kill inside the window by halving, then read forward until past it */
+    let lo = 0, hi = list.length, cache = new Map(); const tOf = async (i) => { if (!cache.has(i)) { const e = (await esiKills([list[i]]))[0]; cache.set(i, e || null); } return cache.get(i); };
+    while (lo < hi) { const m = (lo + hi) >> 1, e = await tOf(m); if (!e || e.t < t0) lo = m + 1; else hi = m; }
+    const got = []; let past = 0;
+    for (let i = lo; i < list.length && got.length < 200 && past < 3; i += 5) { const part = await esiKills(list.slice(i, i + 5)); for (const k of part) { if (k.t > t1) past++; else if (k.t >= t0) got.push(k); } }
+    raw = got.sort((a, b) => a.t - b.t);
+    if (!raw.length) throw new Error('zKillboard has no kills for that system and time');
     let cl = [[raw[0]]]; for (const k of raw.slice(1)) { const c = cl[cl.length - 1]; if (k.t - c[c.length - 1].t <= 900) c.push(k); else cl.push([k]); }
     cl.sort((a, b) => b.length - a.length); const main = cl[0]; if (cl.length > 1) notes.push('the busiest stretch is shown (' + main.length + ' of ' + raw.length + ' kills); other kills in the hour were separate');
     raw = main; brArg = (raw[0].t - 60) + '-' + (raw[raw.length - 1].t + 60) + '-' + z.sys;
@@ -651,13 +671,13 @@ async function start() {
   if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) links.forEach((a, i) => a.classList.toggle('on', secs[i] === e.target)); }), { rootMargin: '-45% 0px -50% 0px' }); secs.forEach((s) => io.observe(s)); }
   requestAnimationFrame(tick);
   const q = new URLSearchParams(location.search), rep = q.get('rep'), br = q.get('br'), zk = q.get('zk');
-  $('zkgo').addEventListener('click', () => { const z = parseZk($('zkin').value); if (!z) { toast('Paste a zKillboard related link, like zkillboard.com/related/30003978/202612132000/'); return; } location.href = location.pathname + '?zk=' + z.sys + '-' + new Date(z.t * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 12); });
+  $('zkgo').addEventListener('click', () => { const z = parseZk($('zkin').value); if (!z) { toast('Paste a zKillboard link: a related link (zkillboard.com/related/30003978/202612132000/) or a single kill link (zkillboard.com/kill/140467806/)'); return; } location.href = location.pathname + '?zk=' + (z.kill ? 'k' + z.kill : z.sys + '-' + new Date(z.t * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 12)); });
   $('zkin').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('zkgo').click(); });
   if (rep || br || zk) {
     $('banner').hidden = false; $('banner').textContent = 'Opening the report…'; $('chipMode').hidden = true;
     try {
       if (rep && !/^[A-Za-z0-9_-]{16}$/.test(rep)) throw new Error('that is not a valid saved-report link');
-      if (zk && !parseZk(zk)) throw new Error('that is not a zKillboard related link');
+      if (zk && !parseZk(zk)) throw new Error('that is not a zKillboard link');
       D = await loadReal(rep ? 'rep' : br ? 'br' : 'zk', rep || br || zk);
     } catch (e) { D = mkDemo(); derive(); showError(e && e.message ? e.message : String(e)); return; }
   } else { D = mkDemo(); }
