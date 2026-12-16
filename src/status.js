@@ -35,8 +35,10 @@ function renderStatus() { if (typeof fbRender === 'function') fbRender();
       stRow(box, 'Kill feed', c && c.r2z2 ? 'last read ' + stAge(c.r2z2.at) : 'no reading yet', c && c.r2z2 && Date.now() - c.r2z2.at < 30 * 60000 ? '' : 'warn');
       stRow(box, 'ESI sample', c && c.esiSampledAt ? stAge(c.esiSampledAt) : 'none yet', c && c.esiSampledAt && Date.now() - c.esiSampledAt < 2 * 3600000 ? '' : 'warn');
       stRow(box, 'Summary built', s.generatedAt ? stAge(s.generatedAt) : (s.pending || 'not yet'), s.generatedAt && Date.now() - s.generatedAt < 30 * 60000 ? '' : 'warn');
-      if (c && c.lastError) { const m = /^(\d{4}-\d\d-\d\dT[\d:.]+Z)\s+(.*)$/.exec(c.lastError); stRow(box, 'Last collector error', m ? stAge(Date.parse(m[1])) + ': ' + m[2] : c.lastError, m && Date.now() - Date.parse(m[1]) < 3600000 ? 'bad' : ''); }
-      else stRow(box, 'Last collector error', 'none');
+      /* 0.17.17: only new and current errors: one with a time, from the last 24 h. "Current" if the feed has not read since it; else "fixed since". */
+      const m = c && c.lastError ? /^(\d{4}-\d\d-\d\dT[\d:.]+Z)\s+(.*)$/.exec(c.lastError) : null, at = m ? Date.parse(m[1]) : 0;
+      if (at && Date.now() - at < 86400000) { const fixed = c.r2z2 && c.r2z2.at > at; stRow(box, 'Collector error', stAge(at) + (fixed ? ' (fixed since: the feed read after it)' : '') + ': ' + m[2], fixed ? 'warn' : 'bad'); }
+      else stRow(box, 'Collector error', 'none in the last 24 h');
       const u = c && c.usageToday;
       if (u) { stBar(box, 'Database reads today (UTC)', +u.r || 0, +u.freeReads || 5000000); stBar(box, 'Database writes today (UTC)', +u.w || 0, +u.freeWrites || 100000); }
       else stRow(box, 'Database use today', 'not counted yet (needs intel server 0.16.0)', 'warn');
