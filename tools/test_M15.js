@@ -104,7 +104,7 @@ const until = async (fn, ms = 6000) => { const t0 = Date.now(); while (Date.now(
   await page.click('#acctBtn');
   const items = await page.$$eval('#perms li', (l) => l.map((x) => x.id || 'loc'));
   check('one permissions list, no tick boxes (0.17.5): location + fatigue, killmails, ship type, waypoints, fleet, structures', JSON.stringify(items) === JSON.stringify(['loc', 'fatRow', 'kmRow', 'shipRow', 'wpRow', 'fleetRow', 'structRow']) && !(await page.$('#perms input')), JSON.stringify(items));
-  check('each line says what it is for, and the EVE app note is there', /blue timer/.test(await page.textContent('#fatRow')) && /fleet boss only/.test(await page.textContent('#fleetRow')) && /must have all of these ticked/.test(await page.textContent('#perms')));
+  check('each line says what it is for (the long EVE app note was removed in 0.17.9)', /blue timer/.test(await page.textContent('#fatRow')) && /fleet boss only/.test(await page.textContent('#fleetRow')) && !/must have all of these ticked/.test(await page.textContent('#perms')));
   await page.click('#loginBtn'); await until(() => S.authUrls.length > 0);
   const sc = new URL(S.authUrls[0]).searchParams.get('scope');
   check('every permission is asked at login', sc === 'esi-location.read_location.v1 esi-characters.read_fatigue.v1 esi-killmails.read_killmails.v1 esi-location.read_ship_type.v1 esi-ui.write_waypoint.v1 esi-fleets.read_fleet.v1 esi-search.search_structures.v1 esi-universe.read_structures.v1', sc);
@@ -126,7 +126,7 @@ const until = async (fn, ms = 6000) => { const t0 = Date.now(); while (Date.now(
   const lan = await page.evaluate(() => [__nbo.gates.shipClass(11176).idx, __nbo.gates.shipClass(23757).idx]);
   check('an Interceptor has no jump class; an Archon is a Carrier', lan[0] === -1 && lan[1] === 1, JSON.stringify(lan));
   await page.click('#acctBtn');
-  check('the permissions list marks what this login has', /✓ in use/.test(await page.textContent('#shipRow')) && /✓ in use/.test(await page.textContent('#fleetRow')) && !/✓/.test(await page.textContent('#fatRow')) && /location, ship type, fleet, structures/.test(await page.textContent('#permUse')), await page.textContent('#permUse'));
+  check('the permissions list marks what this login has', /✓ in use/.test(await page.textContent('#shipRow')) && /✓ in use/.test(await page.textContent('#fleetRow')) && !/✓/.test(await page.textContent('#fatRow')) && !(await page.$('#permUse')));
   await page.click('#acctBtn');
 
   await page.click('#subtabs [data-sub="fleet"]'); await page.click('#flEsi');

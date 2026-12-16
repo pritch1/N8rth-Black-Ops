@@ -176,6 +176,7 @@ const login = async (page, url) => {
   await until(async () => page.evaluate(() => __nbo.hunters.HU.st === 'in'), 9000); await page.click('#tabs [data-tab="hunters"]');
   await until(async () => R.altReports.length > 0);
   check('an extra character on this browser reports as its own pilot, ON by default', R.altReports.length > 0 && R.altReports[0].system === TM[0] && R.altReports[0].hidden === false, JSON.stringify(R.altReports[0]));
+  await until(async () => /Alt Pilot · [A-Za-z0-9-]+ ·/.test(await page.evaluate(() => document.getElementById('acctAlts').textContent)), 6000);
   const alts = await page.evaluate(() => document.getElementById('acctAlts').textContent);
   check('"My characters" (now in the EVE login box) lists it with its own system', /My characters on this browser \(2\)/.test(alts) && alts.includes('Alt Pilot') && /Alt Pilot · [A-Za-z0-9-]+ ·/.test(alts) && !/My characters/.test(await txt(page)));
   await page.click('#acctBtn'); await sleep(200);
