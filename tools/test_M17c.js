@@ -72,6 +72,10 @@ const handle = async (route, rq) => {
   check('the campaign says "Not recorded yet" and shows no invented nights', /Not recorded yet/.test(await txt(page, '#cnote')) && (await page.$$('.night')).length === 0);
   check('fleet presence lines and the bridge scorecard are built from the fleet record', await page.isVisible('#pres') && /3 pilots|1 of 3|Got out alive/.test(await txt(page, '#survline')) && /Fleet up/.test(await txt(page, '#bcards')), (await txt(page, '#survline')));
   check('"Replay on map" opens the main page with the same saved report', (await page.getAttribute('#onmap', 'href')) === 'index.html?map=1&rep=ABCDEFGHIJKLMNOP');
+  REP.fleet.pilots[0].jumps = [[(T0 - 250) * 1000, SYS1]]; /* 0.17.22: a real landing time from EVE's last jump */
+  await page.goto(base + '?rep=ABCDEFGHIJKLMNOP&j=1', { waitUntil: 'load' }); await until(async () => /first jump in/.test(await txt(page, '#bcards')), 10000);
+  check('0.17.22 a landing time in the fleet record gives "first jump in (pilot) to first kill"', /first jump in \(Bridger One, /.test(await txt(page, '#bcards')) && !/not recorded yet/i.test(await txt(page, '#bcards')), (await txt(page, '#bcards')).replace(/\n/g, ' ').slice(0, 200));
+  delete REP.fleet.pilots[0].jumps;
   check('pilot names from EVE are escaped: nothing was injected into the page', !(await page.$('img[src="x"]')) && (await page.content()).indexOf('onerror=alert') === -1 || (await page.$eval('#kotn', (e) => e.innerHTML.indexOf('<img src=x') === -1)));
   check('pictures come only from images.evetech.net', c.log.external.every((u) => /images\.evetech\.net|workers\.dev|esi\.evetech\.net/.test(u)) || c.log.external.length === 0, c.log.external.slice(0, 3).join(' '));
   const keep = await txt(page, '#keep'); check('says how long the saved report is kept', /kept until/.test(keep), keep);

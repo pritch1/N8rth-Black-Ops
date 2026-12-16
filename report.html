@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-report-version" content="0.17.23">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SCNYOFS+5zRWvZxgCBzDVNPlgxg/XbBY9qYyKSZQROY='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-report-version" content="0.17.24">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4I7z2CAMB5vQXlBhglIZzi60KXPWNtuspSxocL8XAts='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -162,7 +162,7 @@ footer{margin-top:20px;color:var(--muted);font-size:11.5px;text-align:center}
 <body>
 <header class="top"><div class="wrap">
   <div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div>
-  <div><span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.23</span></div>
+  <div><span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.24</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
   <a href="#hero">Result</a><a href="#trophies">Trophies</a><a href="#tl">Replay</a><a href="#bridge">Bridge</a><a href="#pres">Presence</a><a href="#ships">Ships</a><a href="#camp">Campaign</a><a href="#share">Share</a>
@@ -259,7 +259,7 @@ footer{margin-top:20px;color:var(--muted);font-size:11.5px;text-align:center}
   <div class="sub warn" style="margin-top:6px">Pilots seen = on a killmail or in the fleet record. Pilots who were OFF or HIDDEN in the room are not in it. Public killmail data.</div>
 </section>
 
-<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.23 · ship and pilot pictures © CCP Games.</footer>
+<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.24 · ship and pilot pictures © CCP Games.</footer>
 </main>
 <div class="toast" id="toast" role="status"></div>
 
@@ -466,10 +466,20 @@ async function loadReal(kind, arg) {
     const ids = new Set([...st.keys(), ...death.keys()].filter((id) => id));
     P = [...ids].map((id) => { const e = st.get(id), d = death.get(id), sid = d ? d.sid : e ? prim(e) : 0; return { id, n: nm(id, 'Pilot'), sid, ship: sid ? shipName(sid, names) : '?', cls: shipCls(sid), j: 0, l: end, d: d ? d.t : null, dmg: e ? e.dmg : 0, fb: e ? e.fb : 0, kills: e ? e.kills : 0 }; });
   }
-  const bo = P.filter((p) => p.cls === 'Black Ops'), arrive = bo.length ? Math.max(0, Math.min(...bo.map((p) => p.j))) : null;
+  const bo = P.filter((p) => p.cls === 'Black Ops');
+  let arrive = bo.length ? Math.max(0, Math.min(...bo.map((p) => p.j))) : null, arriveReal = false, arriveBy = '';
+  { /* 0.17.22: real landing time from EVE's last jump (fatigue read) of fleet pilots: the first jump into the first kill's system,
+       up to 2 hours before it; if none went there, the last jump before the first kill */
+    const fk = K.find((k) => k.v === 'B');
+    const jumps = fleet && fk ? fleet.pilots.flatMap((p) => (Array.isArray(p.jumps) ? p.jumps : []).map((x) => ({ t: (+x[0] / 1000 - T0) / 60, sys: +x[1], n: p.name || nm(p.id, 'Pilot') }))).filter((x) => x.t <= fk.t + 0.05 && x.t >= fk.t - 120) : [];
+    if (jumps.length) {
+      const there = jumps.filter((x) => x.sys === sysOrder[fk.s]).sort((a, b) => a.t - b.t), pickJ = there.length ? there[0] : jumps.sort((a, b) => b.t - a.t)[0];
+      arrive = clamp(pickJ.t, 0, end); arriveReal = true; arriveBy = pickJ.n;
+    }
+  }
   const route = sysOrder.map((s, i) => { const f = K.find((k) => k.s === i); return [f ? f.t : null, i, f ? 'first kill' : 'fleet only']; });
   const link = kind === 'rep' ? 'index.html?map=1&rep=' + encodeURIComponent(arg) : 'index.html?map=1&br=' + encodeURIComponent(brArg || arg);
-  return { demo: false, lite: LITE, T0, sys: sysOrder.map(sysName), sysIds: sysOrder, route, P, K, end, fleet: !!fleet, fleetRec: fleet, arrive, arriveReal: false, fuelIsk: null, fuelUnits: null, nights: null, dropsKnown: false, ours, repId: kind === 'rep' ? arg : '', meta, notes: notes.filter(Boolean), link, kind, neutral, win: [t0, t1], oursName: names.get(ours) || '' };
+  return { demo: false, lite: LITE, T0, sys: sysOrder.map(sysName), sysIds: sysOrder, route, P, K, end, fleet: !!fleet, fleetRec: fleet, arrive, arriveReal, arriveBy, fuelIsk: null, fuelUnits: null, nights: null, dropsKnown: false, ours, repId: kind === 'rep' ? arg : '', meta, notes: notes.filter(Boolean), link, kind, neutral, win: [t0, t1], oursName: names.get(ours) || '' };
 }
 
 /* ---------- numbers ---------- */
@@ -517,7 +527,7 @@ function hl(tag, x, k) { if (!x) return ''; return '<div class="hl">' + (x.id ? 
 function vcard(k, label) {
   const ours = k.v === 'A', other = k.v === 'C', lab = ours ? '(ours, we lost it)' : other ? '(third party)' : '(enemy, we got it)', labc = ours ? COL.A : other ? COL.C : COL.B;
   const drop = k.drop === null ? '<span class="nr">dropped / destroyed: not recorded yet</span>' : 'dropped ' + iskS(k.drop) + ' · destroyed ' + iskS(k.isk - k.drop) + (D.demo ? ' (demo split)' : '');
-  const arr = N.arrive !== null && (D.demo || D.arriveReal) ? ' · ' + dur(k.t - N.arrive) + ' after the first bridger' : '';
+  const arr = N.arrive !== null && (D.demo || D.arriveReal) && k.t >= N.arrive ? ' · ' + dur(k.t - N.arrive) + ' after the first bridger' : '';
   return '<div class="vc k">' + (label ? '<div class="kick" style="margin-bottom:8px">' + E(label) + '</div>' : '') +
     '<div class="vhead">' + port(k.vn, 'big', k.vid) + '<div style="min-width:0"><div class="vn">' + E(k.vn) + '</div><div class="sub">' + E(k.corp) + '</div></div><div class="vval">' + iskS(k.isk) + '<div class="sub" style="font-family:var(--font)">ISK</div></div></div>' +
     '<div class="vbody">' + (ours ? ico(k.ship, k.cls, false, 'xl', k.sid) : ico(k.ship, '', true, 'xl', k.sid)) + '<div><b style="font-size:17px">' + E(k.ship) + '</b> <span style="color:' + labc + '">' + lab + '</span><div class="sub">' + E(D.sys[k.s]) + ' · ' + hm(k.t, true) + ' EVE' + arr + '</div><div class="sub">' + (k.n || k.at.length) + ' attacker' + ((k.n || k.at.length) === 1 ? '' : 's') + ' · ' + drop + '</div></div></div>' +
@@ -580,7 +590,7 @@ function renderBridge() {
   const sec = $('bridge'), box = $('bcards');
   if (!D.fleet) { sec.hidden = false; box.innerHTML = '<div class="stat" style="grid-column:1/-1"><span>The bridge scorecard needs a fleet record: open a report that an FC saved from <b>Fleet up / Stand down</b>.</span></div>'; $('bridgeSub').textContent = ''; return; }
   const c = N.cyno.filter((p) => p.d !== null), boLost = N.bo.filter((p) => p.d !== null), cards = [];
-  if (N.bo.length && N.firstKill !== null && N.arrive !== null) cards.push(['hot', dur(Math.max(0, N.firstKill - N.arrive)), D.arriveReal || D.demo ? 'first bridger on grid (' + mmss(N.arrive) + ') to first kill (' + mmss(N.firstKill) + ')' : 'Fleet up (' + mmss(N.arrive) + ') to our first kill (' + mmss(N.firstKill) + '). The landing time of a bridger is not recorded yet.']);
+  if ((N.bo.length || D.arriveReal) && N.firstKill !== null && N.arrive !== null) cards.push(['hot', dur(Math.max(0, N.firstKill - N.arrive)), D.arriveReal || D.demo ? 'first ' + (D.arriveBy ? 'jump in (' + E(D.arriveBy) + ', ' : 'bridger on grid (') + mmss(N.arrive) + ') to first kill (' + mmss(N.firstKill) + ')' : 'Fleet up (' + mmss(N.arrive) + ') to our first kill (' + mmss(N.firstKill) + '). The landing time of a bridger is not recorded yet.']);
   if (N.bo.length) cards.push(['', iskS(N.iskK / N.bo.length), 'destroyed per Black Ops pilot (' + N.bo.length + ' flown)']);
   if (D.fuelIsk !== null) cards.push(['', '1 : ' + Math.round(N.iskK / D.fuelIsk), 'bridge fuel to ISK destroyed (' + num(D.fuelUnits) + ' units, about ' + D.fuelIsk + 'm ISK, demo)']);
   if (N.bo.length) cards.push(['', boLost.length + ' of ' + N.bo.length, 'bridgers lost' + (boLost.length ? ': ' + boLost.map((p) => E(p.ship) + ' at ' + mmss(p.d)).join(', ') : '')]);

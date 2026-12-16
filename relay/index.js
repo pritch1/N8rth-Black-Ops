@@ -47,10 +47,13 @@
      secret FLEETKEY_SECRET, tied to the character ID) in the room's storage, never sent back to any page, deleted by "Stop", when EVE
      revokes it, or after 30 days unused. While a fleet is up the room wakes every minute (Durable Object alarm), and for each key
      reads that pilot's fleet; the boss's member list places every member exactly as the boss's page does (0.17.8).
+   - 0.17.11: landing times. A pilot's page may add "jump" (EVE's last_jump_date from the fatigue read, ms) to its report. While a
+     fleet is up, a jump after Fleet up is kept in the fleet record with the system the pilot reports (at most FLEET_JUMPS per pilot),
+     so the battle report can time "first pilot landed -> first kill". HIDDEN pilots send none and are never kept.
    - 0.17.10: the alliance room "n8rth" (HOME_ROOM). No key: every pilot of SHARED_ALLIANCES is in it (allow rules = those alliances),
      the page Admin (SHARED_ADMINS) is its Admin, it is created on first use, and by default each pilot sees only their own pin
      (FC and Admin always see everyone). FC and the other roles are given there once and follow the pilot. Other rooms work as before. */
-const VERSION = "0.17.10";
+const VERSION = "0.17.11";
 const ORIGINS = ["https://pritch1.github.io"];
 const JWKS_URL = "https://login.eveonline.com/oauth/jwks";
 const ISSUERS = ["login.eveonline.com", "https://login.eveonline.com"];
@@ -67,7 +70,7 @@ const OP_MS = 24 * 3600000;        /* 0.17.0: a shared op is forgotten after 24 
 const FLEET_MAX_MS = 12 * 3600000, FLEET_KEEP_MS = 24 * 3600000; /* 0.17.3: a fleet ends by itself after 12 h; its record goes 24 h after the end */
 const EVE_STALE_MS = 150000, EVE_DROP_MS = 600000; /* 0.17.8 */
 const FK_EVERY_MS = 60000, FK_KEEP_MS = 30 * 86400000, FK_MAX = 10, FK_SCOPE = "esi-fleets.read_fleet.v1", TOKEN_URL = "https://login.eveonline.com/v2/oauth/token"; /* 0.17.9 */
-const FLEET_PILOTS = 300, FLEET_SYS = 300, FLEET_SHIPS = 8, FLEET_SAVE_MS = 120000;
+const FLEET_PILOTS = 300, FLEET_SYS = 300, FLEET_SHIPS = 8, FLEET_SAVE_MS = 120000, FLEET_JUMPS = 12; /* 0.17.11 */
 const FB_KEEP_MS = 90 * 86400000, FB_TOTAL = 300, FB_DAY_ALL = 100, FB_IP_10 = 3, FB_IP_DAY = 20, FB_TEXT = 1000; /* 0.17.7 */
 const REP_KEEP_MS = 90 * 86400000, REP_DAY_MAX = 20, REP_KILLS = 600, REP_MAX_BYTES = 120000, REP_TOTAL = 5000; /* 0.17.4 */
 const HOOK_RE = /^https:\/\/(discord\.com|discordapp\.com|ptb\.discord\.com|canary\.discord\.com)\/api\/webhooks\/\d{5,25}\/[\w-]{20,100}$/;
@@ -228,7 +231,8 @@ function cleanReport(b, now) { /* null if not a sensible report */
     fleet = { byName: plain(f.byName, 40), endByName: plain(f.endByName, 40), peak: okInt(f.peak, 0, 10000) ? +f.peak : 0,
       sys: Array.isArray(f.sys) ? [...new Set(f.sys.filter(okSys).map(Number))].slice(0, FLEET_SYS) : [],
       pilots: Array.isArray(f.pilots) ? f.pilots.filter((p) => p && okInt(p.id, 1, 2147483647)).slice(0, FLEET_PILOTS).map((p) => ({ id: +p.id, name: plain(p.name, 40) || "Pilot",
-        ships: Array.isArray(p.ships) ? [...new Set(p.ships.filter((x) => okInt(x, 1, 2147483647)).map(Number))].slice(0, FLEET_SHIPS) : [], first: ms(p.first), last: ms(p.last) })) : [] };
+        ships: Array.isArray(p.ships) ? [...new Set(p.ships.filter((x) => okInt(x, 1, 2147483647)).map(Number))].slice(0, FLEET_SHIPS) : [], first: ms(p.first), last: ms(p.last),
+        jumps: Array.isArray(p.jumps) ? p.jumps.filter((x) => Array.isArray(x) && okInt(x[0], (t0 - 86400) * 1000, (t1 + 86400) * 1000) && okSys(x[1])).slice(0, FLEET_JUMPS).map((x) => [+x[0], +x[1]]) : [] })) : [] };
   }
   if (!kills.length && !fleet) return null;
   return { v: 1, t0, t1, kills, sys, fleet };
@@ -290,7 +294,7 @@ export class Room {
   fleetFull() {
     const f = this.fleetNow(); if (!f) return null;
     return { t0: f.t0, t1: this.fleetEnd(f), byName: f.byName, endByName: f.endByName || "", peak: f.peak || 0, sys: f.sys.slice(),
-      pilots: Object.entries(f.pilots).map(([id, p]) => ({ id: +id, name: p.n, ships: p.s.slice(), first: p.f, last: p.l })).sort((a, b) => a.first - b.first) };
+      pilots: Object.entries(f.pilots).map(([id, p]) => ({ id: +id, name: p.n, ships: p.s.slice(), first: p.f, last: p.l, jumps: (p.j || []).map((x) => x.slice()) })).sort((a, b) => a.first - b.first) };
   }
   fleetPlace(f, members, now) { /* 0.17.8 (moved in 0.17.9): one EVE fleet member list -> ships, roster (as FLEET "eve"), record */
     const list = members.slice(0, FLEET_PILOTS), inFleet = new Set();
@@ -381,7 +385,7 @@ export class Room {
     const g = this.cfg.fleet; if (g && !this.fleetEnd(g) && this.state.storage.setAlarm) await this.state.storage.setAlarm(Date.now() + FK_EVERY_MS);
   }
   fkWake() { if (this.state.storage.setAlarm) return this.state.storage.setAlarm(Date.now() + 2000); }
-  fleetNote(e, now) { /* a report while the fleet is up; returns true when something worth storing changed */
+  fleetNote(e, now, jump) { /* a report while the fleet is up; returns true when something worth storing changed */
     const f = this.cfg.fleet; if (!f || this.fleetEnd(f)) return false;
     if (e.hidden) { if (!f.pilots[e.id]) return false; delete f.pilots[e.id]; return true; }
     let ch = false;
@@ -390,6 +394,10 @@ export class Room {
     if (!p) { if (Object.keys(f.pilots).length >= FLEET_PILOTS) return ch; p = f.pilots[e.id] = { n: e.name, s: [], f: now, l: now }; ch = true; }
     p.l = now;
     if (e.ship && !p.s.includes(e.ship) && p.s.length < FLEET_SHIPS) { p.s.push(e.ship); ch = true; }
+    if (okInt(jump, f.t0, now + 120000) && e.sys) { /* 0.17.11: a jump after Fleet up, with the system the pilot reports now */
+      p.j = p.j || [];
+      if (!p.j.some((x) => x[0] === +jump) && p.j.length < FLEET_JUMPS) { p.j.push([+jump, e.sys]); ch = true; }
+    }
     let live = 0; for (const x of this.roster.values()) if (!x.hidden && now - x.at <= STALE_MS) live++;
     if (live > (f.peak || 0)) { f.peak = live; ch = true; }
     return ch;
@@ -497,7 +505,7 @@ export class Room {
       const lock = (this.cfg.roleLock || {})[who.id];
       const entry = { id: who.id, name: who.name, role: lock || role, locked: !!lock, hidden: body.hidden === true, blue: Number.isSafeInteger(+body.blue) && body.blue !== null ? Math.min(Math.max(+body.blue, 0), now + 6 * 3600000) : null, sys, ship: Number.isSafeInteger(+body.ship) && +body.ship > 0 ? +body.ship : 0, note: String(body.note || "").slice(0, 80), at: now };
       this.roster.set(who.id, entry);
-      if (this.cfg.fleet && !this.fleetEnd(this.cfg.fleet) && (this.fleetNote(entry, now) || now - (this.fleetSaved || 0) > FLEET_SAVE_MS)) { this.fleetSaved = now; await this.save(); } /* 0.17.3 */
+      if (this.cfg.fleet && !this.fleetEnd(this.cfg.fleet) && (this.fleetNote(entry, now, entry.hidden ? 0 : body.jump) || now - (this.fleetSaved || 0) > FLEET_SAVE_MS)) { this.fleetSaved = now; await this.save(); } /* 0.17.3 */
       if (path === "report") return this.out({ ok: true });
     }
     if (path === "roster" || path === "me" || path === "sync") {
