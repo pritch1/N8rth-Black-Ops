@@ -116,6 +116,12 @@ const handle = async (route, rq) => {
   S.zk.length = 0;
   await page.goto(base + '?zk=https://zkillboard.com/kill/702/', { waitUntil: 'load' }); await until(async () => /Moros|Hound|Muninn|Scimitar/.test(await txt(page, '#kotn')) || page.isVisible('#err'), 10000);
   check('a single zKillboard kill link finds its fight (system and time come from EVE)', S.zk.some((u) => /killID\/702/.test(u)) && S.zk.some((u) => /systemID\/30000142/.test(u)) && (await page.isVisible('#hero')), await txt(page, '#errtxt'));
+  const bq = '?rep=ABCDEFGHIJKLMNOP';
+  await page.goto(base + bq, { waitUntil: 'load' }); await until(async () => /Moros/.test(await txt(page, '#kotn')), 10000);
+  check('a finished load leaves no "busy" mark behind (so no lite mode next time)', await page.evaluate(() => sessionStorage.getItem('nbo.rpt.busy')) === null);
+  await page.evaluate((q) => sessionStorage.setItem('nbo.rpt.busy', JSON.stringify({ q, t: Date.now() })), bq);
+  await page.goto(base + bq, { waitUntil: 'load' }); await until(async () => /Moros/.test(await txt(page, '#kotn')), 10000);
+  check('if the browser restarted the page mid-load, the next load is lite: says so, and draws no pictures', /lite mode/.test(await txt(page, '#notes')) && (await page.$$('img[src*="images.evetech.net"]')).length === 0 && (await page.$$('#tlsvg image')).length === 0, await txt(page, '#notes'));
   console.log('Links that cannot be opened');
   S.rep404 = true;
   await page.goto(base + '?rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); await until(async () => page.isVisible('#err'));
