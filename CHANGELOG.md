@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.28 | 2026-12-17 | Battle report: all text in the North font (small text a little larger); Best drop is now the dearest single item that dropped off an enemy ship, with its price.
 0.17.27 | 2026-12-17 | Battle report redesign: class line (with the capital overview marks and Faction / Tech II / Tech III tag) and ship name under each big picture, 1024 px renders; kill of the night shows victim portrait, corp and alliance logos, a line that changes with the fleet, and Destroyed / Dropped / Modules / Ship tiles; final blow and top damage with no badge on the picture; pilots link to zKillboard; Who got a piece; ships we flew as one chip per hull with lost / all got out; bigger, brighter replay pictures.
 0.17.26 | 2026-12-17 | Report page: the Chang-Chang award now reads "Split 'em like Chang Baby!"
 0.17.25 | 2026-12-17 | Report page: sharp ship pictures (CCP ship renders; 512 px for the big ship and victim portrait, 256 px elsewhere, the old small icon if a render is missing); ships 30% bigger on the trophies and ships we flew, 10% on the replay; larger Final blow and Top damage cards with FB / TD badges; the victim's corp and alliance link to zKillboard; fights opened from a zKillboard link now show dropped / destroyed, Best drop and Everything dropped
