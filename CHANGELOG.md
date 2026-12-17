@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.26 | 2026-12-17 | Report page: the Chang-Chang award now reads "Split 'em like Chang Baby!"
 0.17.25 | 2026-12-17 | Report page: sharp ship pictures (CCP ship renders; 512 px for the big ship and victim portrait, 256 px elsewhere, the old small icon if a render is missing); ships 30% bigger on the trophies and ships we flew, 10% on the replay; larger Final blow and Top damage cards with FB / TD badges; the victim's corp and alliance link to zKillboard; fights opened from a zKillboard link now show dropped / destroyed, Best drop and Everything dropped
 0.17.24 | 2026-12-16 | Landing times (relay 0.17.11): each pilot's page sends EVE's last jump time (from the jump fatigue read, main and extra characters; not when HIDDEN). While a fleet is up the relay keeps jumps made after Fleet up, with the system, in the fleet record and in saved reports. The report page then shows "first jump in (pilot, time) to first kill" instead of "Fleet up to first kill". Only pilots who have the tool open with the jump fatigue permission count.
 0.17.23 | 2026-12-16 | Old map links with ?br= or ?rep= (the ones copied before 0.17.22) now open the report page too. "Replay on map" on the report page still opens the map (it adds map=1).
