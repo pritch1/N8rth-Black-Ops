@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.36 | 2026-12-17 | The map link now shows a preview card in Discord: a picture of the map (Black Ops range from P-ZMZV) with the logo and name.
 0.17.35 | 2026-12-17 | Battle report: Copy link and Copy for Discord now give a short link that Discord shows as a picture card (drawn by the page like the top of the report: headline, ISK, win rate, kill of the night). Needs relay 0.17.12.
 0.17.34 | 2026-12-17 | My characters list shows a new location straight away. Two unreliable automatic tests fixed.
 0.17.33 | 2026-12-17 | Battle report: removed the explanation notes under the win rate bar, the trophies and the ships.
