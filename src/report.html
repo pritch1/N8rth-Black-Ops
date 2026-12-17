@@ -13,13 +13,13 @@
 :root{
   --bg:#05080d; --panel:#0a1019; --panel2:#0d1724; --line:#1c2b3c; --line2:#2a4058;
   --text:#d6e2ee; --muted:#7f93a8; --accent:#4fd1e8; --amber:#ffb454; --red:#ff5d5d;
-  --font:Bahnschrift,"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font:"NBO Nord",system-ui,sans-serif;
   --nord:"NBO Nord",Bahnschrift,"Segoe UI",system-ui,sans-serif;
-  --mono:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;
+  --mono:"NBO Nord",system-ui,sans-serif;
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:56px}
-body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--font);-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:15.5px/1.45 var(--font);-webkit-text-size-adjust:100%}
 button{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .wrap{max-width:920px;margin:0 auto;padding:0 12px 40px}
@@ -27,34 +27,34 @@ header.top{background:linear-gradient(#0b121c,#080d15);border-bottom:1px solid v
 header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;padding-top:10px;padding-bottom:10px}
 h1{margin:0;font:400 19px/1 var(--nord);letter-spacing:.09em;white-space:nowrap}
 h1 i{font-style:normal;color:var(--accent);opacity:.75}
-.sub{color:var(--muted);font-size:12px}
-.chip{display:inline-block;font:600 11px var(--mono);letter-spacing:.04em;padding:3px 8px;border-radius:999px;border:1px solid var(--line2);background:#0d1624;color:var(--accent)}
+.sub{color:var(--muted);font-size:13.5px}
+.chip{display:inline-block;font:600 12.5px var(--mono);letter-spacing:.04em;padding:3px 8px;border-radius:999px;border:1px solid var(--line2);background:#0d1624;color:var(--accent)}
 .chip.demo{color:var(--amber);border-color:#6b4a1c;background:#1a1409}
-.banner{margin:12px 0 0;padding:8px 10px;border:1px solid #6b4a1c;background:#1a1409;border-radius:8px;color:#f3d9ad;font-size:12.5px}
+.banner{margin:12px 0 0;padding:8px 10px;border:1px solid #6b4a1c;background:#1a1409;border-radius:8px;color:#f3d9ad;font-size:14px}
 nav.mini{position:sticky;top:0;z-index:20;background:rgba(5,8,13,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
 nav.mini .wrap{display:flex;gap:6px;overflow-x:auto;padding-top:7px;padding-bottom:7px;scrollbar-width:none}
-nav.mini a{flex:none;color:var(--text);text-decoration:none;font-size:12.5px;padding:5px 11px;border:1px solid var(--line2);border-radius:999px;background:#0a111b}
+nav.mini a{flex:none;color:var(--text);text-decoration:none;font-size:14px;padding:5px 11px;border:1px solid var(--line2);border-radius:999px;background:#0a111b}
 nav.mini a:hover,nav.mini a.on{border-color:var(--accent);color:var(--accent)}
 section{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
 section>h2{margin:0 0 2px;font:400 17px/1.2 var(--nord);letter-spacing:.08em;text-transform:uppercase}
 section>.sub{margin:0 0 10px}
 /* hero */
 #hero{background:linear-gradient(160deg,#0d1b2b,#0a1019 60%);border-color:var(--line2)}
-.kick{font:600 12px var(--mono);letter-spacing:.06em;color:var(--accent);text-transform:uppercase}
+.kick{font:600 13.5px var(--mono);letter-spacing:.06em;color:var(--accent);text-transform:uppercase}
 .headline{margin:4px 0 6px;font:400 31px/1.08 var(--nord);letter-spacing:.04em}
-.deck{margin:0 0 10px;font-size:15px;color:#c3d3e3}
+.deck{margin:0 0 10px;font-size:16.5px;color:#c3d3e3}
 .bigs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .big{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 10px 8px;text-align:center}
 .big b{display:block;font:400 30px/1.05 var(--nord);letter-spacing:.03em}
-.big span{font-size:12px;color:var(--muted)}
+.big span{font-size:13.5px;color:var(--muted)}
 .effbar{height:14px;border-radius:7px;overflow:hidden;display:flex;margin:10px 0 2px;background:#1c2b3c}
 .effbar i{display:block;height:100%}
 /* trophies */
 .trophies{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:10px}
 .tro{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;gap:10px;align-items:center;min-width:0}
-.tro .tt{font:600 10.5px var(--mono);letter-spacing:.07em;color:var(--amber);text-transform:uppercase}
+.tro .tt{font:600 12px var(--mono);letter-spacing:.07em;color:var(--amber);text-transform:uppercase}
 .tro .tn{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tro .ts{color:var(--muted);font-size:12px}
+.tro .ts{color:var(--muted);font-size:13.5px}
 .tro>div:last-child{min-width:0}
 .tro .ico{width:57px;height:57px;font-size:18px}
 .tro .ico img,.prow .ico img,.hull .ico img{filter:brightness(1.35)}
@@ -62,11 +62,11 @@ section>.sub{margin:0 0 10px}
 /* portraits and ship icons (placeholders in the demo; the real page loads CCP's images) */
 .port,.ico{position:relative;overflow:hidden}
 .port img,.ico img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
-.port{flex:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:600 15px var(--mono);color:#e9f3fb;border:2px solid var(--line2)}
+.port{flex:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:600 16.5px var(--mono);color:#e9f3fb;border:2px solid var(--line2)}
 .port.big{width:64px;height:64px;font-size:22px}
-.port.sm{width:30px;height:30px;font-size:11px;border-width:1px}
-.ico{flex:none;width:44px;height:44px;border-radius:9px;display:flex;align-items:center;justify-content:center;font:700 14px var(--mono);border:2px solid;color:#06121a}
-.ico.sm{width:30px;height:30px;font-size:11px;border-width:1.5px;border-radius:7px}
+.port.sm{width:30px;height:30px;font-size:12.5px;border-width:1px}
+.ico{flex:none;width:44px;height:44px;border-radius:9px;display:flex;align-items:center;justify-content:center;font:700 15.5px var(--mono);border:2px solid;color:#06121a}
+.ico.sm{width:30px;height:30px;font-size:12.5px;border-width:1.5px;border-radius:7px}
 .ico.xl{width:84px;height:84px;font-size:26px;border-radius:14px}
 .ico.foe{background:#3a1518;border-color:var(--red);color:#ffd3d3}
 /* victim card */
@@ -77,7 +77,7 @@ section>.sub{margin:0 0 10px}
 .vhead .vval{margin-left:auto;text-align:right;font:400 22px/1 var(--nord);color:var(--amber);white-space:nowrap}
 .hl{position:relative;display:flex;gap:12px;align-items:center;background:#0b1522;border:1px solid var(--line);border-radius:12px;padding:8px;min-width:0}
 .vhl{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px}
-.hl .tag{font:600 11px var(--mono);letter-spacing:.06em;color:var(--amber);display:block;margin-bottom:4px}
+.hl .tag{font:600 12.5px var(--mono);letter-spacing:.06em;color:var(--amber);display:block;margin-bottom:4px}
 .hl .nm{font-weight:600;font-size:18px;overflow-wrap:anywhere}
 .hl>.hltx{min-width:0;flex:1;align-self:flex-start;padding-top:4px}
 .hlpic{flex:none;width:176px;min-width:0}
@@ -85,9 +85,9 @@ section>.sub{margin:0 0 10px}
 .hlpic .ico.hx{width:176px;height:176px;font-size:40px;border-radius:12px}
 .hlpic .port{position:absolute;right:-8px;bottom:-8px;width:54px;height:54px;background-clip:border-box}
 .hld{font:400 24px/1.2 var(--nord);color:var(--amber);letter-spacing:.03em;margin-top:6px}
-.hld span{display:block;font:12px var(--font);color:var(--muted);letter-spacing:0}
-.cap{display:flex;flex-wrap:wrap;align-items:center;gap:4px 7px;margin-top:10px;color:#9db0c3;font-size:12.5px;min-height:19px}
-.cap em,.hull em{font-style:normal;font-size:11px;line-height:16px;color:#fff;padding:0 6px;border-radius:2px}
+.hld span{display:block;font:13.5px var(--font);color:var(--muted);letter-spacing:0}
+.cap{display:flex;flex-wrap:wrap;align-items:center;gap:4px 7px;margin-top:10px;color:#9db0c3;font-size:14px;min-height:19px}
+.cap em,.hull em{font-style:normal;font-size:12.5px;line-height:16px;color:#fff;padding:0 6px;border-radius:2px}
 em.tf{background:#1f5a2a}em.t2{background:#7a4a0c}em.t3{background:#7a2320}
 .ci{flex:none;display:inline-block;width:auto;height:15px;color:#c8d6e2;vertical-align:-2px}
 .cap:empty{min-height:0;margin-top:8px}
@@ -107,42 +107,42 @@ a.pl{color:inherit;text-decoration:none}a.pl:hover{color:var(--accent)}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;text-align:left}
 .tile{background:#0b1522;border:1px solid var(--line);border-radius:9px;padding:6px 8px;min-width:0}
 .tile b{display:block;font:400 20px/1.1 var(--nord);letter-spacing:.03em}
-.tile span{font-size:11px;color:var(--muted)}
-.vc.k .roast{margin-top:10px;font-style:italic;color:var(--amber);font-size:14px}
+.tile span{font-size:12.5px;color:var(--muted)}
+.vc.k .roast{margin-top:10px;font-style:italic;color:var(--amber);font-size:15.5px}
 @media(max-width:900px){.kgrid{grid-template-columns:1fr 1fr}.kwho,.kisk{grid-column:1/-1}.kisk{text-align:left}.tiles{grid-template-columns:repeat(4,1fr)}
   .vc.k .ico.xl,.vc.k .port.vp{width:100%;height:auto;aspect-ratio:1}.kwho .vn{font-size:24px}.kisk .vval{font-size:34px}}
 @media(max-width:640px){.vhl{grid-template-columns:1fr}.hlpic{width:132px}.hlpic .ico.hx{width:132px;height:132px}.hlpic .port{width:44px;height:44px}.sn{font-size:18px}.tiles{grid-template-columns:1fr 1fr}}
 /* who got a piece */
 #piece:not(:empty){margin-top:10px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px}
 .prow{display:grid;grid-template-columns:36px 36px minmax(0,1fr) 84px;gap:8px;align-items:center;margin-top:7px}
-.prow .port{width:36px;height:36px;font-size:12px}.prow .ico{width:36px;height:36px;font-size:12px}
+.prow .port{width:36px;height:36px;font-size:13.5px}.prow .ico{width:36px;height:36px;font-size:13.5px}
 .prow .pbar{height:6px;border-radius:3px;background:var(--accent);margin-top:4px}
 .prow .r{text-align:right;line-height:1.25}
 .vc.empty{color:var(--muted);text-align:center;padding:18px}
 /* tools */
 .tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
-.btn{min-height:38px;padding:0 13px;border-radius:9px;border:1px solid var(--line2);background:#0a111b;cursor:pointer;text-decoration:none;color:var(--text);display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.btn{min-height:38px;padding:0 13px;border-radius:9px;border:1px solid var(--line2);background:#0a111b;cursor:pointer;text-decoration:none;color:var(--text);display:inline-flex;align-items:center;gap:6px;font-size:14.5px}
 .btn:hover{border-color:var(--accent)}
 .btn.pri{border-color:var(--accent);color:var(--accent)}
 .btn.on{background:#10283a;border-color:var(--accent);color:var(--accent)}
 input[type=range]{width:100%;accent-color:var(--accent);height:30px}
 svg{display:block;width:100%;height:auto;touch-action:manipulation}
 svg text{font-family:var(--font)}
-.legend{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--muted);font-size:12px;margin-top:6px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--muted);font-size:13.5px;margin-top:6px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .legend u{display:inline-block;width:14px;height:3px;margin-right:5px;vertical-align:3px;text-decoration:none}
-.clock{font-family:var(--mono);color:var(--text);margin-left:auto;font-size:13px}
-.live{margin-top:6px;font-size:13px;color:#c3d3e3}
+.clock{font-family:var(--mono);color:var(--text);margin-left:auto;font-size:14.5px}
+.live{margin-top:6px;font-size:14.5px;color:#c3d3e3}
 /* ships */
 .role{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 12px;padding:10px 0;border-top:1px solid var(--line);align-items:start}
 .role:first-of-type{border-top:0}
-.role h3{margin:0;font-size:13.5px}.role h3+div{font-size:12px;color:var(--muted)}
+.role h3{margin:0;font-size:15px}.role h3+div{font-size:13.5px;color:var(--muted)}
 .hulls{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:8px}
 .hull{display:flex;gap:9px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:7px;min-width:0}
-.hull .ico{width:52px;height:52px;font-size:15px}
+.hull .ico{width:52px;height:52px;font-size:16.5px}
 .hull>div:last-child{min-width:0}
-.hull b{display:block;font-size:13.5px;line-height:1.25}
-.hull .st{font-size:12px}.ok{color:#9be8a8}.lost{color:var(--red)}
+.hull b{display:block;font-size:15px;line-height:1.25}
+.hull .st{font-size:13.5px}.ok{color:#9be8a8}.lost{color:var(--red)}
 .hull .cl{display:flex;gap:5px;align-items:center;margin-top:2px}
 .bar{height:10px;border-radius:5px;background:#1c2b3c;overflow:hidden;display:flex}
 .bar i{display:block;height:100%}
@@ -150,7 +150,7 @@ svg text{font-family:var(--font)}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
 .stat{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px}
 .stat b{display:block;font:400 25px/1.1 var(--nord);letter-spacing:.03em}
-.stat span{color:var(--muted);font-size:12px}
+.stat span{color:var(--muted);font-size:13.5px}
 .stat.hot{border-color:#6b4a1c}
 .stat.hot b{color:var(--amber)}
 /* route strip */
@@ -158,27 +158,27 @@ svg text{font-family:var(--font)}
 .node{flex:1 1 150px;min-width:140px;border:1px solid var(--line2);border-radius:10px;background:var(--panel2);padding:8px}
 .node.flash{border-color:var(--red);box-shadow:0 0 0 2px rgba(255,93,93,.35)}
 .node.flashA{border-color:var(--accent);box-shadow:0 0 0 2px rgba(79,209,232,.35)}
-.node h4{margin:0 0 2px;font:400 15px var(--nord);letter-spacing:.07em}
-.node .kc{color:var(--muted);font-size:12px}
+.node h4{margin:0 0 2px;font:400 16.5px var(--nord);letter-spacing:.07em}
+.node .kc{color:var(--muted);font-size:13.5px}
 .dots{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;min-height:20px}
-.dot{width:17px;height:17px;border-radius:4px;background:var(--accent);display:inline-block;font-size:9px;line-height:17px;text-align:center;color:#04202a;font-weight:700}
+.dot{width:17px;height:17px;border-radius:4px;background:var(--accent);display:inline-block;font-size:10.5px;line-height:17px;text-align:center;color:#04202a;font-weight:700}
 .dot.bo{background:var(--amber);color:#2a1a00}
 .dot.rk{background:#e8f6fa}
 .dot.dead{background:transparent;border:1px solid var(--red);color:var(--red)}
-.arrow{align-self:center;color:var(--muted);font-size:12px;text-align:center;flex:0 0 auto;min-width:54px}
+.arrow{align-self:center;color:var(--muted);font-size:13.5px;text-align:center;flex:0 0 auto;min-width:54px}
 .arrow b{display:block;font-size:20px;line-height:1;color:var(--line2)}
 /* campaign */
 .nights{display:flex;align-items:flex-end;gap:8px;height:120px;margin:10px 0 4px}
 .night{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;height:100%;min-width:0}
 .night .cols{display:flex;gap:3px;align-items:flex-end;height:96px;width:100%;justify-content:center}
 .night .cols i{display:block;width:42%;max-width:26px;border-radius:4px 4px 0 0}
-.night span{font-size:11px;color:var(--muted);white-space:nowrap}
+.night span{font-size:12.5px;color:var(--muted);white-space:nowrap}
 .night.now span{color:var(--accent);font-weight:600}
-input[type=text]{flex:1 1 220px;min-width:0;min-height:38px;background:#070c14;color:var(--text);border:1px solid var(--line2);border-radius:9px;padding:0 10px;font:13px var(--font)}
-textarea{width:100%;min-height:150px;background:#070c14;color:var(--text);border:1px solid var(--line2);border-radius:8px;padding:8px;font:12px/1.4 var(--mono)}
-footer{margin-top:20px;color:var(--muted);font-size:11.5px;text-align:center}
+input[type=text]{flex:1 1 220px;min-width:0;min-height:38px;background:#070c14;color:var(--text);border:1px solid var(--line2);border-radius:9px;padding:0 10px;font:14.5px var(--font)}
+textarea{width:100%;min-height:150px;background:#070c14;color:var(--text);border:1px solid var(--line2);border-radius:8px;padding:8px;font:13.5px/1.4 var(--mono)}
+footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center}
 .warn{color:#f3d9ad}
-.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#10283a;border:1px solid var(--accent);padding:8px 14px;border-radius:8px;font-size:13px;z-index:50;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#10283a;border:1px solid var(--accent);padding:8px 14px;border-radius:8px;font-size:14.5px;z-index:50;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.show{opacity:1}
 @media (max-width:560px){
   h1{font-size:16px}
@@ -190,6 +190,9 @@ footer{margin-top:20px;color:var(--muted);font-size:11.5px;text-align:center}
   .arrow b{display:inline;transform:rotate(90deg)}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.toast{transition:none}}
+body{font-synthesis:none;letter-spacing:.02em}
+input,textarea,select,button{letter-spacing:inherit}
+.tro .tn{white-space:normal;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -378,6 +381,7 @@ function mkDemo() {
     [13.0, 1, 'B', 'Guardian', 230], [14.0, 1, 'B', 'Sleipnir', 280], [14.5, 1, 'A', 'Widow', 1180], [16.1, 1, 'B', 'Eagle', 150],
     [18.0, 2, 'A', 'Falcon', 215], [19.4, 2, 'B', 'Ishtar', 140], [21.0, 2, 'B', 'Curse', 130], [24.5, 2, 'B', 'Moros', 1900],
   ].map(([t, s, v, ship, isk, who], i) => ({ i, t, s, v, ship, sid: 0, isk, drop: Math.round(isk * (0.3 + R() * 0.3)), at: [], vid: 0 }));
+  for (const k of K) if (k.v === 'B') k.bi = { id: 0, qty: 1, name: k.ship === 'Moros' ? 'Demo siege module' : 'Demo module', isk: Math.round(k.drop * 0.4) };
   const foes = ['Sleipnir', 'Muninn', 'Cerberus', 'Guardian']; let en = 0;
   for (const k of K) {
     if (k.v === 'A') { const vp = P.find((p) => p.ship === k.ship); k.vn = vp.n; k.cls = vp.cls; k.corp = 'The Northerners (demo)'; const n = 3 + Math.floor(R() * 3); let tot = 0; const w = []; for (let a = 0; a < n; a++) { w.push(0.4 + R()); tot += w[a]; } const base = 12000 + k.isk * 20; for (let a = 0; a < n; a++) k.at.push({ n: 'Enemy ' + (++en), ship: foes[Math.floor(R() * foes.length)], sid: 0, dmg: Math.round(base * w[a] / tot), foe: true, id: 0 }); }
@@ -401,8 +405,9 @@ async function serverWindow(from, to) { /* our kills between from and to (second
   const j = await jget(u + '/api/v1/ours/full?from=' + from + '&to=' + to);
   return { alliance: +j.alliance || 0, kills: Array.isArray(j.kills) ? j.kills : [] };
 }
+function droppedItems(items, out) { for (const x of Array.isArray(items) ? items : []) { if (+x.quantity_dropped > 0 && x.singleton !== 2) out.set(+x.item_type_id, (out.get(+x.item_type_id) || 0) + +x.quantity_dropped); droppedItems(x.items, out); } return out; }
 function fromEsi(k, hash, iskV, dropV, fitV) { const v = k.victim || {}, att = Array.isArray(k.attackers) ? k.attackers : [];
-  return { id: +k.killmail_id, t: Math.floor(Date.parse(k.killmail_time) / 1000), s: +k.solar_system_id, isk: Math.round(+iskV || 0), h: String(hash || ''), drop: dropV === undefined || dropV === null ? null : +dropV, fit: +fitV || 0,
+  return { id: +k.killmail_id, t: Math.floor(Date.parse(k.killmail_time) / 1000), s: +k.solar_system_id, isk: Math.round(+iskV || 0), h: String(hash || ''), drop: dropV === undefined || dropV === null ? null : +dropV, fit: +fitV || 0, it: [...droppedItems(v.items, new Map())],
     v: [+v.character_id || 0, +v.corporation_id || 0, +v.alliance_id || 0, +v.ship_type_id || 0, +v.damage_taken || 0],
     a: att.slice(0, 500).map((x) => [+x.character_id || 0, +x.corporation_id || 0, +x.alliance_id || 0, +x.ship_type_id || 0, +x.damage_done || 0, x.final_blow ? 1 : 0]), n: att.length }; }
 async function esiKills(list) { const out = [];
@@ -494,9 +499,10 @@ async function loadReal(kind, arg) {
   const need = new Set(sysOrder), grab = (id) => { if (id) need.add(+id); };
   for (const k of raw) { grab(k.v[0]); grab(k.v[1]); grab(k.v[2]); grab(k.v[3]); let top = null, fb = null; for (const x of k.a) { grab(x[3]); const ours_ = sideOf(x[1], x[2]) === 'A'; if (ours_ || !top || x[4] > top[4]) { if (ours_) grab(x[0]); else top = x; } if (x[5]) fb = x; } if (top) grab(top[0]); if (fb) grab(fb[0]); }
   for (const k of raw) { let b = null; for (const x of k.a) if (!b || x[4] > b[4]) b = x; if (b) grab(b[0]); }
+  let price = new Map(); /* EVE's average market price, for hulls and for dropped items */
+  if (raw.some((k) => k.fit > 0 || (k.it && k.it.length))) { try { const want = new Set(raw.flatMap((k) => [k.v[3], ...(k.it || []).map((x) => x[0])])); price = new Map((await jget(ESI + '/markets/prices/')).filter((x) => want.has(x.type_id)).map((x) => [x.type_id, +x.average_price || 0])); } catch (_) {} }
+  for (const k of raw) { k.best = null; for (const [id, qty] of k.it || []) { const p = price.get(id) || 0; if (p > 0 && (!k.best || p > k.best.p)) k.best = { id, qty, p }; } if (k.best) grab(k.best.id); }
   const names = await esiNames([...need]);
-  let price = new Map(); /* EVE's average market price per hull, only needed when zKillboard gave fitted values */
-  if (raw.some((k) => k.fit > 0)) { try { const hulls = new Set(raw.map((k) => k.v[3])); price = new Map((await jget(ESI + '/markets/prices/')).filter((x) => hulls.has(x.type_id)).map((x) => [x.type_id, +x.average_price || 0])); } catch (_) {} }
   const nm = (id, pre) => names.get(+id) || (id ? pre + ' ' + id : '?');
   const sysName = (s) => names.get(+s) || 'System ' + s;
   const T0 = fleet ? t0 : raw.length ? raw[0].t - 60 : t0;
@@ -505,7 +511,7 @@ async function loadReal(kind, arg) {
   const K = raw.map((k, i) => {
     const vs = sideOf(k.v[1], k.v[2]), at = k.a.filter((x) => x[0] || x[3]).map((x) => { const sd = sideOf(x[1], x[2]); return { id: x[0], sid: x[3], ship: shipName(x[3], names), cls: shipCls(x[3]), dmg: x[4] || 0, fbf: !!x[5], foe: sd !== 'A', side: sd, n: x[0] ? nm(x[0], 'Pilot') : 'NPC', corp: x[1], alli: x[2] }; });
     const humans = at.filter((x) => x.id), top = humans.slice().sort((a, b) => b.dmg - a.dmg)[0] || null, fbx = humans.find((x) => x.fbf) || top;
-    return { i, id: k.id, t: (k.t - T0) / 60, s: sIdx.get(+k.s), v: vs, ship: shipName(k.v[3], names), sid: k.v[3], cls: shipCls(k.v[3]), isk: (+k.isk || 0) / 1e6, drop: typeof k.drop === 'number' ? k.drop / 1e6 : null, fit: (k.fit || 0) / 1e6, hull: (price.get(k.v[3]) || 0) / 1e6, cid: k.v[1], aid: k.v[2], cn: k.v[1] ? nm(k.v[1], 'Corp') : '', an: k.v[2] ? nm(k.v[2], 'Alliance') : '', vid: k.v[0], vn: k.v[0] ? nm(k.v[0], 'Pilot') : 'Unmanned', corp: [k.v[1] ? nm(k.v[1], 'Corp') : '', k.v[2] ? nm(k.v[2], 'Alliance') : ''].filter(Boolean).join(' · '), at: humans, top, fbx, tdmg: at.reduce((t, x) => t + x.dmg, 0), n: k.n };
+    return { i, id: k.id, t: (k.t - T0) / 60, s: sIdx.get(+k.s), v: vs, ship: shipName(k.v[3], names), sid: k.v[3], cls: shipCls(k.v[3]), isk: (+k.isk || 0) / 1e6, drop: typeof k.drop === 'number' ? k.drop / 1e6 : null, fit: (k.fit || 0) / 1e6, bi: k.best ? { id: k.best.id, qty: k.best.qty, name: nm(k.best.id, 'Item'), isk: k.best.p / 1e6 } : null, hull: (price.get(k.v[3]) || 0) / 1e6, cid: k.v[1], aid: k.v[2], cn: k.v[1] ? nm(k.v[1], 'Corp') : '', an: k.v[2] ? nm(k.v[2], 'Alliance') : '', vid: k.v[0], vn: k.v[0] ? nm(k.v[0], 'Pilot') : 'Unmanned', corp: [k.v[1] ? nm(k.v[1], 'Corp') : '', k.v[2] ? nm(k.v[2], 'Alliance') : ''].filter(Boolean).join(' · '), at: humans, top, fbx, tdmg: at.reduce((t, x) => t + x.dmg, 0), n: k.n };
   });
   /* our pilots: damage, final blows, kills (on kills where the victim is not ours) */
   const st = new Map();
@@ -553,7 +559,7 @@ function derive() {
   const firstKill = wins.length ? wins[0].t : null;
   N = { wins, losses, other, iskK, iskL, eff, everBehind, lastBehind, bo, cyno, hit, totDmg, firstKill, arrive: D.arrive,
     best: by(wins, (a, b) => b.isk - a.isk)[0] || null, ouch: by(losses, (a, b) => b.isk - a.isk)[0] || null, biggest: by(D.K, (a, b) => b.isk - a.isk)[0] || null,
-    bestDrop: D.dropsKnown ? by(wins, (a, b) => b.drop - a.drop)[0] || null : null, drops: D.dropsKnown ? sum(wins, (k) => k.drop) : null,
+    bestDrop: D.dropsKnown ? by(wins.filter((k) => k.bi), (a, b) => b.bi.isk - a.bi.isk)[0] || null : null, drops: D.dropsKnown ? sum(wins, (k) => k.drop) : null,
     topDmg: by(hit, (a, b) => b.dmg - a.dmg)[0] || null, spoon: hit.length > 1 ? by(hit, (a, b) => a.dmg - b.dmg)[0] : null, topFb: by(D.P.filter((p) => p.fb > 0), (a, b) => b.fb - a.fb)[0] || null, chang: changOf(wins),
     t0: D.K.length ? D.K[0].t : 0, t1: D.K.length ? D.K[D.K.length - 1].t : D.end };
 }
@@ -616,11 +622,14 @@ function renderTrophies() {
   if (N.chang) out.push(t('🔫 ' + CHANG[0], N.chang.n, CHANG[1] + ' · ' + N.chang.kills + ' kill' + (N.chang.kills === 1 ? '' : 's') + ' (' + N.chang.ship + ')', pc(N.chang)));
   if (N.topFb) out.push(t('🎯 Most final blows', N.topFb.n, N.topFb.ship + ' · ' + N.topFb.fb + ' killing blow' + (N.topFb.fb === 1 ? '' : 's'), pc(N.topFb)));
   if (N.spoon) out.push(t('🥄 Wooden spoon', N.spoon.n, N.spoon.ship + ' · only ' + num(N.spoon.dmg) + ' damage, ' + bant(ROAST_SPOON, N.spoon.n), pc(N.spoon)));
-  if (D.dropsKnown && N.bestDrop) { out.push(t('💰 Best drop', N.bestDrop.ship + ' · ' + iskS(N.bestDrop.drop), 'dropped from a ' + iskS(N.bestDrop.isk) + ' kill', ico(N.bestDrop.ship, '', true, '', N.bestDrop.sid))); out.push(t('📦 Everything dropped', iskS(N.drops), 'across ' + N.wins.length + ' kills', '<div class="ico" style="background:var(--amber);border-color:#fff3;font-size:20px" aria-hidden="true">$</div>')); }
+  if (D.dropsKnown) { const b = N.bestDrop;
+    if (b) out.push(t('💰 Best drop', b.bi.name, iskS(b.bi.isk) + (b.bi.qty > 1 ? ' each, ' + num(b.bi.qty) + ' dropped' : '') + ' · off the ' + b.ship, '<div class="ico" style="background:#101c2b;border-color:var(--amber)" aria-hidden="true">?' + (!D.demo && !D.lite && b.bi.id ? '<img loading="lazy" alt="" src="' + IMG + '/types/' + (+b.bi.id) + '/icon?size=64">' : '') + '</div>'));
+    else out.push(nr('💰 Best drop', 'No dropped item with a market price was found.'));
+    out.push(t('📦 Everything dropped', iskS(N.drops), 'across ' + N.wins.length + ' kills', '<div class="ico" style="background:var(--amber);border-color:#fff3;font-size:20px" aria-hidden="true">$</div>')); }
   else { out.push(nr('💰 Best drop', 'Saved and kill-window reports do not hold dropped values yet.')); out.push(nr('📦 Everything dropped', 'Open the fight from a zKillboard link to see it.')); }
   if (N.ouch) out.push(t('💥 Ouch of the night', N.ouch.ship + ' · ' + iskS(N.ouch.isk), N.ouch.vn + ' at ' + mmss(N.ouch.t) + ': ' + bant(ROAST_OUCH, N.ouch.vn), ico(N.ouch.ship, N.ouch.cls, false, '', N.ouch.sid)));
   $('tro').innerHTML = out.join('');
-  $('dropnote').textContent = D.dropsKnown ? 'Dropped = the value of what fell into space (zKillboard prices). It does not say who picked it up.' : 'Dropped loot is not stored in this kind of report yet, so those two tiles stay empty rather than guess. A killmail shows what dropped, not who picked it up.';
+  $('dropnote').textContent = D.dropsKnown ? 'Dropped = the value of what fell into space (zKillboard prices). Best drop = the single dearest item on any enemy wreck, at EVE\'s average market price. Neither says who picked it up.' : 'Dropped loot is not stored in this kind of report yet, so those two tiles stay empty rather than guess. A killmail shows what dropped, not who picked it up.';
 }
 
 /* ---------- timeline with ship tokens ---------- */
@@ -634,9 +643,9 @@ function drawTimeline() {
   const ymax = Math.max(500, Math.ceil(Math.max(N.iskK, N.iskL, 1) / 500) * 500), y = (v) => mt + (1 - v / ymax) * ph;
   const path = (side) => { let c = 0, d = 'M' + x(S.a).toFixed(1) + ',' + y(0).toFixed(1); for (const k of D.K) { if (k.v !== side) continue; if (k.t > S.P) break; d += ' L' + x(k.t).toFixed(1) + ',' + y(c).toFixed(1); c += k.isk; d += ' L' + x(k.t).toFixed(1) + ',' + y(c).toFixed(1); } return d + ' L' + x(Math.min(S.P, D.end)).toFixed(1) + ',' + y(c).toFixed(1); };
   let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" id="tlsvg" role="img" aria-label="Replay timeline: running ISK and the ships that died"><defs><clipPath id="cp"><rect x="' + ml + '" y="0" width="' + pw + '" height="' + H + '"/></clipPath></defs>';
-  for (let i = 0; i <= 3; i++) { const v = ymax * i / 3; s += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#16222f"/><text x="' + (ml - 5) + '" y="' + (y(v) + 4) + '" fill="#7f93a8" font-size="10.5" text-anchor="end">' + (v >= 1000 ? (v / 1000).toFixed(1) + 'b' : Math.round(v) + 'm') + '</text>'; }
+  for (let i = 0; i <= 3; i++) { const v = ymax * i / 3; s += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#16222f"/><text x="' + (ml - 5) + '" y="' + (y(v) + 4) + '" fill="#7f93a8" font-size="12" text-anchor="end">' + (v >= 1000 ? (v / 1000).toFixed(1) + 'b' : Math.round(v) + 'm') + '</text>'; }
   s += '<g clip-path="url(#cp)"><path d="' + path('B') + '" fill="none" stroke="' + COL.A + '" stroke-width="2.6"/><path d="' + path('A') + '" fill="none" stroke="' + COL.B + '" stroke-width="2.6"/>';
-  for (const t of ticks(S.a, S.b)) s += '<line x1="' + x(t) + '" x2="' + x(t) + '" y1="' + axisY + '" y2="' + (axisY + 4) + '" stroke="#2a4058"/><text x="' + x(t) + '" y="' + (axisY + 16) + '" fill="#7f93a8" font-size="10.5" text-anchor="' + (x(t) - ml < 16 ? 'start' : 'middle') + '">' + hm(t) + '</text>';
+  for (const t of ticks(S.a, S.b)) s += '<line x1="' + x(t) + '" x2="' + x(t) + '" y1="' + axisY + '" y2="' + (axisY + 4) + '" stroke="#2a4058"/><text x="' + x(t) + '" y="' + (axisY + 16) + '" fill="#7f93a8" font-size="12" text-anchor="' + (x(t) - ml < 16 ? 'start' : 'middle') + '">' + hm(t) + '</text>';
   D.K.forEach((k, i) => {
     if (!vis(k)) return;
     const cx = x(k.t), cy = tokY + place[i] * (tk + 4) + tk / 2, up = k.t <= S.P, age = (S.P - k.t) * 60 / S.speed, pop = up && S.playing && age < 0.7 ? 1 + 0.45 * (1 - age / 0.7) : 1, sz = tk * pop, foe = k.v !== 'A';
@@ -677,15 +686,15 @@ function drawPresence() {
   const order = shown.slice().sort((a, b) => (ROLE_RANK[a.cls] ?? 9) - (ROLE_RANK[b.cls] ?? 9) || a.cls.localeCompare(b.cls) || a.j - b.j);
   let yy = 6, cur = null, rows = '';
   for (const p of order) {
-    if (p.cls !== cur) { cur = p.cls; const gp = D.P.filter((q) => q.cls === cur), lost = gp.filter((q) => q.d !== null).length; rows += '<text x="2" y="' + (yy + 14) + '" fill="#d6e2ee" font-size="12" font-weight="600">' + E((roleLab(cur) || 'No ship type') + ' · ' + gp.length + ' flown, ' + lost + ' lost') + '</text>'; yy += gh; }
+    if (p.cls !== cur) { cur = p.cls; const gp = D.P.filter((q) => q.cls === cur), lost = gp.filter((q) => q.d !== null).length; rows += '<text x="2" y="' + (yy + 14) + '" fill="#d6e2ee" font-size="13.5" font-weight="600">' + E((roleLab(cur) || 'No ship type') + ' · ' + gp.length + ' flown, ' + lost + ' lost') + '</text>'; yy += gh; }
     const c = roleCol(p.cls), x1 = clamp(x(p.j), ml, ml + pw), x2 = clamp(x(p.l), ml, ml + pw);
-    rows += '<text x="2" y="' + (yy + 12) + '" fill="#d6e2ee" font-size="11.5">' + E(p.n.length > (phone ? 13 : 19) ? p.n.slice(0, phone ? 12 : 18) + '…' : p.n) + '</text><text x="2" y="' + (yy + 24) + '" fill="#7f93a8" font-size="10">' + E(p.ship) + '</text><rect x="' + ml + '" y="' + (yy + 8) + '" width="' + pw + '" height="12" rx="6" fill="#0d1724"/>';
+    rows += '<text x="2" y="' + (yy + 12) + '" fill="#d6e2ee" font-size="13">' + E(p.n.length > (phone ? 13 : 19) ? p.n.slice(0, phone ? 12 : 18) + '…' : p.n) + '</text><text x="2" y="' + (yy + 24) + '" fill="#7f93a8" font-size="11.5">' + E(p.ship) + '</text><rect x="' + ml + '" y="' + (yy + 8) + '" width="' + pw + '" height="12" rx="6" fill="#0d1724"/>';
     if (x2 > x1) rows += '<rect x="' + x1 + '" y="' + (yy + 8) + '" width="' + (x2 - x1) + '" height="12" rx="6" fill="' + c + '" fill-opacity=".6"/>';
-    if (p.d !== null) { if (p.d >= S.a && p.d <= S.b) rows += '<text x="' + x(p.d) + '" y="' + (yy + 19) + '" fill="' + COL.B + '" font-size="15" font-weight="700" text-anchor="middle" stroke="#05080d" stroke-width="3" paint-order="stroke">✕</text>'; }
-    else if (p.l >= S.a && p.l <= S.b) rows += '<text x="' + x(p.l) + '" y="' + (yy + 19) + '" fill="#9be8a8" font-size="12" font-weight="700" text-anchor="middle" stroke="#05080d" stroke-width="3" paint-order="stroke">✓</text>';
+    if (p.d !== null) { if (p.d >= S.a && p.d <= S.b) rows += '<text x="' + x(p.d) + '" y="' + (yy + 19) + '" fill="' + COL.B + '" font-size="16.5" font-weight="700" text-anchor="middle" stroke="#05080d" stroke-width="3" paint-order="stroke">✕</text>'; }
+    else if (p.l >= S.a && p.l <= S.b) rows += '<text x="' + x(p.l) + '" y="' + (yy + 19) + '" fill="#9be8a8" font-size="13.5" font-weight="700" text-anchor="middle" stroke="#05080d" stroke-width="3" paint-order="stroke">✓</text>';
     yy += rh;
   }
-  let grid = ''; for (const t of ticks(S.a, S.b)) grid += '<line x1="' + x(t) + '" x2="' + x(t) + '" y1="2" y2="' + yy + '" stroke="#16222f"/><text x="' + x(t) + '" y="' + (yy + 14) + '" fill="#7f93a8" font-size="10.5" text-anchor="middle">' + hm(t) + '</text>';
+  let grid = ''; for (const t of ticks(S.a, S.b)) grid += '<line x1="' + x(t) + '" x2="' + x(t) + '" y1="2" y2="' + yy + '" stroke="#16222f"/><text x="' + x(t) + '" y="' + (yy + 14) + '" fill="#7f93a8" font-size="12" text-anchor="middle">' + hm(t) + '</text>';
   const H = yy + 22;
   box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" id="prsvg" role="img" aria-label="Which pilots were in the fleet over time, and who died">' + grid + rows + '<line x1="' + x(S.P) + '" x2="' + x(S.P) + '" y1="2" y2="' + yy + '" stroke="' + COL.C + '" stroke-width="1.6" stroke-dasharray="4 3"/></svg>';
   box.dataset.ml = ml; box.dataset.pw = pw; box.dataset.w = W;

@@ -11,7 +11,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const OWN = 99001, FRAT = 99003581, NOW = Math.floor(Date.now() / 1000), T0 = NOW - 7200;
 const SYS1 = 30000142, SYS2 = 30000144;
 const BAD = '<img src=x onerror=alert(1)>Evil';
-const NAMES = { 1: 'Bridger One', 2: 'Cyno Two', 3: 'Bomber Three', 5001: 'Rival A', 5002: 'Rival B', 5003: BAD, [SYS1]: 'Jita', [SYS2]: 'Perimeter', [OWN]: 'Our Alliance', [FRAT]: 'Rival Alliance', 98000001: 'Our Corp', 6100: 'Rival Corp', 22428: 'Redeemer', 12034: 'Hound', 12015: 'Muninn' };
+const NAMES = { 1: 'Bridger One', 2: 'Cyno Two', 3: 'Bomber Three', 5001: 'Rival A', 5002: 'Rival B', 5003: BAD, [SYS1]: 'Jita', [SYS2]: 'Perimeter', [OWN]: 'Our Alliance', [FRAT]: 'Rival Alliance', 98000001: 'Our Corp', 6100: 'Rival Corp', 22428: 'Redeemer', 12034: 'Hound', 12015: 'Muninn', 20280: 'Capital Test Repairer' };
 const fk = (id, dt, s, v, a, isk) => ({ id, t: T0 + dt, s, isk, h: 'h' + id, v, a, n: a.length });
 const KILLS = [
   fk(701, 0, SYS1, [5001, 6100, FRAT, 12015, 900], [[1, 98000001, OWN, 22428, 900, 1], [3, 98000001, OWN, 12034, 300, 0]], 190e6),
@@ -33,10 +33,10 @@ const handle = async (route, rq) => {
   if (/north-black-ops-relay\.northblackops\.workers\.dev\/rep\/(.+)$/.test(u)) { S.relay.push(u); if (S.rep404 || !/ABCDEFGHIJKLMNOP$/.test(u)) await f({ error: 'not_found' }, 404); else await f(REP); return true; }
   if (/north-black-ops-intel\.northblackops\.workers\.dev\/api\/v1\/ours\/full/.test(u)) { S.intel.push(u); if (S.intelDown) await f({ error: 'down' }, 500); else await f({ alliance: OWN, kills: KILLS }); return true; }
   if (/esi\.evetech\.net\/latest\/universe\/names\//.test(u)) { S.names++; const ids = JSON.parse(rq.postData() || '[]'); await f(ids.filter((i) => NAMES[i]).map((i) => ({ id: i, name: NAMES[i], category: 'x' }))); return true; }
-  if (/esi\.evetech\.net\/latest\/markets\/prices\//.test(u)) { await f([{ type_id: 19724, average_price: 900e6 }]); return true; }
+  if (/esi\.evetech\.net\/latest\/markets\/prices\//.test(u)) { await f([{ type_id: 19724, average_price: 900e6 }, { type_id: 20280, average_price: 120e6 }, { type_id: 2048, average_price: 1e6 }, { type_id: 999, average_price: 5000e6 }]); return true; }
   const em = /esi\.evetech\.net\/latest\/killmails\/(\d+)\/(\w+)\//.exec(u);
   if (em) { S.esi.push(u); const k = KILLS.find((x) => x.id === +em[1]); if (!k) { await f({}, 404); return true; }
-    await f({ killmail_id: k.id, killmail_time: new Date(k.t * 1000).toISOString().replace('.000', ''), solar_system_id: k.s, victim: { character_id: k.v[0], corporation_id: k.v[1], alliance_id: k.v[2], ship_type_id: k.v[3], damage_taken: k.v[4] }, attackers: k.a.map((x) => ({ character_id: x[0], corporation_id: x[1], alliance_id: x[2], ship_type_id: x[3], damage_done: x[4], final_blow: !!x[5] })) }); return true; }
+    await f({ killmail_id: k.id, killmail_time: new Date(k.t * 1000).toISOString().replace('.000', ''), solar_system_id: k.s, victim: { character_id: k.v[0], corporation_id: k.v[1], alliance_id: k.v[2], ship_type_id: k.v[3], damage_taken: k.v[4], items: k.id === 704 ? [{ item_type_id: 2048, quantity_dropped: 3, singleton: 0 }, { item_type_id: 20280, quantity_dropped: 1, singleton: 0 }, { item_type_id: 999, quantity_dropped: 1, singleton: 2 }, { item_type_id: 19724, quantity_destroyed: 1, singleton: 0 }] : [] }, attackers: k.a.map((x) => ({ character_id: x[0], corporation_id: x[1], alliance_id: x[2], ship_type_id: x[3], damage_done: x[4], final_blow: !!x[5] })) }); return true; }
   return false;
 };
 
@@ -106,6 +106,7 @@ const handle = async (route, rq) => {
   check('0.17.27 pictures: 1024 px for the kill card ship, final blow and top damage; 512 px victim portrait', (await page.$$('#kotn .ico.xl img[src$="render?size=1024"]')).length === 1 && (await page.$$('#kotn .port.vp img[src$="portrait?size=512"]')).length === 1 && (await page.$$('#kotn .hlpic .ico.hx img[src$="render?size=1024"]')).length === 2);
   check('0.17.27 class line with the dreadnought mark and ship name under each picture, no badge on a picture', (await page.$$('#kotn .kship .cap svg.ci')).length === 1 && /Dreadnought/.test(await txt(page, '#kotn .kship .cap')) && (await page.$$('#kotn .badge')).length === 0 && (await page.$$('#kotn .sn')).length === 3);
   check('0.17.27 Black Ops hulls are tagged Tech II, pilots link to zKillboard, corp and alliance logos load', /Tech II/.test(await txt(page, '#kotn')) && (await page.$$('#kotn a.pl[href="https://zkillboard.com/character/1/"]')).length >= 1 && (await page.$$('#kotn .org2 img[src*="/logo?size=128"]')).length === 2);
+  check('best drop = the dearest single item that dropped, with its price (not destroyed items, not blueprint copies)', /BEST DROP\s*Capital Test Repairer\s*120m · off the /i.test(await txt(page, '#tro')), (await txt(page, '#tro')).replace(/\n/g, ' ').slice(-260));
   check('0.17.27 who got a piece, ships we flew per hull, and a tagline', /Bridger One/.test(await txt(page, '#piece')) && (await page.$$('#shipsOurs .hull')).length >= 2 && /all got out|lost \d/.test(await txt(page, '#shipsOurs')) && !/Capsule/.test(await txt(page, '#shipsOurs')) && /ANOTHER ONE FOR THE BOARD/i.test(await txt(page, '#kotn .tagline')));
   S.intelDown = true;
   await page.goto(zurl, { waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000);
