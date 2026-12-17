@@ -273,7 +273,7 @@ input,textarea,select,button{letter-spacing:inherit}
 
 <section id="pres" aria-labelledby="prH">
   <h2 id="prH">Who was there</h2>
-  <p class="sub">One line per pilot. Killboards only know who died; this also shows who got out. Source: the room's fleet record.</p>
+  <p class="sub">One line per pilot. Killboards only know who died; this also shows who got out. Source: the room's fleet record, plus our pilots seen on the killmails.</p>
   <div id="presbox"></div>
   <div class="legend"><span><u style="background:var(--amber)"></u>Black Ops</span><span><u style="background:#e8f6fa"></u>Force Recon</span><span><u style="background:var(--accent)"></u>others</span><span>✕ died · ✓ left alive</span></div>
   <div class="sub" id="survline" style="margin-top:6px"></div>
@@ -308,7 +308,7 @@ input,textarea,select,button{letter-spacing:inherit}
     <button class="btn" id="cpText" type="button">Copy report text</button>
   </div>
   <textarea id="txt" readonly aria-label="Report text"></textarea>
-  <div class="sub warn" style="margin-top:6px">Pilots seen = on a killmail or in the fleet record. Pilots who were OFF or HIDDEN in the room are not in it. Public killmail data.</div>
+  <div class="sub warn" style="margin-top:6px">Pilots seen = in the fleet record or on a public killmail. A pilot who was OFF or HIDDEN in the room shows only if a killmail names them.</div>
 </section>
 
 <footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v__VERSION__ · ship and pilot pictures © CCP Games.</footer>
@@ -589,11 +589,17 @@ async function loadReal(kind, arg) {
   if (fleet) {
     P = fleet.pilots.map((p) => { const d = death.get(p.id), e = st.get(p.id), sid = d ? d.sid : (p.ships && p.ships[0]) || (e ? prim(e) : 0);
       return { id: p.id, n: p.name || nm(p.id, 'Pilot'), sid, ship: sid ? shipName(sid, names) : 'no ship type', cls: shipCls(sid), j: clamp((p.first / 1000 - T0) / 60, 0, end), l: clamp((p.last / 1000 - T0) / 60, 0, end), d: d ? d.t : null, dmg: e ? e.dmg : 0, fb: e ? e.fb : 0, kills: e ? e.kills : 0 }; });
+    /* 0.17.37: our pilots on the killmails who are not in the fleet record (another fleet, no tool open, e.g. dreads) count too:
+       from their first to their last killmail */
+    const have = new Set(P.map((p) => p.id)), span = new Map(), mark = (id, t) => { if (!id || have.has(id)) return; const s = span.get(id) || [t, t]; s[0] = Math.min(s[0], t); s[1] = Math.max(s[1], t); span.set(id, s); };
+    for (const k of K) { if (k.v === 'A') mark(k.vid, k.t); else for (const x of k.at) if (!x.foe) mark(x.id, k.t); }
+    for (const [id, [a, b]] of span) { const e = st.get(id), d = death.get(id), sid = d ? d.sid : e ? prim(e) : 0;
+      P.push({ id, n: nm(id, 'Pilot'), sid, ship: sid ? shipName(sid, names) : '?', cls: shipCls(sid), j: clamp(a - 1, 0, end), l: clamp(b + 1, 0, end), d: d ? d.t : null, dmg: e ? e.dmg : 0, fb: e ? e.fb : 0, kills: e ? e.kills : 0, km: true }); }
   } else {
     const ids = new Set([...st.keys(), ...death.keys()].filter((id) => id));
     P = [...ids].map((id) => { const e = st.get(id), d = death.get(id), sid = d ? d.sid : e ? prim(e) : 0; return { id, n: nm(id, 'Pilot'), sid, ship: sid ? shipName(sid, names) : '?', cls: shipCls(sid), j: 0, l: end, d: d ? d.t : null, dmg: e ? e.dmg : 0, fb: e ? e.fb : 0, kills: e ? e.kills : 0 }; });
   }
-  const bo = P.filter((p) => p.cls === 'Black Ops');
+  const bo = P.filter((p) => p.cls === 'Black Ops' && !p.km); /* landing time from the fleet record only */
   let arrive = bo.length ? Math.max(0, Math.min(...bo.map((p) => p.j))) : null, arriveReal = false, arriveBy = '';
   { /* 0.17.22: real landing time from EVE's last jump (fatigue read) of fleet pilots: the first jump into the first kill's system,
        up to 2 hours before it; if none went there, the last jump before the first kill */
@@ -747,7 +753,7 @@ function renderBridge() {
   if (D.fuelIsk !== null) cards.push(['', '1 : ' + Math.round(N.iskK / D.fuelIsk), 'bridge fuel to ISK destroyed (' + num(D.fuelUnits) + ' units, about ' + D.fuelIsk + 'm ISK, demo)']);
   if (N.bo.length) cards.push(['', boLost.length + ' of ' + N.bo.length, 'bridgers lost' + (boLost.length ? ': ' + boLost.map((p) => E(p.ship) + ' at ' + mmss(p.d)).join(', ') : '')]);
   if (N.cyno.length) cards.push(['', c.length ? mmss(c[0].d) : 'none lost', 'first cyno ship lost' + (c.length ? ' (' + E(c[0].ship) + '); ' + (N.cyno.length - c.length) + ' of ' + N.cyno.length + ' cyno ships got out' : ' (' + N.cyno.length + ' flown)')]);
-  if (!cards.length) cards.push(['', 'No Black Ops', 'no Black Ops or Force Recon ships in this fleet record']);
+  if (!cards.length) cards.push(['', 'No Black Ops', 'no Black Ops or Force Recon ships in this fleet']);
   box.innerHTML = cards.map((x) => '<div class="stat ' + x[0] + '"><b>' + E(x[1]) + '</b><span>' + (x[0] === 'hot' || /^bridgers lost|first cyno/.test(x[2]) ? x[2] : E(x[2])) + '</span></div>').join('');
 }
 
