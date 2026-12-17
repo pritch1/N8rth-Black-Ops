@@ -27,7 +27,7 @@ const REP = { ok: true, id: 'ABCDEFGHIJKLMNOP', v: 1, t0: T0 - 300, t1: T0 + 180
 const S = { zk: [], zkEmpty: false, zkDown: false, rep404: false, intelDown: false, esi: [], names: 0, intel: [], relay: [] };
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200, h = J) => route.fulfill({ status: s, headers: h, body: typeof b === 'string' || Buffer.isBuffer(b) ? b : JSON.stringify(b) });
-  if (/zkillboard\.com\/api\/systemID\/(\d+)\/(pastSeconds\/\d+|year\/\d+\/month\/\d+)\//.test(u)) { S.zk.push(u); if (S.zkDown) await f({ error: 'x' }, 500); else await f(S.zkEmpty ? [] : KILLS.map((k) => ({ killmail_id: k.id, zkb: { hash: k.h, totalValue: k.isk } })).reverse()); return true; }
+  if (/zkillboard\.com\/api\/systemID\/(\d+)\/(pastSeconds\/\d+|year\/\d+\/month\/\d+)\//.test(u)) { S.zk.push(u); if (S.zkDown) await f({ error: 'x' }, 500); else await f(S.zkEmpty ? [] : KILLS.map((k) => ({ killmail_id: k.id, zkb: { hash: k.h, droppedValue: 1e6 * (k.id - 700), totalValue: k.isk } })).reverse()); return true; }
   if (/zkillboard\.com\/api\/killID\/(\d+)\//.test(u)) { S.zk.push(u); const k = KILLS.find((x) => x.id === +/killID\/(\d+)/.exec(u)[1]); await f(k ? [{ killmail_id: k.id, zkb: { hash: k.h } }] : []); return true; }
   if (/images\.evetech\.net\//.test(u)) { await f(PNG, 200, { 'content-type': 'image/png', 'access-control-allow-origin': '*' }); return true; }
   if (/north-black-ops-relay\.northblackops\.workers\.dev\/rep\/(.+)$/.test(u)) { S.relay.push(u); if (S.rep404 || !/ABCDEFGHIJKLMNOP$/.test(u)) await f({ error: 'not_found' }, 404); else await f(REP); return true; }
@@ -100,6 +100,9 @@ const handle = async (route, rq) => {
   check('?zk= reads the system list from zKillboard (pastSeconds form) and the killmails from EVE', S.zk.length === 1 && /pastSeconds/.test(S.zk[0]) && S.esi.length >= 4 && /Moros/.test(await txt(page, '#kotn')), 'zk ' + S.zk.length + ' esi ' + S.esi.length);
   check('it says where the report came from; no fleet parts; our alliance is in the fight so no neutral note', /from zKillboard/i.test(await txt(page, '#subline')) && !(await page.isVisible('#pres')) && !(await page.isVisible('#banner')));
   check('"Replay on map" opens the main page with exactly the kills that were found', /^index\.html\?map=1&br=\d+-\d+-30000142$/.test(await page.getAttribute('#onmap', 'href')));
+  check('0.17.25 zKillboard reports show dropped / destroyed, best drop and everything dropped', /dropped [\d.]+[mb] · destroyed [\d.]+[mb]/.test(await txt(page, '#kotn')) && !/Not recorded yet/i.test(await txt(page, '#tro')) && /EVERYTHING DROPPED/i.test(await txt(page, '#tro')), (await txt(page, '#tro')).replace(/\n/g, ' ').slice(0, 220));
+  check('0.17.25 the victim corp and alliance link to zKillboard', (await page.$$eval('#kotn a.org', (a) => a.map((x) => x.getAttribute('href')))).join(' ') === 'https://zkillboard.com/corporation/6100/ https://zkillboard.com/alliance/' + FRAT + '/');
+  check('0.17.25 pictures: 512 px render and victim portrait, 256 px for final blow and top damage', (await page.$$('#kotn .ico.xl img[src$="render?size=512"]')).length === 1 && (await page.$$('#kotn .port.big img[src$="portrait?size=512"]')).length === 1 && (await page.$$('#kotn .hlpic .ico.hx img[src$="render?size=256"]')).length === 2);
   S.intelDown = true;
   await page.goto(zurl, { waitUntil: 'load' }); await until(async () => /Moros/.test(await txt(page, '#kotn')), 10000);
   check('if our alliance is not known the biggest side is drawn as "us" and the page says so', await page.isVisible('#banner') && /not in this fight/.test(await txt(page, '#banner')));
