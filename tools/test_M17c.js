@@ -27,12 +27,13 @@ const REP = { ok: true, id: 'ABCDEFGHIJKLMNOP', v: 1, t0: T0 - 300, t1: T0 + 180
 const S = { zk: [], zkEmpty: false, zkDown: false, rep404: false, intelDown: false, esi: [], names: 0, intel: [], relay: [] };
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200, h = J) => route.fulfill({ status: s, headers: h, body: typeof b === 'string' || Buffer.isBuffer(b) ? b : JSON.stringify(b) });
-  if (/zkillboard\.com\/api\/systemID\/(\d+)\/(pastSeconds\/\d+|year\/\d+\/month\/\d+)\//.test(u)) { S.zk.push(u); if (S.zkDown) await f({ error: 'x' }, 500); else await f(S.zkEmpty ? [] : KILLS.map((k) => ({ killmail_id: k.id, zkb: { hash: k.h, droppedValue: 1e6 * (k.id - 700), totalValue: k.isk } })).reverse()); return true; }
+  if (/zkillboard\.com\/api\/systemID\/(\d+)\/(pastSeconds\/\d+|year\/\d+\/month\/\d+)\//.test(u)) { S.zk.push(u); if (S.zkDown) await f({ error: 'x' }, 500); else await f(S.zkEmpty ? [] : KILLS.map((k) => ({ killmail_id: k.id, zkb: { hash: k.h, droppedValue: 1e6 * (k.id - 700), totalValue: k.isk, fittedValue: k.isk * 0.9 } })).reverse()); return true; }
   if (/zkillboard\.com\/api\/killID\/(\d+)\//.test(u)) { S.zk.push(u); const k = KILLS.find((x) => x.id === +/killID\/(\d+)/.exec(u)[1]); await f(k ? [{ killmail_id: k.id, zkb: { hash: k.h } }] : []); return true; }
   if (/images\.evetech\.net\//.test(u)) { await f(PNG, 200, { 'content-type': 'image/png', 'access-control-allow-origin': '*' }); return true; }
   if (/north-black-ops-relay\.northblackops\.workers\.dev\/rep\/(.+)$/.test(u)) { S.relay.push(u); if (S.rep404 || !/ABCDEFGHIJKLMNOP$/.test(u)) await f({ error: 'not_found' }, 404); else await f(REP); return true; }
   if (/north-black-ops-intel\.northblackops\.workers\.dev\/api\/v1\/ours\/full/.test(u)) { S.intel.push(u); if (S.intelDown) await f({ error: 'down' }, 500); else await f({ alliance: OWN, kills: KILLS }); return true; }
   if (/esi\.evetech\.net\/latest\/universe\/names\//.test(u)) { S.names++; const ids = JSON.parse(rq.postData() || '[]'); await f(ids.filter((i) => NAMES[i]).map((i) => ({ id: i, name: NAMES[i], category: 'x' }))); return true; }
+  if (/esi\.evetech\.net\/latest\/markets\/prices\//.test(u)) { await f([{ type_id: 19724, average_price: 900e6 }]); return true; }
   const em = /esi\.evetech\.net\/latest\/killmails\/(\d+)\/(\w+)\//.exec(u);
   if (em) { S.esi.push(u); const k = KILLS.find((x) => x.id === +em[1]); if (!k) { await f({}, 404); return true; }
     await f({ killmail_id: k.id, killmail_time: new Date(k.t * 1000).toISOString().replace('.000', ''), solar_system_id: k.s, victim: { character_id: k.v[0], corporation_id: k.v[1], alliance_id: k.v[2], ship_type_id: k.v[3], damage_taken: k.v[4] }, attackers: k.a.map((x) => ({ character_id: x[0], corporation_id: x[1], alliance_id: x[2], ship_type_id: x[3], damage_done: x[4], final_blow: !!x[5] })) }); return true; }
@@ -61,11 +62,11 @@ const handle = async (route, rq) => {
 
   console.log('Saved report (?rep=)');
   S.relay.length = 0; S.intel.length = 0;
-  await page.goto(base + '?rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); await until(async () => /Moros|Jita|Perimeter/.test(await txt(page, '#kick')) || /Moros/.test(await txt(page, '#kotn')), 10000);
+  await page.goto(base + '?rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); await until(async () => /Moros|Jita|Perimeter/i.test(await txt(page, '#kick')) || /Moros/i.test(await txt(page, '#kotn')), 10000);
   check('?rep= reads the saved report from the relay and the kills from the intel server', S.relay.length >= 1 && S.intel.length >= 1 && S.esi.length === 0);
   check('it is a real report: no DEMO chip, names and systems come from EVE', !(await page.isVisible('#chipMode')) && /jita/i.test(await txt(page, '#kick')) && /saved battle report/i.test(await txt(page, '#subline')), await txt(page, '#kick'));
   const kot = await txt(page, '#kotn');
-  check('kill of the night = the biggest kill we got (Moros), with final blow and top damage', /Moros/.test(kot) && /1\.90b/.test(kot) && /Bridger One/.test(kot) && /Bomber Three/.test(kot), kot.replace(/\n/g, ' ').slice(0, 200));
+  check('kill of the night = the biggest kill we got (Moros), with final blow and top damage', /Moros/i.test(kot) && /1\.90b/.test(kot) && /Bridger One/.test(kot) && /Bomber Three/.test(kot), kot.replace(/\n/g, ' ').slice(0, 200));
   const tro = await txt(page, '#tro');
   check('top damage = Bridger One; wooden spoon = Bomber Three; ouch of the night = the Hound', /Bridger One/.test(tro) && /WOODEN SPOON[\s\S]*Bomber Three/i.test(tro) && /OUCH[\s\S]*Hound/i.test(tro), tro.replace(/\n/g, ' ').slice(0, 260));
   check('dropped loot is shown as "Not recorded yet", not invented', /Not recorded yet/.test(tro) && !/\$/.test(await page.$eval('#tro', (e) => e.innerHTML.match(/class="ico" style="background:var\(--amber\)/) ? '$' : '')));
@@ -82,33 +83,36 @@ const handle = async (route, rq) => {
 
   console.log('Intel server down: killmails come from EVE');
   S.intelDown = true; S.esi.length = 0;
-  await page.goto(base + '?rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); await until(async () => /Moros/.test(await txt(page, '#kotn')), 10000);
-  check('if the intel server cannot be read, the kills are read from EVE by id and hash', S.esi.length === 4 && /Moros/.test(await txt(page, '#kotn')), 'esi reads ' + S.esi.length);
+  await page.goto(base + '?rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000);
+  check('if the intel server cannot be read, the kills are read from EVE by id and hash', S.esi.length === 4 && /Moros/i.test(await txt(page, '#kotn')), 'esi reads ' + S.esi.length);
   S.intelDown = false;
 
   console.log('Kill-window link (?br=)');
   S.intel.length = 0;
-  await page.goto(base + '?br=' + (T0 - 60) + '-' + (T0 + 1000) + '-' + SYS1 + '.' + SYS2, { waitUntil: 'load' }); await until(async () => /Moros/.test(await txt(page, '#kotn')), 10000);
-  check('?br= reads the window from the intel server and builds the report', S.intel.length >= 1 && /Kill window|Battle report/.test(await txt(page, '#subline')) && /Moros/.test(await txt(page, '#kotn')));
+  await page.goto(base + '?br=' + (T0 - 60) + '-' + (T0 + 1000) + '-' + SYS1 + '.' + SYS2, { waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000);
+  check('?br= reads the window from the intel server and builds the report', S.intel.length >= 1 && /Kill window|Battle report/.test(await txt(page, '#subline')) && /Moros/i.test(await txt(page, '#kotn')));
   check('without a fleet record the presence section is hidden and the scorecard says what it needs', !(await page.isVisible('#pres')) && /fleet record/.test(await txt(page, '#bcards')));
   check('"Replay on map" opens the main page with the same kill window', /^index\.html\?map=1&br=/.test(await page.getAttribute('#onmap', 'href')));
 
   console.log('zKillboard related link (?zk=)');
   const zt = new Date((T0 - 600) * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 12), zurl = base + '?zk=' + SYS1 + '-' + zt;
   S.zk.length = 0; S.intel.length = 0; S.esi.length = 0;
-  await page.goto(zurl, { waitUntil: 'load' }); await until(async () => /Moros/.test(await txt(page, '#kotn')), 10000);
-  check('?zk= reads the system list from zKillboard (pastSeconds form) and the killmails from EVE', S.zk.length === 1 && /pastSeconds/.test(S.zk[0]) && S.esi.length >= 4 && /Moros/.test(await txt(page, '#kotn')), 'zk ' + S.zk.length + ' esi ' + S.esi.length);
+  await page.goto(zurl, { waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000);
+  check('?zk= reads the system list from zKillboard (pastSeconds form) and the killmails from EVE', S.zk.length === 1 && /pastSeconds/.test(S.zk[0]) && S.esi.length >= 4 && /Moros/i.test(await txt(page, '#kotn')), 'zk ' + S.zk.length + ' esi ' + S.esi.length);
   check('it says where the report came from; no fleet parts; our alliance is in the fight so no neutral note', /from zKillboard/i.test(await txt(page, '#subline')) && !(await page.isVisible('#pres')) && !(await page.isVisible('#banner')));
   check('"Replay on map" opens the main page with exactly the kills that were found', /^index\.html\?map=1&br=\d+-\d+-30000142$/.test(await page.getAttribute('#onmap', 'href')));
-  check('0.17.25 zKillboard reports show dropped / destroyed, best drop and everything dropped', /dropped [\d.]+[mb] · destroyed [\d.]+[mb]/.test(await txt(page, '#kotn')) && !/Not recorded yet/i.test(await txt(page, '#tro')) && /EVERYTHING DROPPED/i.test(await txt(page, '#tro')), (await txt(page, '#tro')).replace(/\n/g, ' ').slice(0, 220));
+  check('0.17.25 zKillboard reports show dropped / destroyed, best drop and everything dropped', /[\d.]+[mb]\s*Destroyed[\s\S]*[\d.]+[mb]\s*Dropped[\s\S]*810m\s*Modules[\s\S]*900m\s*Ship \(est\.\)/i.test(await txt(page, '#kotn')) && !/Not recorded yet/i.test(await txt(page, '#tro')) && /EVERYTHING DROPPED/i.test(await txt(page, '#tro')), (await txt(page, '#tro')).replace(/\n/g, ' ').slice(0, 220));
   check('0.17.25 the victim corp and alliance link to zKillboard', (await page.$$eval('#kotn a.org', (a) => a.map((x) => x.getAttribute('href')))).join(' ') === 'https://zkillboard.com/corporation/6100/ https://zkillboard.com/alliance/' + FRAT + '/');
-  check('0.17.25 pictures: 512 px render and victim portrait, 256 px for final blow and top damage', (await page.$$('#kotn .ico.xl img[src$="render?size=512"]')).length === 1 && (await page.$$('#kotn .port.big img[src$="portrait?size=512"]')).length === 1 && (await page.$$('#kotn .hlpic .ico.hx img[src$="render?size=256"]')).length === 2);
+  check('0.17.27 pictures: 1024 px for the kill card ship, final blow and top damage; 512 px victim portrait', (await page.$$('#kotn .ico.xl img[src$="render?size=1024"]')).length === 1 && (await page.$$('#kotn .port.vp img[src$="portrait?size=512"]')).length === 1 && (await page.$$('#kotn .hlpic .ico.hx img[src$="render?size=1024"]')).length === 2);
+  check('0.17.27 class line with the dreadnought mark and ship name under each picture, no badge on a picture', (await page.$$('#kotn .kship .cap svg.ci')).length === 1 && /Dreadnought/.test(await txt(page, '#kotn .kship .cap')) && (await page.$$('#kotn .badge')).length === 0 && (await page.$$('#kotn .sn')).length === 3);
+  check('0.17.27 Black Ops hulls are tagged Tech II, pilots link to zKillboard, corp and alliance logos load', /Tech II/.test(await txt(page, '#kotn')) && (await page.$$('#kotn a.pl[href="https://zkillboard.com/character/1/"]')).length >= 1 && (await page.$$('#kotn .org2 img[src*="/logo?size=128"]')).length === 2);
+  check('0.17.27 who got a piece, ships we flew per hull, and a tagline', /Bridger One/.test(await txt(page, '#piece')) && (await page.$$('#shipsOurs .hull')).length >= 2 && /all got out|lost \d/.test(await txt(page, '#shipsOurs')) && !/Capsule/.test(await txt(page, '#shipsOurs')) && /ANOTHER ONE FOR THE BOARD/i.test(await txt(page, '#kotn .tagline')));
   S.intelDown = true;
-  await page.goto(zurl, { waitUntil: 'load' }); await until(async () => /Moros/.test(await txt(page, '#kotn')), 10000);
+  await page.goto(zurl, { waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000);
   check('if our alliance is not known the biggest side is drawn as "us" and the page says so', await page.isVisible('#banner') && /not in this fight/.test(await txt(page, '#banner')));
   S.intelDown = false;
-  await page.goto(base + '?zk=https://zkillboard.com/related/' + SYS1 + '/' + zt + '/', { waitUntil: 'load' }); await until(async () => /Moros/.test(await txt(page, '#kotn')), 10000);
-  check('a whole zKillboard related link works as well as the short form', /Moros/.test(await txt(page, '#kotn')));
+  await page.goto(base + '?zk=https://zkillboard.com/related/' + SYS1 + '/' + zt + '/', { waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000);
+  check('a whole zKillboard related link works as well as the short form', /Moros/i.test(await txt(page, '#kotn')));
   S.zkEmpty = true; await page.goto(zurl, { waitUntil: 'load' }); await until(async () => page.isVisible('#err'));
   check('no kills in that system and time gives a plain message', /has no kills for that system and time/.test(await txt(page, '#errtxt')));
   S.zkEmpty = false; S.zkDown = true; await page.goto(zurl, { waitUntil: 'load' }); await until(async () => page.isVisible('#err'));
@@ -117,17 +121,17 @@ const handle = async (route, rq) => {
   await page.goto(base + '?zk=nonsense', { waitUntil: 'load' }); await until(async () => page.isVisible('#err'));
   check('a link that is not a zKillboard link is refused', /not a zKillboard link/.test(await txt(page, '#errtxt')));
   await page.goto(base, { waitUntil: 'load' }); await until(async () => page.isVisible('#hero'));
-  await page.fill('#zkin', 'https://zkillboard.com/related/' + SYS1 + '/' + zt + '/'); await page.click('#zkgo'); await until(async () => /Moros/.test(await txt(page, '#kotn')), 10000);
-  check('the paste box opens a fight from a pasted zKillboard link', /zk=30000142-/.test(page.url()) && /Moros/.test(await txt(page, '#kotn')));
+  await page.fill('#zkin', 'https://zkillboard.com/related/' + SYS1 + '/' + zt + '/'); await page.click('#zkgo'); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000);
+  check('the paste box opens a fight from a pasted zKillboard link', /zk=30000142-/.test(page.url()) && /Moros/i.test(await txt(page, '#kotn')));
 
   S.zk.length = 0;
-  await page.goto(base + '?zk=https://zkillboard.com/kill/702/', { waitUntil: 'load' }); await until(async () => /Moros|Hound|Muninn|Scimitar/.test(await txt(page, '#kotn')) || page.isVisible('#err'), 10000);
+  await page.goto(base + '?zk=https://zkillboard.com/kill/702/', { waitUntil: 'load' }); await until(async () => /Moros|Hound|Muninn|Scimitar/i.test(await txt(page, '#kotn')) || page.isVisible('#err'), 10000);
   check('a single zKillboard kill link finds its fight (system and time come from EVE)', S.zk.some((u) => /killID\/702/.test(u)) && S.zk.some((u) => /systemID\/30000142/.test(u)) && (await page.isVisible('#hero')), await txt(page, '#errtxt'));
   const bq = '?rep=ABCDEFGHIJKLMNOP';
-  await page.goto(base + bq, { waitUntil: 'load' }); await until(async () => /Moros/.test(await txt(page, '#kotn')), 10000);
+  await page.goto(base + bq, { waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000);
   check('a finished load leaves no "busy" mark behind (so no lite mode next time)', await page.evaluate(() => sessionStorage.getItem('nbo.rpt.busy')) === null);
   await page.evaluate((q) => sessionStorage.setItem('nbo.rpt.busy', JSON.stringify({ q, t: Date.now() })), bq);
-  await page.goto(base + bq, { waitUntil: 'load' }); await until(async () => /Moros/.test(await txt(page, '#kotn')), 10000);
+  await page.goto(base + bq, { waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000);
   check('if the browser restarted the page mid-load, the next load is lite: says so, and draws no pictures', /lite mode/.test(await txt(page, '#notes')) && (await page.$$('img[src*="images.evetech.net"]')).length === 0 && (await page.$$('#tlsvg image')).length === 0, await txt(page, '#notes'));
   console.log('Links that cannot be opened');
   S.rep404 = true;
@@ -141,7 +145,7 @@ const handle = async (route, rq) => {
 
   console.log('Phone');
   const p = await open(browser, { viewport: { width: 390, height: 844 }, mobile: true, touch: true, handle }); const pp = p.page;
-  await pp.goto(base + '?rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); await until(async () => /Moros/.test(await txt(pp, '#kotn')), 10000);
+  await pp.goto(base + '?rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(pp, '#kotn')), 10000);
   check('readable on a phone: no sideways scroll', await pp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), await pp.evaluate(() => document.documentElement.scrollWidth + ' of ' + window.innerWidth));
   await pp.goto(base, { waitUntil: 'load' }); await until(async () => pp.isVisible('#hero'));
   check('the demo is also readable on a phone', await pp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
