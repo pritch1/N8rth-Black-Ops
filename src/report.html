@@ -29,6 +29,9 @@ h1{margin:0;font:400 19px/1 var(--nord);letter-spacing:.09em;white-space:nowrap}
 h1 i{font-style:normal;color:var(--accent);opacity:.75}
 .sub{color:var(--muted);font-size:13.5px}
 .chip{display:inline-block;font:600 12.5px var(--mono);letter-spacing:.04em;padding:3px 8px;border-radius:999px;border:1px solid var(--line2);background:#0d1624;color:var(--accent)}
+.brand{display:flex;align-items:center;gap:10px}.brand .home{display:block;width:36px;height:36px;flex:none}.brand .home img{display:block;width:36px;height:36px;border-radius:7px}
+a.chip.back{text-decoration:none;border-color:var(--accent);padding:5px 12px}
+.podrow{display:flex;justify-content:flex-end;margin-top:10px}.podb{display:flex;align-items:center;gap:9px;border:1px solid var(--amber);border-radius:10px;padding:6px 12px 6px 8px;background:#1a1409;color:inherit;text-decoration:none;font-size:14px;line-height:1.35}.podb .pic,.podb .pic>*{display:block;width:40px;height:40px}.podb b{color:var(--amber);font-weight:400;text-transform:uppercase;letter-spacing:.07em}
 .chip.demo{color:var(--amber);border-color:#6b4a1c;background:#1a1409}
 .banner{margin:12px 0 0;padding:8px 10px;border:1px solid #6b4a1c;background:#1a1409;border-radius:8px;color:#f3d9ad;font-size:14px}
 nav.mini{position:sticky;top:0;z-index:20;background:rgba(5,8,13,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
@@ -205,8 +208,8 @@ input,textarea,select,button{letter-spacing:inherit}
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div>
-  <div><span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v__VERSION__</span></div>
+  <div class="brand"><a class="home" href="index.html" title="Back to the map" aria-label="Back to the map"><img alt="" width="36" height="36" decoding="async" referrerpolicy="no-referrer" src="https://images.evetech.net/corporations/98335809/logo?size=64" srcset="https://images.evetech.net/corporations/98335809/logo?size=64 1x, https://images.evetech.net/corporations/98335809/logo?size=128 2x"></a><div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div></div>
+  <div><a class="chip back" href="index.html">← Back to map</a> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v__VERSION__</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
   <a href="#hero">Result</a><a href="#trophies">Trophies</a><a href="#tl">Replay</a><a href="#bridge">Bridge</a><a href="#pres">Presence</a><a href="#ships">Ships</a><a href="#camp">Campaign</a><a href="#share">Share</a>
@@ -217,7 +220,7 @@ input,textarea,select,button{letter-spacing:inherit}
 
 <div class="tools" id="zkbox" style="margin-top:10px"><input id="zkin" type="text" inputmode="url" autocomplete="off" placeholder="Paste a zKillboard related link or kill link" aria-label="zKillboard related link"><button class="btn pri" id="zkgo" type="button">Open fight</button></div>
 
-<section id="err" hidden aria-live="polite"><h2>Report</h2><p id="errtxt"></p><div class="tools"><a class="btn pri" href="index.html">Open the map</a></div></section>
+<section id="err" hidden aria-live="polite"><h2>Report</h2><p id="errtxt"></p><div class="tools"><button type="button" class="btn pri" id="again" hidden>Try again</button> <a class="btn pri" href="index.html">Open the map</a></div></section>
 
 <section id="hero" aria-labelledby="heroH">
   <div class="kick" id="kick"></div>
@@ -318,8 +321,30 @@ const ROLE_RANK = { 'Black Ops': 0, 'Force Recon Ship': 1 };
 const bant = (arr, seed) => arr[hue(String(seed)) * 7 % arr.length];
 const PUN = { win: (m) => ['We took ' + m, m + ': came, saw, bridged', 'Bridge over troubled ' + m, 'Black Ops at ' + m + ', no returns', m + ' got the Northern treatment', 'Dark night at ' + m + ' (ours)'], big: (m) => ['A massacre at ' + m, m + ' will be needing a new paint job', 'Closed for repairs: ' + m, 'Nothing but wrecks at ' + m], brawl: (m) => ['A brawl at ' + m, 'Handbags at dawn in ' + m, m + ': it got spicy'], bad: (m) => ['Rough night at ' + m, m + ' did not go to plan', 'We do not talk about ' + m, 'Lessons were learned at ' + m], quiet: (m) => ['Quiet at ' + m, 'Nothing to see at ' + m + ' (that is the point)'] };
 const ROAST_SPOON = ['was mostly there for moral support', 'brought the guns but forgot the ammo', 'tickled the target, nothing more', 'was admiring the scenery', 'did the damage of a sneeze', 'was on a very long reload', 'has been told that the guns go pew pew'];
-const ROAST_OUCH = ['flew it like a bridge, sadly the wrong way', 'was last seen as a very expensive firework', 'gave the other side an early Christmas', 'paid the tax on a very bold line', 'is now a conversation piece at the bottom of the killboard', 'went out with a very loud bang'];
+const ROAST_OUCH = ['did not fly what they could afford to lose', 'can someone ask if they can have the stuff?', 'was last seen as a very expensive firework', 'gave the other side an early Christmas', 'paid the tax on a very bold line', 'is now a conversation piece at the bottom of the killboard', 'went out with a very loud bang'];
 const ROAST_KILL = ['Do not worry, they will be back in a new one.', 'They did not see that coming. Nobody does.', 'A moment of silence, then a loot party.', 'That one was definitely a skill issue (theirs).'];
+/* 0.17.30: hazing for our losses. Every Black Ops, and any other covert ship from 1b, on a sliding scale (isk in millions); lines are random each time the page opens, without repeats until a set runs out */
+const HAZE = {
+  1: ['That went well.', 'Mistakes were made.', 'Nothing of value was lost.', 'Already replaced. Probably.', "I'm in a pod? Did I evolve?", 'SRP form already open.', 'Should have checked D-scan.', 'Cloak? What cloak?', 'Lag. Definitely lag.'],
+  2: ['Would have lived if it was a shield super.', 'It was a tactical deposit of ISK.', 'The bait was perfect. You were the bait.', 'Forgot to align. Remembered to explode.', 'Warp to zero, explode at zero.', 'Local was not clear.', 'Selling PLEX, asking for a friend.'],
+  3: ['I need a sugar daddy.', 'The ratting alt has been informed.', 'That is a lot of anomalies to run.', 'The credit card has left fleet.', 'Straight to the alliance highlights channel.', 'Their loot fairy sends its regards.', 'Somebody call the SRP officer. Gently.'] };
+const HAZE_BLOPS = ['Sent a conduit straight to zKill.', 'I conduit, and my pod appeared.', 'Never not take the bait.', 'FC instructions unclear. Jumped to the cyno.', 'Portal opened. Wallet closed.', 'Bridged everyone to safety. Except me.'];
+const HAZE_BLING = ['Needs more purple.', 'So shiny. So gone.', 'The loot fairy thanks you for the purples.', 'Officer fit, cadet flying.'];
+/* cyno modules (normal, covert, industrial): a kill of ours that had one fitted was the bait */
+const CYNO_MODS = [21096, 28646, 52694];
+const baitLine = (k, list) => { let b = null; for (const x of list) if (x.v === 'B' && x.cyno && (!b || Math.abs(x.t - k.t) < Math.abs(b.t - k.t))) b = x; return b ? 'Baited by a free ' + b.ship + '.' : ''; };
+const BIG_LOSS = "I'll never financially recover from this.";
+const COVERT_CLS = new Set(['Black Ops', 'Stealth Bomber', 'Covert Ops', 'Force Recon Ship', 'Blockade Runner']), COVERT_CLOAK = 11578;
+const SAID = new WeakMap(), USED = new Set();
+const said = (k, pool) => { let l = SAID.get(k); if (l === undefined) { const free = pool.filter((x) => !USED.has(x)), from = free.length ? free : pool; l = from[Math.floor(Math.random() * from.length)]; USED.add(l); SAID.set(k, l); } return l; };
+/* '' means no special line: the usual third-person one is used */
+const lossLine = (k) => { if (k.isk >= 10000) return BIG_LOSS;
+  const tier = k.isk >= 5000 ? 3 : k.isk >= 2000 ? 2 : 1, hazed = k.cls === 'Black Ops' || ((k.covert || COVERT_CLS.has(k.cls)) && k.isk >= 1000);
+  if (hazed && k.fit > 0 && k.hull > 0 && k.fit - k.hull >= 1000) return said(k, HAZE_BLING);
+  if (hazed) return said(k, k.cls === 'Black Ops' ? HAZE[tier].concat(HAZE_BLOPS, baitLine(k, D.K) || []) : HAZE[tier]);
+  return tier === 3 ? said(k, HAZE[3]) : ''; };
+/* the pod of the pilot on the kill of the night, if it was caught */
+const podOf = (k, list) => (k.pod !== undefined ? k.pod : k.vid ? list.find((x) => (x.sid === 670 || x.sid === 33328) && x.vid === k.vid && x.v === k.v && x.t >= k.t - 0.1) || null : null);
 const CHANG = ['Chang-Chang award', "Split 'em like Chang Baby!"];
 const ROLE_LABEL = { 'Black Ops': 'Black Ops', 'Force Recon Ship': 'Force Recon (cyno)', 'Stealth Bomber': 'Stealth Bombers' };
 const ROLE_COL = { 'Black Ops': '#ffb454', 'Force Recon Ship': '#e8f6fa' };
@@ -393,6 +418,7 @@ function mkDemo() {
     [18.0, 2, 'A', 'Falcon', 215], [19.4, 2, 'B', 'Ishtar', 140], [21.0, 2, 'B', 'Curse', 130], [24.5, 2, 'B', 'Moros', 1900],
   ].map(([t, s, v, ship, isk, who], i) => ({ i, t, s, v, ship, sid: 0, isk, drop: Math.round(isk * (0.3 + R() * 0.3)), at: [], vid: 0 }));
   for (const k of K) if (k.v === 'B') k.bi = { id: 0, qty: 1, name: k.ship === 'Moros' ? 'Demo siege module' : 'Demo module', mg: 5, isk: Math.round(k.drop * 0.4) };
+  for (const k of K) if (k.ship === 'Moros') { k.pod = { imp: 1320, id: 0 }; k.cyno = true; }
   const foes = ['Sleipnir', 'Muninn', 'Cerberus', 'Guardian']; let en = 0;
   for (const k of K) {
     if (k.v === 'A') { const vp = P.find((p) => p.ship === k.ship); k.vn = vp.n; k.cls = vp.cls; k.corp = 'The Northerners (demo)'; const n = 3 + Math.floor(R() * 3); let tot = 0; const w = []; for (let a = 0; a < n; a++) { w.push(0.4 + R()); tot += w[a]; } const base = 12000 + k.isk * 20; for (let a = 0; a < n; a++) k.at.push({ n: 'Enemy ' + (++en), ship: foes[Math.floor(R() * foes.length)], sid: 0, dmg: Math.round(base * w[a] / tot), foe: true, id: 0 }); }
@@ -420,7 +446,7 @@ function droppedItems(items, out) { for (const x of Array.isArray(items) ? items
 /* 0.17.29: what was fitted (slots 11-34, rigs 92-99, subsystems 125-132), dropped or not, for the Modules tile */
 const fittedItems = (items) => (Array.isArray(items) ? items : []).filter((x) => x.singleton !== 2 && ((x.flag >= 11 && x.flag <= 34) || (x.flag >= 92 && x.flag <= 99) || (x.flag >= 125 && x.flag <= 132))).map((x) => [+x.item_type_id, (+x.quantity_dropped || 0) + (+x.quantity_destroyed || 0)]);
 function fromEsi(k, hash, iskV, dropV, fitV) { const v = k.victim || {}, att = Array.isArray(k.attackers) ? k.attackers : [];
-  return { id: +k.killmail_id, t: Math.floor(Date.parse(k.killmail_time) / 1000), s: +k.solar_system_id, isk: Math.round(+iskV || 0), h: String(hash || ''), drop: dropV === undefined || dropV === null ? null : +dropV, fit: +fitV || 0, it: [...droppedItems(v.items, new Map())], fi: fittedItems(v.items),
+  return { id: +k.killmail_id, t: Math.floor(Date.parse(k.killmail_time) / 1000), s: +k.solar_system_id, isk: Math.round(+iskV || 0), h: String(hash || ''), drop: dropV === undefined || dropV === null ? null : +dropV, fit: +fitV || 0, it: [...droppedItems(v.items, new Map())], imp: (Array.isArray(v.items) ? v.items : []).filter((x) => x.flag === 89).map((x) => [+x.item_type_id, (+x.quantity_dropped || 0) + (+x.quantity_destroyed || 0)]), fi: fittedItems(v.items),
     v: [+v.character_id || 0, +v.corporation_id || 0, +v.alliance_id || 0, +v.ship_type_id || 0, +v.damage_taken || 0],
     a: att.slice(0, 500).map((x) => [+x.character_id || 0, +x.corporation_id || 0, +x.alliance_id || 0, +x.ship_type_id || 0, +x.damage_done || 0, x.final_blow ? 1 : 0]), n: att.length }; }
 async function esiKills(list) { const out = [];
@@ -466,7 +492,10 @@ async function loadReal(kind, arg) {
     if (!raw.length) throw new Error('no kills found for that window');
   } else { /* zKillboard related link: any fight, no fleet record needed */
     let z = parseZk(arg); if (!z) throw new Error('that is not a zKillboard link');
-    const zget = async (path) => { try { return await jget('https://zkillboard.com/api/' + path); } catch (e) { throw new Error('zKillboard could not be read (' + (e.message || e) + ')'); } };
+    /* 0.17.30: zKillboard is often busy for a moment (503): wait and try twice more before giving up */
+    const zget = async (path) => { for (let n = 0; ; n++) { try { return await jget('https://zkillboard.com/api/' + path); } catch (e) {
+      if (n >= 2 || (e.status && e.status !== 429 && e.status < 500)) throw new Error('zKillboard could not be read (' + (e.message || e) + ')');
+      prog('zKillboard is busy, trying again (' + (n + 1) + ' of 2)…'); await new Promise((r) => setTimeout(r, n ? 8000 : 3000)); } } };
     if (z.kill) { /* a single kill: find its system and time from EVE, then open the fight around it */
       const j = await zget('killID/' + z.kill + '/'), h = Array.isArray(j) && j[0] && j[0].zkb && j[0].zkb.hash;
       if (!h) throw new Error('zKillboard does not know that kill');
@@ -508,7 +537,7 @@ async function loadReal(kind, arg) {
     const todo = raw.filter((k) => !k.it && k.h);
     for (let i = 0; i < todo.length; i += 8) {
       prog('Reading what dropped: ' + Math.min(todo.length, i + 8) + ' of ' + todo.length + ' kills…');
-      await Promise.all(todo.slice(i, i + 8).map((k) => jget(ESI + '/killmails/' + (+k.id) + '/' + encodeURIComponent(k.h) + '/').then((d) => { const e = fromEsi(d, k.h); k.it = e.it; k.fi = e.fi; }).catch(() => {})));
+      await Promise.all(todo.slice(i, i + 8).map((k) => jget(ESI + '/killmails/' + (+k.id) + '/' + encodeURIComponent(k.h) + '/').then((d) => { const e = fromEsi(d, k.h); k.it = e.it; k.fi = e.fi; k.imp = e.imp; }).catch(() => {})));
     }
   }
   if (!ours && fleet) { const ids = new Set(fleet.pilots.map((p) => p.id)), c = new Map(); for (const k of raw) for (const x of [k.v, ...k.a]) if (ids.has(x[0]) && x[2]) c.set(x[2], (c.get(x[2]) || 0) + 1); ours = [...c.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0])[0] || 0; }
@@ -520,7 +549,7 @@ async function loadReal(kind, arg) {
   for (const k of raw) { grab(k.v[0]); grab(k.v[1]); grab(k.v[2]); grab(k.v[3]); let top = null, fb = null; for (const x of k.a) { grab(x[3]); const ours_ = sideOf(x[1], x[2]) === 'A'; if (ours_ || !top || x[4] > top[4]) { if (ours_) grab(x[0]); else top = x; } if (x[5]) fb = x; } if (top) grab(top[0]); if (fb) grab(fb[0]); }
   for (const k of raw) { let b = null; for (const x of k.a) if (!b || x[4] > b[4]) b = x; if (b) grab(b[0]); }
   let price = new Map(); /* EVE's average market price, for hulls and for dropped items */
-  if (raw.some((k) => k.fit > 0 || (k.it && k.it.length) || (k.fi && k.fi.length))) { try { const want = new Set(raw.flatMap((k) => [k.v[3], ...(k.it || []).map((x) => x[0]), ...(k.fi || []).map((x) => x[0])])); price = new Map((await jget(ESI + '/markets/prices/')).filter((x) => want.has(x.type_id)).map((x) => [x.type_id, +x.average_price || 0])); } catch (_) {} }
+  if (raw.some((k) => k.fit > 0 || (k.it && k.it.length) || (k.fi && k.fi.length))) { try { const want = new Set(raw.flatMap((k) => [k.v[3], ...(k.it || []).map((x) => x[0]), ...(k.fi || []).map((x) => x[0]), ...(k.imp || []).map((x) => x[0])])); price = new Map((await jget(ESI + '/markets/prices/')).filter((x) => want.has(x.type_id)).map((x) => [x.type_id, +x.average_price || 0])); } catch (_) {} }
   for (const k of raw) { k.best = null; for (const [id, qty] of k.it || []) { const p = price.get(id) || 0; if (p > 0 && (!k.best || p > k.best.p)) k.best = { id, qty, p }; } if (k.best) grab(k.best.id); }
   /* 0.17.29: where zKillboard's own split was not to hand, work it out from the items; ask zKillboard only if that fails */
   let calc = false; const has = (v) => typeof v === 'number', worth = (list) => list.reduce((t, [id, q]) => t + (price.get(id) || 0) * q, 0);
@@ -538,7 +567,7 @@ async function loadReal(kind, arg) {
   const K = raw.map((k, i) => {
     const vs = sideOf(k.v[1], k.v[2]), at = k.a.filter((x) => x[0] || x[3]).map((x) => { const sd = sideOf(x[1], x[2]); return { id: x[0], sid: x[3], ship: shipName(x[3], names), cls: shipCls(x[3]), dmg: x[4] || 0, fbf: !!x[5], foe: sd !== 'A', side: sd, n: x[0] ? nm(x[0], 'Pilot') : 'NPC', corp: x[1], alli: x[2] }; });
     const humans = at.filter((x) => x.id), top = humans.slice().sort((a, b) => b.dmg - a.dmg)[0] || null, fbx = humans.find((x) => x.fbf) || top;
-    return { i, id: k.id, t: (k.t - T0) / 60, s: sIdx.get(+k.s), v: vs, ship: shipName(k.v[3], names), sid: k.v[3], cls: shipCls(k.v[3]), isk: (+k.isk || 0) / 1e6, drop: typeof k.drop === 'number' ? k.drop / 1e6 : null, fit: (k.fit || 0) / 1e6, bi: k.best ? { id: k.best.id, qty: k.best.qty, name: nm(k.best.id, 'Item'), isk: k.best.p / 1e6 } : null, hull: (price.get(k.v[3]) || 0) / 1e6, cid: k.v[1], aid: k.v[2], cn: k.v[1] ? nm(k.v[1], 'Corp') : '', an: k.v[2] ? nm(k.v[2], 'Alliance') : '', vid: k.v[0], vn: k.v[0] ? nm(k.v[0], 'Pilot') : 'Unmanned', corp: [k.v[1] ? nm(k.v[1], 'Corp') : '', k.v[2] ? nm(k.v[2], 'Alliance') : ''].filter(Boolean).join(' · '), at: humans, top, fbx, tdmg: at.reduce((t, x) => t + x.dmg, 0), n: k.n };
+    return { i, id: k.id, t: (k.t - T0) / 60, s: sIdx.get(+k.s), v: vs, ship: shipName(k.v[3], names), sid: k.v[3], cls: shipCls(k.v[3]), isk: (+k.isk || 0) / 1e6, cyno: (k.fi || []).some((x) => CYNO_MODS.includes(x[0])), covert: !!((SH.byId.get(+k.v[3]) || {}).flags & 6) || (k.fi || []).some((x) => x[0] === COVERT_CLOAK), imp: (k.imp || []).reduce((t, [id, q]) => t + (price.get(id) || 0) * q, 0) / 1e6, drop: typeof k.drop === 'number' ? k.drop / 1e6 : null, fit: (k.fit || 0) / 1e6, bi: k.best ? { id: k.best.id, qty: k.best.qty, name: nm(k.best.id, 'Item'), isk: k.best.p / 1e6 } : null, hull: (price.get(k.v[3]) || 0) / 1e6, cid: k.v[1], aid: k.v[2], cn: k.v[1] ? nm(k.v[1], 'Corp') : '', an: k.v[2] ? nm(k.v[2], 'Alliance') : '', vid: k.v[0], vn: k.v[0] ? nm(k.v[0], 'Pilot') : 'Unmanned', corp: [k.v[1] ? nm(k.v[1], 'Corp') : '', k.v[2] ? nm(k.v[2], 'Alliance') : ''].filter(Boolean).join(' · '), at: humans, top, fbx, tdmg: at.reduce((t, x) => t + x.dmg, 0), n: k.n };
   });
   /* our pilots: damage, final blows, kills (on kills where the victim is not ours) */
   const st = new Map();
@@ -630,8 +659,12 @@ function vcard(k, label) {
     '<div class="kgrid"><div class="kship">' + shipPic(k.ship, k.cls, !ours, 'xl', k.sid) + cap(k.ship, k.cls, k.sid) + '</div><div>' + zkChar(k.vid, port(k.vn, 'big vp', k.vid)) + '</div>' +
     '<div class="kwho"><div class="vn">' + zkChar(k.vid, E(k.vn)) + '</div>' + orgs(k) + '<div class="tagline" style="color:' + labc + '">' + E(line) + '</div><div class="sub">' + E(D.sys[k.s]) + ' · ' + hm(k.t, true) + ' EVE' + arr + '</div><div class="sub">' + na + ' attacker' + (na === 1 ? '' : 's') + '</div></div>' +
     '<div class="kisk"><div class="vval">' + iskS(k.isk) + '</div><div class="sub">ISK</div>' + split + '</div></div>' +
-    '<div class="vhl">' + hl('FINAL BLOW', k.fbx, k) + hl('TOP DAMAGE', k.top, k) + '</div>' + (ours || other ? '' : '<div class="roast">' + E(bant(ROAST_KILL, k.vn + k.t)) + '</div>') + '</div>';
+    '<div class="vhl">' + hl('FINAL BLOW', k.fbx, k) + hl('TOP DAMAGE', k.top, k) + '</div>' + (other ? '' : '<div class="roast">' + E(ours ? lossLine(k) || k.vn + ' ' + said(k, ROAST_OUCH) : bant(ROAST_KILL, k.vn + k.t)) + '</div>') + (k === N.best ? podBadge(k) : '') + '</div>';
 }
+/* 0.17.30: bottom right of the kill of the night */
+function podBadge(k) { const p = podOf(k, D.K); if (!p) return ''; const pic = !D.demo && !D.lite ? '<img loading="lazy" alt="" src="' + IMG + '/types/670/render?size=64">' : '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="6" ry="10" transform="rotate(35 12 12)" fill="#1c2b3c" stroke="#4fd1e8" stroke-width="1.6"/><circle cx="12" cy="12" r="2.4" fill="#ffb454"/></svg>';
+  const body = '<span class="pic">' + pic + '</span><span><b>Podded</b><br>' + E(p.imp > 0 ? 'implants ' + iskS(p.imp) : 'no implants priced') + '</span>';
+  return '<div class="podrow">' + (p.id && !D.demo ? '<a class="podb" target="_blank" rel="noopener" href="https://zkillboard.com/kill/' + (+p.id) + '/">' + body + '</a>' : '<span class="podb">' + body + '</span>') + '</div>'; }
 /* who got a piece: the five hardest hitters on the kill of the night */
 function piece(k) { if (!k || k.at.length < 2) return ''; const top = k.at.slice().sort((a, b) => b.dmg - a.dmg).slice(0, 5), max = Math.max(1, top[0].dmg), more = (k.n || k.at.length) - top.length;
   return '<div class="kick">Who got a piece</div>' + top.map((x) => '<div class="prow">' + zkChar(x.id, port(x.n, '', x.id)) + shipPic(x.ship, x.cls, x.foe, '', x.sid) + '<div style="min-width:0">' + zkChar(x.id, '<b>' + E(x.n) + '</b>') + ' <span class="sub">' + E(x.ship) + '</span><div class="pbar" style="width:' + Math.max(2, 100 * x.dmg / max).toFixed(0) + '%"></div></div><div class="r">' + num(x.dmg) + '<div class="sub">' + (k.tdmg ? Math.round(100 * x.dmg / k.tdmg) + '%' : '') + '</div></div></div>').join('') + (more > 0 ? '<div class="sub" style="margin-top:8px">and ' + more + ' more</div>' : ''); }
@@ -644,7 +677,7 @@ function renderTrophies() {
   const lootTile = (b) => { const pic = !D.demo && !D.lite && b.bi.id; return '<div class="tro loot' + (b.bi.isk >= 1000 ? ' gold' : '') + (b.bi.mg ? ' r' + b.bi.mg : '') + '"' + (pic ? ' data-type="' + (+b.bi.id) + '"' : '') + '><div class="ico loot" aria-hidden="true">' + (pic ? '<img loading="lazy" alt="" src="' + IMG + '/types/' + (+b.bi.id) + '/icon?size=64">' : '?') + '</div><div><div class="tt">💰 Best drop</div><div class="tn">' + E(b.bi.name) + '</div><div class="ts"><em class="rar">' + (RARITY[b.bi.mg] || '') + '</em> ' + E(iskS(b.bi.isk) + (b.bi.qty > 1 ? ' each, ' + num(b.bi.qty) + ' dropped' : '') + ' · off the ' + b.ship) + '</div></div></div>'; };
   const nr = (title, sub) => '<div class="tro"><div class="ico" style="background:#1c2b3c;border-color:#2a4058;color:#7f93a8" aria-hidden="true">?</div><div><div class="tt">' + title + '</div><div class="tn nr">Not recorded yet</div><div class="ts">' + E(sub) + '</div></div></div>';
   const first = N.best || N.biggest;
-  $('kotn').innerHTML = first ? vcard(first, N.best ? 'Kill of the night' : 'Biggest ship lost') : '<div class="vc empty">No kills to show.</div>';
+  $('kotn').innerHTML = first ? vcard(first, N.best ? 'Kill of the night · back to the lobby' : 'Biggest ship lost') : '<div class="vc empty">No kills to show.</div>';
   $('piece').innerHTML = piece(first);
   const out = [];
   if (N.topDmg) out.push(t('🏆 Top damage', N.topDmg.n, N.topDmg.ship + ' · ' + num(N.topDmg.dmg) + (N.totDmg ? ' (' + Math.round(100 * N.topDmg.dmg / N.totDmg) + '% of ours)' : ''), pc(N.topDmg)));
@@ -656,7 +689,7 @@ function renderTrophies() {
     else out.push(nr('💰 Best drop', 'No dropped item with a market price was found.'));
     out.push(t('📦 Everything dropped', iskS(N.drops), 'across ' + N.wins.length + ' kills', '<div class="ico" style="background:var(--amber);border-color:#fff3;font-size:20px" aria-hidden="true">$</div>')); }
   else { out.push(nr('💰 Best drop', 'The dropped items could not be read for every kill.')); out.push(nr('📦 Everything dropped', 'Reload to try again.')); }
-  if (N.ouch) out.push(t('💥 Ouch of the night', N.ouch.ship + ' · ' + iskS(N.ouch.isk), N.ouch.vn + ' at ' + mmss(N.ouch.t) + ': ' + bant(ROAST_OUCH, N.ouch.vn), ico(N.ouch.ship, N.ouch.cls, false, '', N.ouch.sid)));
+  if (N.ouch) out.push(t(N.ouch.isk >= 10000 ? '🐅 Tiger King award' : '💥 Lossmail of the night', N.ouch.ship + ' · ' + iskS(N.ouch.isk), N.ouch.vn + ' at ' + mmss(N.ouch.t) + ': ' + (lossLine(N.ouch) || said(N.ouch, ROAST_OUCH)), ico(N.ouch.ship, N.ouch.cls, false, '', N.ouch.sid)));
   $('tro').innerHTML = out.join('');
   rarity();
   $('dropnote').textContent = D.dropsKnown ? 'Dropped = the value of what fell into space (' + (D.calc ? 'EVE average market prices' : 'zKillboard prices') + '). Best drop = the single dearest item on any enemy wreck, at EVE\'s average market price. Neither says who picked it up.' : 'The dropped items could not be read for every kill, so those two tiles stay empty rather than guess.';
@@ -812,6 +845,7 @@ function showData() {
 function showError(msg) {
   for (const id of ['hero', 'trophies', 'tl', 'bridge', 'pres', 'ships', 'camp', 'share']) $(id).hidden = true; $('banner').hidden = true; $('chipMode').hidden = true;
   $('err').hidden = false; $('errtxt').textContent = 'This report could not be opened: ' + msg + '.';
+  $('again').hidden = !/could not be read|the relay answered/.test(msg); $('again').onclick = () => location.reload();
 }
 async function start() {
   $('slider').addEventListener('input', () => { setPlaying(false); S.P = +$('slider').value / 1000 * D.end; redrawViews(); });

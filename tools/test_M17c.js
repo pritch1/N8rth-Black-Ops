@@ -70,7 +70,7 @@ const handle = async (route, rq) => {
   const kot = await txt(page, '#kotn');
   check('kill of the night = the biggest kill we got (Moros), with final blow and top damage', /Moros/i.test(kot) && /1\.90b/.test(kot) && /Bridger One/.test(kot) && /Bomber Three/.test(kot), kot.replace(/\n/g, ' ').slice(0, 200));
   const tro = await txt(page, '#tro');
-  check('top damage = Bridger One; wooden spoon = Bomber Three; ouch of the night = the Hound', /Bridger One/.test(tro) && /WOODEN SPOON[\s\S]*Bomber Three/i.test(tro) && /OUCH[\s\S]*Hound/i.test(tro), tro.replace(/\n/g, ' ').slice(0, 260));
+  check('top damage = Bridger One; wooden spoon = Bomber Three; LOSSMAIL OF THE NIGHT = the Hound', /Bridger One/.test(tro) && /WOODEN SPOON[\s\S]*Bomber Three/i.test(tro) && /LOSSMAIL[\s\S]*Hound/i.test(tro), tro.slice(tro.search(/OF THE NIGHT|TIGER/i) - 20).replace(/\n/g, " ").slice(0, 200));
   check('0.17.29 a saved report works out dropped / destroyed, best drop and everything dropped from the items', /Destroyed[\s\S]*Dropped/i.test(kot) && /BEST DROP\s*Capital Test Repairer\s*(Faction\s*)?120m/i.test(tro) && /EVERYTHING DROPPED/i.test(tro) && !/Not recorded yet/i.test(tro) && /EVE average market prices/.test(await txt(page, '#dropnote')), kot.replace(/\n/g, ' ').slice(0, 260));
   await page.waitForSelector('.tro.loot.r4', { timeout: 5000 }).catch(() => {});
   check('0.17.29 best drop box and tag take the EVE rarity of the item (Faction)', await page.$eval('.tro.loot', (e) => e.classList.contains('r4') && e.querySelector('.rar').textContent === 'Faction' && !e.classList.contains('gold')).catch(() => false), '');
@@ -125,8 +125,9 @@ const handle = async (route, rq) => {
   check('a whole zKillboard related link works as well as the short form', /Moros/i.test(await txt(page, '#kotn')));
   S.zkEmpty = true; await page.goto(zurl, { waitUntil: 'load' }); await until(async () => page.isVisible('#err'));
   check('no kills in that system and time gives a plain message', /has no kills for that system and time/.test(await txt(page, '#errtxt')));
-  S.zkEmpty = false; S.zkDown = true; await page.goto(zurl, { waitUntil: 'load' }); await until(async () => page.isVisible('#err'));
+  S.zkEmpty = false; S.zkDown = true; S.zk.length = 0; await page.goto(zurl, { waitUntil: 'load' }); await until(async () => page.isVisible('#err'), 20000);
   check('zKillboard down gives a plain message', /zKillboard could not be read/.test(await txt(page, '#errtxt')));
+  check('0.17.30 a busy zKillboard is tried three times, then a Try again button shows', S.zk.length === 3 && (await page.isVisible('#again')), 'zk ' + S.zk.length);
   S.zkDown = false;
   await page.goto(base + '?zk=nonsense', { waitUntil: 'load' }); await until(async () => page.isVisible('#err'));
   check('a link that is not a zKillboard link is refused', /not a zKillboard link/.test(await txt(page, '#errtxt')));
@@ -139,10 +140,19 @@ const handle = async (route, rq) => {
   check('a single zKillboard kill link finds its fight (system and time come from EVE)', S.zk.some((u) => /killID\/702/.test(u)) && S.zk.some((u) => /systemID\/30000142/.test(u)) && (await page.isVisible('#hero')), await txt(page, '#errtxt'));
   const bq = '?rep=ABCDEFGHIJKLMNOP';
   await page.goto(base + bq, { waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000);
+  check('0.17.30 loss lines: all Black Ops, other covert ships from 1b, sliding scale, bling, Tiger King from 10b', await page.evaluate(() => { const L = (o) => lossLine(Object.assign({ cls: '', fit: 0, hull: 0 }, o)), in_ = (l, ...p) => p.some((a) => a.includes(l));
+    const k = { cls: 'Black Ops', isk: 900, fit: 0, hull: 0 };
+    return in_(lossLine(k), HAZE[1], HAZE_BLOPS) && lossLine(k) === lossLine(k) && in_(L({ cls: 'Black Ops', isk: 2500 }), HAZE[2], HAZE_BLOPS) && in_(L({ cls: 'Stealth Bomber', isk: 1100 }), HAZE[1]) && L({ cls: 'Stealth Bomber', isk: 80 }) === ''
+      && in_(L({ cls: 'Strategic Cruiser', covert: true, isk: 1200 }), HAZE[1]) && L({ cls: 'Strategic Cruiser', isk: 1200 }) === '' && in_(L({ cls: 'Black Ops', isk: 3000, fit: 2500, hull: 900 }), HAZE_BLING) && in_(L({ isk: 6000 }), HAZE[3]) && L({ isk: 10000 }) === BIG_LOSS; }), '');
+  check('0.17.30 the pod of the kill of the night is found with its implants', await page.evaluate(() => { const e = fromEsi({ killmail_id: 2, killmail_time: '2026-12-15T10:00:00Z', solar_system_id: 1, victim: { items: [{ item_type_id: 9, flag: 89, quantity_destroyed: 1 }] }, attackers: [] }, 'h');
+    const k = { vid: 5, v: 'B', t: 3 }, pod = { sid: 670, vid: 5, v: 'B', t: 3.5 }; return e.imp.length === 1 && podOf(k, [k, pod]) === pod && podOf(k, [k, { sid: 670, vid: 6, v: 'B', t: 4 }]) === null; }), '');
+  check('0.17.30 the bait line names the ship of ours that had a cyno fitted', await page.evaluate(() => { const k = { t: 5 }, list = [{ v: 'B', cyno: true, ship: 'Rorqual', t: 4 }, { v: 'B', ship: 'Moros', t: 5 }, { v: 'A', cyno: true, ship: 'Falcon', t: 5 }];
+    return baitLine(k, list) === 'Baited by a free Rorqual.' && baitLine(k, list.slice(1)) === '' && HAZE_BLOPS.includes('Sent a conduit straight to zKill.') && !Object.values(HAZE).flat().some((l) => /conduit/.test(l)); }), '');
+  check('0.17.30 the header has the North logo and a Back to map link', (await page.$$('header .brand img')).length === 1 && (await page.getAttribute('header a.back', 'href')) === 'index.html', '');
   check('a finished load leaves no "busy" mark behind (so no lite mode next time)', await page.evaluate(() => sessionStorage.getItem('nbo.rpt.busy')) === null);
   await page.evaluate((q) => sessionStorage.setItem('nbo.rpt.busy', JSON.stringify({ q, t: Date.now() })), bq);
   await page.goto(base + bq, { waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000);
-  check('if the browser restarted the page mid-load, the next load is lite: says so, and draws no pictures', /lite mode/.test(await txt(page, '#notes')) && (await page.$$('img[src*="images.evetech.net"]')).length === 0 && (await page.$$('#tlsvg image')).length === 0, await txt(page, '#notes'));
+  check('if the browser restarted the page mid-load, the next load is lite: says so, and draws no pictures', /lite mode/.test(await txt(page, '#notes')) && (await page.$$('main img[src*="images.evetech.net"]')).length === 0 && (await page.$$('#tlsvg image')).length === 0, await txt(page, '#notes'));
   console.log('Links that cannot be opened');
   S.rep404 = true;
   await page.goto(base + '?rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); await until(async () => page.isVisible('#err'));
