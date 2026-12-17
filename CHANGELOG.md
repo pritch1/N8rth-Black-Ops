@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.32 | 2026-12-17 | Battle report on phones: the replay no longer hops up and down while it plays, and the timer sits still on its own line.
 0.17.31 | 2026-12-17 | Battle report: items with no EVE average price (officer modules and other rare ones) are now priced from zKillboard, so Best drop can find them. Corp and alliance links are light blue so they can be read.
 0.17.30 | 2026-12-17 | Battle report: a zKillboard link now waits and tries twice more when zKillboard is busy, and shows a Try again button if it still fails. North logo and a Back to map button at the top. Random hazing for our Black Ops and 1b+ covert losses on a sliding scale, Tiger King award from 10b, Lossmail of the night, Back to the lobby on the kill of the night, and a pod badge with the implant value.
 0.17.29 | 2026-12-17 | Battle report: saved and fleet reports now show destroyed / dropped values, Best drop and Everything dropped, worked out from the killmail items at EVE average market prices. Best drop has a box in EVE rarity colours and a gold tile from 1b.

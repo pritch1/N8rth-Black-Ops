@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-report-version" content="0.17.31">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PxRd3TltLO4Ey3qglPStob/v7rmpxJh9V6n+Xvwutdc='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-report-version" content="0.17.32">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SJKPY0pRBj5g2pIQzlXirSrtpWxI3yjYn1ceXc5OB08='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -143,7 +143,10 @@ svg text{font-family:var(--font)}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--muted);font-size:13.5px;margin-top:6px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .legend u{display:inline-block;width:14px;height:3px;margin-right:5px;vertical-align:3px;text-decoration:none}
-.clock{font-family:var(--mono);color:var(--text);margin-left:auto;font-size:14.5px}
+.clock{font-family:var(--mono);color:var(--text);margin-left:auto;font-size:14.5px;white-space:nowrap;min-width:13.5em}.clock i{display:inline-block;width:.56em;text-align:center;font-style:normal}
+/* 0.17.32: nothing on the replay may change height or wrap while it plays */
+@media (max-width:640px){.clock{flex-basis:100%;margin-left:0}}
+#play{min-width:7.6em}#live{line-height:1.4;min-height:2.8em}
 .live{margin-top:6px;font-size:14.5px;color:#c3d3e3}
 /* ships */
 .role{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 12px;padding:10px 0;border-top:1px solid var(--line);align-items:start}
@@ -210,7 +213,7 @@ input,textarea,select,button{letter-spacing:inherit}
 <body>
 <header class="top"><div class="wrap">
   <div class="brand"><a class="home" href="index.html" title="Back to the map" aria-label="Back to the map"><img alt="" width="36" height="36" decoding="async" referrerpolicy="no-referrer" src="https://images.evetech.net/corporations/98335809/logo?size=64" srcset="https://images.evetech.net/corporations/98335809/logo?size=64 1x, https://images.evetech.net/corporations/98335809/logo?size=128 2x"></a><div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div></div>
-  <div><a class="chip back" href="index.html">← Back to map</a> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.31</span></div>
+  <div><a class="chip back" href="index.html">← Back to map</a> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.32</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
   <a href="#hero">Result</a><a href="#trophies">Trophies</a><a href="#tl">Replay</a><a href="#bridge">Bridge</a><a href="#pres">Presence</a><a href="#ships">Ships</a><a href="#camp">Campaign</a><a href="#share">Share</a>
@@ -308,7 +311,7 @@ input,textarea,select,button{letter-spacing:inherit}
   <div class="sub warn" style="margin-top:6px">Pilots seen = on a killmail or in the fleet record. Pilots who were OFF or HIDDEN in the room are not in it. Public killmail data.</div>
 </section>
 
-<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.31 · ship and pilot pictures © CCP Games.</footer>
+<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.32 · ship and pilot pictures © CCP Games.</footer>
 </main>
 <div class="toast" id="toast" role="status"></div>
 
@@ -800,7 +803,7 @@ function drawStrip() {
 function drawLive() {
   const t = S.P; let a = 0, b = 0, last = null; for (const k of D.K) { if (k.t > t) break; if (k.v === 'B') a += k.isk; else if (k.v === 'A') b += k.isk; last = k; }
   $('live').textContent = 'We destroyed ' + iskS(a) + ' · lost ' + iskS(b) + (last ? ' · last: ' + last.ship + ' (' + (last.v === 'A' ? 'ours' : last.v === 'B' ? 'enemy' : 'third party') + ')' : '');
-  $('clock').textContent = hm(t, true) + ' EVE · +' + dur(t);
+  $('clock').innerHTML = E(hm(t, true) + ' EVE · +' + dur(t)).replace(/\d/g, '<i>$&</i>');
 }
 
 /* ---------- campaign ---------- */
