@@ -1,8 +1,8 @@
 /* Local test of the relay: real RS256 tokens signed with a test key (served as a mocked CCP JWKS), mocked ESI, Durable Objects in memory.
    Covers the brief Part 8.7 checklist parts that a server can prove. */
 import fs from 'node:fs';
-fs.writeFileSync('./.test_build.mjs', fs.readFileSync('./index.js', 'utf8') + '\nexport { handle, verifyToken, sha256 };\n');
-const { handle, Room } = await import('./.test_build.mjs');
+fs.writeFileSync('./.test_build.mjs', fs.readFileSync('./index.js', 'utf8') + '\nexport { handle, verifyToken, sha256, cardTries, cardEsi, badIds };\n');
+const { handle, Room, cardTries, cardEsi, badIds } = await import('./.test_build.mjs');
 const { subtle } = globalThis.crypto;
 let pass = 0, fails = 0;
 const check = (n, ok, d = '') => { console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (d ? '  (' + d + ')' : '')); ok ? pass++ : fails++; };
@@ -21,7 +21,7 @@ let esiCalls = 0;
 globalThis.fetch = async (u, opt = {}) => {
   u = String(u);
   if (u.includes('/oauth/jwks')) return new Response(JSON.stringify({ keys: [{ ...pub, kid: 'JWT-Signature-Key', alg: 'RS256' }, { kty: 'EC', kid: 'other' }] }));
-  if (u.includes('/universe/names/')) { if (globalThis.esiDown) return new Response('', { status: 502 }); const N = { 30003978: ['P-ZMZV', 'solar_system'], 30003979: ['X"<b>y', 'solar_system'], 29988: ['Proteus', 'inventory_type'], 30003980: ['Q-DOWN', 'solar_system'], 90000001: ['Some Pilot', 'character'] }; return new Response(JSON.stringify(JSON.parse(opt.body).filter((i) => N[i]).map((i) => ({ id: i, name: N[i][0], category: N[i][1] })))); }
+  if (u.includes('/universe/names/')) { globalThis.namesCalls = (globalThis.namesCalls || 0) + 1; if (globalThis.esiDown) return new Response('', { status: 502 }); const N = { 30003978: ['P-ZMZV', 'solar_system'], 30003979: ['X"<b>y', 'solar_system'], 29988: ['Proteus', 'inventory_type'], 30003980: ['Q-DOWN', 'solar_system'], 90000001: ['Some Pilot', 'character'] }; if (JSON.parse(opt.body).some((i) => !N[i])) return new Response('{"error":"Ensure all IDs are valid"}', { status: 404 }); return new Response(JSON.stringify(JSON.parse(opt.body).filter((i) => N[i]).map((i) => ({ id: i, name: N[i][0], category: N[i][1] })))); }
   const m = /characters\/(\d+)\//.exec(u); if (m) { esiCalls++; return CHARS[m[1]] ? new Response(JSON.stringify(CHARS[m[1]])) : new Response('{}', { status: 404 }); }
   return new Response('', { status: 404 });
 };
@@ -634,9 +634,9 @@ console.log('0.17.12: Discord link cards');
   globalThis.esiDown = true; x = await call('/card', { body: { ...good, sys: [30003980] } }); globalThis.esiDown = false;
   check('EVE down: the card is not made (503), the page then copies the plain link', x.s === 503);
   check('no text from the page is stored, only numbers and EVE names', (() => { const c = stores.get('__cards').get('card:' + id); return Object.keys(c).sort().join() === 'at,best,k,l,nd,nk,nl,shipN,src,sys,sysN,t0' && !JSON.stringify(stores.get('northerners').get('cfg')).includes('P-ZMZV'); })());
-  rooms.get('__cards').cardRate.clear(); let lim = 0; for (let i = 0; i < 22; i++) { const y = await call('/card', { body: { ...good, k: 10 + i } }); if (y.s === 429) lim++; }
+  rooms.get('__cards').cardRate.clear(); cardTries.clear(); let lim = 0; for (let i = 0; i < 22; i++) { const y = await call('/card', { body: { ...good, k: 10 + i } }); if (y.s === 429) lim++; }
   check('one address: at most 20 new cards in 10 minutes', lim === 2, String(lim));
-  rooms.get('__cards').cardRate.clear();
+  rooms.get('__cards').cardRate.clear(); cardTries.clear();
   const J = fs.readFileSync('./test_card.jpg').toString('base64'), JP = fs.readFileSync('./test_card_prog.jpg').toString('base64'), JS = fs.readFileSync('./test_card_small.jpg').toString('base64');
   x = await call('/card', { body: { ...good, k: 777, img: J } }); const pid = x.j.id;
   const pp = await page('/b/' + pid), pic = await handle(new Request('https://relay.example/b/' + pid + '.jpg'), env), bytes = Buffer.from(await pic.arrayBuffer());
@@ -654,6 +654,27 @@ console.log('0.17.12: Discord link cards');
   x = await call('/card', { body: { ...good, img: 'A'.repeat(600000) } });
   check('a huge upload is refused (413)', x.s === 413);
   check('an unknown picture is a 404', (await handle(new Request('https://relay.example/b/AAAAAAAAAAAAAAAA.jpg'), env)).status === 404);
+  console.log('0.17.13: cards cannot make the relay ask EVE about made-up numbers (security review S2)');
+  cardTries.clear(); cardEsi.length = 0; badIds.clear(); globalThis.namesCalls = 0;
+  x = await call('/card', { body: { ...good, sys: [30009999] } });
+  check('a made-up system (inside the old range) is refused without asking EVE', x.s === 400 && globalThis.namesCalls === 0, x.s + ' / EVE asked ' + globalThis.namesCalls);
+  x = await call('/card', { body: { ...good, sys: [31000123] } }); 
+  check('a wormhole system is a real system: EVE is asked', globalThis.namesCalls === 1);
+  globalThis.namesCalls = 0;
+  x = await call('/card', { body: { ...good, k: 801, best: { type: 424242, isk: 5 } } });
+  const y1 = await call('/card', { body: { ...good, k: 802, best: { type: 424242, isk: 5 } } });
+  check('a ship number EVE does not know: refused, remembered, and EVE is not asked again', x.s === 400 && y1.s === 400 && globalThis.namesCalls === 1, x.s + ',' + y1.s + ' / EVE asked ' + globalThis.namesCalls);
+  x = await call('/card', { body: { ...good, best: { type: 99999999, isk: 5 } } });
+  check('a ship number over 1,000,000 is refused, not dropped', x.s === 400);
+  cardTries.clear(); cardEsi.length = 0; globalThis.namesCalls = 0; let slow = 0, firstSlow = -1;
+  for (let i = 0; i < 34; i++) { const y = await call('/card', { body: { ...good, k: 900 + i, best: { type: 500000 + i, isk: 5 } } }); if (y.s === 429) { slow++; if (firstSlow < 0) firstSlow = i; } }
+  check('one address: 30 tries in 10 minutes, failed ones count too; after that EVE is not asked', slow === 4 && firstSlow === 30 && globalThis.namesCalls === 30, slow + ' slowed from try ' + firstSlow + ' / EVE asked ' + globalThis.namesCalls);
+  cardTries.clear(); cardEsi.length = 0; globalThis.namesCalls = 0; let busy = 0;
+  for (let i = 0; i < 33; i++) { const y = await handle(new Request('https://relay.example/card', { method: 'POST', headers: { Origin: ORIGIN, 'CF-Connecting-IP': '10.0.0.' + i }, body: JSON.stringify({ ...good, k: 950 + i, best: { type: 600000 + i, isk: 5 } }) }), env); if (y.status === 429) busy++; }
+  check('at most 30 EVE look-ups a minute from many addresses', busy === 3 && globalThis.namesCalls === 30, busy + ' / EVE asked ' + globalThis.namesCalls);
+  cardTries.clear(); cardEsi.length = 0; badIds.clear();
+  x = await call('/card', { body: good });
+  check('a real card still works after all that', x.s === 200 && x.j.id === id);
   const cs = stores.get('__cards'), ci = cs.get('cidx'), j0 = ci.findIndex(([x0]) => x0 === id); ci[j0][1] -= 91 * 86400000; const cc = cs.get('card:' + id); cc.at -= 91 * 86400000; cs.set('card:' + id, cc); cs.set('cidx', ci);
   check('a card older than 90 days is gone', (await page('/b/' + id)).s === 404);
 }

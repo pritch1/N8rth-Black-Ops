@@ -11,13 +11,13 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const OWN = 99001, FRAT = 99003581, NOW = Math.floor(Date.now() / 1000), T0 = NOW - 7200;
 const SYS1 = 30000142, SYS2 = 30000144;
 const BAD = '<img src=x onerror=alert(1)>Evil';
-const NAMES = { 1: 'Bridger One', 2: 'Cyno Two', 3: 'Bomber Three', 5001: 'Rival A', 5002: 'Rival B', 5003: BAD, [SYS1]: 'Jita', [SYS2]: 'Perimeter', [OWN]: 'Our Alliance', [FRAT]: 'Rival Alliance', 98000001: 'Our Corp', 6100: 'Rival Corp', 22428: 'Redeemer', 12034: 'Hound', 12015: 'Muninn', 20280: 'Capital Test Repairer' };
+const NAMES = { 1: 'Bridger One', 2: 'Cyno Two', 3: 'Bomber Three', 5001: 'Rival A', 5002: 'Rival B', 5003: BAD, 4: 'Dread Four', 19720: 'Revelation', [SYS1]: 'Jita', [SYS2]: 'Perimeter', [OWN]: 'Our Alliance', [FRAT]: 'Rival Alliance', 98000001: 'Our Corp', 6100: 'Rival Corp', 22428: 'Redeemer', 12034: 'Hound', 12015: 'Muninn', 20280: 'Capital Test Repairer' };
 const fk = (id, dt, s, v, a, isk) => ({ id, t: T0 + dt, s, isk, h: 'h' + id, v, a, n: a.length });
 const KILLS = [
   fk(701, 0, SYS1, [5001, 6100, FRAT, 12015, 900], [[1, 98000001, OWN, 22428, 900, 1], [3, 98000001, OWN, 12034, 300, 0]], 190e6),
   fk(702, 60, SYS1, [5002, 6100, FRAT, 11978, 500], [[1, 98000001, OWN, 22428, 500, 0], [3, 98000001, OWN, 12034, 100, 1]], 240e6),
   fk(703, 300, SYS1, [3, 98000001, OWN, 12034, 100], [[5001, 6100, FRAT, 12015, 100, 1]], 38e6),
-  fk(704, 900, SYS2, [5003, 6100, FRAT, 19724, 2050], [[1, 98000001, OWN, 22428, 2000, 0], [3, 98000001, OWN, 12034, 50, 1]], 1900e6)];
+  fk(704, 900, SYS2, [5003, 6100, FRAT, 19724, 2050], [[1, 98000001, OWN, 22428, 2000, 0], [4, 98000001, OWN, 19720, 1500, 0], [3, 98000001, OWN, 12034, 50, 1]], 1900e6)]; /* 0.17.37: Dread Four is on a killmail, not in the fleet record */
 const REP = { ok: true, id: 'ABCDEFGHIJKLMNOP', v: 1, t0: T0 - 300, t1: T0 + 1800, byName: 'FC Test', at: Date.now(), until: Date.now() + 90 * 86400000,
   kills: KILLS.map((k) => [k.id, k.h, k.isk]), sys: [SYS1, SYS2],
   fleet: { byName: 'FC Test', endByName: 'FC Test', peak: 3, sys: [SYS1, SYS2], pilots: [
@@ -85,6 +85,7 @@ const handle = async (route, rq) => {
   S.noItems = false;
   await page.goto(base + '?rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000);
   check('the campaign says "Not recorded yet" and shows no invented nights', /Not recorded yet/.test(await txt(page, '#cnote')) && (await page.$$('.night')).length === 0);
+  check('0.17.37 our pilots on the killmails but not in the fleet record (a dread) count in Ships we flew and Who was there', /Dreadnought/i.test(await txt(page, '#shipsOurs')) && /Revelation/.test(await txt(page, '#shipsOurs')) && /of 4 pilots/.test(await txt(page, '#survline')) && /Dread Four/.test(await txt(page, '#presbox')), (await txt(page, '#shipsOurs')).replace(/\n/g, ' ').slice(0, 200) + ' | ' + await txt(page, '#survline'));
   check('fleet presence lines and the bridge scorecard are built from the fleet record', await page.isVisible('#pres') && /3 pilots|1 of 3|Got out alive/.test(await txt(page, '#survline')) && /Fleet up/.test(await txt(page, '#bcards')), (await txt(page, '#survline')));
   { S.card.length = 0; const clip = async () => { await sleep(500); return page.evaluate(() => navigator.clipboard.readText()).catch(() => ''); };
     await page.click('#cpLink'); const t1 = await clip(), b = S.card[0] || {};
