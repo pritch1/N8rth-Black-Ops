@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.38 | 2026-12-17 | Report page: "at" times (Tiger King / Lossmail of the night, bridgers lost, first cyno lost, first jump in, first kill) show the EVE clock, e.g. 21:51:36, instead of minutes into the fight.
 0.17.37 | 2026-12-17 | Report: our pilots on the killmails who are not in the fleet record (dreads in another fleet, pilots without the tool) now count in Ships we flew, Who was there, Top damage and the other awards. Relay 0.17.13 (security review S2): cards ask EVE only about real systems and sane ship numbers, each address gets 30 tries per 10 minutes counted before EVE is asked, at most 30 EVE look-ups a minute, numbers EVE rejected are remembered.
 0.17.36 | 2026-12-17 | The map link now shows a preview card in Discord: a picture of the map (Black Ops range from P-ZMZV) with the logo and name.
 0.17.35 | 2026-12-17 | Battle report: Copy link and Copy for Discord now give a short link that Discord shows as a picture card (drawn by the page like the top of the report: headline, ISK, win rate, kill of the night). Needs relay 0.17.12.
