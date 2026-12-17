@@ -18,9 +18,10 @@ async function token(id, name, opt = {}) {
 }
 const CHARS = { 1: { corporation_id: 98335809, alliance_id: 500 }, 2: { corporation_id: 98335809, alliance_id: 500 }, 3: { corporation_id: 98335809, alliance_id: 500 }, 4: { corporation_id: 777, alliance_id: 888 }, 5: { corporation_id: 98335809, alliance_id: 500 } };
 let esiCalls = 0;
-globalThis.fetch = async (u) => {
+globalThis.fetch = async (u, opt = {}) => {
   u = String(u);
   if (u.includes('/oauth/jwks')) return new Response(JSON.stringify({ keys: [{ ...pub, kid: 'JWT-Signature-Key', alg: 'RS256' }, { kty: 'EC', kid: 'other' }] }));
+  if (u.includes('/universe/names/')) { if (globalThis.esiDown) return new Response('', { status: 502 }); const N = { 30003978: ['P-ZMZV', 'solar_system'], 30003979: ['X"<b>y', 'solar_system'], 29988: ['Proteus', 'inventory_type'], 30003980: ['Q-DOWN', 'solar_system'], 90000001: ['Some Pilot', 'character'] }; return new Response(JSON.stringify(JSON.parse(opt.body).filter((i) => N[i]).map((i) => ({ id: i, name: N[i][0], category: N[i][1] })))); }
   const m = /characters\/(\d+)\//.exec(u); if (m) { esiCalls++; return CHARS[m[1]] ? new Response(JSON.stringify(CHARS[m[1]])) : new Response('{}', { status: 404 }); }
   return new Response('', { status: 404 });
 };
@@ -600,6 +601,61 @@ console.log('0.17.7: pilot feedback');
   await call('/feedback', { body: { text: 'newer one' } });
   check('a note older than 90 days is forgotten', !fs2.has('fb:' + oldId) && !(await call('/feedback', { tok: T.admin })).j.notes.some((n) => n.id === oldId));
   check('stored apart from every room', !JSON.stringify(stores.get('northerners').get('cfg')).includes('newer one'));
+}
+console.log('0.17.12: Discord link cards');
+{
+  const good = { src: 'zk=30003978-202612132000', sys: [30003978], t0: 1797192000, k: 3400.5, l: 225, nk: 2, nl: 1, nd: 3, best: { type: 29988, isk: 3174.41 } };
+  const page = async (path, method = 'GET') => { const res = await handle(new Request('https://relay.example' + path, { method }), env); return { s: res.status, t: await res.text(), h: res.headers }; };
+  let x = await call('/card', { body: good });
+  check('the report page makes a card: 16-character id and a /b/ link', x.s === 200 && /^[A-Za-z0-9_-]{16}$/.test(x.j.id) && x.j.url === 'https://relay.example/b/' + x.j.id, JSON.stringify(x.j));
+  const id = x.j.id, n0 = stores.get('__cards').size;
+  x = await call('/card', { body: good });
+  check('the same numbers give the same card (nothing new stored)', x.j.id === id && stores.get('__cards').size === n0);
+  const pg = await page('/b/' + id);
+  check('Discord can read the card with no Origin: HTML, cached an hour', pg.s === 200 && /text\/html/.test(pg.h.get('content-type')) && /max-age=3600/.test(pg.h.get('cache-control')));
+  const og = (prop) => (new RegExp('property="og:' + prop + '" content="([^"]*)"').exec(pg.t) || [])[1];
+  check('og:title is the page headline for that fight', /P-ZMZV/.test(og('title')) && ['We took P-ZMZV', 'P-ZMZV: came, saw, bridged', 'Bridge over troubled P-ZMZV', 'Black Ops at P-ZMZV, no returns', 'P-ZMZV got the Northern treatment', 'Dark night at P-ZMZV (ours)', 'A massacre at P-ZMZV', 'P-ZMZV will be needing a new paint job', 'Closed for repairs: P-ZMZV', 'Nothing but wrecks at P-ZMZV'].includes(og('title')), og('title'));
+  check('og:description has the ISK, the kill of the night and the counts', /Destroyed 3\.40b · Lost 225m · 94% ISK win rate/.test(og('description')) && /Kill of the night: Proteus \(3\.17b\)/.test(og('description')) && /2 kills, 1 loss · P-ZMZV · 2026-12-13 20:00 EVE/.test(og('description')), og('description'));
+  check('the picture is CCP\'s 512 px render of the kill of the night, shown large', og('image') === 'https://images.evetech.net/types/29988/render?size=512' && /summary_large_image/.test(pg.t));
+  check('a person is sent on to the report page with the same fight', pg.t.includes('http-equiv="refresh" content="0;url=https://pritch1.github.io/N8rth-Black-Ops/report.html?zk=30003978-202612132000"'));
+  check('the card page runs no script', !/<script/i.test(pg.t) && /default-src 'none'/.test(pg.h.get('content-security-policy')));
+  x = await call('/card', { body: { ...good, sys: [30003979] } });
+  const pg2 = await page('/b/' + x.j.id);
+  check('names from EVE are escaped in the page', x.s === 200 && pg2.t.includes('X&quot;&lt;b&gt;y') && !pg2.t.includes('<b>y'));
+  for (const [what, b] of [['a link to another site', { ...good, src: 'zk=https://evil.example' }], ['a javascript: link', { ...good, src: 'javascript:alert(1)' }], ['a made-up report id', { ...good, src: 'rep=short' }], ['no system', { ...good, sys: [] }], ['a system EVE does not know', { ...good, sys: [30009999] }], ['a character passed off as a ship', { ...good, best: { type: 90000001, isk: 5 } }], ['negative ISK', { ...good, k: -5 }]]) {
+    x = await call('/card', { body: b }); check('refused: ' + what, x.s === 400, String(x.s));
+  }
+  x = await call('/card', { body: good, origin: 'https://evil.example' });
+  check('another web site cannot make cards (403)', x.s === 403);
+  x = await call('/card');
+  check('GET /card gives nothing', x.s === 404);
+  const miss = await page('/b/AAAAAAAAAAAAAAAA');
+  check('an unknown card is a plain 404 page', miss.s === 404 && /expired or does not exist/.test(miss.t));
+  globalThis.esiDown = true; x = await call('/card', { body: { ...good, sys: [30003980] } }); globalThis.esiDown = false;
+  check('EVE down: the card is not made (503), the page then copies the plain link', x.s === 503);
+  check('no text from the page is stored, only numbers and EVE names', (() => { const c = stores.get('__cards').get('card:' + id); return Object.keys(c).sort().join() === 'at,best,k,l,nd,nk,nl,shipN,src,sys,sysN,t0' && !JSON.stringify(stores.get('northerners').get('cfg')).includes('P-ZMZV'); })());
+  rooms.get('__cards').cardRate.clear(); let lim = 0; for (let i = 0; i < 22; i++) { const y = await call('/card', { body: { ...good, k: 10 + i } }); if (y.s === 429) lim++; }
+  check('one address: at most 20 new cards in 10 minutes', lim === 2, String(lim));
+  rooms.get('__cards').cardRate.clear();
+  const J = fs.readFileSync('./test_card.jpg').toString('base64'), JP = fs.readFileSync('./test_card_prog.jpg').toString('base64'), JS = fs.readFileSync('./test_card_small.jpg').toString('base64');
+  x = await call('/card', { body: { ...good, k: 777, img: J } }); const pid = x.j.id;
+  const pp = await page('/b/' + pid), pic = await handle(new Request('https://relay.example/b/' + pid + '.jpg'), env), bytes = Buffer.from(await pic.arrayBuffer());
+  check('a card with its picture: /b/<id>.jpg is that JPEG, cached a day', x.s === 200 && pic.status === 200 && pic.headers.get('content-type') === 'image/jpeg' && bytes.toString('base64') === J && /max-age=86400/.test(pic.headers.get('cache-control')));
+  check('the card page points Discord at the picture (1200x630, large) and leaves out the text lines', pp.t.includes('property="og:image" content="https://relay.example/b/' + pid + '.jpg"') && pp.t.includes('og:image:width" content="1200"') && !/og:description/.test(pp.t) && /summary_large_image/.test(pp.t));
+  x = await call('/card', { body: { ...good, k: 778, img: JP } });
+  check('a progressive JPEG is fine too', (await handle(new Request('https://relay.example/b/' + x.j.id + '.jpg'), env)).status === 200);
+  for (const [what, img] of [['a JPEG of the wrong size', JS], ['a PNG', fs.readFileSync('./test_card.png').toString('base64')], ['text that is not a picture', Buffer.from('<script>alert(1)</script>').toString('base64')], ['a cut-off JPEG', J.slice(0, 2000)]]) {
+    x = await call('/card', { body: { ...good, k: 779 + what.length, img } });
+    const q = await page('/b/' + x.j.id);
+    check('dropped: ' + what + ' (the card is still made, with the ship picture)', x.s === 200 && (await handle(new Request('https://relay.example/b/' + x.j.id + '.jpg'), env)).status === 404 && /types\/29988\/render/.test(q.t));
+  }
+  x = await call('/card', { body: { ...good, k: 790 } }); const tid = x.j.id; await call('/card', { body: { ...good, k: 790, img: J } });
+  check('a card made without a picture gets it when the same numbers come with one', (await handle(new Request('https://relay.example/b/' + tid + '.jpg'), env)).status === 200);
+  x = await call('/card', { body: { ...good, img: 'A'.repeat(600000) } });
+  check('a huge upload is refused (413)', x.s === 413);
+  check('an unknown picture is a 404', (await handle(new Request('https://relay.example/b/AAAAAAAAAAAAAAAA.jpg'), env)).status === 404);
+  const cs = stores.get('__cards'), ci = cs.get('cidx'), j0 = ci.findIndex(([x0]) => x0 === id); ci[j0][1] -= 91 * 86400000; const cc = cs.get('card:' + id); cc.at -= 91 * 86400000; cs.set('card:' + id, cc); cs.set('cidx', ci);
+  check('a card older than 90 days is gone', (await page('/b/' + id)).s === 404);
 }
 console.log('\n' + pass + ' passed, ' + fails + ' failed');
 process.exit(fails ? 1 : 0);
