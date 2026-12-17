@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-report-version" content="0.17.26">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4utpRNyBP2fKD7dFlcdeG7nTuNDvXJIFMLKfYH4Bzmk='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-report-version" content="0.17.27">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iJlZl7cjsMzQmXZGyin8yM63KaZY3oE2wTC/cDuqbLE='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -57,7 +57,8 @@ section>.sub{margin:0 0 10px}
 .tro .ts{color:var(--muted);font-size:12px}
 .tro>div:last-child{min-width:0}
 .tro .ico{width:57px;height:57px;font-size:18px}
-#shipsOurs .ico.sm{width:39px;height:39px;font-size:14px}
+.tro .ico img,.prow .ico img,.hull .ico img{filter:brightness(1.35)}
+#tlsvg image{filter:brightness(1.35)}
 /* portraits and ship icons (placeholders in the demo; the real page loads CCP's images) */
 .port,.ico{position:relative;overflow:hidden}
 .port img,.ico img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
@@ -74,33 +75,49 @@ section>.sub{margin:0 0 10px}
 .vhead .vn{overflow-wrap:anywhere}
 .vhead .vn{font:400 20px/1.1 var(--nord);letter-spacing:.04em}
 .vhead .vval{margin-left:auto;text-align:right;font:400 22px/1 var(--nord);color:var(--amber);white-space:nowrap}
-.vbody{display:flex;gap:12px;align-items:center;margin:10px 0}
+.hl{position:relative;display:flex;gap:12px;align-items:center;background:#0b1522;border:1px solid var(--line);border-radius:12px;padding:8px;min-width:0}
 .vhl{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px}
-.hl{display:flex;gap:8px;align-items:center;background:#0b1522;border:1px solid var(--line);border-radius:10px;padding:7px 8px;min-width:0}
-.hl .tag{font:600 10px var(--mono);letter-spacing:.06em;color:var(--amber);display:block}
-.hl .nm{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hl>div:last-child{min-width:0}
-.hlpic{position:relative;flex:none;margin:0 6px 6px 0}
-.hlpic .ico.hx{width:128px;height:128px;font-size:34px;border-radius:12px}
-.hlpic .port{position:absolute;right:-8px;bottom:-8px;width:52px;height:52px;background-clip:border-box}
-.hlpic .badge{position:absolute;left:0;top:0;padding:3px 7px;border-radius:12px 0 9px 0;background:var(--amber);color:#1a1002;font:700 11px var(--mono)}
-.hld{font:400 22px/1.2 var(--nord);color:var(--amber);letter-spacing:.03em}
-.hld span{font:12px var(--font);color:var(--muted);letter-spacing:0}
-a.org{color:inherit;text-decoration:underline dotted;text-underline-offset:3px}
-a.org:hover{color:var(--accent)}
+.hl .tag{font:600 11px var(--mono);letter-spacing:.06em;color:var(--amber);display:block;margin-bottom:4px}
+.hl .nm{font-weight:600;font-size:18px;overflow-wrap:anywhere}
+.hl>.hltx{min-width:0;flex:1;align-self:flex-start;padding-top:4px}
+.hlpic{flex:none;width:176px;min-width:0}
+.hlpic .shipbox{position:relative}
+.hlpic .ico.hx{width:176px;height:176px;font-size:40px;border-radius:12px}
+.hlpic .port{position:absolute;right:-8px;bottom:-8px;width:54px;height:54px;background-clip:border-box}
+.hld{font:400 24px/1.2 var(--nord);color:var(--amber);letter-spacing:.03em;margin-top:6px}
+.hld span{display:block;font:12px var(--font);color:var(--muted);letter-spacing:0}
+.cap{display:flex;flex-wrap:wrap;align-items:center;gap:4px 7px;margin-top:10px;color:#9db0c3;font-size:12.5px;min-height:19px}
+.cap em,.hull em{font-style:normal;font-size:11px;line-height:16px;color:#fff;padding:0 6px;border-radius:2px}
+em.tf{background:#1f5a2a}em.t2{background:#7a4a0c}em.t3{background:#7a2320}
+.ci{flex:none;display:inline-block;width:auto;height:15px;color:#c8d6e2;vertical-align:-2px}
+.cap:empty{min-height:0;margin-top:8px}
+.sn{display:block;font:400 22px/1.15 var(--nord);letter-spacing:.07em;text-transform:uppercase;overflow-wrap:anywhere}
+a.pl{color:inherit;text-decoration:none}a.pl:hover{color:var(--accent)}
 .nr{color:var(--muted);font-style:italic}
-.vc.k{padding:16px;border-color:var(--amber)}
-.vc.k .vhead{gap:16px}
-.vc.k .port.big{width:128px;height:128px;font-size:44px;border-width:3px}
-.vc.k .vhead .vn{font-size:32px}
-.vc.k .vhead .vval{font-size:42px}
-.vc.k .vbody{gap:16px;margin:14px 0}
-.vc.k .ico.xl{width:112px;height:112px;font-size:34px;border-radius:18px}
-.vc.k .vbody b{font-size:22px!important}
-.vc.k .hl{padding:10px;gap:14px}
-.vc.k .hl .nm{font-size:18px}
+.vc.k{padding:14px;border-color:var(--amber)}
+.kgrid{display:grid;grid-template-columns:200px 200px minmax(0,1fr) 210px;gap:14px;align-items:start;margin-bottom:12px}
+.vc.k .ico.xl{width:200px;height:200px;font-size:56px;border-radius:14px}
+.vc.k .port.vp{width:200px;height:200px;font-size:60px;border-radius:18px;border-width:2px}
+.kwho .vn{font:400 30px/1.1 var(--nord);letter-spacing:.04em;overflow-wrap:anywhere}
+.org2{display:flex;gap:8px;align-items:center;margin-top:8px;min-width:0;overflow-wrap:anywhere}
+.org2 img{flex:none;width:36px;height:36px;border-radius:8px}
+.tagline{font:400 19px/1.2 var(--nord);letter-spacing:.05em;margin-top:12px;color:var(--accent)}
+.kisk{text-align:right}
+.kisk .vval{font:400 42px/1 var(--nord);color:var(--amber);white-space:nowrap}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;text-align:left}
+.tile{background:#0b1522;border:1px solid var(--line);border-radius:9px;padding:6px 8px;min-width:0}
+.tile b{display:block;font:400 20px/1.1 var(--nord);letter-spacing:.03em}
+.tile span{font-size:11px;color:var(--muted)}
 .vc.k .roast{margin-top:10px;font-style:italic;color:var(--amber);font-size:14px}
-@media(max-width:640px){.vc.k .port.big{width:84px;height:84px;font-size:28px}.vc.k .vhead .vn{font-size:22px}.vc.k .vhead .vval{font-size:26px}.vc.k .ico.xl{width:76px;height:76px}.vc.k .vbody b{font-size:17px!important}.vhl{grid-template-columns:1fr}.hlpic .ico.hx{width:104px;height:104px}.hlpic .port{width:44px;height:44px}}
+@media(max-width:900px){.kgrid{grid-template-columns:1fr 1fr}.kwho,.kisk{grid-column:1/-1}.kisk{text-align:left}.tiles{grid-template-columns:repeat(4,1fr)}
+  .vc.k .ico.xl,.vc.k .port.vp{width:100%;height:auto;aspect-ratio:1}.kwho .vn{font-size:24px}.kisk .vval{font-size:34px}}
+@media(max-width:640px){.vhl{grid-template-columns:1fr}.hlpic{width:132px}.hlpic .ico.hx{width:132px;height:132px}.hlpic .port{width:44px;height:44px}.sn{font-size:18px}.tiles{grid-template-columns:1fr 1fr}}
+/* who got a piece */
+#piece:not(:empty){margin-top:10px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px}
+.prow{display:grid;grid-template-columns:36px 36px minmax(0,1fr) 84px;gap:8px;align-items:center;margin-top:7px}
+.prow .port{width:36px;height:36px;font-size:12px}.prow .ico{width:36px;height:36px;font-size:12px}
+.prow .pbar{height:6px;border-radius:3px;background:var(--accent);margin-top:4px}
+.prow .r{text-align:right;line-height:1.25}
 .vc.empty{color:var(--muted);text-align:center;padding:18px}
 /* tools */
 .tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
@@ -117,9 +134,16 @@ svg text{font-family:var(--font)}
 .clock{font-family:var(--mono);color:var(--text);margin-left:auto;font-size:13px}
 .live{margin-top:6px;font-size:13px;color:#c3d3e3}
 /* ships */
-.grp{display:grid;grid-template-columns:minmax(120px,1.1fr) 3fr;gap:4px 10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
-.grp:first-of-type{border-top:0}
-.grp .ships{color:var(--muted);font-size:12.5px;grid-column:2}
+.role{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 12px;padding:10px 0;border-top:1px solid var(--line);align-items:start}
+.role:first-of-type{border-top:0}
+.role h3{margin:0;font-size:13.5px}.role h3+div{font-size:12px;color:var(--muted)}
+.hulls{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:8px}
+.hull{display:flex;gap:9px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:7px;min-width:0}
+.hull .ico{width:52px;height:52px;font-size:15px}
+.hull>div:last-child{min-width:0}
+.hull b{display:block;font-size:13.5px;line-height:1.25}
+.hull .st{font-size:12px}.ok{color:#9be8a8}.lost{color:var(--red)}
+.hull .cl{display:flex;gap:5px;align-items:center;margin-top:2px}
 .bar{height:10px;border-radius:5px;background:#1c2b3c;overflow:hidden;display:flex}
 .bar i{display:block;height:100%}
 /* scorecard */
@@ -161,8 +185,7 @@ footer{margin-top:20px;color:var(--muted);font-size:11.5px;text-align:center}
   .headline{font-size:25px}
   .big b{font-size:24px}
   .vhead .vn{font-size:17px}.vhead .vval{font-size:18px}
-  .ico.xl{width:64px;height:64px;font-size:20px}
-  .grp{grid-template-columns:1fr}.grp .ships{grid-column:1}
+  .role{grid-template-columns:1fr}.hulls{grid-template-columns:repeat(2,minmax(0,1fr))}.hull .ico{width:42px;height:42px}
   .arrow{flex:1 0 100%;min-width:0;display:flex;gap:8px;justify-content:center;align-items:center}
   .arrow b{display:inline;transform:rotate(90deg)}
 }
@@ -172,7 +195,7 @@ footer{margin-top:20px;color:var(--muted);font-size:11.5px;text-align:center}
 <body>
 <header class="top"><div class="wrap">
   <div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div>
-  <div><span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.26</span></div>
+  <div><span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.27</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
   <a href="#hero">Result</a><a href="#trophies">Trophies</a><a href="#tl">Replay</a><a href="#bridge">Bridge</a><a href="#pres">Presence</a><a href="#ships">Ships</a><a href="#camp">Campaign</a><a href="#share">Share</a>
@@ -200,6 +223,7 @@ footer{margin-top:20px;color:var(--muted);font-size:11.5px;text-align:center}
   <p class="sub">Tap any ship in the replay below to see its kill card too.</p>
   <div id="kotn"></div>
   <div class="trophies" id="tro"></div>
+  <div id="piece"></div>
   <div class="sub" style="margin-top:8px" id="dropnote"></div>
 </section>
 
@@ -269,7 +293,7 @@ footer{margin-top:20px;color:var(--muted);font-size:11.5px;text-align:center}
   <div class="sub warn" style="margin-top:6px">Pilots seen = on a killmail or in the fleet record. Pilots who were OFF or HIDDEN in the room are not in it. Public killmail data.</div>
 </section>
 
-<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.26 · ship and pilot pictures © CCP Games.</footer>
+<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.27 · ship and pilot pictures © CCP Games.</footer>
 </main>
 <div class="toast" id="toast" role="status"></div>
 
@@ -289,6 +313,24 @@ const CHANG = ['Chang-Chang award', "Split 'em like Chang Baby!"];
 const ROLE_LABEL = { 'Black Ops': 'Black Ops', 'Force Recon Ship': 'Force Recon (cyno)', 'Stealth Bomber': 'Stealth Bombers' };
 const ROLE_COL = { 'Black Ops': '#ffb454', 'Force Recon Ship': '#e8f6fa' };
 const IMG = 'https://images.evetech.net', ESI = 'https://esi.evetech.net/latest';
+/* 0.17.27: hull tags from EVE's own type data (Tech II, Faction, Tech III), type ids in base 36; read from ESI on 17 Dec 2026 */
+const ids36 = (s) => new Set(s.split('.').map((x) => parseInt(x, 36)));
+const META = [['t2', 'Tech II', ids36('8mc.8me.8mg.8mi.8mm.8mo.8mq.8ms.8mu.8mw.8my.8n0.8n2.8n4.8n6.8rp.8rv.8s1.8s3.8s5.8sb.8sh.8so.985.987.989.98b.98d.98h.98j.98q.98x.98z.991.995.997.99b.99f.99h.99n.99p.99r.99t.99v.99x.99z.9a8.9aa.9ae.9ai.9ak.9tl.9tn.9tp.9tr.9tz.9u1.9u3.9u9.fj1.hb0.hb2.hb8.hbc.hbe.hbg.hbi.hbk.hbo.hbs.hbw.hc0.hc2.hc4.hc6.hca.he8.hea.hec.m43.m45.m49.m5i.m98.m9a.m9c.m9e.pzd.pzf.q01.snj.swh.swi.swj.swk.sx4.sx5.sx6.sx7.ypt.ypv.ypw.z4u.12cx.1l7h.1lcc.1qja.1qjb.1tmu.1trh.1tro.1vwh')], ['tf', 'Faction', ids36('h3.h5.26q.26s.2pm.2po.2pq.2q4.8hv.97k.97m.97o.97q.a6q.dlf.dlu.dlw.dnr.dnx.do1.do3.do6.do8.doa.doe.dog.dok.doo.doq.dos.dqs.drl.drn.dtq.dts.dtu.dtw.dty.du0.du2.du4.gos.kpk.kpm.mmw.mmx.mn0.mn4.oun.oup.oxd.oxf.oxh.oxj.pas.pau.piv.pix.piz.pkv.pkx.pkz.pl1.pps.prn.prp.pto.ptq.pts.pw1.q3c.q3e.q3g.qou.rlv.rlx.swd.swe.swf.swg.wi4.wi5.wi6.wld.wle.wlf.wlh.wli.z4q.z4r.z7x.z7z.z81.1avw.1avx.1nz2.1oi6.1x53')], ['t3', 'Tech III', ids36('n4w.n4y.n50.n52.qh9.qo2.qvg.rj7.1xao')]];
+/* the fleet overview marks for capitals, traced pixel by pixel from in-game screenshots */
+const MARK = {
+  dread: ['00000099000000', '00000933900000', '00009300390000', '00093000039000', '00930000003900', '09300000000390', '93000000000039', '94000000000049', '93333000033339', '99999300399999', '00000933900000', '00000099000000'],
+  carrier: ['000009900000', '000093390000', '000930039000', '009300003900', '093000000390', '930000000039', '930000000039', '930000000039', '090000000090', '009000000900', '000900009000', '000090090000', '000009900000'],
+  super: ['000009900000', '000093390000', '000930039000', '009300003900', '093000000390', '930000000039', '090000000090', '009000000900', '900900009009', '390090090093', '039009900930', '000900009000', '000090090000', '000009900000'],
+  titan: ['0000990000', '0009339000', '0093333900', '0933993390', '9339009339', '9390000939', '9900990099', '9009339009', '0093333900', '0933993390', '9339009339', '9390000939', '9900000099', '9000000009'] };
+const MARK_OF = { Dreadnought: 'dread', 'Lancer Dreadnought': 'dread', Carrier: 'carrier', Supercarrier: 'super', Titan: 'titan' };
+const mark = (cls) => { const g = MARK[MARK_OF[cls]]; if (!g) return ''; let r = ''; g.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== '0') r += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="currentColor" opacity="' + (+row[x] / 9).toFixed(2) + '"/>'; }); return '<svg class="ci" viewBox="0 0 ' + g[0].length + ' ' + g.length + '" style="width:' + (15 * g[0].length / g.length).toFixed(1) + 'px" shape-rendering="crispEdges" aria-hidden="true">' + r + '</svg>'; };
+const tagOf = (sid) => { const m = META.find((x) => x[2].has(+sid)); return m ? '<em class="' + m[0] + '">' + m[1] + '</em>' : ''; };
+const clsName = (ship, cls) => (cls === 'Dreadnought' && / (Navy|Fleet) Issue$/.test(ship) ? 'Navy Dreadnought' : cls || '');
+/* under every big picture: the class line as the game writes it, then the hull name */
+const cap = (ship, cls, sid) => (cls || tagOf(sid) ? '<div class="cap">' + mark(cls) + '<span>' + E(clsName(ship, cls)) + '</span>' + tagOf(sid) + '</div>' : '<div class="cap"></div>') + '<b class="sn">' + E(ship) + '</b>';
+/* a line for a kill we got, chosen by the hull we had most of on it (3 or more) */
+const TAGLINE = { Redeemer: 'SUDDENLY REDEEMERS!!!', Widow: 'THE WIDOWS SEND THEIR CONDOLENCES', Sin: 'FORGIVE US OUR SINS', Panther: 'PANTHERS ON THE PROWL', Loki: 'LOKI-ED AND LOADED', Legion: 'WE ARE LEGION', Hound: 'RELEASE THE HOUNDS', Moros: 'THE MOROS THE MERRIER', Revelation: 'REVELATION: THE END IS NIGH', Naglfar: 'NAG, NAG, NAGLFAR', Phoenix: 'PHOENIX RISING, YOUR ISK FALLING', Manticore: 'MANTICORE BLIMEY!', Punisher: 'YOU HAVE BEEN PUNISHED', Nemesis: 'MEET YOUR NEMESIS', Proteus: 'THE PRO IN PROTEUS', Tengu: 'TENGU OUT OF TEN' };
+function tagline(k) { const c = new Map(); for (const x of k.at) if (!x.foe) { const h = String(x.ship).replace(/ (Navy|Fleet) Issue$/, ''); c.set(h, (c.get(h) || 0) + 1); } const top = [...c].filter((e) => e[1] >= 3 && TAGLINE[e[0]]).sort((a, b) => b[1] - a[1])[0]; return top ? TAGLINE[top[0]] : 'ANOTHER ONE FOR THE BOARD'; }
 const $ = (id) => document.getElementById(id);
 const E = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function rng(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -312,10 +354,10 @@ const num = (n) => Number(n).toLocaleString('en-GB');
 
 /* ---------- pictures: CCP's image server in a real report; drawn placeholders in the demo or when a picture does not load ---------- */
 function port(name, cls, id) {
-  return '<div class="port ' + (cls || '') + '" style="background:hsl(' + hue(name) + ',38%,26%)" aria-hidden="true">' + E(init2(name)) + (id && !D.demo && !D.lite ? '<img loading="lazy" alt="" src="' + IMG + '/characters/' + (+id) + '/portrait?size=' + (cls === 'big' ? 512 : 256) + '">' : '') + '</div>';
+  return '<div class="port ' + (cls || '') + '" style="background:hsl(' + hue(name) + ',38%,26%)" aria-hidden="true">' + E(init2(name)) + (id && !D.demo && !D.lite ? '<img loading="lazy" alt="" src="' + IMG + '/characters/' + (+id) + '/portrait?size=' + (/big/.test(cls || '') ? 512 : 256) + '">' : '') + '</div>';
 }
 function ico(ship, cls, foe, size, sid) {
-  const pic = sid && !D.demo && !D.lite ? '<img loading="lazy" alt="" src="' + IMG + '/types/' + (+sid) + '/render?size=' + (size === 'xl' ? 512 : 256) + '">' : ''; /* 0.17.25: sharp renders; the 64 px icon is only the fallback */
+  const pic = sid && !D.demo && !D.lite ? '<img loading="lazy" alt="" src="' + IMG + '/types/' + (+sid) + '/render?size=' + (size === 'xl' || size === 'hx' ? 1024 : 256) + '">' : ''; /* 0.17.27: 1024 px renders for the big pictures; the 64 px icon is only the fallback */
   if (foe) return '<div class="ico foe ' + (size || '') + '" aria-hidden="true">' + E(String(ship).slice(0, 2).toUpperCase()) + pic + '</div>';
   return '<div class="ico ' + (size || '') + '" style="background:' + roleCol(cls) + ';border-color:#fff3" aria-hidden="true">' + E(String(ship).slice(0, 2).toUpperCase()) + pic + '</div>';
 }
@@ -359,12 +401,12 @@ async function serverWindow(from, to) { /* our kills between from and to (second
   const j = await jget(u + '/api/v1/ours/full?from=' + from + '&to=' + to);
   return { alliance: +j.alliance || 0, kills: Array.isArray(j.kills) ? j.kills : [] };
 }
-function fromEsi(k, hash, iskV, dropV) { const v = k.victim || {}, att = Array.isArray(k.attackers) ? k.attackers : [];
-  return { id: +k.killmail_id, t: Math.floor(Date.parse(k.killmail_time) / 1000), s: +k.solar_system_id, isk: Math.round(+iskV || 0), h: String(hash || ''), drop: dropV === undefined || dropV === null ? null : +dropV,
+function fromEsi(k, hash, iskV, dropV, fitV) { const v = k.victim || {}, att = Array.isArray(k.attackers) ? k.attackers : [];
+  return { id: +k.killmail_id, t: Math.floor(Date.parse(k.killmail_time) / 1000), s: +k.solar_system_id, isk: Math.round(+iskV || 0), h: String(hash || ''), drop: dropV === undefined || dropV === null ? null : +dropV, fit: +fitV || 0,
     v: [+v.character_id || 0, +v.corporation_id || 0, +v.alliance_id || 0, +v.ship_type_id || 0, +v.damage_taken || 0],
     a: att.slice(0, 500).map((x) => [+x.character_id || 0, +x.corporation_id || 0, +x.alliance_id || 0, +x.ship_type_id || 0, +x.damage_done || 0, x.final_blow ? 1 : 0]), n: att.length }; }
 async function esiKills(list) { const out = [];
-  for (let k = 0; k < list.length; k += 5) { const part = await Promise.all(list.slice(k, k + 5).map(([id, h, v, dr]) => (h ? jget(ESI + '/killmails/' + (+id) + '/' + encodeURIComponent(h) + '/').then((d) => fromEsi(d, h, v, dr)).catch(() => null) : null))); for (const x of part) if (x && x.id && x.t) out.push(x); }
+  for (let k = 0; k < list.length; k += 5) { const part = await Promise.all(list.slice(k, k + 5).map(([id, h, v, dr, ft]) => (h ? jget(ESI + '/killmails/' + (+id) + '/' + encodeURIComponent(h) + '/').then((d) => fromEsi(d, h, v, dr, ft)).catch(() => null) : null))); for (const x of part) if (x && x.id && x.t) out.push(x); }
   return out; }
 async function esiNames(ids) { const out = new Map(); ids = [...new Set(ids.map(Number))].filter((x) => x > 0).slice(0, 3000);
   const go = async (arr, depth) => { if (!arr.length) return; try { const r = await fetch(ESI + '/universe/names/', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(arr) }); if (r.ok) { for (const x of await r.json()) out.set(+x.id, x.name); return; } } catch (_) { return; }
@@ -421,7 +463,7 @@ async function loadReal(kind, arg) {
     for (const tail of tails) for (let pg = 1; pg <= 3; pg++) { /* zKillboard lists newest first, 200 a page; stop once a page reaches back before the window */
       if (!first) await new Promise((r) => setTimeout(r, 1100)); first = false;
       const j = await zget('systemID/' + z.sys + '/' + tail + (pg > 1 ? 'page/' + pg + '/' : '')); if (!Array.isArray(j) || !j.length) break;
-      for (const x of j) if (x && x.killmail_id && x.zkb && x.zkb.hash) refMap.set(+x.killmail_id, [+x.killmail_id, String(x.zkb.hash), +x.zkb.totalValue || 0, Number.isFinite(x.zkb.droppedValue) ? x.zkb.droppedValue : null]);
+      for (const x of j) if (x && x.killmail_id && x.zkb && x.zkb.hash) refMap.set(+x.killmail_id, [+x.killmail_id, String(x.zkb.hash), +x.zkb.totalValue || 0, Number.isFinite(x.zkb.droppedValue) ? x.zkb.droppedValue : null, +x.zkb.fittedValue || 0]);
       if (j.length < 200) break; const idsP = j.map((x) => +x.killmail_id), lowest = Math.min(...idsP), e0 = (await esiKills([refMap.get(lowest)]))[0]; if (e0 && e0.t < t0) break;
     }
     const list = [...refMap.values()].sort((a, b) => a[0] - b[0]);
@@ -453,6 +495,8 @@ async function loadReal(kind, arg) {
   for (const k of raw) { grab(k.v[0]); grab(k.v[1]); grab(k.v[2]); grab(k.v[3]); let top = null, fb = null; for (const x of k.a) { grab(x[3]); const ours_ = sideOf(x[1], x[2]) === 'A'; if (ours_ || !top || x[4] > top[4]) { if (ours_) grab(x[0]); else top = x; } if (x[5]) fb = x; } if (top) grab(top[0]); if (fb) grab(fb[0]); }
   for (const k of raw) { let b = null; for (const x of k.a) if (!b || x[4] > b[4]) b = x; if (b) grab(b[0]); }
   const names = await esiNames([...need]);
+  let price = new Map(); /* EVE's average market price per hull, only needed when zKillboard gave fitted values */
+  if (raw.some((k) => k.fit > 0)) { try { const hulls = new Set(raw.map((k) => k.v[3])); price = new Map((await jget(ESI + '/markets/prices/')).filter((x) => hulls.has(x.type_id)).map((x) => [x.type_id, +x.average_price || 0])); } catch (_) {} }
   const nm = (id, pre) => names.get(+id) || (id ? pre + ' ' + id : '?');
   const sysName = (s) => names.get(+s) || 'System ' + s;
   const T0 = fleet ? t0 : raw.length ? raw[0].t - 60 : t0;
@@ -461,7 +505,7 @@ async function loadReal(kind, arg) {
   const K = raw.map((k, i) => {
     const vs = sideOf(k.v[1], k.v[2]), at = k.a.filter((x) => x[0] || x[3]).map((x) => { const sd = sideOf(x[1], x[2]); return { id: x[0], sid: x[3], ship: shipName(x[3], names), cls: shipCls(x[3]), dmg: x[4] || 0, fbf: !!x[5], foe: sd !== 'A', side: sd, n: x[0] ? nm(x[0], 'Pilot') : 'NPC', corp: x[1], alli: x[2] }; });
     const humans = at.filter((x) => x.id), top = humans.slice().sort((a, b) => b.dmg - a.dmg)[0] || null, fbx = humans.find((x) => x.fbf) || top;
-    return { i, id: k.id, t: (k.t - T0) / 60, s: sIdx.get(+k.s), v: vs, ship: shipName(k.v[3], names), sid: k.v[3], cls: shipCls(k.v[3]), isk: (+k.isk || 0) / 1e6, drop: typeof k.drop === 'number' ? k.drop / 1e6 : null, cid: k.v[1], aid: k.v[2], cn: k.v[1] ? nm(k.v[1], 'Corp') : '', an: k.v[2] ? nm(k.v[2], 'Alliance') : '', vid: k.v[0], vn: k.v[0] ? nm(k.v[0], 'Pilot') : 'Unmanned', corp: [k.v[1] ? nm(k.v[1], 'Corp') : '', k.v[2] ? nm(k.v[2], 'Alliance') : ''].filter(Boolean).join(' · '), at: humans, top, fbx, tdmg: at.reduce((t, x) => t + x.dmg, 0), n: k.n };
+    return { i, id: k.id, t: (k.t - T0) / 60, s: sIdx.get(+k.s), v: vs, ship: shipName(k.v[3], names), sid: k.v[3], cls: shipCls(k.v[3]), isk: (+k.isk || 0) / 1e6, drop: typeof k.drop === 'number' ? k.drop / 1e6 : null, fit: (k.fit || 0) / 1e6, hull: (price.get(k.v[3]) || 0) / 1e6, cid: k.v[1], aid: k.v[2], cn: k.v[1] ? nm(k.v[1], 'Corp') : '', an: k.v[2] ? nm(k.v[2], 'Alliance') : '', vid: k.v[0], vn: k.v[0] ? nm(k.v[0], 'Pilot') : 'Unmanned', corp: [k.v[1] ? nm(k.v[1], 'Corp') : '', k.v[2] ? nm(k.v[2], 'Alliance') : ''].filter(Boolean).join(' · '), at: humans, top, fbx, tdmg: at.reduce((t, x) => t + x.dmg, 0), n: k.n };
   });
   /* our pilots: damage, final blows, kills (on kills where the victim is not ours) */
   const st = new Map();
@@ -533,21 +577,31 @@ function renderHero() {
 }
 
 /* ---------- kill card ---------- */
-function hl(tag, x, k) { if (!x) return ''; /* 0.17.25: large ship picture, pilot in its corner, FB / TD badge */
-  const pic = x.foe ? ico(x.ship, '', true, 'hx', x.sid) : ico(x.ship, x.cls, false, 'hx', x.sid), share = k.tdmg ? Math.round(100 * x.dmg / k.tdmg) : null;
-  return '<div class="hl"><div class="hlpic">' + pic + '<span class="badge" aria-hidden="true">' + (tag === 'FINAL BLOW' ? 'FB' : 'TD') + '</span>' + (x.id ? port(x.n, '', x.id) : '') + '</div><div class="hltx"><span class="tag">' + tag + '</span><div class="nm">' + E(x.n) + '</div><div class="sub">' + E(x.ship) + '</div><div class="hld">' + num(x.dmg) + ' <span>dmg' + (share === null ? '' : ' · ' + share + '%') + '</span></div></div></div>'; }
+const zkChar = (id, inner) => (id && !D.demo ? '<a class="pl" target="_blank" rel="noopener noreferrer" href="https://zkillboard.com/character/' + (+id) + '/">' + inner + '</a>' : inner);
+const shipPic = (ship, cls, foe, size, sid) => (foe ? ico(ship, '', true, size, sid) : ico(ship, cls, false, size, sid));
+function hl(tag, x, k) { if (!x) return ''; /* final blow / top damage: ship with its class and name under it, pilot on the corner */
+  const share = k.tdmg ? Math.round(100 * x.dmg / k.tdmg) : null;
+  return '<div class="hl"><div class="hlpic"><div class="shipbox">' + shipPic(x.ship, x.cls, x.foe, 'hx', x.sid) + (x.id ? zkChar(x.id, port(x.n, '', x.id)) : '') + '</div>' + cap(x.ship, x.cls, x.sid) + '</div><div class="hltx"><span class="tag">' + tag + '</span><div class="nm">' + zkChar(x.id, E(x.n)) + '</div><div class="hld">' + num(x.dmg) + ' <span>damage' + (share === null ? '' : ' · ' + share + '% of the kill') + '</span></div></div></div>'; }
 /* the victim's corporation and alliance, each a link to its zKillboard page (names only in the demo) */
 const orgLink = (kind, id, name) => (id ? '<a class="org" target="_blank" rel="noopener noreferrer" href="https://zkillboard.com/' + kind + '/' + (+id) + '/">' + E(name) + '</a>' : E(name));
-const orgs = (k) => (k.cid || k.aid ? [k.cid ? orgLink('corporation', k.cid, k.cn) : '', k.aid ? orgLink('alliance', k.aid, k.an) : ''].filter(Boolean).join(' · ') : E(k.corp));
+const logo = (dir, id) => (id && !D.demo && !D.lite ? '<img loading="lazy" alt="" src="' + IMG + '/' + dir + '/' + (+id) + '/logo?size=128">' : '');
+const orgs = (k) => (k.cid || k.aid ? (k.cid ? '<div class="org2">' + logo('corporations', k.cid) + orgLink('corporation', k.cid, k.cn) + '</div>' : '') + (k.aid ? '<div class="org2">' + logo('alliances', k.aid) + orgLink('alliance', k.aid, k.an) + '</div>' : '') : '<div class="org2">' + E(k.corp) + '</div>');
+const tile = (lab, val, col) => '<div class="tile"><b' + (col ? ' style="color:' + col + '"' : '') + '>' + iskS(val) + '</b><span>' + lab + '</span></div>';
 function vcard(k, label) {
-  const ours = k.v === 'A', other = k.v === 'C', lab = ours ? '(ours, we lost it)' : other ? '(third party)' : '(enemy, we got it)', labc = ours ? COL.A : other ? COL.C : COL.B;
-  const drop = k.drop === null ? '<span class="nr">dropped / destroyed: not recorded yet</span>' : 'dropped ' + iskS(k.drop) + ' · destroyed ' + iskS(k.isk - k.drop) + (D.demo ? ' (demo split)' : '');
-  const arr = N.arrive !== null && (D.demo || D.arriveReal) && k.t >= N.arrive ? ' · ' + dur(k.t - N.arrive) + ' after the first bridger' : '';
-  return '<div class="vc k">' + (label ? '<div class="kick" style="margin-bottom:8px">' + E(label) + '</div>' : '') +
-    '<div class="vhead">' + port(k.vn, 'big', k.vid) + '<div style="min-width:0"><div class="vn">' + E(k.vn) + '</div><div class="sub">' + orgs(k) + '</div></div><div class="vval">' + iskS(k.isk) + '<div class="sub" style="font-family:var(--font)">ISK</div></div></div>' +
-    '<div class="vbody">' + (ours ? ico(k.ship, k.cls, false, 'xl', k.sid) : ico(k.ship, '', true, 'xl', k.sid)) + '<div><b style="font-size:17px">' + E(k.ship) + '</b> <span style="color:' + labc + '">' + lab + '</span><div class="sub">' + E(D.sys[k.s]) + ' · ' + hm(k.t, true) + ' EVE' + arr + '</div><div class="sub">' + (k.n || k.at.length) + ' attacker' + ((k.n || k.at.length) === 1 ? '' : 's') + ' · ' + drop + '</div></div></div>' +
+  const ours = k.v === 'A', other = k.v === 'C';
+  const line = ours ? 'Ours. We lost it.' : other ? 'A third party\'s ship' : tagline(k), labc = ours ? COL.B : other ? COL.C : COL.A;
+  const split = k.drop === null ? '<div class="sub nr" style="margin-top:8px">dropped / destroyed: not recorded yet</div>' :
+    '<div class="tiles">' + tile('Destroyed', k.isk - k.drop, COL.B) + tile('Dropped', k.drop, COL.C) + (k.fit > 0 && k.hull > 0 && k.fit > k.hull ? tile('Modules', k.fit - k.hull) + tile('Ship (est.)', k.hull) : '') + '</div>' + (D.demo ? '<div class="sub">demo split</div>' : '');
+  const arr = N.arrive !== null && (D.demo || D.arriveReal) && k.t >= N.arrive ? ' · ' + dur(k.t - N.arrive) + ' after the first bridger' : '', na = k.n || k.at.length;
+  return '<div class="vc k">' + (label ? '<div class="kick" style="margin-bottom:10px">' + E(label) + '</div>' : '') +
+    '<div class="kgrid"><div class="kship">' + shipPic(k.ship, k.cls, !ours, 'xl', k.sid) + cap(k.ship, k.cls, k.sid) + '</div><div>' + zkChar(k.vid, port(k.vn, 'big vp', k.vid)) + '</div>' +
+    '<div class="kwho"><div class="vn">' + zkChar(k.vid, E(k.vn)) + '</div>' + orgs(k) + '<div class="tagline" style="color:' + labc + '">' + E(line) + '</div><div class="sub">' + E(D.sys[k.s]) + ' · ' + hm(k.t, true) + ' EVE' + arr + '</div><div class="sub">' + na + ' attacker' + (na === 1 ? '' : 's') + '</div></div>' +
+    '<div class="kisk"><div class="vval">' + iskS(k.isk) + '</div><div class="sub">ISK</div>' + split + '</div></div>' +
     '<div class="vhl">' + hl('FINAL BLOW', k.fbx, k) + hl('TOP DAMAGE', k.top, k) + '</div>' + (ours || other ? '' : '<div class="roast">' + E(bant(ROAST_KILL, k.vn + k.t)) + '</div>') + '</div>';
 }
+/* who got a piece: the five hardest hitters on the kill of the night */
+function piece(k) { if (!k || k.at.length < 2) return ''; const top = k.at.slice().sort((a, b) => b.dmg - a.dmg).slice(0, 5), max = Math.max(1, top[0].dmg), more = (k.n || k.at.length) - top.length;
+  return '<div class="kick">Who got a piece</div>' + top.map((x) => '<div class="prow">' + zkChar(x.id, port(x.n, '', x.id)) + shipPic(x.ship, x.cls, x.foe, '', x.sid) + '<div style="min-width:0">' + zkChar(x.id, '<b>' + E(x.n) + '</b>') + ' <span class="sub">' + E(x.ship) + '</span><div class="pbar" style="width:' + Math.max(2, 100 * x.dmg / max).toFixed(0) + '%"></div></div><div class="r">' + num(x.dmg) + '<div class="sub">' + (k.tdmg ? Math.round(100 * x.dmg / k.tdmg) + '%' : '') + '</div></div></div>').join('') + (more > 0 ? '<div class="sub" style="margin-top:8px">and ' + more + ' more</div>' : ''); }
 
 /* ---------- trophies ---------- */
 function renderTrophies() {
@@ -556,6 +610,7 @@ function renderTrophies() {
   const nr = (title, sub) => '<div class="tro"><div class="ico" style="background:#1c2b3c;border-color:#2a4058;color:#7f93a8" aria-hidden="true">?</div><div><div class="tt">' + title + '</div><div class="tn nr">Not recorded yet</div><div class="ts">' + E(sub) + '</div></div></div>';
   const first = N.best || N.biggest;
   $('kotn').innerHTML = first ? vcard(first, N.best ? 'Kill of the night' : 'Biggest ship lost') : '<div class="vc empty">No kills to show.</div>';
+  $('piece').innerHTML = piece(first);
   const out = [];
   if (N.topDmg) out.push(t('🏆 Top damage', N.topDmg.n, N.topDmg.ship + ' · ' + num(N.topDmg.dmg) + (N.totDmg ? ' (' + Math.round(100 * N.topDmg.dmg / N.totDmg) + '% of ours)' : ''), pc(N.topDmg)));
   if (N.chang) out.push(t('🔫 ' + CHANG[0], N.chang.n, CHANG[1] + ' · ' + N.chang.kills + ' kill' + (N.chang.kills === 1 ? '' : 's') + ' (' + N.chang.ship + ')', pc(N.chang)));
@@ -571,7 +626,7 @@ function renderTrophies() {
 /* ---------- timeline with ship tokens ---------- */
 function ticks(a, b) { const span = b - a, st = span > 240 ? 60 : span > 120 ? 30 : span > 60 ? 15 : span > 20 ? 5 : span > 8 ? 2 : span > 3 ? 1 : 0.5, out = []; for (let t = Math.ceil(a / st) * st; t <= b + 1e-9; t += st) out.push(t); return out; }
 function drawTimeline() {
-  const box = $('tlbox'), W = Math.max(300, box.clientWidth || 600), phone = W < 520, many = D.K.length > 50, tk = many ? (phone ? 20 : 24) : phone ? 29 : 35, ml = 38, mr = 8, mt = 8, ph = phone ? 120 : 140, pw = W - ml - mr, maxRows = many ? 9 : 6;
+  const box = $('tlbox'), W = Math.max(300, box.clientWidth || 600), phone = W < 520, many = D.K.length > 50, tk = many ? (phone ? 20 : 32) : phone ? 29 : 44, ml = 38, mr = 8, mt = 8, ph = phone ? 120 : 140, pw = W - ml - mr, maxRows = many ? 9 : 6;
   L.W = W; L.ml = ml; L.pw = pw;
   const x = (t) => ml + (t - S.a) / (S.b - S.a) * pw, vis = (k) => k.t >= S.a - 1 && k.t <= S.b + 1;
   const rows = []; const place = D.K.map((k) => { const cx = x(k.t); let r = 0; while (rows[r] !== undefined && cx - rows[r] < tk + 3 && r < maxRows - 1) r++; if (rows[r] === undefined || cx > rows[r]) rows[r] = cx; return r; });
@@ -639,11 +694,12 @@ function drawPresence() {
 }
 
 /* ---------- ships ---------- */
-function renderShips() {
+function renderShips() { /* 0.17.27: one row per role, one chip per hull; capsules are not ships we flew */
   const g = new Map();
-  for (const p of D.P) { const e = g.get(p.cls) || { cls: p.cls, n: 0, lost: 0, ships: new Map(), sid: p.sid }; e.n++; if (p.d !== null) e.lost++; e.ships.set(p.ship, (e.ships.get(p.ship) || 0) + 1); g.set(p.cls, e); }
-  const list = [...g.values()].sort((a, b) => (ROLE_RANK[a.cls] ?? 9) - (ROLE_RANK[b.cls] ?? 9) || b.n - a.n), max = Math.max(1, ...list.map((x) => x.n));
-  $('shipsOurs').innerHTML = list.length ? list.map((e) => '<div class="grp"><div style="display:flex;gap:8px;align-items:center">' + ico([...e.ships.keys()][0], e.cls, false, 'sm', e.sid) + '<b>' + e.n + '× ' + E(roleLab(e.cls) || 'No ship type') + '</b></div><div><div class="bar" style="width:' + (100 * e.n / max) + '%"><i style="width:' + (100 * (e.n - e.lost) / e.n) + '%;background:' + COL.A + '"></i><i style="width:' + (100 * e.lost / e.n) + '%;background:' + COL.B + '"></i></div></div><div class="ships">' + E([...e.ships].sort((a, b) => b[1] - a[1]).map(([n, c]) => n + (c > 1 ? ' ' + c : '')).join(', ')) + ' · lost ' + e.lost + ' of ' + e.n + '</div></div>').join('') : '<div class="sub">No ships of ours were seen.</div>';
+  for (const p of D.P) { if (p.cls === 'Capsule') continue; const e = g.get(p.cls) || { cls: p.cls, n: 0, lost: 0, ships: new Map() }, h = e.ships.get(p.ship) || { n: 0, lost: 0, sid: p.sid }; e.n++; h.n++; if (p.d !== null) { e.lost++; h.lost++; } e.ships.set(p.ship, h); g.set(p.cls, e); }
+  const list = [...g.values()].sort((a, b) => (ROLE_RANK[a.cls] ?? 9) - (ROLE_RANK[b.cls] ?? 9) || b.n - a.n);
+  const chip = (name, cls, h) => { const extra = mark(cls) + tagOf(h.sid); return '<div class="hull">' + ico(name, cls, false, 'sm', h.sid) + '<div><b>' + h.n + '× ' + E(name) + '</b>' + (extra ? '<div class="cl">' + extra + '</div>' : '') + '<span class="st ' + (h.lost ? 'lost">lost ' + h.lost : 'ok">all got out') + '</span></div></div>'; };
+  $('shipsOurs').innerHTML = list.length ? list.map((e) => '<div class="role"><div><h3>' + e.n + '× ' + E(roleLab(e.cls) || 'No ship type') + '</h3><div>' + (e.lost ? 'lost ' + e.lost : 'all got out') + '</div></div><div class="hulls">' + [...e.ships].sort((a, b) => b[1].n - a[1].n).map(([n, h]) => chip(n, e.cls, h)).join('') + '</div></div>').join('') : '<div class="sub">No ships of ours were seen.</div>';
   const bridgeable = D.P.filter((p) => p.cls !== 'Black Ops' && p.sid && shipOf(p.sid) && shipOf(p.sid).flags & 2).length, cond = D.P.filter((p) => p.cls !== 'Black Ops' && p.sid && shipOf(p.sid) && !(shipOf(p.sid).flags & 2) && shipOf(p.sid).flags & 4).length;
   $('bridgeLine').textContent = D.demo ? 'Black Ops bridge: 4 can take it · 0 conduit only · 0 cannot be bridged (demo values). Black Ops jump themselves and are not counted.' : D.fleet ? 'Black Ops bridge: ' + bridgeable + ' can take it · ' + cond + ' conduit only. Black Ops jump themselves and are not counted.' : (D.P.length ? 'Pilots seen on killmails only: ships that never fired or died are not here.' : '');
 }
