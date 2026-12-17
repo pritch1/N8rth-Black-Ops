@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-report-version" content="0.17.32">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SJKPY0pRBj5g2pIQzlXirSrtpWxI3yjYn1ceXc5OB08='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-report-version" content="0.17.33">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-i/+JVT/1TIsem+03xcZaY6aWQViwjoA9ef3zqxjhd7w='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -213,7 +213,7 @@ input,textarea,select,button{letter-spacing:inherit}
 <body>
 <header class="top"><div class="wrap">
   <div class="brand"><a class="home" href="index.html" title="Back to the map" aria-label="Back to the map"><img alt="" width="36" height="36" decoding="async" referrerpolicy="no-referrer" src="https://images.evetech.net/corporations/98335809/logo?size=64" srcset="https://images.evetech.net/corporations/98335809/logo?size=64 1x, https://images.evetech.net/corporations/98335809/logo?size=128 2x"></a><div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div></div>
-  <div><a class="chip back" href="index.html">← Back to map</a> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.32</span></div>
+  <div><a class="chip back" href="index.html">← Back to map</a> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.33</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
   <a href="#hero">Result</a><a href="#trophies">Trophies</a><a href="#tl">Replay</a><a href="#bridge">Bridge</a><a href="#pres">Presence</a><a href="#ships">Ships</a><a href="#camp">Campaign</a><a href="#share">Share</a>
@@ -232,7 +232,7 @@ input,textarea,select,button{letter-spacing:inherit}
   <p class="deck" id="deck"></p>
   <div class="bigs" id="bigs"></div>
   <div class="effbar" id="effbar" role="img" aria-label="ISK split"></div>
-  <div class="sub" id="effnote"></div>
+  
   <div class="sub warn" id="notes" hidden></div><div class="sub" id="keep" hidden></div>
 </section>
 
@@ -311,7 +311,7 @@ input,textarea,select,button{letter-spacing:inherit}
   <div class="sub warn" style="margin-top:6px">Pilots seen = on a killmail or in the fleet record. Pilots who were OFF or HIDDEN in the room are not in it. Public killmail data.</div>
 </section>
 
-<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.32 · ship and pilot pictures © CCP Games.</footer>
+<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.33 · ship and pilot pictures © CCP Games.</footer>
 </main>
 <div class="toast" id="toast" role="status"></div>
 
@@ -646,7 +646,6 @@ function renderHero() {
   $('deck').textContent = deck;
   $('bigs').innerHTML = '<div class="big"><b style="color:' + COL.A + '">' + iskS(N.iskK) + '</b><span>destroyed · ' + nW + ' ship' + (nW === 1 ? '' : 's') + '</span></div><div class="big"><b style="color:' + COL.B + '">' + iskS(N.iskL) + '</b><span>lost · ' + N.losses.length + ' ship' + (N.losses.length === 1 ? '' : 's') + '</span></div><div class="big"><b>' + e + '%</b><span>ISK win rate</span></div>';
   $('effbar').innerHTML = '<i style="width:' + e + '%;background:' + COL.A + '"></i><i style="width:' + (100 - e) + '%;background:' + COL.B + '"></i>';
-  $('effnote').textContent = 'Win rate = ISK we destroyed ÷ (destroyed + lost). Blue part is ours.' + (N.other.length ? ' ' + N.other.length + ' ship' + (N.other.length === 1 ? '' : 's') + ' of a third party died too and are not counted.' : '');
 }
 
 /* ---------- kill card ---------- */
@@ -703,7 +702,7 @@ function renderTrophies() {
   if (N.ouch) out.push(t(N.ouch.isk >= 10000 ? '🐅 Tiger King award' : '💥 Lossmail of the night', N.ouch.ship + ' · ' + iskS(N.ouch.isk), N.ouch.vn + ' at ' + mmss(N.ouch.t) + ': ' + (lossLine(N.ouch) || said(N.ouch, ROAST_OUCH)), ico(N.ouch.ship, N.ouch.cls, false, '', N.ouch.sid)));
   $('tro').innerHTML = out.join('');
   rarity();
-  $('dropnote').textContent = D.dropsKnown ? 'Dropped = the value of what fell into space (' + (D.calc ? 'EVE average market prices' : 'zKillboard prices') + '). Best drop = the single dearest item on any enemy wreck, at EVE\'s average market price (zKillboard\'s where EVE has none). Abyssal modules have no market price and are left out. Neither says who picked it up.' : 'The dropped items could not be read for every kill, so those two tiles stay empty rather than guess.';
+  $('dropnote').textContent = D.dropsKnown ? '' : 'The dropped items could not be read for every kill, so those two tiles stay empty rather than guess.'; $('dropnote').hidden = D.dropsKnown;
 }
 
 /* ---------- timeline with ship tokens ---------- */
@@ -784,7 +783,7 @@ function renderShips() { /* 0.17.27: one row per role, one chip per hull; capsul
   const chip = (name, cls, h) => { const extra = mark(cls) + tagOf(h.sid); return '<div class="hull">' + ico(name, cls, false, 'sm', h.sid) + '<div><b>' + h.n + '× ' + E(name) + '</b>' + (extra ? '<div class="cl">' + extra + '</div>' : '') + '<span class="st ' + (h.lost ? 'lost">lost ' + h.lost : 'ok">all got out') + '</span></div></div>'; };
   $('shipsOurs').innerHTML = list.length ? list.map((e) => '<div class="role"><div><h3>' + e.n + '× ' + E(roleLab(e.cls) || 'No ship type') + '</h3><div>' + (e.lost ? 'lost ' + e.lost : 'all got out') + '</div></div><div class="hulls">' + [...e.ships].sort((a, b) => b[1].n - a[1].n).map(([n, h]) => chip(n, e.cls, h)).join('') + '</div></div>').join('') : '<div class="sub">No ships of ours were seen.</div>';
   const bridgeable = D.P.filter((p) => p.cls !== 'Black Ops' && p.sid && shipOf(p.sid) && shipOf(p.sid).flags & 2).length, cond = D.P.filter((p) => p.cls !== 'Black Ops' && p.sid && shipOf(p.sid) && !(shipOf(p.sid).flags & 2) && shipOf(p.sid).flags & 4).length;
-  $('bridgeLine').textContent = D.demo ? 'Black Ops bridge: 4 can take it · 0 conduit only · 0 cannot be bridged (demo values). Black Ops jump themselves and are not counted.' : D.fleet ? 'Black Ops bridge: ' + bridgeable + ' can take it · ' + cond + ' conduit only. Black Ops jump themselves and are not counted.' : (D.P.length ? 'Pilots seen on killmails only: ships that never fired or died are not here.' : '');
+  $('bridgeLine').textContent = D.demo ? 'Black Ops bridge: 4 can take it · 0 conduit only · 0 cannot be bridged (demo values). Black Ops jump themselves and are not counted.' : D.fleet ? 'Black Ops bridge: ' + bridgeable + ' can take it · ' + cond + ' conduit only. Black Ops jump themselves and are not counted.' : ''; $('bridgeLine').hidden = !$('bridgeLine').textContent;
 }
 
 /* ---------- route strip ---------- */
