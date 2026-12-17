@@ -29,7 +29,8 @@ global.fetch = async (u) => {
   if (u.includes('/corporations/98335809/')) return j({ alliance_id: 99, name: 'The Northerners' });
   return new Response('', { status: 404 });
 };
-const minute = Math.floor(Date.now() / 60000);
+/* the after-action window rounds up to 10 minutes, so a clock minute ending in 9 would leave out the next-minute row */
+const nowM = Math.floor(Date.now() / 60000), minute = nowM % 10 === 9 ? nowM - 1 : nowM;
 await W.migrate(DB);
 check('migration creates kill_min, our_kill and sets schema 3, old table untouched', sq.prepare("SELECT value FROM collector_state WHERE key='schema'").get().value === '3' && !!sq.prepare("SELECT name FROM sqlite_master WHERE name='our_kill'").get() && sq.prepare('SELECT COUNT(*) n FROM killmails').get().n === 1);
 check('migration runs once', (await W.migrate(DB)) === false);
