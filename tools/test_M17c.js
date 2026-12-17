@@ -152,6 +152,11 @@ const handle = async (route, rq) => {
     const k = { vid: 5, v: 'B', t: 3 }, pod = { sid: 670, vid: 5, v: 'B', t: 3.5 }; return e.imp.length === 1 && podOf(k, [k, pod]) === pod && podOf(k, [k, { sid: 670, vid: 6, v: 'B', t: 4 }]) === null; }), '');
   check('0.17.30 the bait line names the ship of ours that had a cyno fitted', await page.evaluate(() => { const k = { t: 5 }, list = [{ v: 'B', cyno: true, ship: 'Rorqual', t: 4 }, { v: 'B', ship: 'Moros', t: 5 }, { v: 'A', cyno: true, ship: 'Falcon', t: 5 }];
     return baitLine(k, list) === 'Baited by a free Rorqual.' && baitLine(k, list.slice(1)) === '' && HAZE_BLOPS.includes('Sent a conduit straight to zKill.') && !Object.values(HAZE).flat().some((l) => /conduit/.test(l)); }), '');
+  { const was = page.viewportSize(), moved = [];
+    for (const w of [360, 390, 430]) { await page.setViewportSize({ width: w, height: 800 }); await page.waitForTimeout(250);
+      moved.push(await page.evaluate(() => { const p = S.P, a = new Set(), b = new Set(); for (let i = 0; i <= 300; i++) { setP(D.end * i / 300); const top = document.getElementById('tl').getBoundingClientRect().top; a.add(Math.round(document.getElementById('tlbox').getBoundingClientRect().top - top)); b.add(Math.round(document.getElementById('kcard').getBoundingClientRect().top - top)); } setP(p); return a.size + b.size; })); }
+    await page.setViewportSize(was); await page.waitForTimeout(250);
+    check('0.17.32 the replay does not move up and down while it plays (phone widths)', moved.every((n) => n === 2), moved.join()); }
   check('0.17.30 the header has the North logo and a Back to map link', (await page.$$('header .brand img')).length === 1 && (await page.getAttribute('header a.back', 'href')) === 'index.html', '');
   check('a finished load leaves no "busy" mark behind (so no lite mode next time)', await page.evaluate(() => sessionStorage.getItem('nbo.rpt.busy')) === null);
   await page.evaluate((q) => sessionStorage.setItem('nbo.rpt.busy', JSON.stringify({ q, t: Date.now() })), bq);
