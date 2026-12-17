@@ -34,9 +34,8 @@ const ts = (d) => { const p = (n) => String(n).padStart(2, '0'); return d.getUTC
   await page.evaluate(() => {
     __nbo.applyRange(__nbo.idx('1DQ1-A'), 0, 5);
     __nbo.intelSov([['1DQ1-A', 99001], ['T5ZI-S', 99001], ['MJ-5F9', 77777]], 99001);
-    __nbo.shell.ACT.at = Date.now();
   });
-  await page.evaluate((ids) => { const A = __nbo.shell.ACT; A.kills = new Map(ids.map(([id, k]) => [id, { npc_kills: k, ship_kills: 0, pod_kills: 0 }])); A.jumps = new Map(); __nbo.pulse.PU.cfg.area = 'all'; }, [[ID['1DQ1-A'], 400], [ID['T5ZI-S'], 300], [ID['MJ-5F9'], 120]]);
+  await page.evaluate((ids) => { const A = __nbo.shell.ACT; A.kills = new Map(ids.map(([id, k]) => [id, { npc_kills: k, ship_kills: 0, pod_kills: 0 }])); A.jumps = new Map(); __nbo.pulse.PU.cfg.area = 'all'; A.at = Date.now(); /* only once the maps exist, as the app does */ }, [[ID['1DQ1-A'], 400], [ID['T5ZI-S'], 300], [ID['MJ-5F9'], 120]]);
   const rat = await page.evaluate(() => __nbo.pulse.ratting().map((r) => __nbo.name(r.i)));
   check('blue sov systems (own alliance) are not ratting hotspots; foreign ones are', !rat.includes('1DQ1-A') && !rat.includes('T5ZI-S') && rat[0] === 'MJ-5F9', JSON.stringify(rat));
 

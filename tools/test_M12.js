@@ -46,7 +46,7 @@ const handle = async (route, rq) => {
     await f({ error: 'not_found' }, 404); return true;
   }
   if (/login\.eveonline\.com\/v2\/oauth\/token/.test(u) && /refresh_token=r2/.test(rq.postData() || '')) { await f({ access_token: jwt([], 90000002, 'Alt Pilot'), refresh_token: 'r2', expires_in: 1199 }); return true; }
-  if (/characters\/90000002\/location/.test(u)) { await f({ solar_system_id: TM[0] }); return true; }
+  if (/characters\/90000002\/location/.test(u)) { await sleep(1500); /* slow EVE answer: the list must still update at once */ await f({ solar_system_id: TM[0] }); return true; }
   if (/login\.eveonline\.com\/v2\/oauth\/token/.test(u)) { await f({ access_token: jwt(R.scopes), refresh_token: 'r', expires_in: 1199 }); return true; }
   if (/characters\/90000001\/location/.test(u)) { await f({ solar_system_id: O[0] }); return true; }
   if (/characters\/90000001\/ship/.test(u)) { await f({ ship_type_id: 22430, ship_name: 'x' }); return true; }
@@ -178,7 +178,7 @@ const login = async (page, url) => {
   check('an extra character on this browser reports as its own pilot, ON by default', R.altReports.length > 0 && R.altReports[0].system === TM[0] && R.altReports[0].hidden === false, JSON.stringify(R.altReports[0]));
   await until(async () => /Alt Pilot · [A-Za-z0-9-]+ ·/.test(await page.evaluate(() => document.getElementById('acctAlts').textContent)), 6000);
   const alts = await page.evaluate(() => document.getElementById('acctAlts').textContent);
-  check('"My characters" (now in the EVE login box) lists it with its own system', /My characters on this browser \(2\)/.test(alts) && alts.includes('Alt Pilot') && /Alt Pilot · [A-Za-z0-9-]+ ·/.test(alts) && !/My characters/.test(await txt(page)));
+  check('"My characters" (now in the EVE login box) lists it with its own system', /My characters on this browser \(2\)/.test(alts) && alts.includes('Alt Pilot') && /Alt Pilot · [A-Za-z0-9-]+ ·/.test(alts) && !/My characters/.test(await txt(page)), alts.slice(0, 160));
   await page.click('#acctBtn'); await sleep(200);
   check('"+ Add character" is offered in the EVE login box, not in HUNTERS', await page.isVisible('#huAddAlt') && !(await page.$('#huBody #huAddAlt')));
   await page.click('[data-alt-share="90000002:off"]'); await until(async () => R.altLeaves > 0);

@@ -145,7 +145,7 @@ async function altTick() { /* 0.17.7: extra characters are read with or without 
   if (HU.cfg.demo || HU.leaving || LG.state !== 'in' || !HU.alts.length) return; /* v0.16.2: extra characters stop when you log out */
   const gen = (HU.altGen = (HU.altGen || 0) + 1);
   await Promise.all(HU.alts.map(altReport));
-  renderRangeFrom(); if (TM.open) tmRender(); if (HU.st !== 'in') renderHunters(false);
+  renderRangeFrom(); if (TM.open) tmRender(); if (HU.st !== 'in') renderHunters(false); else { const ab = $('acctAlts'); if (ab) altSection(ab); } /* 0.17.34: show a new location at once, not at the next room poll */
   if (gen !== HU.altGen) return;
   if (LG.state === 'in' && HU.alts.length) HU.altT = setTimeout(altTick, document.hidden ? 60000 : 20000);
 }

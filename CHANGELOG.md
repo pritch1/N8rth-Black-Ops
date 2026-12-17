@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.34 | 2026-12-17 | My characters list shows a new location straight away. Two unreliable automatic tests fixed.
 0.17.33 | 2026-12-17 | Battle report: removed the explanation notes under the win rate bar, the trophies and the ships.
 0.17.32 | 2026-12-17 | Battle report on phones: the replay no longer hops up and down while it plays, and the timer sits still on its own line.
 0.17.31 | 2026-12-17 | Battle report: items with no EVE average price (officer modules and other rare ones) are now priced from zKillboard, so Best drop can find them. Corp and alliance links are light blue so they can be read.
