@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-report-version" content="0.17.28">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ah7PXhogj8h7UVOEl3FmylFru3MTSbW0EPSD37bpCMM='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-report-version" content="0.17.29">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hap4GQicF2EhUSDDoVdIz38sAaKZA4frU/uL4MuYFEo='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -57,6 +57,14 @@ section>.sub{margin:0 0 10px}
 .tro .ts{color:var(--muted);font-size:13.5px}
 .tro>div:last-child{min-width:0}
 .tro .ico{width:57px;height:57px;font-size:18px}
+/* 0.17.29: best drop. Box and tag in EVE's own rarity colour (EVE's dark tone as fill, a lighter edge so it reads here); gold tile from 1b */
+.tro .ico.loot{width:62px;height:62px;border-width:3px;border-radius:7px;background:#101c2b;border-color:var(--amber)}
+.rar{display:none;font-style:normal;color:#fff;border:1px solid;border-radius:2px;padding:0 5px;margin-right:6px}
+.tro.r2 .ico.loot,.r2 .rar{background:#9e6101;border-color:#d99a2b}.tro.r4 .ico.loot,.r4 .rar{background:#11470d;border-color:#3fae35}
+.tro.r6 .ico.loot,.r6 .rar{background:#29478b;border-color:#5b86e0}.tro.r5 .ico.loot,.r5 .rar{background:#340e73;border-color:#9a5cf0}
+.tro.r15 .ico.loot,.r15 .rar{background:#872020;border-color:#d94a4a}
+.r2 .rar,.r4 .rar,.r5 .rar,.r6 .rar,.r15 .rar{display:inline-block}
+.tro.gold{border:2px solid #ffc83d;box-shadow:0 0 14px #ffc83d66;background:linear-gradient(135deg,#2a2009,var(--panel2) 65%)}
 .tro .ico img,.prow .ico img,.hull .ico img{filter:brightness(1.35)}
 #tlsvg image{filter:brightness(1.35)}
 /* portraits and ship icons (placeholders in the demo; the real page loads CCP's images) */
@@ -198,7 +206,7 @@ input,textarea,select,button{letter-spacing:inherit}
 <body>
 <header class="top"><div class="wrap">
   <div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div>
-  <div><span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.28</span></div>
+  <div><span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.29</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
   <a href="#hero">Result</a><a href="#trophies">Trophies</a><a href="#tl">Replay</a><a href="#bridge">Bridge</a><a href="#pres">Presence</a><a href="#ships">Ships</a><a href="#camp">Campaign</a><a href="#share">Share</a>
@@ -296,7 +304,7 @@ input,textarea,select,button{letter-spacing:inherit}
   <div class="sub warn" style="margin-top:6px">Pilots seen = on a killmail or in the fleet record. Pilots who were OFF or HIDDEN in the room are not in it. Public killmail data.</div>
 </section>
 
-<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.28 · ship and pilot pictures © CCP Games.</footer>
+<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.29 · ship and pilot pictures © CCP Games.</footer>
 </main>
 <div class="toast" id="toast" role="status"></div>
 
@@ -328,6 +336,9 @@ const MARK = {
 const MARK_OF = { Dreadnought: 'dread', 'Lancer Dreadnought': 'dread', Carrier: 'carrier', Supercarrier: 'super', Titan: 'titan' };
 const mark = (cls) => { const g = MARK[MARK_OF[cls]]; if (!g) return ''; let r = ''; g.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== '0') r += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="currentColor" opacity="' + (+row[x] / 9).toFixed(2) + '"/>'; }); return '<svg class="ci" viewBox="0 0 ' + g[0].length + ' ' + g.length + '" style="width:' + (15 * g[0].length / g.length).toFixed(1) + 'px" shape-rendering="crispEdges" aria-hidden="true">' + r + '</svg>'; };
 const tagOf = (sid) => { const m = META.find((x) => x[2].has(+sid)); return m ? '<em class="' + m[0] + '">' + m[1] + '</em>' : ''; };
+/* EVE's meta group of an item (dogma attribute 1692) */
+const RARITY = { 2: 'Tech II', 4: 'Faction', 5: 'Officer', 6: 'Deadspace', 15: 'Abyssal' };
+const rarity = async () => { const el = document.querySelector('.tro[data-type]'); if (!el) return; try { const j = await jget(ESI + '/universe/types/' + el.dataset.type + '/'), a = (j.dogma_attributes || []).find((x) => x.attribute_id === 1692), g = a ? +a.value : 0; if (RARITY[g]) { el.classList.add('r' + g); el.querySelector('.rar').textContent = RARITY[g]; } } catch (_) {} };
 const clsName = (ship, cls) => (cls === 'Dreadnought' && / (Navy|Fleet) Issue$/.test(ship) ? 'Navy Dreadnought' : cls || '');
 /* under every big picture: the class line as the game writes it, then the hull name */
 const cap = (ship, cls, sid) => (cls || tagOf(sid) ? '<div class="cap">' + mark(cls) + '<span>' + E(clsName(ship, cls)) + '</span>' + tagOf(sid) + '</div>' : '<div class="cap"></div>') + '<b class="sn">' + E(ship) + '</b>';
@@ -381,7 +392,7 @@ function mkDemo() {
     [13.0, 1, 'B', 'Guardian', 230], [14.0, 1, 'B', 'Sleipnir', 280], [14.5, 1, 'A', 'Widow', 1180], [16.1, 1, 'B', 'Eagle', 150],
     [18.0, 2, 'A', 'Falcon', 215], [19.4, 2, 'B', 'Ishtar', 140], [21.0, 2, 'B', 'Curse', 130], [24.5, 2, 'B', 'Moros', 1900],
   ].map(([t, s, v, ship, isk, who], i) => ({ i, t, s, v, ship, sid: 0, isk, drop: Math.round(isk * (0.3 + R() * 0.3)), at: [], vid: 0 }));
-  for (const k of K) if (k.v === 'B') k.bi = { id: 0, qty: 1, name: k.ship === 'Moros' ? 'Demo siege module' : 'Demo module', isk: Math.round(k.drop * 0.4) };
+  for (const k of K) if (k.v === 'B') k.bi = { id: 0, qty: 1, name: k.ship === 'Moros' ? 'Demo siege module' : 'Demo module', mg: 5, isk: Math.round(k.drop * 0.4) };
   const foes = ['Sleipnir', 'Muninn', 'Cerberus', 'Guardian']; let en = 0;
   for (const k of K) {
     if (k.v === 'A') { const vp = P.find((p) => p.ship === k.ship); k.vn = vp.n; k.cls = vp.cls; k.corp = 'The Northerners (demo)'; const n = 3 + Math.floor(R() * 3); let tot = 0; const w = []; for (let a = 0; a < n; a++) { w.push(0.4 + R()); tot += w[a]; } const base = 12000 + k.isk * 20; for (let a = 0; a < n; a++) k.at.push({ n: 'Enemy ' + (++en), ship: foes[Math.floor(R() * foes.length)], sid: 0, dmg: Math.round(base * w[a] / tot), foe: true, id: 0 }); }
@@ -406,8 +417,10 @@ async function serverWindow(from, to) { /* our kills between from and to (second
   return { alliance: +j.alliance || 0, kills: Array.isArray(j.kills) ? j.kills : [] };
 }
 function droppedItems(items, out) { for (const x of Array.isArray(items) ? items : []) { if (+x.quantity_dropped > 0 && x.singleton !== 2) out.set(+x.item_type_id, (out.get(+x.item_type_id) || 0) + +x.quantity_dropped); droppedItems(x.items, out); } return out; }
+/* 0.17.29: what was fitted (slots 11-34, rigs 92-99, subsystems 125-132), dropped or not, for the Modules tile */
+const fittedItems = (items) => (Array.isArray(items) ? items : []).filter((x) => x.singleton !== 2 && ((x.flag >= 11 && x.flag <= 34) || (x.flag >= 92 && x.flag <= 99) || (x.flag >= 125 && x.flag <= 132))).map((x) => [+x.item_type_id, (+x.quantity_dropped || 0) + (+x.quantity_destroyed || 0)]);
 function fromEsi(k, hash, iskV, dropV, fitV) { const v = k.victim || {}, att = Array.isArray(k.attackers) ? k.attackers : [];
-  return { id: +k.killmail_id, t: Math.floor(Date.parse(k.killmail_time) / 1000), s: +k.solar_system_id, isk: Math.round(+iskV || 0), h: String(hash || ''), drop: dropV === undefined || dropV === null ? null : +dropV, fit: +fitV || 0, it: [...droppedItems(v.items, new Map())],
+  return { id: +k.killmail_id, t: Math.floor(Date.parse(k.killmail_time) / 1000), s: +k.solar_system_id, isk: Math.round(+iskV || 0), h: String(hash || ''), drop: dropV === undefined || dropV === null ? null : +dropV, fit: +fitV || 0, it: [...droppedItems(v.items, new Map())], fi: fittedItems(v.items),
     v: [+v.character_id || 0, +v.corporation_id || 0, +v.alliance_id || 0, +v.ship_type_id || 0, +v.damage_taken || 0],
     a: att.slice(0, 500).map((x) => [+x.character_id || 0, +x.corporation_id || 0, +x.alliance_id || 0, +x.ship_type_id || 0, +x.damage_done || 0, x.final_blow ? 1 : 0]), n: att.length }; }
 async function esiKills(list) { const out = [];
@@ -491,6 +504,13 @@ async function loadReal(kind, arg) {
   raw = raw.filter((k) => k && k.v && Array.isArray(k.a)).sort((a, b) => a.t - b.t);
   if (LITE) { notes.push('lite mode (your browser restarted the page while opening it): no pictures' + (raw.length > 60 ? ', and only the biggest 60 of ' + raw.length + ' kills' : '')); if (raw.length > 60) raw = raw.sort((a, b) => b.isk - a.isk).slice(0, 60).sort((a, b) => a.t - b.t); }
   raw.forEach((k) => { if (k.a.length > 40) k.a = k.a.slice().sort((x, y) => y[4] - x[4]).slice(0, 40); }); /* keep the 40 hardest hitters of a huge kill */
+  if (kind !== 'zk') { /* 0.17.29 */
+    const todo = raw.filter((k) => !k.it && k.h);
+    for (let i = 0; i < todo.length; i += 8) {
+      prog('Reading what dropped: ' + Math.min(todo.length, i + 8) + ' of ' + todo.length + ' kills…');
+      await Promise.all(todo.slice(i, i + 8).map((k) => jget(ESI + '/killmails/' + (+k.id) + '/' + encodeURIComponent(k.h) + '/').then((d) => { const e = fromEsi(d, k.h); k.it = e.it; k.fi = e.fi; }).catch(() => {})));
+    }
+  }
   if (!ours && fleet) { const ids = new Set(fleet.pilots.map((p) => p.id)), c = new Map(); for (const k of raw) for (const x of [k.v, ...k.a]) if (ids.has(x[0]) && x[2]) c.set(x[2], (c.get(x[2]) || 0) + 1); ours = [...c.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0])[0] || 0; }
   const side = sidesOf(raw, ours), sideOf = (c, a) => side.get(gOf(c, a)) || 'C';
   /* systems in the order they first saw a kill, then the fleet's other systems */
@@ -500,8 +520,15 @@ async function loadReal(kind, arg) {
   for (const k of raw) { grab(k.v[0]); grab(k.v[1]); grab(k.v[2]); grab(k.v[3]); let top = null, fb = null; for (const x of k.a) { grab(x[3]); const ours_ = sideOf(x[1], x[2]) === 'A'; if (ours_ || !top || x[4] > top[4]) { if (ours_) grab(x[0]); else top = x; } if (x[5]) fb = x; } if (top) grab(top[0]); if (fb) grab(fb[0]); }
   for (const k of raw) { let b = null; for (const x of k.a) if (!b || x[4] > b[4]) b = x; if (b) grab(b[0]); }
   let price = new Map(); /* EVE's average market price, for hulls and for dropped items */
-  if (raw.some((k) => k.fit > 0 || (k.it && k.it.length))) { try { const want = new Set(raw.flatMap((k) => [k.v[3], ...(k.it || []).map((x) => x[0])])); price = new Map((await jget(ESI + '/markets/prices/')).filter((x) => want.has(x.type_id)).map((x) => [x.type_id, +x.average_price || 0])); } catch (_) {} }
+  if (raw.some((k) => k.fit > 0 || (k.it && k.it.length) || (k.fi && k.fi.length))) { try { const want = new Set(raw.flatMap((k) => [k.v[3], ...(k.it || []).map((x) => x[0]), ...(k.fi || []).map((x) => x[0])])); price = new Map((await jget(ESI + '/markets/prices/')).filter((x) => want.has(x.type_id)).map((x) => [x.type_id, +x.average_price || 0])); } catch (_) {} }
   for (const k of raw) { k.best = null; for (const [id, qty] of k.it || []) { const p = price.get(id) || 0; if (p > 0 && (!k.best || p > k.best.p)) k.best = { id, qty, p }; } if (k.best) grab(k.best.id); }
+  /* 0.17.29: where zKillboard's own split was not to hand, work it out from the items; ask zKillboard only if that fails */
+  let calc = false; const has = (v) => typeof v === 'number', worth = (list) => list.reduce((t, [id, q]) => t + (price.get(id) || 0) * q, 0);
+  for (const k of raw) { if (has(k.drop) || !k.it || !price.size) continue; const hull = price.get(k.v[3]) || 0; k.drop = Math.round(Math.min(worth(k.it), Math.max(0, k.isk - hull))); if (!k.fit && hull) k.fit = hull + worth(k.fi || []); calc = true; }
+  for (const k of raw.filter((x) => !has(x.drop)).slice(0, 20)) {
+    try { const j = await jget('https://zkillboard.com/api/killID/' + (+k.id) + '/'), z = j && j[0] && j[0].zkb; if (z && Number.isFinite(z.droppedValue)) { k.drop = z.droppedValue; if (!k.fit) k.fit = +z.fittedValue || 0; } } catch (_) { break; }
+    await new Promise((r) => setTimeout(r, 1100));
+  }
   const names = await esiNames([...need]);
   const nm = (id, pre) => names.get(+id) || (id ? pre + ' ' + id : '?');
   const sysName = (s) => names.get(+s) || 'System ' + s;
@@ -539,7 +566,7 @@ async function loadReal(kind, arg) {
   }
   const route = sysOrder.map((s, i) => { const f = K.find((k) => k.s === i); return [f ? f.t : null, i, f ? 'first kill' : 'fleet only']; });
   const link = kind === 'rep' ? 'index.html?map=1&rep=' + encodeURIComponent(arg) : 'index.html?map=1&br=' + encodeURIComponent(brArg || arg);
-  return { demo: false, lite: LITE, T0, sys: sysOrder.map(sysName), sysIds: sysOrder, route, P, K, end, fleet: !!fleet, fleetRec: fleet, arrive, arriveReal, arriveBy, fuelIsk: null, fuelUnits: null, nights: null, dropsKnown: K.length > 0 && K.every((k) => k.drop !== null), ours, repId: kind === 'rep' ? arg : '', meta, notes: notes.filter(Boolean), link, kind, neutral, win: [t0, t1], oursName: names.get(ours) || '' };
+  return { demo: false, lite: LITE, T0, sys: sysOrder.map(sysName), sysIds: sysOrder, route, P, K, end, fleet: !!fleet, fleetRec: fleet, arrive, arriveReal, arriveBy, fuelIsk: null, fuelUnits: null, nights: null, dropsKnown: K.length > 0 && K.every((k) => k.drop !== null), ours, calc, repId: kind === 'rep' ? arg : '', meta, notes: notes.filter(Boolean), link, kind, neutral, win: [t0, t1], oursName: names.get(ours) || '' };
 }
 
 /* ---------- numbers ---------- */
@@ -596,7 +623,7 @@ const tile = (lab, val, col) => '<div class="tile"><b' + (col ? ' style="color:'
 function vcard(k, label) {
   const ours = k.v === 'A', other = k.v === 'C';
   const line = ours ? 'Ours. We lost it.' : other ? 'A third party\'s ship' : tagline(k), labc = ours ? COL.B : other ? COL.C : COL.A;
-  const split = k.drop === null ? '<div class="sub nr" style="margin-top:8px">dropped / destroyed: not recorded yet</div>' :
+  const split = k.drop === null ? '<div class="sub nr" style="margin-top:8px">dropped / destroyed: could not be read</div>' :
     '<div class="tiles">' + tile('Destroyed', k.isk - k.drop, COL.B) + tile('Dropped', k.drop, COL.C) + (k.fit > 0 && k.hull > 0 && k.fit > k.hull ? tile('Modules', k.fit - k.hull) + tile('Ship (est.)', k.hull) : '') + '</div>' + (D.demo ? '<div class="sub">demo split</div>' : '');
   const arr = N.arrive !== null && (D.demo || D.arriveReal) && k.t >= N.arrive ? ' · ' + dur(k.t - N.arrive) + ' after the first bridger' : '', na = k.n || k.at.length;
   return '<div class="vc k">' + (label ? '<div class="kick" style="margin-bottom:10px">' + E(label) + '</div>' : '') +
@@ -613,6 +640,8 @@ function piece(k) { if (!k || k.at.length < 2) return ''; const top = k.at.slice
 function renderTrophies() {
   const pc = (p) => ico(p.ship, p.cls, false, '', p.sid);
   const t = (title, big, sub, left) => '<div class="tro">' + left + '<div><div class="tt">' + title + '</div><div class="tn">' + E(big) + '</div><div class="ts">' + E(sub) + '</div></div></div>';
+  /* the best drop tile: rarity is filled in by rarity() once EVE answers */
+  const lootTile = (b) => { const pic = !D.demo && !D.lite && b.bi.id; return '<div class="tro loot' + (b.bi.isk >= 1000 ? ' gold' : '') + (b.bi.mg ? ' r' + b.bi.mg : '') + '"' + (pic ? ' data-type="' + (+b.bi.id) + '"' : '') + '><div class="ico loot" aria-hidden="true">' + (pic ? '<img loading="lazy" alt="" src="' + IMG + '/types/' + (+b.bi.id) + '/icon?size=64">' : '?') + '</div><div><div class="tt">💰 Best drop</div><div class="tn">' + E(b.bi.name) + '</div><div class="ts"><em class="rar">' + (RARITY[b.bi.mg] || '') + '</em> ' + E(iskS(b.bi.isk) + (b.bi.qty > 1 ? ' each, ' + num(b.bi.qty) + ' dropped' : '') + ' · off the ' + b.ship) + '</div></div></div>'; };
   const nr = (title, sub) => '<div class="tro"><div class="ico" style="background:#1c2b3c;border-color:#2a4058;color:#7f93a8" aria-hidden="true">?</div><div><div class="tt">' + title + '</div><div class="tn nr">Not recorded yet</div><div class="ts">' + E(sub) + '</div></div></div>';
   const first = N.best || N.biggest;
   $('kotn').innerHTML = first ? vcard(first, N.best ? 'Kill of the night' : 'Biggest ship lost') : '<div class="vc empty">No kills to show.</div>';
@@ -623,13 +652,14 @@ function renderTrophies() {
   if (N.topFb) out.push(t('🎯 Most final blows', N.topFb.n, N.topFb.ship + ' · ' + N.topFb.fb + ' killing blow' + (N.topFb.fb === 1 ? '' : 's'), pc(N.topFb)));
   if (N.spoon) out.push(t('🥄 Wooden spoon', N.spoon.n, N.spoon.ship + ' · only ' + num(N.spoon.dmg) + ' damage, ' + bant(ROAST_SPOON, N.spoon.n), pc(N.spoon)));
   if (D.dropsKnown) { const b = N.bestDrop;
-    if (b) out.push(t('💰 Best drop', b.bi.name, iskS(b.bi.isk) + (b.bi.qty > 1 ? ' each, ' + num(b.bi.qty) + ' dropped' : '') + ' · off the ' + b.ship, '<div class="ico" style="background:#101c2b;border-color:var(--amber)" aria-hidden="true">?' + (!D.demo && !D.lite && b.bi.id ? '<img loading="lazy" alt="" src="' + IMG + '/types/' + (+b.bi.id) + '/icon?size=64">' : '') + '</div>'));
+    if (b) out.push(lootTile(b));
     else out.push(nr('💰 Best drop', 'No dropped item with a market price was found.'));
     out.push(t('📦 Everything dropped', iskS(N.drops), 'across ' + N.wins.length + ' kills', '<div class="ico" style="background:var(--amber);border-color:#fff3;font-size:20px" aria-hidden="true">$</div>')); }
-  else { out.push(nr('💰 Best drop', 'Saved and kill-window reports do not hold dropped values yet.')); out.push(nr('📦 Everything dropped', 'Open the fight from a zKillboard link to see it.')); }
+  else { out.push(nr('💰 Best drop', 'The dropped items could not be read for every kill.')); out.push(nr('📦 Everything dropped', 'Reload to try again.')); }
   if (N.ouch) out.push(t('💥 Ouch of the night', N.ouch.ship + ' · ' + iskS(N.ouch.isk), N.ouch.vn + ' at ' + mmss(N.ouch.t) + ': ' + bant(ROAST_OUCH, N.ouch.vn), ico(N.ouch.ship, N.ouch.cls, false, '', N.ouch.sid)));
   $('tro').innerHTML = out.join('');
-  $('dropnote').textContent = D.dropsKnown ? 'Dropped = the value of what fell into space (zKillboard prices). Best drop = the single dearest item on any enemy wreck, at EVE\'s average market price. Neither says who picked it up.' : 'Dropped loot is not stored in this kind of report yet, so those two tiles stay empty rather than guess. A killmail shows what dropped, not who picked it up.';
+  rarity();
+  $('dropnote').textContent = D.dropsKnown ? 'Dropped = the value of what fell into space (' + (D.calc ? 'EVE average market prices' : 'zKillboard prices') + '). Best drop = the single dearest item on any enemy wreck, at EVE\'s average market price. Neither says who picked it up.' : 'The dropped items could not be read for every kill, so those two tiles stay empty rather than guess.';
 }
 
 /* ---------- timeline with ship tokens ---------- */
