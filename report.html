@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-report-version" content="0.17.30">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xsJ9njDXN+Uy4JAadvK3yBc/FdNsibydrVaA+aDo6X0='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-report-version" content="0.17.31">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PxRd3TltLO4Ey3qglPStob/v7rmpxJh9V6n+Xvwutdc='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -110,6 +110,7 @@ a.pl{color:inherit;text-decoration:none}a.pl:hover{color:var(--accent)}
 .vc.k .ico.xl{width:200px;height:200px;font-size:56px;border-radius:14px}
 .vc.k .port.vp{width:200px;height:200px;font-size:60px;border-radius:18px;border-width:2px}
 .kwho .vn{font:400 30px/1.1 var(--nord);letter-spacing:.04em;overflow-wrap:anywhere}
+a.org{color:var(--accent);text-underline-offset:3px}
 .org2{display:flex;gap:8px;align-items:center;margin-top:8px;min-width:0;overflow-wrap:anywhere}
 .org2 img{flex:none;width:36px;height:36px;border-radius:8px}
 .tagline{font:400 19px/1.2 var(--nord);letter-spacing:.05em;margin-top:12px;color:var(--accent)}
@@ -209,7 +210,7 @@ input,textarea,select,button{letter-spacing:inherit}
 <body>
 <header class="top"><div class="wrap">
   <div class="brand"><a class="home" href="index.html" title="Back to the map" aria-label="Back to the map"><img alt="" width="36" height="36" decoding="async" referrerpolicy="no-referrer" src="https://images.evetech.net/corporations/98335809/logo?size=64" srcset="https://images.evetech.net/corporations/98335809/logo?size=64 1x, https://images.evetech.net/corporations/98335809/logo?size=128 2x"></a><div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div></div>
-  <div><a class="chip back" href="index.html">← Back to map</a> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.30</span></div>
+  <div><a class="chip back" href="index.html">← Back to map</a> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.31</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
   <a href="#hero">Result</a><a href="#trophies">Trophies</a><a href="#tl">Replay</a><a href="#bridge">Bridge</a><a href="#pres">Presence</a><a href="#ships">Ships</a><a href="#camp">Campaign</a><a href="#share">Share</a>
@@ -307,7 +308,7 @@ input,textarea,select,button{letter-spacing:inherit}
   <div class="sub warn" style="margin-top:6px">Pilots seen = on a killmail or in the fleet record. Pilots who were OFF or HIDDEN in the room are not in it. Public killmail data.</div>
 </section>
 
-<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.30 · ship and pilot pictures © CCP Games.</footer>
+<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.31 · ship and pilot pictures © CCP Games.</footer>
 </main>
 <div class="toast" id="toast" role="status"></div>
 
@@ -550,6 +551,13 @@ async function loadReal(kind, arg) {
   for (const k of raw) { let b = null; for (const x of k.a) if (!b || x[4] > b[4]) b = x; if (b) grab(b[0]); }
   let price = new Map(); /* EVE's average market price, for hulls and for dropped items */
   if (raw.some((k) => k.fit > 0 || (k.it && k.it.length) || (k.fi && k.fi.length))) { try { const want = new Set(raw.flatMap((k) => [k.v[3], ...(k.it || []).map((x) => x[0]), ...(k.fi || []).map((x) => x[0]), ...(k.imp || []).map((x) => x[0])])); price = new Map((await jget(ESI + '/markets/prices/')).filter((x) => want.has(x.type_id)).map((x) => [x.type_id, +x.average_price || 0])); } catch (_) {} }
+  /* 0.17.31: rare items (officer and the like) can have no EVE average price; ask zKillboard for those. Abyssal modules have no market price anywhere */
+  if (price.size) { const none = [...new Set(raw.flatMap((k) => [...(k.it || []), ...(k.fi || [])].map((x) => x[0])))].filter((id) => !(price.get(id) > 0));
+    if (none.length) { const nn = await esiNames(none.slice(0, 200)).catch(() => new Map());
+      const want = none.filter((id) => nn.has(id) && !/\bAbyssal\b|Blueprint$| SKIN/.test(nn.get(id))).slice(0, 15);
+      for (let i = 0; i < want.length; i++) { prog('Pricing rare items with zKillboard: ' + (i + 1) + ' of ' + want.length + '…');
+        if (i) await new Promise((r) => setTimeout(r, 1100));
+        try { const j = await jget('https://zkillboard.com/api/prices/' + want[i] + '/'), v = +(j && j.currentPrice); if (v > 1) price.set(want[i], v); } catch (_) { break; } } } }
   for (const k of raw) { k.best = null; for (const [id, qty] of k.it || []) { const p = price.get(id) || 0; if (p > 0 && (!k.best || p > k.best.p)) k.best = { id, qty, p }; } if (k.best) grab(k.best.id); }
   /* 0.17.29: where zKillboard's own split was not to hand, work it out from the items; ask zKillboard only if that fails */
   let calc = false; const has = (v) => typeof v === 'number', worth = (list) => list.reduce((t, [id, q]) => t + (price.get(id) || 0) * q, 0);
@@ -692,7 +700,7 @@ function renderTrophies() {
   if (N.ouch) out.push(t(N.ouch.isk >= 10000 ? '🐅 Tiger King award' : '💥 Lossmail of the night', N.ouch.ship + ' · ' + iskS(N.ouch.isk), N.ouch.vn + ' at ' + mmss(N.ouch.t) + ': ' + (lossLine(N.ouch) || said(N.ouch, ROAST_OUCH)), ico(N.ouch.ship, N.ouch.cls, false, '', N.ouch.sid)));
   $('tro').innerHTML = out.join('');
   rarity();
-  $('dropnote').textContent = D.dropsKnown ? 'Dropped = the value of what fell into space (' + (D.calc ? 'EVE average market prices' : 'zKillboard prices') + '). Best drop = the single dearest item on any enemy wreck, at EVE\'s average market price. Neither says who picked it up.' : 'The dropped items could not be read for every kill, so those two tiles stay empty rather than guess.';
+  $('dropnote').textContent = D.dropsKnown ? 'Dropped = the value of what fell into space (' + (D.calc ? 'EVE average market prices' : 'zKillboard prices') + '). Best drop = the single dearest item on any enemy wreck, at EVE\'s average market price (zKillboard\'s where EVE has none). Abyssal modules have no market price and are left out. Neither says who picked it up.' : 'The dropped items could not be read for every kill, so those two tiles stay empty rather than guess.';
 }
 
 /* ---------- timeline with ship tokens ---------- */

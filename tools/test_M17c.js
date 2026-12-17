@@ -34,7 +34,8 @@ const handle = async (route, rq) => {
   if (/north-black-ops-intel\.northblackops\.workers\.dev\/api\/v1\/ours\/full/.test(u)) { S.intel.push(u); if (S.intelDown) await f({ error: 'down' }, 500); else await f({ alliance: OWN, kills: KILLS }); return true; }
   if (/esi\.evetech\.net\/latest\/universe\/names\//.test(u)) { S.names++; const ids = JSON.parse(rq.postData() || '[]'); await f(ids.filter((i) => NAMES[i]).map((i) => ({ id: i, name: NAMES[i], category: 'x' }))); return true; }
   if (/esi\.evetech\.net\/latest\/universe\/types\/\d+\//.test(u)) { await f({ dogma_attributes: [{ attribute_id: 1692, value: 4 }] }); return true; }
-  if (/esi\.evetech\.net\/latest\/markets\/prices\//.test(u)) { await f([{ type_id: 19724, average_price: 900e6 }, { type_id: 20280, average_price: 120e6 }, { type_id: 2048, average_price: 1e6 }, { type_id: 999, average_price: 5000e6 }]); return true; }
+  if (/zkillboard\.com\/api\/prices\/20280\//.test(u)) { S.zk.push(u); await f({ typeID: 20280, currentPrice: '2500000000.00' }); return true; }
+  if (/esi\.evetech\.net\/latest\/markets\/prices\//.test(u)) { await f([{ type_id: 19724, average_price: 900e6 }, { type_id: 20280, average_price: S.noPrice ? 0 : 120e6 }, { type_id: 2048, average_price: 1e6 }, { type_id: 999, average_price: 5000e6 }]); return true; }
   const em = /esi\.evetech\.net\/latest\/killmails\/(\d+)\/(\w+)\//.exec(u);
   if (em && S.noItems) { await f({}, 404); return true; }
   if (em) { S.esi.push(u); const k = KILLS.find((x) => x.id === +em[1]); if (!k) { await f({}, 404); return true; }
@@ -74,6 +75,9 @@ const handle = async (route, rq) => {
   check('0.17.29 a saved report works out dropped / destroyed, best drop and everything dropped from the items', /Destroyed[\s\S]*Dropped/i.test(kot) && /BEST DROP\s*Capital Test Repairer\s*(Faction\s*)?120m/i.test(tro) && /EVERYTHING DROPPED/i.test(tro) && !/Not recorded yet/i.test(tro) && /EVE average market prices/.test(await txt(page, '#dropnote')), kot.replace(/\n/g, ' ').slice(0, 260));
   await page.waitForSelector('.tro.loot.r4', { timeout: 5000 }).catch(() => {});
   check('0.17.29 best drop box and tag take the EVE rarity of the item (Faction)', await page.$eval('.tro.loot', (e) => e.classList.contains('r4') && e.querySelector('.rar').textContent === 'Faction' && !e.classList.contains('gold')).catch(() => false), '');
+  S.noPrice = true; S.zk.length = 0; await page.reload({ waitUntil: 'load' }); await until(async () => /2\.50b/.test(await txt(page, '#tro')), 20000);
+  check('0.17.31 an item with no EVE price takes the zKillboard price for Best drop', S.zk.some((u) => /api\/prices\/20280\//.test(u)) && /BEST DROP\s*Capital Test Repairer\s*(Faction\s*)?2\.50b/i.test(await txt(page, '#tro')), (await txt(page, '#tro')).replace(/\n/g, ' ').slice(-300));
+  S.noPrice = false; await page.reload({ waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000);
   S.noItems = true; S.zk.length = 0;
   await page.goto(base + '?rep=ABCDEFGHIJKLMNOP&z=1', { waitUntil: 'load' }); await until(async () => /Dropped/.test(await txt(page, '#kotn')), 15000);
   check('0.17.29 if the items cannot be read, zKillboard is asked for the split instead', S.zk.filter((u) => /killID\//.test(u)).length === 4 && /Destroyed[\s\S]*Dropped/i.test(await txt(page, '#kotn')), 'zk ' + S.zk.length);
