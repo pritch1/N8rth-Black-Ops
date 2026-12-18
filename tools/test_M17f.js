@@ -60,7 +60,7 @@ const handle = async (route, rq) => {
     if (m[2] === 'rep') { R.saves.push(body); await f({ ok: true, id: 'ABCDEFGHIJKLMNOP', until: Date.now() + 90 * 86400000 }); return true; }
     if (m[2] === 'sync') {
       if (body.report) R.roster.set(1, { id: 1, name: 'Test Pilot', role: body.report.role, sys: body.report.system, at: Date.now(), blue: null });
-      await f({ ok: true, now: Date.now(), op: null, fleet: brief(), me: { id: 1, name: 'Test Pilot', admin: R.me.admin, fc: R.me.fc, sharing: true, role: 'hunter', view: { hunters: true, trouble: 'all', all: true } }, whoSees: { count: 1, kinds: ['Hunter'], fcView: true }, roster: [...R.roster.values()].map((e) => ({ ...e, stale: false, me: e.id === 1 })) }); return true;
+      await f({ ok: true, now: Date.now(), op: null, fleet: R.autoFleet || brief(), fk: R.fkInfo, me: { id: 1, name: 'Test Pilot', admin: R.me.admin, fc: R.me.fc, sharing: true, role: 'hunter', view: { hunters: true, trouble: 'all', all: true } }, whoSees: { count: 1, kinds: ['Hunter'], fcView: true }, roster: [...R.roster.values()].map((e) => ({ ...e, stale: false, me: e.id === 1 })) }); return true;
     }
     if (m[2] === 'admin') { await f({ ok: true, rules: [], admins: [], fcs: [], members: [], settings: { fcSeeAll: true, matrix: { hunter: { hunters: false, trouble: true }, trouble: { hunters: false, trouble: false } }, discord: {} }, hook: false, audit: [] }); return true; }
     await f({ error: 'not_found' }, 404); return true;
@@ -145,6 +145,16 @@ const txt = (page, sel) => page.textContent(sel);
   await until(async () => R.fk.length > 0, 15000);
   check('...back from EVE, the new fleet-only key goes to the room (and only that)', R.fk.length === 1 && R.fk[0].rt === 'fleet-rt-1' && R.fk[0].cid === CFG.clientId && Object.keys(R.fk[0]).sort().join() === 'cid,rt', JSON.stringify(R.fk));
   check('...your main login is kept (not replaced by the fleet key)', await page.evaluate(() => __nbo.me().state === 'in' && JSON.parse(localStorage.getItem('nbo.auth')).rt !== 'fleet-rt-1'));
+  console.log('Automatic fleet reports (0.17.41, item 45)');
+  R.fkInfo = { mine: true, names: ['Manks Girl'], srv: null, auto: [{ id: 'AutoRepAutoRep01', t0: Date.UTC(2026, 11, 17, 22, 21), t1: Date.UTC(2026, 11, 17, 23, 22), byName: 'Manks Girl', kills: 68, pilots: 25 }] };
+  await page.evaluate(() => __nbo.hunters.poll()); await until(async () => /Watching for a fleet/.test(await txt(page, '#opFleet')), 15000);
+  const ot = await txt(page, '#opFleet');
+  check('Ops says what the server is watching for, and shows the last automatic report with its link', /Watching for a fleet: when Manks Girl is fleet boss in EVE/.test(ot) && /Saved automatically: 12-17 22:21–23:22 EVE · Manks Girl · 68 kills and losses/.test(ot) && await page.$eval('#opFleet a[href*="report.html?rep=AutoRepAutoRep01"]', (e) => e.target === '_blank').catch(() => false), ot.replace(/\n/g, ' ').slice(0, 400));
+  check('...the key holder is told the fleet now starts and saves by itself', /starts by itself/.test(ot) && /saves the report/.test(ot));
+  R.autoFleet = { t0: Date.now() - 60000, t1: 0, byName: 'Manks Girl', n: 9, auto: true };
+  await page.evaluate(() => __nbo.hunters.poll()); await until(async () => /started by itself/.test(await txt(page, '#opFleet')), 15000);
+  check('...a fleet that started by itself says so, and the watching line goes while it is up', /Manks Girl \(started by itself\) · 9 pilots/.test(await txt(page, '#opFleet')) && !/Watching for a fleet/.test(await txt(page, '#opFleet')), (await txt(page, '#opFleet')).replace(/\n/g, ' ').slice(0, 300));
+  R.autoFleet = null; R.fkInfo = undefined;
   check('no page errors', realErrors(c.log).length === 0, realErrors(c.log).join(' | ').slice(0, 300));
   await browser.close(); srv.close();
   process.exit(summary() ? 0 : 1);

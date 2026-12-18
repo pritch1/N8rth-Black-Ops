@@ -27,7 +27,7 @@ globalThis.fetch = async (u, opt = {}) => {
 };
 /* in-memory Durable Objects: one Room per name; "restart" drops the instance but keeps storage */
 const stores = new Map(), rooms = new Map();
-const mkState = (name) => { if (!stores.has(name)) stores.set(name, new Map()); const s = stores.get(name); return { storage: { get: async (k) => structuredClone(s.get(k)), put: async (k, v) => { s.set(k, structuredClone(v)); }, delete: async (k) => s.delete(k), list: async ({ prefix }) => new Map([...s].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k, structuredClone(v)])), setAlarm: async (t) => { alarms.set(name, t); }, deleteAlarm: async () => { alarms.delete(name); } } }; };
+const mkState = (name) => { if (!stores.has(name)) stores.set(name, new Map()); const s = stores.get(name); return { storage: { get: async (k) => structuredClone(s.get(k)), put: async (k, v) => { s.set(k, structuredClone(v)); }, delete: async (k) => s.delete(k), list: async ({ prefix }) => new Map([...s].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k, structuredClone(v)])), setAlarm: async (t) => { alarms.set(name, t); }, getAlarm: async () => alarms.get(name) ?? null, deleteAlarm: async () => { alarms.delete(name); } } }; };
 const alarms = new Map();
 const env = { SHARED_ALLIANCES: '500', SHARED_ADMINS: 'admin pilot', CREATORS: '98335809', CLIENT_IDS: 'client123', FLEETKEY_SECRET: 'test-secret-0123456789abcdef0123456789abcdef', ROOMS: { idFromName: (n) => n, get: (n) => { if (!rooms.has(n)) rooms.set(n, new Room(mkState(n), env)); return rooms.get(n); } } };
 const ORIGIN = 'https://pritch1.github.io';
@@ -511,8 +511,9 @@ console.log('0.17.9: the server reads the EVE fleet itself (fleet key)');
       delete F.rts[q.get('refresh_token')]; const nrt = 'rt-boss-' + (F.tokCalls.length + 1); F.rts[nrt] = id; /* EVE rotates */
       return new Response(JSON.stringify({ access_token: await token(id, id === 5 ? 'Fc Pilot' : 'Admin Pilot', { scp: F.noScope ? ['esi-location.read_location.v1'] : ['esi-fleets.read_fleet.v1'] }), expires_in: 1199, refresh_token: nrt }));
     }
-    if (/characters\/\d+\/fleet\//.test(u)) { F.esiAuth.push((o.headers || {}).Authorization || ''); return F.inFleet ? new Response(JSON.stringify({ fleet_id: 4242, role: 'fleet_commander' })) : new Response('{}', { status: 404 }); }
-    if (/fleets\/4242\/members\//.test(u)) { const id = +/CHARACTER:EVE:(\d+)/.exec(Buffer.from(String((o.headers || {}).Authorization).split('.')[1], 'base64url').toString())[1]; return id === F.boss ? new Response(JSON.stringify(F.members)) : new Response('{}', { status: 403 }); }
+    if (/characters\/\d+\/fleet\//.test(u)) { F.esiAuth.push((o.headers || {}).Authorization || ''); F.fleetReads = (F.fleetReads || 0) + 1; return F.inFleet ? new Response(JSON.stringify({ fleet_id: F.fid || 4242, role: 'fleet_commander', ...(F.bossId ? { fleet_boss_id: F.bossId } : {}) })) : new Response('{}', { status: 404 }); }
+    if (u.includes('/api/v1/ours/full')) { F.intel = (F.intel || 0) + 1; if (F.intelDown) return new Response('', { status: 503 }); const q = new URL(u).searchParams; return new Response(JSON.stringify({ from: +q.get('from'), to: +q.get('to'), alliance: 500, kills: (F.kills || []).filter((k) => k.t >= +q.get('from') && k.t <= +q.get('to')) })); }
+    if (/fleets\/\d+\/members\//.test(u)) { F.memberReads = (F.memberReads || 0) + 1; const id = +/CHARACTER:EVE:(\d+)/.exec(Buffer.from(String((o.headers || {}).Authorization).split('.')[1], 'base64url').toString())[1]; return id === F.boss ? new Response(JSON.stringify(F.members)) : new Response('{}', { status: 403 }); }
     if (u.includes('/universe/names/')) { F.names = (F.names || 0) + 1; return new Response(JSON.stringify(JSON.parse(o.body).map((id) => ({ id, name: id === 88 ? 'Line Eighty' : 'P' + id, category: 'character' })))); }
     return f0(u, o);
   };
@@ -558,6 +559,56 @@ console.log('0.17.9: the server reads the EVE fleet itself (fleet key)');
   { const ks = stores.get('fleetroom').get('fk'); ks[5].used = Date.now() - 31 * 86400000; stores.get('fleetroom').set('fk', ks); }
   await room().alarm();
   check('a key unused for 30 days is deleted', !stores.get('fleetroom').get('fk')[5]);
+  console.log('0.17.14 (item 45): fleets start, stand down and save their report by themselves');
+  {
+    const K2 = 'auto room key 1', a = (p, o) => call('/r/autoroom/' + p, { key: K2, ...o }), ar = () => rooms.get('autoroom');
+    await a('create', { tok: T.admin }); await a('admin', { tok: T.admin, body: { op: 'grantFC', id: 5 } });
+    F.inFleet = false; F.rts['rt-auto-1'] = 5; F.fleetReads = 0;
+    let y = await a('fleetkey', { tok: T.fc, body: { rt: 'rt-auto-1', cid: 'client123' } });
+    check('giving a fleet key starts watching at once (no fleet up needed)', y.s === 200 && alarms.get('autoroom') > Date.now() - 1000 && alarms.get('autoroom') - Date.now() < 5000);
+    ar().fkTok.clear(); await ar().alarm();
+    check('...no EVE fleet: nothing starts; it looks again in about 2 minutes', !stores.get('autoroom').get('cfg').fleet && alarms.get('autoroom') - Date.now() > 100000 && F.fleetReads === 1);
+    F.inFleet = true; F.bossId = 1; F.memberReads = 0; await ar().alarm();
+    check('...the key holder is in a fleet but EVE says someone else is boss: nothing starts, the member list is not even asked for', !stores.get('autoroom').get('cfg').fleet && F.memberReads === 0);
+    F.bossId = 5; await ar().alarm();
+    let cfg = stores.get('autoroom').get('cfg'), r2 = await a('roster', { tok: T.admin });
+    check('...the key holder is boss: the fleet record starts by itself and the whole EVE fleet is placed', cfg.fleet && cfg.fleet.auto && cfg.fleet.t1 === 0 && cfg.fleet.pilots[88] && r2.j.fleet && r2.j.fleet.auto === true && r2.j.roster.some((e) => e.id === 88 && e.eve), JSON.stringify(cfg.fleet).slice(0, 200));
+    check('...written to the audit trail, and it now reads every minute', cfg.audit.some((x) => /fleet up \(automatic: Fc Pilot/.test(x.what)) && alarms.get('autoroom') - Date.now() < 65000 && alarms.get('autoroom') - Date.now() > 50000);
+    F.fid = 777; await ar().alarm();
+    check('...the boss forms a NEW fleet: the old record does not take the new fleet\'s pilots', !stores.get('autoroom').get('cfg').fleet.t1 && stores.get('autoroom').get('cfg').fleet.miss === 1); F.fid = 0; await ar().alarm();
+    check('...back in the same fleet: the count of missed reads goes back to 0', stores.get('autoroom').get('cfg').fleet.miss === 0);
+    const tNow = Math.floor(Date.now() / 1000);
+    F.kills = [{ id: 9001, t: tNow, s: 30000144, isk: 250000000, h: 'abc123', v: [7777, 1, 99, 587, 100], a: [[88, 98335809, 500, 12038, 100, 1]] }, { id: 9002, t: tNow, s: 30009999 - 9000, isk: 5, h: 'def', v: [1234, 1, 2, 3, 4], a: [[4321, 1, 2, 3, 4, 1]] }];
+    F.inFleet = false; await ar().alarm(); await ar().alarm();
+    check('...EVE says the fleet is gone twice: still up (EVE can hiccup)', !stores.get('autoroom').get('cfg').fleet.t1);
+    F.esiDown = true; const f1 = globalThis.fetch, f2 = async (u, o) => (/characters\/\d+\/fleet\//.test(String(u)) && F.esiDown ? new Response('', { status: 502 }) : f1(u, o)); globalThis.fetch = f2; await ar().alarm(); globalThis.fetch = f1; F.esiDown = false;
+    check('...an EVE error does not count as "fleet gone"', !stores.get('autoroom').get('cfg').fleet.t1 && stores.get('autoroom').get('cfg').fleet.miss === 2);
+    await ar().alarm(); cfg = stores.get('autoroom').get('cfg');
+    check('...the third time: it stands down by itself and saves the report', cfg.fleet && cfg.fleet.t1 > 0 && /^[A-Za-z0-9_-]{16}$/.test(cfg.fleet.saved || '') && cfg.audit.some((x) => /stand down \(automatic/.test(x.what)) && cfg.audit.some((x) => /saved the battle report automatically \(1 kills/.test(x.what)), JSON.stringify(cfg.fleet).slice(0, 300));
+    const rp = await call('/rep/' + cfg.fleet.saved);
+    check('...the saved report has the fleet\'s kill (not the one elsewhere) and the fleet with the pilot EVE placed', rp.s === 200 && rp.j.kills.length === 1 && rp.j.kills[0][0] === 9001 && rp.j.fleet.pilots.some((p) => p.id === 88) && rp.j.byName === 'Fc Pilot', JSON.stringify(rp.j).slice(0, 200));
+    r2 = await a('roster', { tok: T.fc });
+    check('...FC/Admin see the link of the automatic report; hunters do not', r2.j.fk.auto[0].id === cfg.fleet.saved && r2.j.fleet.saved === cfg.fleet.saved && (await a('roster', { tok: T.hunt })).j.fk === undefined);
+    check('...it goes back to watching every 2 minutes', alarms.get('autoroom') - Date.now() > 100000);
+    F.inFleet = true; await ar().alarm(); F.inFleet = false; F.kills = []; await ar().alarm(); await ar().alarm(); await ar().alarm(); cfg = stores.get('autoroom').get('cfg');
+    check('...a fleet with no kills and no losses: no report is kept and the record is deleted', !cfg.fleet && cfg.audit.some((x) => /no kills or losses/.test(x.what)) && (cfg.autoReps || []).length === 1, JSON.stringify(cfg.autoReps));
+    F.inFleet = true; await ar().alarm(); F.inFleet = false; F.intelDown = true; F.kills = [{ id: 9003, t: Math.floor(Date.now() / 1000), s: 30000144, isk: 1, h: 'aa', v: [1, 1, 1, 1, 1], a: [[88, 1, 500, 1, 1, 1]] }];
+    await ar().alarm(); await ar().alarm(); await ar().alarm(); cfg = stores.get('autoroom').get('cfg');
+    check('...the intel server down: the report waits and it tries again every minute', cfg.fleet && cfg.fleet.t1 && !cfg.fleet.saved && alarms.get('autoroom') - Date.now() < 65000);
+    F.inFleet = true; await ar().alarm(); cfg = stores.get('autoroom').get('cfg');
+    check('...a new EVE fleet does not overwrite a report still being saved', cfg.fleet.t1 && !cfg.fleet.saved);
+    F.inFleet = false; F.intelDown = false; await ar().alarm(); cfg = stores.get('autoroom').get('cfg');
+    check('...the intel server back: the report is saved', /^[A-Za-z0-9_-]{16}$/.test(cfg.fleet.saved || '') && cfg.autoReps.length === 2);
+    await a('fleet', { tok: T.admin, body: { action: 'up' } }); F.inFleet = false; await ar().alarm(); await ar().alarm(); await ar().alarm(); await ar().alarm();
+    check('a fleet started BY HAND is never stood down by itself', !stores.get('autoroom').get('cfg').fleet.t1 && !stores.get('autoroom').get('cfg').fleet.auto);
+    await a('fleet', { tok: T.admin, body: { action: 'down' } }); await ar().alarm();
+    check('...and is not saved by itself either (the FC saves it from Fleet report)', !stores.get('autoroom').get('cfg').fleet.saved);
+    await a('fleetkey', { tok: T.fc, body: { stop: true } }); alarms.delete('autoroom'); await ar().alarm();
+    check('with no fleet key and no fleet up, the room stops waking', !alarms.has('autoroom'));
+    rooms.delete('autoroom'); F.rts['rt-auto-9'] = 5; stores.get('autoroom').set('fk', { 5: { name: 'Fc Pilot', c: 'x', iv: 'y', set: Date.now(), used: Date.now() } }); alarms.delete('autoroom');
+    await a('roster', { tok: T.fc });
+    check('after a server update, the first request to a room with a fleet key starts the watching again', alarms.get('autoroom') > Date.now() - 1000);
+  }
   await c('fleet', { tok: T.admin, body: { action: 'down' } }); alarms.delete('fleetroom');
   await room().alarm();
   check('after Stand down the reader stops (no new wake-up)', !alarms.has('fleetroom'));

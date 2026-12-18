@@ -59,6 +59,11 @@
    - 0.17.11: landing times. A pilot's page may add "jump" (EVE's last_jump_date from the fatigue read, ms) to its report. While a
      fleet is up, a jump after Fleet up is kept in the fleet record with the system the pilot reports (at most FLEET_JUMPS per pilot),
      so the battle report can time "first pilot landed -> first kill". HIDDEN pilots send none and are never kept.
+   - 0.17.14 (item 45, 18 Dec 2026): automatic fleet reports. A room that holds a fleet key checks every 2 minutes whether that pilot is
+     boss of an EVE fleet; if so and no fleet is up, the fleet record starts by itself (as if Fleet up was pressed) and the fleet is read
+     every minute. When EVE says 3 times in a row that the fleet is gone (or the key holder is no longer boss), it stands down by itself
+     and the report is saved from our intel server's kills (the fleet's systems or pilots, Fleet up to the end); with no kills or losses
+     nothing is kept and the record is deleted. Fleet up / Stand down by hand work as before; a fleet started by hand is not ended by itself.
    - 0.17.13 (security review S2, 17 Dec 2026): cards are looked up at EVE only for real system numbers (known space from the map's
      list, plus wormhole space) and ship numbers under 1,000,000; each address gets 30 tries per 10 minutes, counted BEFORE EVE is
      asked (failed tries count too); at most 30 EVE name look-ups a minute per server copy; numbers EVE said do not exist are remembered
@@ -66,7 +71,7 @@
    - 0.17.10: the alliance room "n8rth" (HOME_ROOM). No key: every pilot of SHARED_ALLIANCES is in it (allow rules = those alliances),
      the page Admin (SHARED_ADMINS) is its Admin, it is created on first use, and by default each pilot sees only their own pin
      (FC and Admin always see everyone). FC and the other roles are given there once and follow the pilot. Other rooms work as before. */
-const VERSION = "0.17.13";
+const VERSION = "0.17.14";
 const ORIGINS = ["https://pritch1.github.io"];
 const JWKS_URL = "https://login.eveonline.com/oauth/jwks";
 const ISSUERS = ["login.eveonline.com", "https://login.eveonline.com"];
@@ -82,6 +87,7 @@ const SEEN_KEEP_MS = 7 * 86400000, SEEN_WRITE_MS = 5 * 60000, SEEN_MAX = 2000; /
 const OP_MS = 24 * 3600000;        /* 0.17.0: a shared op is forgotten after 24 h */
 const FLEET_MAX_MS = 12 * 3600000, FLEET_KEEP_MS = 24 * 3600000; /* 0.17.3: a fleet ends by itself after 12 h; its record goes 24 h after the end */
 const EVE_STALE_MS = 150000, EVE_DROP_MS = 600000; /* 0.17.8 */
+const FK_IDLE_MS = 120000, AUTO_MISS = 3, AUTO_TRIES = 10, INTEL = "https://north-black-ops-intel.northblackops.workers.dev"; /* 0.17.14: watching for a fleet; 3 reads without it = closed */
 const FK_EVERY_MS = 60000, FK_KEEP_MS = 30 * 86400000, FK_MAX = 10, FK_SCOPE = "esi-fleets.read_fleet.v1", TOKEN_URL = "https://login.eveonline.com/v2/oauth/token"; /* 0.17.9 */
 const FLEET_PILOTS = 300, FLEET_SYS = 300, FLEET_SHIPS = 8, FLEET_SAVE_MS = 120000, FLEET_JUMPS = 12; /* 0.17.11 */
 const FB_KEEP_MS = 90 * 86400000, FB_TOTAL = 300, FB_DAY_ALL = 100, FB_IP_10 = 3, FB_IP_DAY = 20, FB_TEXT = 1000; /* 0.17.7 */
@@ -425,7 +431,7 @@ export class Room {
   /* ---------- 0.17.3: fleet record ---------- */
   fleetEnd(f) { return f.t1 || (Date.now() - f.t0 >= FLEET_MAX_MS ? f.t0 + FLEET_MAX_MS : 0); } /* 0 = still up */
   fleetNow() { const f = this.cfg.fleet; if (!f) return null; const e = this.fleetEnd(f); return e && Date.now() - e > FLEET_KEEP_MS ? null : f; }
-  fleetBrief() { const f = this.fleetNow(); return f ? { t0: f.t0, t1: this.fleetEnd(f), byName: f.byName, n: Object.keys(f.pilots).length } : null; }
+  fleetBrief() { const f = this.fleetNow(); return f ? { t0: f.t0, t1: this.fleetEnd(f), byName: f.byName, n: Object.keys(f.pilots).length, auto: !!f.auto, saved: f.auto && f.saved && f.saved !== "not_saved" ? f.saved : undefined } : null; }
   fleetFull() {
     const f = this.fleetNow(); if (!f) return null;
     return { t0: f.t0, t1: this.fleetEnd(f), byName: f.byName, endByName: f.endByName || "", peak: f.peak || 0, sys: f.sys.slice(),
@@ -472,10 +478,11 @@ export class Room {
     mem.set(id, { at: j.access_token, exp: Date.now() + Math.max(60, (+j.expires_in || 1200) - 90) * 1000 });
     return j.access_token;
   }
-  async fleetPull(f, now) { /* one read: the first key whose pilot is fleet boss places the fleet */
+  async fleetPull(f, now) { /* one read: the first key whose pilot is fleet boss places the fleet. 0.17.14: f = null means "watching":
+       when a key holder is boss of an EVE fleet, the fleet record starts by itself. Returns { boss: { id, name, fid } | null, definite } */
     const keys = (await this.state.storage.get("fk")) || {}, st = (this.srvFleet = this.srvFleet || {});
     const ids = Object.keys(keys).sort((a, b) => (keys[b].ok || 0) - (keys[a].ok || 0)), why = [];
-    let dirty = false, done = false, removed = false;
+    let dirty = false, done = false, removed = false, definite = true, boss = null;
     for (const sid of ids) {
       const id = +sid, k = keys[sid];
       if (now - (k.used || k.set || 0) > FK_KEEP_MS) { delete keys[sid]; dirty = true; continue; }
@@ -486,12 +493,16 @@ export class Room {
         if (k.rot) { delete k.rot; dirty = true; }
         const r1 = await fetch(ESI + "/characters/" + id + "/fleet/", { headers: h });
         if (r1.status === 404) { why.push(k.name + ": not in a fleet"); continue; }
-        if (!r1.ok) { why.push(k.name + ": EVE " + r1.status); continue; }
-        const fid = (await r1.json()).fleet_id;
+        if (!r1.ok) { definite = false; why.push(k.name + ": EVE " + r1.status); continue; }
+        const j1 = await r1.json(), fid = +j1.fleet_id, bid = +j1.fleet_boss_id || 0;
         if (!okInt(fid, 1, Number.MAX_SAFE_INTEGER)) { why.push(k.name + ": no fleet"); continue; }
+        if (bid && bid !== id) { why.push(k.name + ": not fleet boss"); continue; } /* 0.17.14: EVE names the boss; no member read needed */
+        if (f && f.auto && f.fid && f.fid !== fid) { boss = { id, name: k.name, fid }; why.push(k.name + ": boss of a new fleet"); done = true; continue; } /* the old record ends first */
         const r2 = await fetch(ESI + "/fleets/" + fid + "/members/", { headers: h });
         if (r2.status === 403 || r2.status === 404) { why.push(k.name + ": not fleet boss"); continue; }
-        if (!r2.ok) { why.push(k.name + ": EVE " + r2.status); continue; }
+        if (!r2.ok) { definite = false; why.push(k.name + ": EVE " + r2.status); continue; }
+        boss = { id, name: k.name, fid };
+        if (!f) { f = await this.autoStart(boss, now); if (!f) { done = true; why.push(k.name + ": the last report is still being saved"); continue; } }
         const raw = await r2.json(), list = Array.isArray(raw) ? raw.slice(0, FLEET_PILOTS) : [];
         const names = (this.fkNames = this.fkNames || new Map()), need = list.map((x) => +x.character_id).filter((x) => x > 0 && !names.has(x) && !this.cfg.names[x]);
         for (let i = 0; i < need.length; i += 1000) {
@@ -505,19 +516,70 @@ export class Room {
         this.srvFleet = { at: now, n: members.length, placed: res.placed, by: k.name, err: "" };
       } catch (e) {
         if (e && e.kind === "revoked") { delete keys[sid]; dirty = true; removed = true; this.audit({ id, name: k.name }, "fleet key removed (" + e.message + ")"); why.push(k.name + ": key no longer works, removed"); }
-        else why.push(k.name + ": " + String(e && e.message || e).slice(0, 60));
+        else { definite = false; why.push(k.name + ": " + String(e && e.message || e).slice(0, 60)); }
       }
     }
     if (!done) this.srvFleet = { ...st, err: ids.length ? why.join("; ").slice(0, 300) : "no fleet key", errAt: now };
+    else if (why.length && !this.srvFleet.at) this.srvFleet = { ...st, err: why.join("; ").slice(0, 300), errAt: now };
     if (dirty) await this.state.storage.put("fk", keys);
     if (removed) await this.save(); /* the audit line */
+    return { boss, definite };
   }
-  async alarm() { /* 0.17.9: every minute while a fleet is up */
+  /* ---------- 0.17.14 (item 45): automatic fleet reports from the fleet boss's key ---------- */
+  async autoStart(boss, now) { /* a key holder is boss of an EVE fleet and no fleet is up: the fleet record starts by itself */
+    const old = this.cfg.fleet;
+    if (old && old.auto && !old.saved) return null; /* still saving the last automatic report */
+    this.cfg.fleet = { t0: now, t1: 0, by: boss.id, byName: boss.name, sys: [], pilots: {}, peak: 0, auto: true, fid: boss.fid, seen: now, miss: 0 };
+    for (const e of this.roster.values()) if (now - e.at <= STALE_MS) this.fleetNote(e, now);
+    this.audit({ id: boss.id, name: boss.name }, "fleet up (automatic: " + boss.name + " is boss of a fleet in EVE)");
+    this.srvFleet = null; this.fleetSaved = now; await this.save();
+    return this.cfg.fleet;
+  }
+  async autoSave(g, now) { /* an automatic fleet ended: save its report, or delete the record if nobody killed or died */
+    g.tries = (g.tries || 0) + 1;
+    const who = { id: g.by, name: g.byName }, t0 = Math.floor(g.t0 / 1000), t1 = Math.max(t0, Math.ceil(this.fleetEnd(g) / 1000));
+    const from = t0 - 60, to = Math.min(t1 + 60, from + 12 * 3600);
+    let kills = null;
+    try { const r = await fetch(INTEL + "/api/v1/ours/full?from=" + from + "&to=" + to, { headers: { Accept: "application/json", "User-Agent": UA } }); if (r.ok) { const j = await r.json(); if (j && Array.isArray(j.kills)) kills = j.kills; } } catch (_) { /* next minute */ }
+    if (!kills) {
+      if (g.tries >= AUTO_TRIES) { g.saved = "not_saved"; this.audit(who, "automatic report not saved: the intel server could not be read (open Fleet report to save it by hand)"); }
+      await this.save(); return;
+    }
+    const pil = new Set(Object.keys(g.pilots).map(Number)), sys = new Set(g.sys);
+    const mine = kills.filter((k) => k && okInt(k.id, 1, 1e13) && +k.t >= from && +k.t <= to && (sys.has(+k.s) || (Array.isArray(k.v) && pil.has(+k.v[0])) || (Array.isArray(k.a) && k.a.some((x) => Array.isArray(x) && pil.has(+x[0])))));
+    if (!mine.length) { this.audit(who, "stand down (automatic): no kills or losses, so no report was kept and the fleet record was deleted"); this.cfg.fleet = null; await this.save(); return; }
+    const day = new Date(now).toISOString().slice(0, 10);
+    if (!this.cfg.repDay || this.cfg.repDay.d !== day) this.cfg.repDay = { d: day, n: 0 };
+    const rep = this.cfg.repDay.n < REP_DAY_MAX ? cleanReport({ t0, t1, kills: mine.map((k) => [+k.id, String(k.h || ""), Math.round(+k.isk || 0)]), sys: [...new Set(mine.map((k) => +k.s))], fleet: this.fleetFull() }, now) : null;
+    if (!rep) { g.saved = "not_saved"; this.audit(who, "automatic report not saved (" + (this.cfg.repDay.n >= REP_DAY_MAX ? "daily limit" : "the numbers did not check out") + ")"); await this.save(); return; }
+    rep.byName = g.byName;
+    let j = null; try { const r = await this.env.ROOMS.get(this.env.ROOMS.idFromName("__reports")).fetch(new Request("https://room/rep-save", { method: "POST", body: JSON.stringify(rep) })); j = await r.json(); } catch (_) { j = null; }
+    if (!j || !j.ok) { if (g.tries >= AUTO_TRIES) g.saved = "not_saved"; await this.save(); return; }
+    g.saved = j.id; this.cfg.repDay.n++;
+    this.cfg.autoReps = [{ id: j.id, t0: g.t0, t1: t1 * 1000, byName: g.byName, kills: rep.kills.length, pilots: rep.fleet ? rep.fleet.pilots.length : 0, at: now }].concat(this.cfg.autoReps || []).slice(0, 5);
+    this.audit(who, "saved the battle report automatically (" + rep.kills.length + " kills and losses" + (rep.fleet ? ", fleet of " + rep.fleet.pilots.length : "") + ")");
+    await this.save();
+  }
+  async alarm() { /* 0.17.9: every minute while a fleet is up. 0.17.14: every 2 minutes while the room holds a fleet key, to start fleets by themselves */
     await this.load(); if (!this.cfg) return;
-    const f = this.cfg.fleet, now = Date.now();
-    if (!f || this.fleetEnd(f)) return;
-    try { await this.fleetPull(f, now); } catch (e) { this.srvFleet = { ...(this.srvFleet || {}), err: String(e && e.message || e).slice(0, 120), errAt: now }; }
-    const g = this.cfg.fleet; if (g && !this.fleetEnd(g) && this.state.storage.setAlarm) await this.state.storage.setAlarm(Date.now() + FK_EVERY_MS);
+    const now = Date.now(), f0 = this.cfg.fleet, up = !!(f0 && !this.fleetEnd(f0));
+    const haveKeys = Object.keys((await this.state.storage.get("fk")) || {}).length > 0;
+    let res = { boss: null, definite: false };
+    if (up || haveKeys) { try { res = await this.fleetPull(up ? f0 : null, now); } catch (e) { this.srvFleet = { ...(this.srvFleet || {}), err: String(e && e.message || e).slice(0, 120), errAt: now }; } }
+    const g = this.cfg.fleet;
+    if (g && g.auto && !this.fleetEnd(g)) { /* the EVE fleet is gone (or the key holder is no longer boss) for AUTO_MISS reads in a row: stand down */
+      if (res.boss && res.boss.fid === g.fid) { g.seen = now; if (g.miss) { g.miss = 0; await this.save(); } }
+      else if (res.definite) {
+        g.miss = (g.miss || 0) + 1;
+        if (g.miss >= AUTO_MISS) { g.t1 = Math.max(g.t0 + 1000, g.seen || g.t0); g.endByName = "automatic (the EVE fleet closed)"; this.audit({ id: g.by, name: g.byName }, "stand down (automatic: the EVE fleet closed; " + Object.keys(g.pilots).length + " pilots recorded)"); }
+        await this.save();
+      }
+    }
+    const h = this.cfg.fleet;
+    if (h && h.auto && this.fleetEnd(h) && !h.saved) await this.autoSave(h, now);
+    const k = this.cfg.fleet, stillUp = !!(k && !this.fleetEnd(k)), pending = !!(k && k.auto && this.fleetEnd(k) && !k.saved);
+    const keysLeft = Object.keys((await this.state.storage.get("fk")) || {}).length > 0;
+    if ((stillUp || pending || keysLeft) && this.state.storage.setAlarm) await this.state.storage.setAlarm(Date.now() + (stillUp || pending ? FK_EVERY_MS : FK_IDLE_MS));
   }
   fkWake() { if (this.state.storage.setAlarm) return this.state.storage.setAlarm(Date.now() + 2000); }
   fleetNote(e, now, jump) { /* a report while the fleet is up; returns true when something worth storing changed */
@@ -587,6 +649,7 @@ export class Room {
     const keyHash = request.headers.get("X-NBO-KeyHash") || "";
     let body = {}; if (request.method === "POST") { try { body = JSON.parse(await request.text() || "{}"); } catch (_) { body = {}; } }
     await this.load();
+    if (this.cfg && !this.watchChecked && this.state.storage.getAlarm) { this.watchChecked = true; try { if (!(await this.state.storage.getAlarm()) && Object.keys((await this.state.storage.get("fk")) || {}).length) await this.state.storage.setAlarm(Date.now() + 2000); } catch (_) { /* next request */ } } /* 0.17.14 */
     if (path === "create") {
       if (this.cfg || request.headers.get("X-NBO-Home") === "1") return this.out({ error: "not_found" }, 404); /* 0.17.10: N8RTH makes itself */
       const creators = String(request.headers.get("X-NBO-Creators") || "").split(",").map((s) => +s.trim()).filter(Boolean);
@@ -668,7 +731,7 @@ export class Room {
         if ((mine.role === "hunter" && xv.hunters) || (mine.role === "trouble" && xv.trouble === "all") || (mine.role === "fleet" && xv.all)) { canSee++; kinds.add(x.admin ? "Admin" : x.fc ? "FC" : x.role === "trouble" ? "Trouble maker" : "Hunter"); }
       }
       const lead = this.isFc(who) || this.isAdmin(who);
-      let fk; if (lead) { const keys = (await this.state.storage.get("fk")) || {}; fk = { mine: !!keys[who.id], names: Object.values(keys).map((k) => k.name).slice(0, FK_MAX), srv: this.srvFleet || null }; } /* 0.17.9 */
+      let fk; if (lead) { const keys = (await this.state.storage.get("fk")) || {}; fk = { mine: !!keys[who.id], names: Object.values(keys).map((k) => k.name).slice(0, FK_MAX), srv: this.srvFleet || null, auto: (this.cfg.autoReps || []).slice(0, 3) }; } /* 0.17.9 */
       return this.out({ ok: true, now, fk, op: this.opNow(), fleet: this.fleetBrief(), waiting: lead ? this.waitList(now) : undefined, me: { id: who.id, name: who.name, admin: this.isAdmin(who), fc: this.isFc(who), sharing: !!mine, hidden: !!(mine && mine.hidden), role: myRole, roleLock: (this.cfg.roleLock || {})[who.id] || null, view: v, force },
         whoSees: { count: canSee, kinds: [...kinds], fcView: this.cfg.settings.fcSeeAll, hidden: !!(mine && mine.hidden) }, roster: list });
     }
@@ -699,7 +762,7 @@ export class Room {
       try { await this.fkAccess(who.id, k); } catch (e) { return this.out({ error: e && e.kind === "revoked" ? String(e.message) : "eve_unreachable" }, e && e.kind === "revoked" ? 400 : 503); }
       delete k.rot; keys[who.id] = k; await this.state.storage.put("fk", keys);
       this.audit(who, "let the server read their EVE fleet"); await this.save();
-      const ff = this.fleetNow(); if (ff && !this.fleetEnd(ff)) await this.fkWake();
+      await this.fkWake(); /* 0.17.14: watch for a fleet at once (and read it if one is up) */
       return this.out({ ok: true, fk: true });
     }
     if (path === "fleet") { /* 0.17.3: FC/Admin: "up" starts a fleet record, "down" ends it, "forget" deletes it; GET reads it */
