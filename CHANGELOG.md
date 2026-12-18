@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.41 | 2026-12-18 | Automatic fleet reports (item 45, relay 0.17.14): a room holding a fleet boss's key checks EVE every 2 minutes; when that pilot is fleet boss, the fleet record starts by itself and the whole fleet is read every minute; when EVE says three times in a row the fleet is gone, it stands down and saves the battle report from our intel server's kills (a fleet with no kills or losses is not kept). Ops shows "started by itself", what it is watching for and links to the last automatic reports. Fleet up / Stand down by hand work as before.
 0.17.40 | 2026-12-18 | Report page: capital class marks are now CCP's official bracket icons (Image Export Collection, 32 px) for dreadnought, carrier, supercarrier, titan and force auxiliary (new), instead of hand-traced ones. Lancer dreadnoughts use the dreadnought icon (EVE has no separate one).
 0.17.39 | 2026-12-18 | Report page: the "Who was there" section (one bar per pilot) is removed, with its Presence link in the page menu.
 0.17.38 | 2026-12-17 | Report page: "at" times (Tiger King / Lossmail of the night, bridgers lost, first cyno lost, first jump in, first kill) show the EVE clock, e.g. 21:51:36, instead of minutes into the fight.

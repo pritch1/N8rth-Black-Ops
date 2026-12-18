@@ -140,7 +140,7 @@ async function opFleetKeyReturn(code, rec) {
     if (!j.refresh_token) { flash('EVE gave no lasting key; try again.'); return; }
     for (let i = 0; i < 40 && !(HU.st === 'in' && huReady()); i++) await new Promise((r) => setTimeout(r, 250)); /* the room comes back after the reload */
     const { s, j: k } = await huCall('fleetkey', { rt: j.refresh_token, cid: rec.cid });
-    if (s === 200 && k && k.ok) { flash('Done: the server now reads your EVE fleet while a fleet is up. Nobody needs this page open.'); HU.fk = { ...(HU.fk || {}), mine: true }; }
+    if (s === 200 && k && k.ok) { flash('Done: when you are fleet boss in EVE, the fleet record and its report start by themselves. Nobody needs this page open.'); HU.fk = { ...(HU.fk || {}), mine: true }; }
     else flash('The server refused the fleet key (' + ((k && k.error) || s) + ').');
   } catch (e) { flash('The fleet key could not be set up: ' + String(e && e.message || e)); }
   renderOps();
@@ -157,12 +157,23 @@ function opFleetSrvLine() {
   if (v && v.err) return 'Server fleet read' + (v.errAt ? ' at ' + hm(v.errAt) + ' EVE' : '') + ': ' + v.err + (/not fleet boss|not in a fleet/.test(v.err) ? '. The pilot who gave the key must be fleet boss in game.' : '') + '.';
   return who ? 'Fleet keys on the server: ' + who + '. The server reads the fleet every minute while a fleet is up.' : '';
 }
+function opAutoLines(B) { /* 0.17.14 (item 45): watching for a fleet, and the last automatic reports */
+  const K = HU.fk; if (!K) return;
+  const who = (K.names || []).join(', '), hm = (ms) => new Date(ms).toISOString().slice(11, 16), day = (ms) => new Date(ms).toISOString().slice(5, 10);
+  if (who && !(HU.fleet && !HU.fleet.t1)) B.append(opMk('div', 'sub', 'Watching for a fleet: when ' + who + ' is fleet boss in EVE, the fleet record starts by itself (checked every 2 minutes).'));
+  for (const a of (K.auto || []).slice(0, 3)) {
+    const row = opMk('div', 'sub'), l = opMk('a', '', 'Open report');
+    l.href = 'report.html?rep=' + encodeURIComponent(a.id); l.target = '_blank'; l.rel = 'noopener';
+    row.append('Saved automatically: ' + day(a.t0) + ' ' + hm(a.t0) + '–' + hm(a.t1) + ' EVE · ' + a.byName + ' · ' + a.kills + ' kills and losses · ', l);
+    B.append(row);
+  }
+}
 function renderOpFleet() {
   const B = $('opFleet'); if (!B) return;
   B.textContent = '';
   if (!opInRoom()) { B.append(opMk('div', 'sub', 'Needs a HUNTERS room.')); return; }
   const F = HU.fleet, up = !!(F && !F.t1), lead = opLead(), hm = (ms) => new Date(ms).toISOString().slice(11, 16);
-  if (up) B.append(opMk('div', 'tgs ok', 'Fleet up since ' + opT(F.t0) + ' · ' + (F.byName || 'FC') + ' · ' + F.n + ' pilot' + (F.n === 1 ? '' : 's') + ' recorded'));
+  if (up) B.append(opMk('div', 'tgs ok', 'Fleet up since ' + opT(F.t0) + ' · ' + (F.byName || 'FC') + (F.auto ? ' (started by itself)' : '') + ' · ' + F.n + ' pilot' + (F.n === 1 ? '' : 's') + ' recorded'));
   else if (F) B.append(opMk('div', 'tgs', 'Last fleet ' + hm(F.t0) + '–' + hm(F.t1) + ' EVE · ' + (F.byName || 'FC') + ' · ' + F.n + ' pilot' + (F.n === 1 ? '' : 's')));
   else if (!lead) B.append(opMk('div', 'sub', 'No fleet is up.'));
   if (lead) {
@@ -178,9 +189,10 @@ function renderOpFleet() {
     const K = HU.fk || {}, r2 = opMk('div', 'row');
     r2.append(K.mine ? opBtn('Stop server fleet read', opFleetKeyStop, '', 'opFkStop') : opBtn('Let the server read my fleet', () => startLogin('fleetkey'), '', 'opFkGive'));
     B.append(r2);
-    B.append(opMk('div', 'sub', K.mine ? 'The server holds your fleet-only EVE key (encrypted). When you are fleet boss and a fleet is up, it shows the whole fleet with nobody\'s page open.' : 'Fleet bosses: press this once (an EVE login that asks only for the fleet permission). Then Fleet up shows the whole fleet even when your page is closed.'));
+    B.append(opMk('div', 'sub', K.mine ? 'The server holds your fleet-only EVE key (encrypted). When you are fleet boss in EVE, the fleet record starts by itself and shows the whole fleet with nobody\'s page open; when the EVE fleet closes it stands down and saves the report (a fleet with no kills or losses is not kept). Give the key in one room only.' : 'Fleet bosses: press this once (an EVE login that asks only for the fleet permission). Then every fleet you are boss of is recorded and its report saved by itself, even with your page closed.'));
   }
   if (up && lead && opFleetSrvLine()) B.append(opMk('div', 'sub', opFleetSrvLine()));
+  if (lead && !HU.cfg.demo) opAutoLines(B);
   if (up && lead && opFleetShipsLine()) B.append(opMk('div', 'sub', opFleetShipsLine()));
   if (up && !lead) B.append(opMk('div', 'sub', 'While the fleet is up, your name and ship type are recorded for the FC\'s fleet report (kept 24 hours after it ends). HIDDEN and OFF are not recorded.'));
 }
@@ -207,6 +219,7 @@ async function opPost(kind, key, text) {
   try { const { j } = await huCall('alert', { kind, key, text }); if (j && j.sent) OP.lastPost = { at: Date.now(), text }; else if (j && j.why === 'no_webhook') OP.cfg.discordNone = true; } catch (_) { /* best effort */ }
 }
 function opsAfterRoster() {
+  { const sig = JSON.stringify([HU.fleet, HU.fk]); if (OP.cfg && sig !== OP.fleetSig) { OP.fleetSig = sig; renderOps(); } } /* 0.17.41: a fleet can now start and end by itself: redraw when the server says so */
   opFleetShips(false); /* 0.17.6: at most once a minute while a fleet is up */
   const R = opReadyList();
   if (R.ready && !OP.wasReady && R.known >= 1 && opInRoom()) {
@@ -418,7 +431,7 @@ function renderOps() {
         const r = opMk('div', 'row'), u = opMk('input'); maskField(u); u.id = 'opHookUrl'; u.placeholder = 'https://discord.com/api/webhooks/…';
         r.append(u, opBtn('Save', () => opHook('setHook', { url: u.value.trim() }), 'pri', 'opHookSave')); DB.append(r);
         const r2 = opMk('div', 'row'); r2.append(opBtn('Send test message', () => opHook('testHook'), '', 'opHookTest'), opBtn('Remove webhook', () => opHook('clearHook'), 'warn', 'opHookDel')); DB.append(r2);
-        const d = A.settings.discord || {};
+        const d = (A.settings || {}).discord || {};
         for (const [k, t] of [['trouble', 'Trouble maker in jump range'], ['camp', 'Camp or gang on the op route'], ['ready', 'Fleet ready']]) {
           const l2 = opMk('label', 'chk sm'), c2 = opMk('input'); c2.type = 'checkbox'; c2.checked = d[k] !== false; c2.dataset.alert = k; c2.addEventListener('change', () => opHook('discord', { [k]: c2.checked })); l2.append(c2, document.createTextNode(' ' + t)); DB.append(l2);
         }
