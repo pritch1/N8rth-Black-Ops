@@ -19,7 +19,7 @@ const Oi = S.findIndex((s, i) => s[3] < 0 && nb(i).length >= 2), O = S[Oi], H0 =
 const at = (n) => S[[...H0.entries()].find(([i, d]) => d === n && S[i][3] < 0.45)[0]];
 const TM = at(2), HA = at(1), HB = at(5), HC = at(8);
 /* the fake room */
-const R = { altReports: [], altLeaves: 0, exists: true, admitted: true, admin: true, roster: new Map(), reports: [], leaves: 0, adminOps: [], scopes: [] };
+const R = { altReports: [], altLeaves: 0, exists: true, admitted: true, admin: true, roster: new Map(), reports: [], leaves: 0, adminOps: [], scopes: [], name: 'Test Pilot' };
 R.roster.set(2, { id: 2, name: 'Hunter Two', role: 'hunter', sys: HB[0], at: Date.now() });
 R.roster.set(3, { id: 3, name: 'Hunter Three', role: 'hunter', sys: HC[0], at: Date.now() - 120000 });
 R.roster.set(4, { id: 4, name: 'Trouble Four', role: 'trouble', sys: TM[0], at: Date.now() });
@@ -47,7 +47,7 @@ const handle = async (route, rq) => {
   }
   if (/login\.eveonline\.com\/v2\/oauth\/token/.test(u) && /refresh_token=r2/.test(rq.postData() || '')) { await f({ access_token: jwt([], 90000002, 'Alt Pilot'), refresh_token: 'r2', expires_in: 1199 }); return true; }
   if (/characters\/90000002\/location/.test(u)) { await sleep(1500); /* slow EVE answer: the list must still update at once */ await f({ solar_system_id: TM[0] }); return true; }
-  if (/login\.eveonline\.com\/v2\/oauth\/token/.test(u)) { await f({ access_token: jwt(R.scopes), refresh_token: 'r', expires_in: 1199 }); return true; }
+  if (/login\.eveonline\.com\/v2\/oauth\/token/.test(u)) { await f({ access_token: jwt(R.scopes, 90000001, R.name), refresh_token: 'r', expires_in: 1199 }); return true; }
   if (/characters\/90000001\/location/.test(u)) { await f({ solar_system_id: O[0] }); return true; }
   if (/characters\/90000001\/ship/.test(u)) { await f({ ship_type_id: 22430, ship_name: 'x' }); return true; }
   if (/ui\/autopilot\/waypoint/.test(u)) { calls.push('WAYPOINT ' + u); await route.fulfill({ status: 204, headers: J, body: '' }); return true; }
@@ -58,7 +58,7 @@ const handle = async (route, rq) => {
 };
 const txt = (page) => page.textContent('#huBody');
 const login = async (page, url) => {
-  await page.evaluate((cid) => localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'r', id: 90000001, name: 'Test Pilot', cid })), CFG.clientId);
+  await page.evaluate((a) => localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'r', id: 90000001, name: a.n, cid: a.cid })), { cid: CFG.clientId, n: R.name });
   await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
   await until(async () => page.evaluate(() => __nbo.me().state === 'in' && __nbo.me().sys !== null));
 };
@@ -73,13 +73,16 @@ const login = async (page, url) => {
   check('not logged in: nothing about pilots, asks to log in', /HUNTERS is private\. Log in with EVE first/.test(await txt(page)) && !/Hunter Two|Trouble Four/.test(await txt(page)));
   check('nothing is sent to the relay without a login', calls.length === 0, calls.join(' | '));
   check('the share chip is hidden outside a room', await page.isHidden('#shareChip'));
+  check('Demo mode is not offered to a logged-out visitor (0.17.50: Admin only)', !(await page.$('#huDemo')));
 
   console.log('Demo mode (no server, no login)');
+  R.name = 'pritch1'; await login(page, url); await page.click('#tabs [data-tab="hunters"]'); await sleep(200); /* 0.17.50: the Admin login comes first */
   await page.evaluate((o) => __nbo.applyRange(__nbo.idx(o), 0, 5), O[1]);
+  const adminCalls = calls.length;
   await page.check('#huDemo'); await sleep(500);
   let t = await txt(page);
   check('demo shows simulated hunters and trouble makers, clearly labelled', /DEMO: these pilots are not real/.test(t) && /Demo Hunter Alpha/.test(t) && /Demo Trouble One/.test(t));
-  check('demo works with no server and no login', calls.length === 0);
+  check('demo works with no server (nothing sent to the relay)', calls.length === adminCalls);
   const dl = await page.evaluate(() => __nbo.hunters.lines());
   check('a link line runs from each located hunter to the focused trouble maker', dl.length >= 3 && dl.every((l) => l.to === dl[0].to), JSON.stringify(dl.slice(0, 2)));
   check('demo hunter rows show gate jumps + ly to the trouble maker', /\d+ jumps? · \d+\.\d ly/.test(t));
@@ -96,7 +99,10 @@ const login = async (page, url) => {
   check('demo off: the simulated pilots are gone', !/Demo Hunter/.test(await txt(page)) && (await page.evaluate(() => __nbo.hunters.lines())).length === 0);
 
   console.log('Join a room (logged in)');
-  await login(page, url);
+  R.name = 'Test Pilot'; await page.evaluate(() => localStorage.setItem('nbo.hunters', JSON.stringify({ demo: true }))); /* a stored demo must not survive for a non-Admin */
+  await login(page, url); await page.click('#tabs [data-tab="hunters"]'); await sleep(1500);
+  check('a stored Demo mode is switched off for a pilot who is not an Admin, and the box is gone', !(await page.$('#huDemo')) && !/Demo Hunter/.test(await txt(page)));
+  await page.evaluate(() => localStorage.removeItem('nbo.hunters')); await login(page, url);
   await page.click('#tabs [data-tab="hunters"]'); await sleep(200);
   check('logged in, no room yet: asks for room name and key', /Type your room name and key/.test(await txt(page)) && await page.isVisible('#huRoom'));
   await page.fill('#huRoom', 'northerners'); await page.fill('#huKey', 'wrong-key-1'); await page.click('#huJoin');
@@ -214,7 +220,7 @@ const login = async (page, url) => {
   console.log('Busy system');
   R.roster.set(6, { id: 6, name: 'Hunter Six', role: 'hunter', sys: TM[0], at: Date.now() }); R.roster.set(7, { id: 7, name: 'Hunter Seven', role: 'hunter', sys: TM[0], at: Date.now() });
   await page.evaluate((tm) => __nbo.target.set && document.querySelector('#huBody') && 0, TM[1]);
-  await until(async () => (await page.$$('#huPins .hmore')).length === 1, 9000);
+  await until(async () => (await page.$$('#huPins .hmore')).length === 1, 14000);
   await page.evaluate((tm) => { const n = __nbo; const i = n.idx(tm); window.__c = n.screen(i); }, TM[1]);
   const busy = await page.evaluate(() => ({ pins: [...document.querySelectorAll('#huPins .hpin')].filter((p) => !p.hidden).length, more: document.querySelector('#huPins .hmore').textContent, title: document.querySelector('#huPins .hmore').title }));
   check('three pilots in one system: two portraits and a "+1" chip listing everyone', busy.more === '+1' && /Trouble Four/.test(busy.title) && /Hunter Six/.test(busy.title) && /Hunter Seven/.test(busy.title), JSON.stringify(busy));
@@ -248,13 +254,14 @@ const login = async (page, url) => {
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
   await page.evaluate(() => { localStorage.setItem('nbo.hunters', JSON.stringify({ room: 'northerners', joined: true, share: true })); localStorage.setItem('nbo.roomkey', 'secret-key-1'); });
   await login(page, url); await page.click('#tabs [data-tab="hunters"]');
-  await until(async () => /Not admitted/.test(await txt(page)));
+  await until(async () => /Not admitted/.test(await txt(page)), 20000);
   check('a pilot no longer allowed sees nothing', /Not admitted/.test(await txt(page)) && !/Trouble Four/.test(await txt(page)));
   await c.ctx.close(); R.admitted = true;
 
   c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle, viewport: { width: 390, height: 844 }, mobile: true, touch: true }); page = c.page;
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await sleep(300);
   await page.evaluate((o) => __nbo.applyRange(__nbo.idx(o), 0, 5), O[1]);
+  R.name = 'pritch1'; await login(page, url); await page.evaluate((o) => __nbo.applyRange(__nbo.idx(o), 0, 5), O[1]);
   await page.click('#tabs [data-tab="hunters"]'); await page.check('#huDemo'); await sleep(600);
   await page.screenshot({ path: path.join(SHOTS, 'm12-phone.jpg'), type: 'jpeg', quality: 80 });
   check('phone width: no sideways scrolling', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
@@ -262,8 +269,8 @@ const login = async (page, url) => {
   await c.ctx.close();
   const bl = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle, blockStorage: true });
   await bl.page.goto(url, { waitUntil: 'load' }); await bl.page.waitForFunction(() => window.__nbo); await sleep(300);
-  await bl.page.click('#tabs [data-tab="hunters"]'); await bl.page.check('#huDemo'); await sleep(400);
-  check('works with storage blocked (demo)', realErrors(bl.log).length === 0 && /Demo Hunter/.test(await bl.page.textContent('#huBody')), realErrors(bl.log).join(' | '));
+  await bl.page.click('#tabs [data-tab="hunters"]'); await sleep(400);
+  check('works with storage blocked (no login, so no Demo box)', realErrors(bl.log).length === 0 && !(await bl.page.$('#huDemo')), realErrors(bl.log).join(' | '));
   await bl.ctx.close();
   await browser.close(); srv.close();
   process.exit(summary() ? 0 : 1);

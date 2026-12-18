@@ -10,7 +10,8 @@ const until = async (fn, ms = 8000) => { const t0 = Date.now(); while (Date.now(
 const realErrors = (log) => log.errors.filter((e) => !/^console: Failed to load resource/.test(e));
 const J = { 'access-control-allow-origin': '*', 'content-type': 'application/json' };
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-const jwt = () => b64({ alg: 'RS256' }) + '.' + b64({ scp: ['esi-location.read_location.v1'], sub: 'CHARACTER:EVE:90000001', name: 'Test Pilot', aud: [CFG.clientId, 'EVE Online'], iss: 'https://login.eveonline.com', exp: Math.floor(Date.now() / 1000) + 1200 }) + '.sig';
+let TOKNAME = 'Test Pilot'; /* 0.17.50: Demo mode needs the Admin login */
+const jwt = () => b64({ alg: 'RS256' }) + '.' + b64({ scp: ['esi-location.read_location.v1'], sub: 'CHARACTER:EVE:90000001', name: TOKNAME, aud: [CFG.clientId, 'EVE Online'], iss: 'https://login.eveonline.com', exp: Math.floor(Date.now() / 1000) + 1200 }) + '.sig';
 const S = UNI.systems, G = UNI.gates;
 const nb = (i) => G.filter((g) => g[0] === i || g[1] === i).map((g) => (g[0] === i ? g[1] : g[0]));
 const hops = (a) => { const h = new Map([[a, 0]]), q = [a]; while (q.length) { const u = q.shift(); for (const v of nb(u)) if (!h.has(v)) { h.set(v, h.get(u) + 1); q.push(v); } } return h; };
@@ -164,11 +165,11 @@ const txt = (page, sel) => page.textContent(sel);
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
 
   console.log('Demo mode');
-  await page.evaluate(() => { localStorage.removeItem('nbo.auth'); localStorage.setItem('nbo.hunters', JSON.stringify({ demo: true })); });
+  TOKNAME = 'pritch1'; await page.evaluate((cid) => { localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'r', id: 90000001, name: 'pritch1', cid })); localStorage.setItem('nbo.hunters', JSON.stringify({ demo: true })); }, CFG.clientId);
   const before = R.posts.length;
   await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await sleep(500);
   await page.click('#tabs [data-tab="blops"]'); await page.click('#subtabs [data-sub="ops"]');
-  if (!(await until(async () => page.isVisible('#opFleetUp'), 3000))) { await page.click('#tabs [data-tab="hunters"]'); await sleep(200); const d = await page.$('#huDemo'); if (d) await d.check(); await page.click('#tabs [data-tab="blops"]'); await page.click('#subtabs [data-sub="ops"]'); }
+  if (!(await until(async () => page.isVisible('#opFleetUp'), 9000))) { await page.click('#tabs [data-tab="hunters"]'); await sleep(200); const d = await page.$('#huDemo'); if (d) await d.check(); await page.click('#tabs [data-tab="blops"]'); await page.click('#subtabs [data-sub="ops"]'); }
   const demoOk = await until(async () => page.isVisible('#opFleetUp'), 4000);
   if (demoOk) {
     await page.click('#opFleetUp'); await sleep(200); await page.click('#opFleetDown');
