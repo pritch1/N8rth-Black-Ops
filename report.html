@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-report-version" content="0.17.39">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-D9Ddh0GMo+7NgwzAj4KngDyrpiUQEvKgZeZT8z/t/M4='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-report-version" content="0.17.40">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-M47FFHRHWaibiH6/0g16tHOjYDOOvoZ/2BkwL/Iv4tw='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -100,7 +100,7 @@ section>.sub{margin:0 0 10px}
 .cap{display:flex;flex-wrap:wrap;align-items:center;gap:4px 7px;margin-top:10px;color:#9db0c3;font-size:14px;min-height:19px}
 .cap em,.hull em{font-style:normal;font-size:12.5px;line-height:16px;color:#fff;padding:0 6px;border-radius:2px}
 em.tf{background:#1f5a2a}em.t2{background:#7a4a0c}em.t3{background:#7a2320}
-.ci{flex:none;display:inline-block;width:auto;height:15px;color:#c8d6e2;vertical-align:-2px}
+.ci{flex:none;display:inline-block;width:16px;height:16px;background:#c8d6e2;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;vertical-align:-3px}
 .cap:empty{min-height:0;margin-top:8px}
 .sn{display:block;font:400 22px/1.15 var(--nord);letter-spacing:.07em;text-transform:uppercase;overflow-wrap:anywhere}
 a.pl{color:inherit;text-decoration:none}a.pl:hover{color:var(--accent)}
@@ -213,7 +213,7 @@ input,textarea,select,button{letter-spacing:inherit}
 <body>
 <header class="top"><div class="wrap">
   <div class="brand"><a class="home" href="index.html" title="Back to the map" aria-label="Back to the map"><img alt="" width="36" height="36" decoding="async" referrerpolicy="no-referrer" src="https://images.evetech.net/corporations/98335809/logo?size=64" srcset="https://images.evetech.net/corporations/98335809/logo?size=64 1x, https://images.evetech.net/corporations/98335809/logo?size=128 2x"></a><div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div></div>
-  <div><a class="chip back" href="index.html">← Back to map</a> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.39</span></div>
+  <div><a class="chip back" href="index.html">← Back to map</a> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.40</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
   <a href="#hero">Result</a><a href="#trophies">Trophies</a><a href="#tl">Replay</a><a href="#bridge">Bridge</a><a href="#ships">Ships</a><a href="#camp">Campaign</a><a href="#share">Share</a>
@@ -304,7 +304,7 @@ input,textarea,select,button{letter-spacing:inherit}
   <div class="sub warn" style="margin-top:6px">Pilots seen = in the fleet record or on a public killmail. A pilot who was OFF or HIDDEN in the room shows only if a killmail names them.</div>
 </section>
 
-<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.39 · ship and pilot pictures © CCP Games.</footer>
+<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.40 · ship and pilot pictures © CCP Games.</footer>
 </main>
 <div class="toast" id="toast" role="status"></div>
 
@@ -349,14 +349,11 @@ const IMG = 'https://images.evetech.net', ESI = 'https://esi.evetech.net/latest'
 /* 0.17.27: hull tags from EVE's own type data (Tech II, Faction, Tech III), type ids in base 36; read from ESI on 17 Dec 2026 */
 const ids36 = (s) => new Set(s.split('.').map((x) => parseInt(x, 36)));
 const META = [['t2', 'Tech II', ids36('8mc.8me.8mg.8mi.8mm.8mo.8mq.8ms.8mu.8mw.8my.8n0.8n2.8n4.8n6.8rp.8rv.8s1.8s3.8s5.8sb.8sh.8so.985.987.989.98b.98d.98h.98j.98q.98x.98z.991.995.997.99b.99f.99h.99n.99p.99r.99t.99v.99x.99z.9a8.9aa.9ae.9ai.9ak.9tl.9tn.9tp.9tr.9tz.9u1.9u3.9u9.fj1.hb0.hb2.hb8.hbc.hbe.hbg.hbi.hbk.hbo.hbs.hbw.hc0.hc2.hc4.hc6.hca.he8.hea.hec.m43.m45.m49.m5i.m98.m9a.m9c.m9e.pzd.pzf.q01.snj.swh.swi.swj.swk.sx4.sx5.sx6.sx7.ypt.ypv.ypw.z4u.12cx.1l7h.1lcc.1qja.1qjb.1tmu.1trh.1tro.1vwh')], ['tf', 'Faction', ids36('h3.h5.26q.26s.2pm.2po.2pq.2q4.8hv.97k.97m.97o.97q.a6q.dlf.dlu.dlw.dnr.dnx.do1.do3.do6.do8.doa.doe.dog.dok.doo.doq.dos.dqs.drl.drn.dtq.dts.dtu.dtw.dty.du0.du2.du4.gos.kpk.kpm.mmw.mmx.mn0.mn4.oun.oup.oxd.oxf.oxh.oxj.pas.pau.piv.pix.piz.pkv.pkx.pkz.pl1.pps.prn.prp.pto.ptq.pts.pw1.q3c.q3e.q3g.qou.rlv.rlx.swd.swe.swf.swg.wi4.wi5.wi6.wld.wle.wlf.wlh.wli.z4q.z4r.z7x.z7z.z81.1avw.1avx.1nz2.1oi6.1x53')], ['t3', 'Tech III', ids36('n4w.n4y.n50.n52.qh9.qo2.qvg.rj7.1xao')]];
-/* the fleet overview marks for capitals, traced pixel by pixel from in-game screenshots */
-const MARK = {
-  dread: ['00000099000000', '00000933900000', '00009300390000', '00093000039000', '00930000003900', '09300000000390', '93000000000039', '94000000000049', '93333000033339', '99999300399999', '00000933900000', '00000099000000'],
-  carrier: ['000009900000', '000093390000', '000930039000', '009300003900', '093000000390', '930000000039', '930000000039', '930000000039', '090000000090', '009000000900', '000900009000', '000090090000', '000009900000'],
-  super: ['000009900000', '000093390000', '000930039000', '009300003900', '093000000390', '930000000039', '090000000090', '009000000900', '900900009009', '390090090093', '039009900930', '000900009000', '000090090000', '000009900000'],
-  titan: ['0000990000', '0009339000', '0093333900', '0933993390', '9339009339', '9390000939', '9900990099', '9009339009', '0093333900', '0933993390', '9339009339', '9390000939', '9900000099', '9000000009'] };
-const MARK_OF = { Dreadnought: 'dread', 'Lancer Dreadnought': 'dread', Carrier: 'carrier', Supercarrier: 'super', Titan: 'titan' };
-const mark = (cls) => { const g = MARK[MARK_OF[cls]]; if (!g) return ''; let r = ''; g.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== '0') r += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="currentColor" opacity="' + (+row[x] / 9).toFixed(2) + '"/>'; }); return '<svg class="ci" viewBox="0 0 ' + g[0].length + ' ' + g.length + '" style="width:' + (15 * g[0].length / g.length).toFixed(1) + 'px" shape-rendering="crispEdges" aria-hidden="true">' + r + '</svg>'; };
+/* 0.17.40: the fleet overview marks for capitals are CCP's own bracket icons (32 px, Image Export Collection, Icons/items/Brackets,
+   Uprising V21.03), drawn as a mask so they take the text colour. EVE has no separate lancer dreadnought icon: it uses the dreadnought one. */
+const MARK = { dread: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAARxJREFUeNpiYBgFo4AC8P////kgPJCWw8D8AbH86dOnz0GYro5AtlxOTq5DRUWlAMg9TxdHoFsOFMoAYg6gkADNHYHLciR52jmCkOU0dQSxltPEEaRaTlVHkGs5VRxBqeUUO4IalmNzBJAbgC7PhEvj0aNHbz569OgBkLkAiH+Q6wBGRsYPQGojlGtAtAOg4AYllhMDmBgGGIw6gAWXhIGBgfyZM2cSjI2NHdCkJkATFtYUD6QKsEjZk5p18IHzUIvw5XmsAKisgagQAPqQEZviI0eO+FtbW4Oy0n6geY6wkIA6aD8o4IDZ94KNjc1GejTFzkN9Dfc50IHnoQ4PoFd78DzdLcfWKKW75ciOGDDLkUDAQFo+CigGAAEGAKzczqNJim5wAAAAAElFTkSuQmCC', carrier: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAAPZJREFUeNpiYBgFFID////PB+GBtBwG5g+I5U+fPn0OwnR1BLLlcnJyHSoqKgVA7nm6OALdcqBQBhBzAIUEaO4IXJYjydPOEYQsp6kjiLWcJo4g1XKqOoJcy6niCEotp9gR1LAcmyOA3AB0eSZcGo8ePXrz0aNHD4DMBUD8g1wHMDIyfgBSG6FcA6IdAAU3KLGcGIDTAdbW1uoWFhYcVMjGAkDKn9ya7jzUAIrj/8iRI+eBQg10cwQOywPoEhJUsZxcR1DVclIdQRPLiXUETS0n5Ai6WI7LEXS1HIcj6Gs5tmY53S1HdsSAWY4EAgbS8lFAMQAIMACyRj6cz5mg0AAAAABJRU5ErkJggg==', super: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAAXlJREFUeNrsl7FugzAQQKMOKGPGTigDH+CxY8aO/gQm1DFjNjpWYsjYbskndOMHQF2QMlZiyYTSCSQG2o2eJbuyEOCYs8PSk04oPuT3wBgui8V/IKJt2wPLOeEiDrPAi6K4sLyphAx3XffF87wt/DzdRKILh6EnyCUMraxLDMGluj0JFdyqxLVwKxK6cKMSU+FGJLBwHYk71SSO43zB4Qj5g1nONE0JHOiUVy27ghXm6pMkOcHQs5YARsIIfKqEUbiuhDF4H0glMQYXNR2BVkfiGjir8e2sdcvPkGRMQgEnfA65pr3ulUJiDF6hnoe6rl8lic1QS9YD3wh4HMcfqJ2QZdlO6v38rkQP3BcnR1H0zmuP2G3oD0lw8BicGOkL4E7Qbwg+/75Hcs8K7JwgCI5G4SLyPH8Qayt/3cTzwOCU0jcY2kGubfWGpGmav1ZcwMuyrCT4vdXuOAzDNUh8ivWW+oatdXj37YdtWtAS7I/JLHAplhj4rwADAAc8Lmsu6N7iAAAAAElFTkSuQmCC', titan: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAAUhJREFUeNrslz0OgjAYhqmTo6MTEwcwYeUOduEAbo4egdHNI+DMpFNHHSCOcAUHorfArwlNKukP9gcXvuSLUJs+T4q+QBDMZVFd1+W0/wlnlf8F3rbti/akEjw8DMNjFEUHOK0nkRjCYWgPvYShlXcJEbwoijWF99/7k1DA6779SWjgrPxI6OBlWda0vUno4DCWQWMuE4QSdI6xAEDvKrggmHiJrBfIZIzFGJE4jt9pmhI43FRV1SRJcoXjBtbesi1GCO3g40znQN+YhO1voCOEPFjaSbb96zoPduKk2wGtACsRXBbFAzl7ARlcFcW8hJWACq6LYjbfRiBXwcdEMbeGcWEHUYznKJ6j2EoAohir4DIJJwKyKB7xtOwvin98ZHcbxSbvDc6i2PRvrBJAugXgPv+k937oi2mW9GsYxzEO7MvFGn7qI8AAjvv49jSDa0QAAAAASUVORK5CYII=', fax: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAARtJREFUeNpiYBgFRIL////P/088mE+suSzEWg6kEp49e/bi6NGjN/Gptba2VpeSkkoA6mFgZGRMpJrPnz59+lxOTq4DKJQBxA64sIWFhQdQ+XlSQ4IUyzmI0CdAsSPItZwqjqDUcoocQS3LiXUEEz7NbGxsL4DUAiD+QY2sDMxBBkAqgJQ8D3K5ADV8f+TIkfNAoQaiHEANR1BkOaWOoIrl5DqCqpaT6ghyLGcixSHAukBCVVU1gYRseQGIN9C1OKZKMTxaF4z4usBgQOsCNBcPTF1ADUdQXCJS4giqFcfkOIJUyxmJMRBI7YcmTlDRupGAFn+QWmCCu2BjY7ORWsUxckgQBKQEOyMJ7gCVBaCKSIJuFdEooAcACDAAVWOwQScYFDwAAAAASUVORK5CYII=' };
+const MARK_OF = { Dreadnought: 'dread', 'Lancer Dreadnought': 'dread', Carrier: 'carrier', Supercarrier: 'super', Titan: 'titan', 'Force Auxiliary': 'fax' };
+const mark = (cls) => { const u = MARK[MARK_OF[cls]]; return u ? '<i class="ci" style="-webkit-mask-image:url(' + u + ');mask-image:url(' + u + ')" aria-hidden="true"></i>' : ''; };
 const tagOf = (sid) => { const m = META.find((x) => x[2].has(+sid)); return m ? '<em class="' + m[0] + '">' + m[1] + '</em>' : ''; };
 /* EVE's meta group of an item (dogma attribute 1692) */
 const RARITY = { 2: 'Tech II', 4: 'Faction', 5: 'Officer', 6: 'Deadspace', 15: 'Abyssal' };
