@@ -59,6 +59,11 @@
    - 0.17.11: landing times. A pilot's page may add "jump" (EVE's last_jump_date from the fatigue read, ms) to its report. While a
      fleet is up, a jump after Fleet up is kept in the fleet record with the system the pilot reports (at most FLEET_JUMPS per pilot),
      so the battle report can time "first pilot landed -> first kill". HIDDEN pilots send none and are never kept.
+   - 0.17.16 (security review, 18 Dec 2026): S1 option B: 5 new card pictures a day per address, and the page Admin lists card
+     pictures (GET /card) and removes one (POST /card?del=<id>; the card stays, with the ship picture). S3: CCP's login keys load
+     again at most once a minute for an unknown key ID. S5: 50 new cards a day per address; cards of saved reports are pushed out last.
+     S8: once SHARED_ADMINS holds a character ID, only IDs count. S9: test addresses (localhost) no longer allowed. S12: the 100-a-day
+     limit counts notes without a name only, and those go first when the store is full. Cards can say "Lossmail of the night" (loss).
    - 0.17.14 (item 45, 18 Dec 2026): automatic fleet reports. A room that holds a fleet key checks every 2 minutes whether that pilot is
      boss of an EVE fleet; if so and no fleet is up, the fleet record starts by itself (as if Fleet up was pressed) and the fleet is read
      every minute. When EVE says 3 times in a row that the fleet is gone (or the key holder is no longer boss), it stands down by itself
@@ -71,7 +76,7 @@
    - 0.17.10: the alliance room "n8rth" (HOME_ROOM). No key: every pilot of SHARED_ALLIANCES is in it (allow rules = those alliances),
      the page Admin (SHARED_ADMINS) is its Admin, it is created on first use, and by default each pilot sees only their own pin
      (FC and Admin always see everyone). FC and the other roles are given there once and follow the pilot. Other rooms work as before. */
-const VERSION = "0.17.15";
+const VERSION = "0.17.16";
 const ORIGINS = ["https://pritch1.github.io"];
 const JWKS_URL = "https://login.eveonline.com/oauth/jwks";
 const ISSUERS = ["login.eveonline.com", "https://login.eveonline.com"];
@@ -91,8 +96,8 @@ const FK_IDLE_MS = 120000, AUTO_MISS = 3, AUTO_TRIES = 10, INTEL = "https://nort
 const FK_EVERY_MS = 60000, FK_KEEP_MS = 30 * 86400000, FK_MAX = 10, FK_SCOPE = "esi-fleets.read_fleet.v1", TOKEN_URL = "https://login.eveonline.com/v2/oauth/token"; /* 0.17.9 */
 const FLEET_PILOTS = 300, FLEET_SYS = 300, FLEET_SHIPS = 8, FLEET_SAVE_MS = 120000, FLEET_JUMPS = 12; /* 0.17.11 */
 const FB_KEEP_MS = 90 * 86400000, FB_TOTAL = 300, FB_DAY_ALL = 100, FB_IP_10 = 3, FB_IP_DAY = 20, FB_TEXT = 1000; /* 0.17.7 */
-const CARD_KEEP_MS = 90 * 86400000, CARD_TOTAL = 5000, CARD_IP_10 = 20, CARD_IP_DAY = 200, CARD_DAY_ALL = 3000; /* 0.17.12 */
-const CARD_IMG_MAX = 350000, CARD_IMG_TOTAL = 1500, CARD_IMG_DAY_ALL = 300; /* 0.17.12: card pictures (JPEG 1200x630 drawn by the report page) */
+const CARD_KEEP_MS = 90 * 86400000, CARD_TOTAL = 5000, CARD_IP_10 = 20, CARD_IP_DAY = 50, CARD_DAY_ALL = 3000; /* 0.17.12 */
+const CARD_IMG_MAX = 350000, CARD_IMG_TOTAL = 1500, CARD_IMG_DAY_ALL = 300, CARD_IMG_IP_DAY = 5; /* 0.17.16 (S1 option B): 5 new pictures a day per address */ /* 0.17.12: card pictures (JPEG 1200x630 drawn by the report page) */
 const REPORT_PAGE = "https://pritch1.github.io/N8rth-Black-Ops/report.html";
 const REP_KEEP_MS = 90 * 86400000, REP_DAY_MAX = 20, REP_KILLS = 600, REP_MAX_BYTES = 120000, REP_TOTAL = 5000; /* 0.17.4 */
 const HOOK_RE = /^https:\/\/(discord\.com|discordapp\.com|ptb\.discord\.com|canary\.discord\.com)\/api\/webhooks\/\d{5,25}\/[\w-]{20,100}$/;
@@ -106,10 +111,10 @@ const DEFAULT_MATRIX = { hunter: { hunters: false, trouble: true }, trouble: { h
 
 function cors(request) {
   const o = request.headers.get("Origin") || "";
-  const ok = ORIGINS.includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
+  const ok = ORIGINS.includes(o); /* 0.17.16 (S9): test addresses no longer allowed */
   return { "Access-Control-Allow-Origin": ok ? o : ORIGINS[0], "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Room-Key", "Access-Control-Max-Age": "86400", "Vary": "Origin" };
 }
-const originOk = (request) => { const o = request.headers.get("Origin"); return !o || ORIGINS.includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o); };
+const originOk = (request) => { const o = request.headers.get("Origin"); return !o || ORIGINS.includes(o); };
 function json(request, data, status = 200) { return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors(request) } }); }
 const nothing = (request) => json(request, { error: "not_found" }, 404);
 const b64uBytes = (s) => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; const b = atob(s); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
@@ -119,8 +124,9 @@ async function sha256(text) { const d = await crypto.subtle.digest("SHA-256", ne
 /* ---------- EVE token verification ---------- */
 let jwks = null, jwksAt = 0;
 const keyCache = new Map(), idCache = new Map(), charCache = new Map();
-async function getKey(kid, fetcher) {
-  if (!jwks || Date.now() - jwksAt > 3600000 || !jwks.keys.some((k) => k.kid === kid)) {
+async function getKey(kid, fetcher) { /* 0.17.16 (S3): an unknown key ID makes CCP's keys load again at most once a minute */
+  const old = !jwks || Date.now() - jwksAt > 3600000, unknown = !!jwks && !jwks.keys.some((k) => k.kid === kid);
+  if (old || (unknown && Date.now() - jwksAt > 60000)) {
     const r = await fetcher(JWKS_URL, { headers: { Accept: "application/json", "User-Agent": UA } });
     if (!r.ok) throw new Error("jwks " + r.status);
     jwks = await r.json(); jwksAt = Date.now(); keyCache.clear();
@@ -201,6 +207,8 @@ async function handle(request, env, fetcher = fetch) {
 
 /* ---------- 0.17.2: alliance-wide bridges and structures ---------- */
 const list = (v) => String(v || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+/* 0.17.16 (S8): the page Admin. Once the list holds a character ID, only IDs count (names can change hands); names only for an old list. */
+function listed(v, who) { if (!who) return false; const a = list(v), ids = a.filter((x) => /^\d+$/.test(x)); return ids.length ? ids.includes(String(who.id)) : a.includes(String(who.name).toLowerCase()); }
 async function shared(request, env, fetcher) {
   const auth = request.headers.get("Authorization") || "", tok = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   const who = tok ? await verifyToken(tok, env, fetcher) : null;
@@ -208,7 +216,7 @@ async function shared(request, env, fetcher) {
   let info; try { info = await charInfo(who.id, fetcher); } catch (_) { return json(request, { error: "eve_unreachable" }, 503); }
   const allis = list(env.SHARED_ALLIANCES).map(Number), corps = list(env.CREATORS).map(Number);
   if (!((info.alliance && allis.includes(info.alliance)) || corps.includes(info.corp))) return nothing(request);
-  const admins = list(env.SHARED_ADMINS), admin = admins.includes(who.name.toLowerCase()) || admins.includes(String(who.id));
+  const admin = listed(env.SHARED_ADMINS, who);
   if (+(request.headers.get("Content-Length") || 0) > 20000) return json(request, { error: "too_big" }, 413);
   const body = request.method === "POST" ? await request.text() : "";
   if (body.length > 20000) return json(request, { error: "too_big" }, 413);
@@ -228,7 +236,7 @@ function cleanShared(b, old) {
 async function feedback(request, env, fetcher) {
   const auth = request.headers.get("Authorization") || "", tok = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   const who = tok ? await verifyToken(tok, env, fetcher) : null;
-  const admins = list(env.SHARED_ADMINS), admin = !!who && (admins.includes(who.name.toLowerCase()) || admins.includes(String(who.id)));
+  const admin = listed(env.SHARED_ADMINS, who);
   const q = new URL(request.url).searchParams, del = q.get("del") || "";
   if (request.method === "GET" || del) { if (!admin) return nothing(request); }
   else if (request.method !== "POST") return nothing(request);
@@ -264,7 +272,7 @@ function cleanCard(b) {
   if (!src || !sys.length || !okInt(t0, 1041379200, Math.floor(Date.now() / 1000) + 86400) || k === null || l === null) return null;
   const nk = okInt(b.nk, 0, 5000) ? +b.nk : 0, nl = okInt(b.nl, 0, 5000) ? +b.nl : 0, nd = okInt(b.nd, 0, 10000) ? Math.max(+b.nd, nk + nl) : nk + nl;
   let best = null; if (b.best) { if (!okInt(b.best.type, 1, 999999) || num(b.best.isk, 1e9) === null) return null; best = { type: +b.best.type, isk: num(b.best.isk, 1e9) }; } /* 0.17.13: a bad ship number is refused, not dropped */
-  return { src, sys, t0, k, l, nk, nl, nd, best };
+  return { src, sys, t0, k, l, nk, nl, nd, best, ...(best && b.loss === true ? { loss: true } : {}) }; /* 0.17.16: best is our biggest loss */
 }
 async function esiNames(ids, fetcher) { /* system and ship names from EVE, cached */
   const want = ids.filter((i) => !nameCache.has(i));
@@ -280,6 +288,14 @@ async function esiNames(ids, fetcher) { /* system and ship names from EVE, cache
   return (id) => nameCache.get(id) || null;
 }
 async function card(request, env, fetcher) {
+  const q = new URL(request.url).searchParams, del = q.get("del") || "";
+  if (request.method === "GET" || del) { /* 0.17.16 (S1): the page Admin lists card pictures and deletes one */
+    const auth = request.headers.get("Authorization") || "", tok = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+    const who = tok ? await verifyToken(tok, env, fetcher) : null;
+    if (!listed(env.SHARED_ADMINS, who) || (del && request.method !== "POST")) return nothing(request);
+    const r = await env.ROOMS.get(env.ROOMS.idFromName("__cards")).fetch(new Request("https://room/" + (del ? "card-del?id=" + encodeURIComponent(del) : "card-list")));
+    return new Response(r.body, { status: r.status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors(request) } });
+  }
   if (request.method !== "POST") return nothing(request);
   const LIM = 2000 + Math.ceil(CARD_IMG_MAX * 4 / 3) + 100;
   if (+(request.headers.get("Content-Length") || 0) > LIM) return json(request, { error: "too_big" }, 413);
@@ -315,7 +331,7 @@ function cardHtml(c, self) {
   const head = list[cardHue(ms + c.t0) * 7 % list.length], d = new Date(c.t0 * 1000).toISOString();
   const pl = (n, w) => n + " " + w + (n === 1 ? "" : "s");
   const desc = ["Destroyed " + cardIsk(c.k) + " · Lost " + cardIsk(c.l) + " · " + eff + "% ISK win rate",
-    c.best && c.shipN ? "Kill of the night: " + c.shipN + " (" + cardIsk(c.best.isk) + ")" : "",
+    c.best && c.shipN ? (c.loss ? "Lossmail of the night: " : "Kill of the night: ") + c.shipN + " (" + cardIsk(c.best.isk) + ")" : "",
     pl(c.nk, "kill") + ", " + c.nl + (c.nl === 1 ? " loss" : " losses") + " · " + c.sysN.join(" → ") + " · " + d.slice(0, 10) + " " + d.slice(11, 16) + " EVE"].filter(Boolean).join("\n");
   const go = REPORT_PAGE + "?" + c.src, pic = !!c.img, img = pic ? self + ".jpg" : c.best ? "https://images.evetech.net/types/" + c.best.type + "/render?size=512" : "https://images.evetech.net/corporations/98335809/logo?size=256";
   return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>' + esc(head) + ' · NØRTH-BLACK-OPS</title>' +
@@ -627,7 +643,7 @@ export class Room {
     const path = new URL(request.url).pathname.slice(1);
     if (path === "rep-get" || path === "rep-save") return this.reports(request, path); /* 0.17.4: only in the "__reports" object */
     if (path === "fb-add" || path === "fb-list" || path === "fb-del") return this.feedback(request, path); /* 0.17.7: only in "__feedback" */
-    if (path === "card-put" || path === "card-get" || path === "card-img") return this.cards(request, path); /* 0.17.12: only in "__cards" */
+    if (path === "card-put" || path === "card-get" || path === "card-img" || path === "card-list" || path === "card-del") return this.cards(request, path); /* 0.17.12: only in "__cards" */
     this.keepAwake();
     let who; try { who = JSON.parse(request.headers.get("X-NBO-Who") || "null"); } catch (_) { who = null; }
     if (!who || !who.id) return this.out({ error: "not_found" }, 404);
@@ -665,12 +681,12 @@ export class Room {
     }
     const home = request.headers.get("X-NBO-Home") === "1"; /* 0.17.10: the alliance room, no key */
     if (home) {
-      const allis = list(request.headers.get("X-NBO-Alliances")).map(Number).filter((x) => x > 0), adm = list(request.headers.get("X-NBO-Admins"));
+      const allis = list(request.headers.get("X-NBO-Alliances")).map(Number).filter((x) => x > 0), adm = request.headers.get("X-NBO-Admins") || "";
       let ch = false;
       if (!this.cfg) { this.cfg = { created: Date.now(), home: true, keyHash: "", admins: [], fcs: [], names: {}, rules: [], nextRule: 1, settings: { fcSeeAll: true, matrix: JSON.parse(JSON.stringify(HOME_MATRIX)) }, audit: [] }; this.audit(who, "the alliance room N8RTH was created (first use)"); ch = true; }
       if (!this.cfg.home) { this.cfg.home = true; this.cfg.settings.matrix = JSON.parse(JSON.stringify(HOME_MATRIX)); ch = true; }
       for (const a of allis) if (!this.cfg.rules.some((r) => r.kind === "alliance" && r.value === a)) { this.cfg.rules.push({ id: this.cfg.nextRule++, kind: "alliance", value: a, name: "the alliance", on: true }); ch = true; }
-      if ((adm.includes(String(who.name).toLowerCase()) || adm.includes(String(who.id))) && !this.cfg.admins.includes(who.id)) { this.cfg.admins.push(who.id); this.cfg.names[who.id] = who.name; this.audit(who, "is Admin of N8RTH (page Admin)"); ch = true; }
+      if (listed(adm, who) && !this.cfg.admins.includes(who.id)) { this.cfg.admins.push(who.id); this.cfg.names[who.id] = who.name; this.audit(who, "is Admin of N8RTH (page Admin)"); ch = true; }
       if (!this.cfg.settings.fcSeeAll) { this.cfg.settings.fcSeeAll = true; ch = true; }
       if (ch) await this.save();
     }
@@ -920,11 +936,26 @@ export class Room {
       const img = c && c.img && now - c.at <= CARD_KEEP_MS ? await this.state.storage.get("img:" + id) : null;
       return img ? this.out({ img }) : this.out({ error: "not_found" }, 404);
     }
+    if (path === "card-list") { /* 0.17.16: newest 100 cards with a picture, for the page Admin */
+      const ii = ((await this.state.storage.get("iidx")) || []).filter(([, at]) => now - at <= CARD_KEEP_MS).slice(-100).reverse(), cards = [];
+      for (const [x, at] of ii) { const o = await this.state.storage.get("card:" + x); if (o && o.img) cards.push({ id: x, at, src: o.src, sysN: o.sysN, shipN: o.shipN, k: o.k, l: o.l, loss: !!o.loss }); }
+      return this.out({ ok: true, cards });
+    }
+    if (path === "card-del") { /* the picture goes; the card stays and shows the ship picture */
+      const id = new URL(request.url).searchParams.get("id") || "", o = /^[A-Za-z0-9_-]{16}$/.test(id) ? await this.state.storage.get("card:" + id) : null;
+      if (!o || !o.img) return this.out({ error: "not_found" }, 404);
+      o.img = false; await this.state.storage.put("card:" + id, o); await this.state.storage.delete("img:" + id);
+      await this.state.storage.put("iidx", ((await this.state.storage.get("iidx")) || []).filter(([x]) => x !== id));
+      return this.out({ ok: true });
+    }
     let c, pic; try { const b = JSON.parse(await request.text()); c = b.card; pic = typeof b.img === "string" && b.img ? b.img : ""; } catch (_) { return this.out({ error: "bad_body" }, 400); }
     if (!c || typeof c !== "object") return this.out({ error: "bad_body" }, 400);
     delete c.at; delete c.img; const id = (await sha256("nbo-card:" + JSON.stringify(c))).slice(0, 16); /* the same numbers give the same card */
+    const ip = request.headers.get("X-NBO-Card-Ip") || "none", pr = (this.picRate = this.picRate || new Map());
     const addImg = async (card) => { /* keep at most CARD_IMG_TOTAL pictures and CARD_IMG_DAY_ALL new ones a day; a card without one shows the ship */
       if (!pic) return card;
+      const ph = (pr.get(ip) || []).filter((t) => now - t < 86400000); if (ph.length >= CARD_IMG_IP_DAY) return card; /* 0.17.16 (S1) */
+      ph.push(now); pr.set(ip, ph); if (pr.size > 2000) pr.delete(pr.keys().next().value);
       const ii = (await this.state.storage.get("iidx")) || [], live = []; for (const [x, at] of ii) { if (now - at <= CARD_KEEP_MS && x !== id) live.push([x, at]); }
       if (live.filter(([, at]) => now - at < 86400000).length >= CARD_IMG_DAY_ALL) return card;
       while (live.length >= CARD_IMG_TOTAL) { const [x] = live.shift(); await this.state.storage.delete("img:" + x); const o = await this.state.storage.get("card:" + x); if (o) { o.img = false; await this.state.storage.put("card:" + x, o); } }
@@ -933,14 +964,16 @@ export class Room {
     };
     const old = await this.state.storage.get("card:" + id);
     if (old && now - old.at <= CARD_KEEP_MS) { if (!old.img && pic) await this.state.storage.put("card:" + id, await addImg(old)); return this.out({ ok: true, id }); }
-    const ip = request.headers.get("X-NBO-Card-Ip") || "none", rl = (this.cardRate = this.cardRate || new Map());
+    const rl = (this.cardRate = this.cardRate || new Map());
     const all = (await this.state.storage.get("cidx")) || [], idx = all.filter(([, at]) => now - at <= CARD_KEEP_MS);
     for (const [x, at] of all) if (now - at > CARD_KEEP_MS) { await this.state.storage.delete("card:" + x); await this.state.storage.delete("img:" + x); } /* forgotten after 90 days */
     const hits = (rl.get(ip) || []).filter((t) => now - t < 86400000), day = idx.filter(([, at]) => now - at < 86400000).length;
     if (hits.filter((t) => now - t < 600000).length >= CARD_IP_10 || hits.length >= CARD_IP_DAY || day >= CARD_DAY_ALL) return this.out({ error: "slow_down" }, 429);
     hits.push(now); rl.set(ip, hits); if (rl.size > 2000) rl.delete(rl.keys().next().value);
-    while (idx.length >= CARD_TOTAL) { const [x] = idx.shift(); await this.state.storage.delete("card:" + x); await this.state.storage.delete("img:" + x); }
-    idx.push([id, now]);
+    while (idx.length >= CARD_TOTAL) { /* 0.17.16 (S5): cards of saved reports (rep=) go last */
+      let j = idx.findIndex((e) => !e[2]); if (j < 0) j = 0; const [x] = idx.splice(j, 1)[0];
+      await this.state.storage.delete("card:" + x); await this.state.storage.delete("img:" + x); }
+    idx.push(/^rep=/.test(String(c.src)) ? [id, now, 1] : [id, now]);
     await this.state.storage.put("card:" + id, await addImg({ ...c, at: now })); await this.state.storage.put("cidx", idx);
     return this.out({ ok: true, id });
   }
@@ -964,14 +997,14 @@ export class Room {
     if (text.length < 2) return this.out({ error: "empty" }, 400);
     const ip = request.headers.get("X-NBO-Fb-Ip") || "none", rl = (this.fbRate = this.fbRate || new Map());
     const hits = (rl.get(ip) || []).filter((t) => now - t < 86400000);
-    const day = fresh.filter(([, at]) => now - at < 86400000).length;
-    if (hits.filter((t) => now - t < 600000).length >= FB_IP_10 || hits.length >= FB_IP_DAY || day >= FB_DAY_ALL) return this.out({ error: "slow_down" }, 429);
-    hits.push(now); rl.set(ip, hits); if (rl.size > 2000) rl.delete(rl.keys().next().value);
     let who = null; try { who = JSON.parse(request.headers.get("X-NBO-Fb-Who") || "null"); } catch (_) { who = null; }
+    const anon = !who, day = fresh.filter((e) => e[2] && now - e[1] < 86400000).length; /* 0.17.16 (S12): the day limit counts notes without a name only */
+    if (hits.filter((t) => now - t < 600000).length >= FB_IP_10 || hits.length >= FB_IP_DAY || (anon && day >= FB_DAY_ALL)) return this.out({ error: "slow_down" }, 429);
+    hits.push(now); rl.set(ip, hits); if (rl.size > 2000) rl.delete(rl.keys().next().value);
     const note = { at: now, text, page: plain(b.page, 20), ver: /^\d+\.\d+\.\d+$/.test(String(b.ver || "")) ? String(b.ver) : "", name: who ? plain(who.name, 40) : "", cid: who && okInt(who.id, 1, 2147483647) ? +who.id : 0 };
     const id = repId(), idx = fresh;
-    while (idx.length >= FB_TOTAL) { const [old] = idx.shift(); await this.state.storage.delete("fb:" + old); }
-    idx.push([id, now]);
+    while (idx.length >= FB_TOTAL) { let j = idx.findIndex((e) => e[2]); if (j < 0) j = 0; const [old] = idx.splice(j, 1)[0]; await this.state.storage.delete("fb:" + old); } /* 0.17.16 (S12): notes without a name go first */
+    idx.push(anon ? [id, now, 1] : [id, now]);
     await this.state.storage.put("fb:" + id, note); await this.state.storage.put("fbidx", idx);
     return this.out({ ok: true });
   }

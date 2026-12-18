@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-report-version" content="0.17.50">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+SivlDrCnhBbsErUyCJvcuU9/7+UAlekZD6RdzequXk='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-report-version" content="0.17.51">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-n5MFua+Qkd2s7xknVZgw5NiYDIHfHvr2y/67Kk5H46Y='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -235,7 +235,7 @@ input,textarea,select,button{letter-spacing:inherit}
 <body>
 <header class="top"><div class="wrap">
   <div class="brand"><a class="home" href="index.html" title="Back to the map" aria-label="Back to the map"><img alt="" width="36" height="36" decoding="async" referrerpolicy="no-referrer" src="https://images.evetech.net/corporations/98335809/logo?size=64" srcset="https://images.evetech.net/corporations/98335809/logo?size=64 1x, https://images.evetech.net/corporations/98335809/logo?size=128 2x"></a><div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div></div>
-  <div><a class="chip back" href="index.html">← Back to map</a> <a class="chip back" id="toBuild" href="build.html">← Build a report</a> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.50</span></div>
+  <div><a class="chip back" href="index.html">← Back to map</a> <a class="chip back" id="toBuild" href="build.html">← Build a report</a> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.51</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
   <a href="#hero">Result</a><a href="#trophies">Trophies</a><a href="#roam" id="navRoam" hidden>Roam</a><a href="#sides">Sides</a><a href="#vt">Timeline</a><a href="#tl">Replay</a><a href="#bridge">Bridge</a><a href="#ships">Ships</a><a href="#camp">Campaign</a><a href="#share">Share</a>
@@ -353,7 +353,7 @@ input,textarea,select,button{letter-spacing:inherit}
   <div class="sub warn" style="margin-top:6px">Pilots seen = in the fleet record or on a public killmail. A pilot who was OFF or HIDDEN in the room shows only if a killmail names them.</div>
 </section>
 
-<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.50 · ship and pilot pictures © CCP Games.</footer>
+<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.51 · ship and pilot pictures © CCP Games.</footer>
 </main>
 <div class="toast" id="toast" role="status"></div>
 
@@ -907,15 +907,17 @@ function cardSrcNow() { /* 0.17.46: the card keeps &all=1 (kill-window links) an
 function cardBody(src) {
   const c = new Map(); for (const k of D.K) c.set(k.s, (c.get(k.s) || 0) + 1); const top = [...c.entries()].sort((a, b) => b[1] - a[1])[0], mi = top ? top[0] : 0;
   const sys = [D.sysIds[mi], ...D.sysIds.filter((x, i) => i !== mi)].filter(Boolean).slice(0, 3), b = N.best;
-  return { src, sys, t0: Math.round(D.T0), k: N.iskK, l: N.iskL, nk: N.wins.length, nl: N.losses.length, nd: D.K.length, best: b && b.sid ? { type: b.sid, isk: b.isk } : null };
+  const lo = cardLoss(), pick = lo ? N.ouch : b; /* 0.17.51: our biggest loss beat theirs: the card text says so too (relay 0.17.16) */
+  return { src, sys, t0: Math.round(D.T0), k: N.iskK, l: N.iskL, nk: N.wins.length, nl: N.losses.length, nd: D.K.length, best: pick && pick.sid ? { type: pick.sid, isk: pick.isk } : null, ...(lo ? { loss: true } : {}) };
 }
+const cardLoss = () => !!(N.ouch && N.ouch.sid && N.ouch.isk > (N.best ? N.best.isk : 0) && N.ouch.isk >= 100);
 /* 0.17.35: the card picture (1200x630 JPEG), drawn here like the top of this page. Needs CCP's pictures to allow copying (CORS);
    if they do not, or anything fails, the card goes without it and Discord shows the ship picture instead. */
 const loadPic = (src) => new Promise((ok) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.referrerPolicy = 'no-referrer'; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; setTimeout(() => ok(null), 8000); });
 function rrect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 async function cardPicture() {
   try {
-    const loss = N.ouch && N.ouch.sid && N.ouch.isk > (N.best ? N.best.isk : 0) && N.ouch.isk >= 100, b = loss ? N.ouch : N.best, F = '"NBO Nord",sans-serif', [ship, logo] = await Promise.all([b && b.sid ? loadPic(IMG + '/types/' + (+b.sid) + '/render?size=1024') : null, loadPic(IMG + '/corporations/98335809/logo?size=128')]);
+    const loss = cardLoss(), b = loss ? N.ouch : N.best, F = '"NBO Nord",sans-serif', [ship, logo] = await Promise.all([b && b.sid ? loadPic(IMG + '/types/' + (+b.sid) + '/render?size=1024') : null, loadPic(IMG + '/corporations/98335809/logo?size=128')]);
     try { await document.fonts.load('40px "NBO Nord"'); } catch (_) { /* fine */ }
     const c = document.createElement('canvas'); c.width = 1200; c.height = 630; const g = c.getContext('2d'), sp = (v) => { if ('letterSpacing' in g) g.letterSpacing = v; };
     let bg = g.createLinearGradient(0, 0, 0, 630); bg.addColorStop(0, '#0d1724'); bg.addColorStop(1, '#0a1019'); g.fillStyle = bg; g.fillRect(0, 0, 1200, 630);
