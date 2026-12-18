@@ -56,6 +56,11 @@ h2{margin:0 0 2px;font:400 17px/1.2 var(--nord);letter-spacing:.08em;text-transf
 .nx{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:4px 12px;border-radius:999px;border:1px dashed var(--line2);background:#0a111b;cursor:pointer}
 .nx:hover{border-color:var(--accent)}.nx small{color:var(--muted);font-size:13px}
 .rng{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}.rng input{min-height:42px;background:#0a111b;color:var(--text);border:1px solid var(--line2);border-radius:10px;padding:4px 8px;font:inherit;color-scheme:dark}.rng input[type=date]{flex:1 1 150px}.rng input[type=time]{flex:0 1 104px}.rng span{color:var(--muted)}
+.fm{display:block;width:100%;margin-top:12px;text-align:left;border:1px solid #2d7f90;border-radius:12px;background:#0b1a24;color:var(--text);padding:10px 12px;font:inherit;cursor:pointer}.fm b{font:400 18px var(--nord);letter-spacing:.04em;color:var(--accent)}.fm span{display:block;color:var(--muted);font-size:13.5px}
+.pl{display:inline-flex;align-items:center;gap:6px;min-height:38px;border-radius:999px;border:1px solid var(--accent);color:var(--accent);padding:2px 6px 2px 12px;font-size:14px}.pl button{border:0;background:transparent;color:var(--muted);font-size:18px;min-width:30px;min-height:30px;cursor:pointer}
+.pl.me{border-style:dashed;color:var(--text);cursor:pointer;background:transparent;font:inherit;font-size:14px;padding:2px 12px}
+textarea#fmNames{width:100%;min-height:84px;margin-top:8px;background:#0a111b;color:var(--text);border:1px solid var(--line2);border-radius:10px;padding:8px;font:inherit}
+.found{margin-top:10px;font-size:15px}.found b{color:var(--green)}.found i{font-style:normal;color:var(--red)}
 .lab{margin:12px 0 0;font:600 12.5px var(--mono);letter-spacing:.07em;color:var(--amber);text-transform:uppercase}
 .trow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
 .trow .t{min-width:130px;font:400 20px var(--nord);letter-spacing:.04em}.trow .t small{display:block;font:13px var(--font);color:var(--muted);letter-spacing:0}
@@ -81,16 +86,35 @@ h2{margin:0 0 2px;font:400 17px/1.2 var(--nord);letter-spacing:.08em;text-transf
     <div class="sub" id="s1sub">Our recent fights, newest first. Tap one.</div>
     <div class="days" id="who" role="group" aria-label="Whose fights" hidden></div>
     <div class="days" id="days" role="group" aria-label="How far back"></div>
+    <button class="fm" id="fmGo" type="button"><b>FOLLOW ME · ROAM REPORT →</b><span>Pick who roamed and when: every kill and loss on the way, on a map, with the timeline under it.</span></button>
     <div class="lab">Search by date and time (EVE time)</div>
     <div class="rng"><input type="date" id="fD" aria-label="Date, EVE time"><input type="time" id="fA" aria-label="From, EVE time"><span>to</span><input type="time" id="fB" aria-label="To, EVE time"><button class="btn sm" id="fX" type="button" hidden>Clear</button></div>
+    <div class="go" style="margin-top:8px"><button class="btn" id="custom" type="button">Build from this date and time →</button></div>
+    <div class="note" id="customNote">Not in the list? This opens the check screen with the time above and no systems: add the systems yourself.</div>
+
     <div class="err" id="s1err" hidden></div>
     <div class="fights" id="fights"></div>
     <div class="go"><button class="btn sm" id="more" type="button" hidden></button></div>
-    <div class="go"><button class="btn" id="custom" type="button">Build from this date and time →</button></div>
-    <div class="note" id="customNote">Not in the list? This opens the check screen with the time above and no systems: add the systems yourself.</div>
     <div class="lab">Or paste a zKillboard link</div>
     <div class="paste"><input id="zkin" type="text" inputmode="url" autocomplete="off" placeholder="zkillboard.com/related/… or zkillboard.com/kill/…" aria-label="zKillboard link"><button class="btn" id="zkgo" type="button">Open</button></div>
     <div class="note">Links from br.evetools.org cannot be read by a tool (their site does not allow it). Pick the fight from the list above, or paste its zKillboard related link.</div>
+  </section>
+  <section id="s3" aria-label="Follow me" hidden>
+    <div class="step">Roam report</div><h2>Follow me</h2>
+    <div class="sub">Who roamed, and when. The report follows them through every system where they killed or died.</div>
+    <div class="lab">Who</div>
+    <div class="chips" id="fmPil"></div>
+    <div class="chips" id="fmMine"></div>
+    <textarea id="fmNames" placeholder="Paste pilot names, one per line (copy them from the fleet window or a chat channel's member list)" aria-label="Pilot names"></textarea>
+    <div class="go" style="margin-top:6px"><button class="btn sm" id="fmAdd" type="button">Add these pilots</button></div>
+    <div class="err" id="fmNErr" hidden></div>
+    <div class="lab">When (EVE time)</div>
+    <div class="rng"><input type="date" id="fmD" aria-label="Date, EVE time"><input type="time" id="fmA" aria-label="From, EVE time"><span>to</span><input type="time" id="fmB" aria-label="To, EVE time"></div>
+    <div class="days" id="fmQuick" role="group" aria-label="Quick times"></div>
+    <div class="found" id="fmFound"></div>
+    <div class="err" id="fmErr" hidden></div>
+    <div class="go"><a class="btn pri" id="fmBuild" href="#" role="button" aria-disabled="true">Build roam report</a><button class="btn" id="fmBack" type="button">← Back</button></div>
+    <div class="note">Only killmails with our alliance on them are known (from zKillboard's live feed, last 90 days). A roam can cover up to 12 hours.</div>
   </section>
   <section id="s2" aria-label="Check it" hidden>
     <div class="step">Step 2 of 2 · optional</div><h2>Check it</h2>
@@ -150,6 +174,47 @@ function customGo() { /* no fight picked: the check screen with this window and 
   let w = win(); if (!w) { const n = Math.floor(Date.now() / 1000); w = [n - 2 * 3600, n]; } else if (!$('fB').value && !$('fA').value) w = [w[0], w[0] + 2 * 3600]; else if (!$('fB').value) w[1] = w[0] + 2 * 3600; else if (!$('fA').value) w[0] = Math.max(w[0], w[1] - 2 * 3600);
   C.f = { sys: new Map(), custom: true }; C.sys = []; C.t0 = Math.floor(w[0]); C.t1 = Math.floor(w[1]); C.all = false; C.full = null; C.fullFail = false; C.side = 0; $('allK').checked = false; $('addIn').value = ''; $('sug').textContent = '';
   $('s1').hidden = true; $('s2').hidden = false; window.scrollTo(0, 0); render2(); loadFull();
+}
+/* ---------- 0.17.48: Follow me (roam report) ---------- */
+const FM = { pil: new Map(), full: null, key: '', busy: false, tmr: 0 };
+function myChars() { /* the characters logged in on the map on this device: names and IDs only, never their keys */
+  const out = new Map(); const rd = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (_) { return null; } };
+  const a = rd('nbo.auth'); if (a && +a.id > 0) out.set(+a.id, String(a.name || 'Pilot').slice(0, 40));
+  const alts = rd('nbo.alts'); if (Array.isArray(alts)) for (const x of alts) if (x && +x.id > 0) out.set(+x.id, String(x.name || 'Pilot').slice(0, 40));
+  return out;
+}
+function fmWin() { const d = $('fmD').value, a = $('fmA').value, b = $('fmB').value; if (!d || !a || !b) return null; const t0 = Date.parse(d + 'T' + a + ':00Z') / 1000; let t1 = Date.parse(d + 'T' + b + ':00Z') / 1000; if (!(t0 > 0) || !(t1 > 0)) return null; if (t1 <= t0) t1 += 86400; return [t0, t1]; }
+function fmSetWin(t0, t1) { const iso = (t) => new Date(t * 1000).toISOString(); $('fmD').value = iso(t0).slice(0, 10); $('fmA').value = iso(t0).slice(11, 16); $('fmB').value = iso(t1).slice(11, 16); }
+function fmRender() {
+  const box = $('fmPil'); box.textContent = '';
+  for (const [id, name] of FM.pil) { const c = mk('span', 'pl'); c.append(mk('span', '', name)); const x = mk('button', '', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remove ' + name); x.addEventListener('click', () => { FM.pil.delete(id); fmRender(); }); c.append(x); box.append(c); }
+  const mine = $('fmMine'); mine.textContent = '';
+  for (const [id, name] of myChars()) { if (FM.pil.has(id)) continue; const b = mk('button', 'pl me', '+ ' + name); b.type = 'button'; b.addEventListener('click', () => { FM.pil.set(id, name); fmRender(); }); mine.append(b); }
+  const w = fmWin(), e = $('fmErr'), a = $('fmBuild'), ok = !!w && FM.pil.size > 0 && w[1] - w[0] <= MAXWIN;
+  e.hidden = !w || w[1] - w[0] <= MAXWIN; e.textContent = 'A roam report can cover at most 12 hours.';
+  a.setAttribute('aria-disabled', String(!ok)); a.href = ok ? 'report.html?roam=' + Math.floor(w[0]) + '-' + Math.floor(w[1]) + '-' + [...FM.pil.keys()].join('.') : '#';
+  clearTimeout(FM.tmr); if (ok) FM.tmr = setTimeout(fmCount, 800); else $('fmFound').textContent = FM.pil.size ? '' : 'Add at least one pilot.';
+}
+async function fmCount() { /* how much the report will find: one read of our server for the window, then counted here */
+  const w = fmWin(); if (!w || !FM.pil.size) return; const key = Math.floor(w[0]) + '-' + Math.floor(w[1]), f = $('fmFound');
+  if (FM.key !== key) { f.textContent = 'Looking…'; try { const u = (CFG.intelUrl || '').replace(/\/$/, ''), j = await jget(u + '/api/v1/ours/full?from=' + (Math.floor(w[0]) - 60) + '&to=' + (Math.floor(w[1]) + 60)); /* the same 1 minute either side as the report */ FM.full = Array.isArray(j.kills) ? j.kills : []; FM.key = key; } catch (e) { f.textContent = 'Could not count (the intel server did not answer). The report will still try.'; return; } }
+  const who = new Set(FM.pil.keys()), ks = FM.full.filter((k) => k && k.v && Array.isArray(k.a) && (who.has(+k.v[0]) || k.a.some((x) => who.has(+x[0])))), lost = ks.filter((k) => who.has(+k.v[0])).length, sys = new Set(ks.map((k) => +k.s));
+  f.innerHTML = ''; if (!ks.length) { f.textContent = 'No kills or losses of these pilots in that time.'; return; }
+  f.append(mk('b', '', (ks.length - lost) + ' killed'), document.createTextNode(' · '), mk('i', '', lost + ' lost'), document.createTextNode(' · ' + sys.size + ' system' + (sys.size === 1 ? '' : 's') + ': ' + [...sys].slice(0, 4).map((x) => (byId.has(x) ? nameOf[byId.get(x)] : x)).join(', ') + (sys.size > 4 ? '…' : '')));
+}
+async function fmAddNames() { /* names -> character IDs at EVE */
+  const lines = $('fmNames').value.split(/\r?\n/).map((l) => l.split('\t')[0].replace(/\s*\(.*\)\s*$/, '').trim()).filter((l) => l.length >= 3 && l.length <= 37), want = [...new Set(lines)].slice(0, 60), e = $('fmNErr');
+  if (!want.length) { e.hidden = false; e.textContent = 'Paste pilot names, one per line.'; return; }
+  try { const r = await fetch(ESI + '/universe/ids/', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(want) }); if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json();
+    const got = Array.isArray(j.characters) ? j.characters : []; for (const c of got) if (FM.pil.size < 60) FM.pil.set(+c.id, String(c.name)); const miss = want.filter((n) => !got.some((c) => String(c.name).toLowerCase() === n.toLowerCase()));
+    $('fmNames').value = miss.join('\n'); e.hidden = !miss.length; e.textContent = miss.length ? 'EVE does not know ' + miss.length + ' of these names (left in the box): ' + miss.slice(0, 5).join(', ') + (miss.length > 5 ? '…' : '') : '';
+  } catch (x) { e.hidden = false; e.textContent = 'EVE could not be asked for the names (' + (x.message || x) + ').'; }
+  fmRender();
+}
+function fmOpen() {
+  if (!FM.pil.size) for (const [id, name] of myChars()) { FM.pil.set(id, name); break; } /* "follow me": start with the character logged in on the map */
+  const w = win(); if (w && $('fA').value && $('fB').value) fmSetWin(w[0], w[1]); else if (!fmWin()) { const n = Math.floor(Date.now() / 1000); fmSetWin(n - 3 * 3600, n); }
+  $('s1').hidden = true; $('s3').hidden = false; window.scrollTo(0, 0); fmRender();
 }
 /* ---------- step 1 ---------- */
 function renderDays() {
@@ -258,6 +323,11 @@ async function start() {
   for (const id of ['fD', 'fA', 'fB']) $(id).addEventListener('input', onRange);
   $('fX').addEventListener('click', () => { for (const id of ['fD', 'fA', 'fB']) $(id).value = ''; renderFights(); });
   $('custom').addEventListener('click', customGo);
+  $('fmGo').addEventListener('click', fmOpen); $('fmAdd').addEventListener('click', fmAddNames); $('fmBack').addEventListener('click', () => { $('s3').hidden = true; $('s1').hidden = false; window.scrollTo(0, 0); });
+  for (const id of ['fmD', 'fmA', 'fmB']) $(id).addEventListener('input', fmRender);
+  $('fmBuild').addEventListener('click', (e) => { if ($('fmBuild').getAttribute('aria-disabled') === 'true') e.preventDefault(); });
+  for (const [lab, h] of [['Last 2 hours', 2], ['Last 4 hours', 4], ['Last 8 hours', 8]]) { const b = mk('button', 'chip', lab); b.type = 'button'; b.addEventListener('click', () => { const n = Math.floor(Date.now() / 1000); fmSetWin(n - h * 3600, n); fmRender(); }); $('fmQuick').append(b); }
+  if (new URLSearchParams(location.search).has('follow')) fmOpen();
   $('more').addEventListener('click', () => { SHOWALL = true; renderFights(); });
   $('zkgo').addEventListener('click', pasteGo); $('zkin').addEventListener('keydown', (e) => { if (e.key === 'Enter') pasteGo(); });
   $('back').addEventListener('click', () => { C.f = null; $('s2').hidden = true; $('s1').hidden = false; window.scrollTo(0, 0); });

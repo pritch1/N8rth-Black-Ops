@@ -676,6 +676,22 @@ console.log('0.17.12: Discord link cards');
   for (const [what, b] of [['a link to another site', { ...good, src: 'zk=https://evil.example' }], ['a javascript: link', { ...good, src: 'javascript:alert(1)' }], ['a made-up report id', { ...good, src: 'rep=short' }], ['no system', { ...good, sys: [] }], ['a system EVE does not know', { ...good, sys: [30009999] }], ['a character passed off as a ship', { ...good, best: { type: 90000001, isk: 5 } }], ['negative ISK', { ...good, k: -5 }]]) {
     x = await call('/card', { body: b }); check('refused: ' + what, x.s === 400, String(x.s));
   }
+  /* 0.17.15: links with &all=1 and &s= */
+  const brAll = 'br=1797190000-1797193000-30003978.30003953&all=1&s=99003581:C,99001:A';
+  x = await call('/card', { body: { ...good, src: brAll, k: 501 } });
+  check('0.17.15: a kill-window link with &all=1 and &s= makes a card', x.s === 200 && !!x.j.id, String(x.s));
+  if (x.j.id) { const pa = await page('/b/' + x.j.id); check('...and the card sends people to that same link, settings kept', pa.t.includes('report.html?br=1797190000-1797193000-30003978.30003953&amp;all=1&amp;s=99003581:C,99001:A')); }
+  x = await call('/card', { body: { ...good, src: 'rep=ABCDEFGHIJKLMNOP&s=99003581:B', k: 502 } });
+  check('0.17.15: a saved report link with &s= makes a card', x.s === 200);
+  for (const [what, src] of [['&all=1 on a zKillboard link', 'zk=30003978-202612132000&all=1'], ['a side that is not A, B or C', 'br=1797190000-1797193000-30003978&s=99003581:D'], ['anything else after the link', 'br=1797190000-1797193000-30003978&x=1'], ['a script in &s=', 'br=1797190000-1797193000-30003978&s=<script>'], ['61 side moves', 'br=1797190000-1797193000-30003978&s=' + Array.from({ length: 61 }, (_, i) => (99000000 + i) + ':A').join(',')], ['&s= before &all=1', 'br=1797190000-1797193000-30003978&s=99003581:C&all=1']]) {
+    x = await call('/card', { body: { ...good, src, k: 503 + what.length } }); check('0.17.15 refused: ' + what, x.s === 400, String(x.s));
+  }
+  x = await call('/card', { body: { ...good, src: 'roam=1797190000-1797193000-2112345678.90000001&s=99003581:C', k: 601 } });
+  check('0.17.15: a roam link (Follow me) makes a card', x.s === 200, String(x.s));
+  for (const [what, src] of [['a roam link with no pilots', 'roam=1797190000-1797193000-'], ['a roam link with &all=1', 'roam=1797190000-1797193000-2112345678&all=1'], ['a roam link with 61 pilots', 'roam=1797190000-1797193000-' + Array.from({ length: 61 }, (_, i) => 90000000 + i).join('.')]]) {
+    x = await call('/card', { body: { ...good, src, k: 602 + what.length } }); check('0.17.15 refused: ' + what, x.s === 400, String(x.s));
+  }
+  rooms.get('__cards').cardRate.clear(); cardTries.clear();
   x = await call('/card', { body: good, origin: 'https://evil.example' });
   check('another web site cannot make cards (403)', x.s === 403);
   x = await call('/card');

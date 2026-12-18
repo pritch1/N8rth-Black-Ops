@@ -71,7 +71,7 @@
    - 0.17.10: the alliance room "n8rth" (HOME_ROOM). No key: every pilot of SHARED_ALLIANCES is in it (allow rules = those alliances),
      the page Admin (SHARED_ADMINS) is its Admin, it is created on first use, and by default each pilot sees only their own pin
      (FC and Admin always see everyone). FC and the other roles are given there once and follow the pilot. Other rooms work as before. */
-const VERSION = "0.17.14";
+const VERSION = "0.17.15";
 const ORIGINS = ["https://pritch1.github.io"];
 const JWKS_URL = "https://login.eveonline.com/oauth/jwks";
 const ISSUERS = ["login.eveonline.com", "https://login.eveonline.com"];
@@ -250,9 +250,11 @@ const cardIsk = (m) => (m >= 1000 ? (m / 1000).toFixed(2) + 'b' : Math.round(m) 
 const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const nameCache = new Map();
 function cardSrc(t) { /* where the card sends a reader: only the three report link kinds, nothing else */
-  const m = /^(rep|zk|br)=(.+)$/.exec(String(t || "")); if (!m) return null;
-  const ok = m[1] === "rep" ? /^[A-Za-z0-9_-]{16}$/ : m[1] === "zk" ? /^(k\d{3,12}|3\d{7}-\d{12})$/ : /^\d{9,11}-\d{9,11}-[\d.]{0,400}$/;
-  return ok.test(m[2]) ? m[1] + "=" + m[2] : null;
+  /* 0.17.15: also roam=<start>-<end>-<pilot ids> (Follow me). May end with &all=1 (kill-window links only: kills without us added) and &s=<group>:<A|B|C>,... (sides moved by hand, up to 60) */
+  const m = /^(rep|zk|br|roam)=([^&]+)(&all=1)?(&s=\d{5,12}:[ABC](?:,\d{5,12}:[ABC]){0,59})?$/.exec(String(t || "")); if (!m) return null;
+  const ok = m[1] === "rep" ? /^[A-Za-z0-9_-]{16}$/ : m[1] === "zk" ? /^(k\d{3,12}|3\d{7}-\d{12})$/ : m[1] === "roam" ? /^\d{9,11}-\d{9,11}-\d{6,12}(\.\d{6,12}){0,59}$/ : /^\d{9,11}-\d{9,11}-[\d.]{0,400}$/;
+  if (m[3] && m[1] !== "br") return null;
+  return ok.test(m[2]) ? m[1] + "=" + m[2] + (m[3] || "") + (m[4] || "") : null;
 }
 function cleanCard(b) {
   if (!b || typeof b !== "object") return null;
