@@ -49,6 +49,11 @@ function whereText() {
   if (LG.loc.kind === 'other') return 'Not on this map';
   return 'Waiting for your location…';
 }
+/* 0.17.44: BUILD A BR is for a logged-in EVE pilot of our alliance (CONFIG.ourAlliance, looked up from the character by loadOwn) and the page Admin */
+function showBuildLink() {
+  const own = LG.state === 'in' && LG.verified && IN.cfg.own && IN.cfg.own.char === LG.id ? IN.cfg.own.alliance : 0;
+  const b = $('buildLink'); if (b) b.hidden = !(isAdmin() || (own && own === +CONFIG.ourAlliance));
+}
 function renderAcct() {
   const inn = LG.state === 'in', busy = LG.state === 'busy';
   meEl.btn.classList.toggle('in', inn);
@@ -87,7 +92,7 @@ function renderPerms() {
   }
   const use = PERMS.filter((p) => LG['has' + p.key]).map((p) => p.name.toLowerCase());
   $('reportLink').hidden = !isAdmin();
-  $('buildLink').hidden = !isAdmin();
+  showBuildLink();
 }
 
 /* ---------- Back to my location ---------- */
