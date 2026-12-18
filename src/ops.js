@@ -391,7 +391,7 @@ function renderOps() {
   /* shared op */
   B.textContent = '';
   const o = opSys();
-  if (!opInRoom()) B.append(opMk('div', 'sub', 'Join a HUNTERS room (or tick Demo mode there) to see the op your FC shares.'));
+  if (!opInRoom()) B.append(opMk('div', 'sub', 'Join a HUNTERS room to see the op your FC shares.'));
   else if (o) {
     B.append(opMk('div', 'tgs', 'Target ' + sName[o.t] + (HU.op.ship ? ' · ' + HU.op.ship : '') + ' · ' + (o.route.length > 1 ? o.route.length - 1 + (o.route.length === 2 ? ' jump' : ' jumps') + ' planned' : 'no route') + ' · by ' + (HU.op.byName || 'FC') + ' at ' + opT(HU.op.at)));
     if (o.route.length > 1) B.append(opMk('div', 'sub', o.route.map((i) => sName[i]).join(' › ')));

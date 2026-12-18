@@ -137,6 +137,7 @@ async function huLoggedOut(tok, rt, cid) {
   renderHunters(); renderToolsChip();
 }
 function huLoginChanged() { /* v0.16.2: back in after a log out: rejoin the room you were in (sharing as you left it) */
+  demoGate();
   if (LG.state === 'in') altTick(); else renderRangeFrom(); /* 0.17.7 */
   if (LG.state === 'in' && HU.cfg.joined && !HU.cfg.demo && HU.st !== 'in' && HU.st !== 'joining' && !HU.polling && !HU.leaving) huJoin();
 } /* report now (after a switch or role change) */
@@ -319,6 +320,14 @@ function demoTick() {
   demoRoster();
   HU.demoT = setTimeout(demoTick, 4000);
 }
+/* 0.17.50: a stored Demo mode only runs for an Admin. Logged out or a non-Admin: switched off. A stored login gets a moment to come back first. */
+function demoGate() {
+  if (!HU.cfg.demo) return;
+  if (isAdmin()) { HU.demoWait = false; if (!HU.demo) demoStart(); renderHunters(); renderToolsChip(); renderOps(); invalidateFx(); return; }
+  if (LG.state === 'in' && LG.verified) HU.demoWait = false;
+  if (HU.demoWait || LG.state === 'busy' || (LG.state === 'in' && !LG.verified)) return; /* the login is still coming back */
+  setDemo(false);
+}
 function setDemo(on) {
   HU.cfg.demo = on; saveHu(); huStop();
   if (on) demoStart(); else { HU.demo = null; HU.roster = []; HU.lines = []; HU.me = null; HU.op = null; HU.fleet = null; HU.st = 'idle'; invalidateFx(); huJoin(); }
@@ -471,8 +480,9 @@ function renderHunters(full) {
   const lock = HU.me && HU.me.roleLock;
   const rs = huMk('div', 'seg'); for (const [r, l] of [['hunter', 'HUNTER (cyno)'], ['fleet', 'FLEET'], ['trouble', 'TROUBLE MAKER']]) { const b = huBtn(l, () => setRole(r)); b.dataset.role = r; b.disabled = !!lock && lock !== r; b.setAttribute('aria-pressed', String(HU.cfg.role === r)); rs.append(b); }
   top.append(sw, hb, rs); if (lock) top.append(huMk('div', 'sub', 'Role assigned by an Admin.')); box.append(top);
-  const dm = huMk('label', 'chk sm'), dc = huMk('input'); dc.type = 'checkbox'; dc.id = 'huDemo'; dc.checked = HU.cfg.demo; dc.addEventListener('change', () => setDemo(dc.checked));
-  dm.append(dc, document.createTextNode(' Demo mode (simulated pilots, no server, no login)')); box.append(dm);
+  if (isAdmin()) { /* 0.17.50: Demo mode is for Admins only */
+    const dm = huMk('label', 'chk sm'), dc = huMk('input'); dc.type = 'checkbox'; dc.id = 'huDemo'; dc.checked = HU.cfg.demo; dc.addEventListener('change', () => setDemo(dc.checked));
+    dm.append(dc, document.createTextNode(' Demo mode (simulated pilots, no server, no login)')); box.append(dm); }
   if (HU.cfg.demo) st('tgs warn', 'DEMO: these pilots are not real.');
   else if (LG.state !== 'in') { st('tgs', 'HUNTERS is private. Log in with EVE first; then join your room with its name and key.'); huSetup(box, false); return; }
   else if (HU.st === 'setup' || HU.st === 'idle') { st('tgs', 'Type your room name and key, then press Join (or Create room).'); if (HU.err) st('tgs warn', HU.err); huSetup(box, true); return; }
@@ -750,7 +760,8 @@ function bindHunters() {
   chip.addEventListener('click', () => setShare(cycleShare(HU.cfg.share))); $('tools').append(chip);
   $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab="hunters"]'); if (b && HU.st !== 'in' && HU.st !== 'joining' && !HU.pollT && !HU.polling) huJoin(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && HU.st === 'in' && !HU.cfg.demo) { huPoll(); altTick(); } });
-  if (HU.cfg.demo) demoStart();
+  if (HU.cfg.demo) { if (!store.get('nbo.auth')) { HU.cfg.demo = false; saveHu(); } else { HU.demoWait = true; setTimeout(() => { HU.demoWait = false; demoGate(); }, 20000); } } /* 0.17.50 */
+  if (HU.cfg.demo) { /* waits for the login: demoGate starts it for an Admin */ }
   else if (HU.cfg.joined) { let n = 0; const tryJoin = () => { if (HU.st === 'in' || HU.st === 'joining' || HU.polling) return; if (LG.state === 'in') huJoin(); else if (++n < 15) setTimeout(tryJoin, 2000); }; setTimeout(tryJoin, 500); } /* re-join after a reload */
   renderHunters(); renderToolsChip();
 }

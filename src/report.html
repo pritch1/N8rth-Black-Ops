@@ -847,7 +847,9 @@ function renderBridge() {
 /* ---------- ships ---------- */
 function renderShips() { /* 0.17.27: one row per role, one chip per hull; capsules are not ships we flew */
   const g = new Map();
-  for (const p of D.P) { if (p.cls === 'Capsule') continue; const e = g.get(p.cls) || { cls: p.cls, n: 0, lost: 0, ships: new Map() }, h = e.ships.get(p.ship) || { n: 0, lost: 0, sid: p.sid }; e.n++; h.n++; if (p.d !== null) { e.lost++; h.lost++; } e.ships.set(p.ship, h); g.set(p.cls, e); }
+  const STRUCT = /^(Astrahus|Fortizar|Keepstar|Raitaru|Athanor|Tatara|Azbel|Sotiyo|Metenox|Ansiblex|Pharolux|Tenebrex)\b/;
+  const kind = (p) => p.cls || (!p.sid ? '' : STRUCT.test(p.ship || '') ? 'Structures' : /\s(I|II|III)$/.test(p.ship || '') ? 'Fighters' : 'Other'); /* 0.17.50: fighters and structures are not ships.json hulls */
+  for (const p of D.P) { if (p.cls === 'Capsule') continue; const kc = kind(p), e = g.get(kc) || { cls: kc, n: 0, lost: 0, ships: new Map() }, h = e.ships.get(p.ship) || { n: 0, lost: 0, sid: p.sid }; e.n++; h.n++; if (p.d !== null) { e.lost++; h.lost++; } e.ships.set(p.ship, h); g.set(kc, e); }
   const list = [...g.values()].sort((a, b) => (ROLE_RANK[a.cls] ?? 9) - (ROLE_RANK[b.cls] ?? 9) || b.n - a.n);
   const chip = (name, cls, h) => { const extra = mark(cls) + tagOf(h.sid); return '<div class="hull">' + ico(name, cls, false, 'sm', h.sid) + '<div><b>' + h.n + '× ' + E(name) + '</b>' + (extra ? '<div class="cl">' + extra + '</div>' : '') + '<span class="st ' + (h.lost ? 'lost">lost ' + h.lost : 'ok">all got out') + '</span></div></div>'; };
   $('shipsOurs').innerHTML = list.length ? list.map((e) => '<div class="role"><div><h3>' + e.n + '× ' + E(roleLab(e.cls) || 'No ship type') + '</h3><div>' + (e.lost ? 'lost ' + e.lost : 'all got out') + '</div></div><div class="hulls">' + [...e.ships].sort((a, b) => b[1].n - a[1].n).map(([n, h]) => chip(n, e.cls, h)).join('') + '</div></div>').join('') : '<div class="sub">No ships of ours were seen.</div>';
@@ -931,17 +933,15 @@ async function cardPicture() {
       g.textAlign = 'center'; g.fillStyle = col; g.font = '54px ' + F; sp('0px'); g.fillText(v, x + tw / 2, y0 + 64); g.fillStyle = '#9fb2c6'; g.font = '24px ' + F; g.fillText(l, x + tw / 2, y0 + 98); g.textAlign = 'left'; });
     const by = y0 + 138; g.save(); rrect(g, 52, by, 690, 16, 8); g.clip(); g.fillStyle = COL.B; g.fillRect(52, by, 690, 16); g.fillStyle = COL.A; g.fillRect(52, by, 690 * N.eff / 100, 16); g.restore();
     if (N.eff < 50 && N.iskL > N.iskK) { const HZ = ['Moral victory. Strongly worded.', 'The killboard has been informed.', 'Efficiency is a state of mind.', 'Lessons were purchased.', 'We lost the ISK war, not the vibes.', 'Fuel for the lossmail collection.', 'Winning is overrated anyway.']; g.fillStyle = COL.C; g.font = '30px ' + F; sp('1px'); g.fillText(HZ[Math.abs(Math.round(D.T0 / 60)) % HZ.length].toUpperCase(), 52, by + 56); }
-    if (b && ship && loss) { /* 0.17.49: our biggest loss beat theirs: half red, half gold frame */
-      const t1 = 'OUR BIGGEST LOSS', t2 = (b.ship + ' · ' + iskS(b.isk)).toUpperCase().replace(/(\d)B$/, '$1b').replace(/(\d)M$/, '$1m');
+    if (b && ship) { /* 0.17.50 style C: a header bar and a stripe down the left edge. Gold = our biggest kill, red = our biggest loss */
+      const col = loss ? COL.B : COL.C, t1 = loss ? 'LOSSMAIL OF THE NIGHT' : 'KILL OF THE NIGHT', t2 = (b.ship + ' · ' + iskS(b.isk)).toUpperCase().replace(/(\d)B$/, '$1b').replace(/(\d)M$/, '$1m');
+      g.fillStyle = col; g.fillRect(0, 0, 10, 630);
       g.font = '36px ' + F; sp('1.4px'); const w = Math.max(g.measureText(t2).width, 230) + 40, x = 1200 - 34 - w, y = 630 - 34 - 92;
-      rrect(g, x, y, w, 92, 16); g.fillStyle = 'rgba(5,8,13,0.88)'; g.fill(); g.lineWidth = 4;
-      g.save(); g.beginPath(); g.rect(x - 4, y - 4, w / 2 + 4, 108); g.clip(); rrect(g, x, y, w, 92, 16); g.strokeStyle = COL.B; g.stroke(); g.restore();
-      g.save(); g.beginPath(); g.rect(x + w / 2, y - 4, w / 2 + 4, 108); g.clip(); rrect(g, x, y, w, 92, 16); g.strokeStyle = COL.C; g.stroke(); g.restore();
-      g.textAlign = 'right'; g.fillStyle = '#eef5fb'; g.font = '36px ' + F; sp('1.4px'); g.fillText(t2, x + w - 20, y + 76); g.fillStyle = COL.B; g.font = '20px ' + F; sp('2px'); g.fillText(t1, x + w - 20, y + 34); g.textAlign = 'left'; }
-    else if (b && ship) { const t1 = 'KILL OF THE NIGHT', t2 = (b.ship + ' · ' + iskS(b.isk)).toUpperCase().replace(/(\d)B$/, '$1b').replace(/(\d)M$/, '$1m');
-      g.font = '36px ' + F; sp('1.4px'); const w = Math.max(g.measureText(t2).width, 200) + 40, x = 1200 - 34 - w, y = 630 - 34 - 92;
-      rrect(g, x, y, w, 92, 16); g.fillStyle = 'rgba(5,8,13,0.85)'; g.fill(); g.lineWidth = 3; g.strokeStyle = COL.C; g.stroke();
-      g.textAlign = 'right'; g.fillStyle = '#eef5fb'; g.fillText(t2, x + w - 20, y + 76); g.fillStyle = COL.C; g.font = '20px ' + F; sp('2px'); g.fillText(t1, x + w - 20, y + 34); g.textAlign = 'left'; }
+      g.save(); g.shadowColor = col; g.shadowBlur = 28; rrect(g, x, y, w, 92, 16); g.fillStyle = 'rgba(5,8,13,0.88)'; g.fill(); g.restore();
+      rrect(g, x, y, w, 92, 16); g.fillStyle = 'rgba(5,8,13,0.88)'; g.fill(); g.lineWidth = 3; g.strokeStyle = col; g.stroke();
+      g.save(); rrect(g, x, y, w, 92, 16); g.clip(); g.fillStyle = col; g.fillRect(x, y, w, 38); g.restore();
+      g.textAlign = 'right'; g.fillStyle = '#0a1019'; g.font = '22px ' + F; sp('2px'); g.fillText(t1, x + w - 20, y + 28);
+      g.fillStyle = '#eef5fb'; g.font = '36px ' + F; sp('1.4px'); g.fillText(t2, x + w - 20, y + 76); g.textAlign = 'left'; }
     for (const q of [0.85, 0.7, 0.55]) { const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', q)); if (blob && blob.size <= 340000) {
       const u = new Uint8Array(await blob.arrayBuffer()); let t = ''; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(t); } }
   } catch (_) { /* a tainted canvas or an old browser: no picture */ }
