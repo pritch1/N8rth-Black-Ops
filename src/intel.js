@@ -64,7 +64,7 @@ async function loadOwn() { /* your own alliance is blue automatically (public ch
     let name = '';
     if (c.alliance_id) { try { const a = await esiJson('/alliances/' + c.alliance_id, { headers: { Accept: 'application/json' } }); name = a.name + (a.ticker ? ' [' + a.ticker + ']' : ''); } catch (_) { name = 'alliance ' + c.alliance_id; } }
     IN.cfg.own = { char: LG.id, alliance: +c.alliance_id || 0, corp: +c.corporation_id || 0, name };
-    saveIntel(); intelChanged();
+    saveIntel(); intelChanged(); showBuildLink();
   } catch (_) { IN.ownFor = 0; }
 }
 async function addBlue(name) {

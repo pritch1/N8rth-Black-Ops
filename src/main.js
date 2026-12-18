@@ -69,6 +69,7 @@ try {
     gates: { GT, compute: computeGates, res: () => GT.res, render: renderGates, ansiOk, ansiAdj, setAnsi: (text) => { PU.cfg.ansi = text; $('puAnsi').value = text; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg)); parseAnsi(); }, shipRead, shipClass: shipClassOf, fleetRead, ansiImport, nameSplit: ansiNameSplit }, /* M15 */
     shell: { UI, LY, pins: () => PINS.map((i) => sName[i]), hud: () => hudSys(), ctx: openCtx, ACT },
     chat: { CH, add: (text) => chAdd(String(text).split(/\n/), false), systems: (t) => chSystems(t).map((i) => sName[i]), parse: chParseLine, tick: chTick }, /* v0.15.1 */
+    ownAlliance: (id) => { IN.cfg.own = { char: LG.id, alliance: id, corp: 0, name: 'test' }; showBuildLink(); },
     intelSov: (pairs, own) => { IN.sov = new Map(pairs.map(([n, a]) => [DATA.systems[nameIdx.get(n.toLowerCase())][0], a])); IN.sovAt = Date.now(); IN.cfg.own = { char: 1, alliance: own, corp: 0, name: 'test' }; },
     setPollMs: (ms) => { LG.pollMs = ms; },
     pollTimer: () => !!LG.timer, /* v0.16.1 */
