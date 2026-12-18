@@ -85,8 +85,8 @@ const handle = async (route, rq) => {
   S.noItems = false;
   await page.goto(base + '?rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000);
   check('the campaign says "Not recorded yet" and shows no invented nights', /Not recorded yet/.test(await txt(page, '#cnote')) && (await page.$$('.night')).length === 0);
-  check('0.17.37 our pilots on the killmails but not in the fleet record (a dread) count in Ships we flew and Who was there', /Dreadnought/i.test(await txt(page, '#shipsOurs')) && /Revelation/.test(await txt(page, '#shipsOurs')) && /of 4 pilots/.test(await txt(page, '#survline')) && /Dread Four/.test(await txt(page, '#presbox')), (await txt(page, '#shipsOurs')).replace(/\n/g, ' ').slice(0, 200) + ' | ' + await txt(page, '#survline'));
-  check('fleet presence lines and the bridge scorecard are built from the fleet record', await page.isVisible('#pres') && /3 pilots|1 of 3|Got out alive/.test(await txt(page, '#survline')) && /Fleet up/.test(await txt(page, '#bcards')), (await txt(page, '#survline')));
+  check('0.17.37 our pilots on the killmails but not in the fleet record (a dread) count in Ships we flew (Who was there removed in 0.17.39)', /Dreadnought/i.test(await txt(page, '#shipsOurs')) && /Revelation/.test(await txt(page, '#shipsOurs')) && !(await page.$('#pres')), (await txt(page, '#shipsOurs')).replace(/\n/g, ' ').slice(0, 200));
+  check('the bridge scorecard is built from the fleet record', /Fleet up/.test(await txt(page, '#bcards')), await txt(page, '#bcards'));
   { S.card.length = 0; const clip = async () => { await sleep(500); return page.evaluate(() => navigator.clipboard.readText()).catch(() => ''); };
     await page.click('#cpLink'); const t1 = await clip(), b = S.card[0] || {};
     check('0.17.35 Copy link asks the relay for a Discord card and copies the card link', t1 === 'https://north-black-ops-relay.northblackops.workers.dev/b/CardIdCardId0123' && S.card.length === 1, t1);

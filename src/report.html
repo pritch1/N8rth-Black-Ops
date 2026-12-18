@@ -216,7 +216,7 @@ input,textarea,select,button{letter-spacing:inherit}
   <div><a class="chip back" href="index.html">← Back to map</a> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v__VERSION__</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
-  <a href="#hero">Result</a><a href="#trophies">Trophies</a><a href="#tl">Replay</a><a href="#bridge">Bridge</a><a href="#pres">Presence</a><a href="#ships">Ships</a><a href="#camp">Campaign</a><a href="#share">Share</a>
+  <a href="#hero">Result</a><a href="#trophies">Trophies</a><a href="#tl">Replay</a><a href="#bridge">Bridge</a><a href="#ships">Ships</a><a href="#camp">Campaign</a><a href="#share">Share</a>
 </div></nav>
 
 <main class="wrap">
@@ -271,13 +271,6 @@ input,textarea,select,button{letter-spacing:inherit}
   <div class="cards" id="bcards"></div>
 </section>
 
-<section id="pres" aria-labelledby="prH">
-  <h2 id="prH">Who was there</h2>
-  <p class="sub">One line per pilot. Killboards only know who died; this also shows who got out. Source: the room's fleet record, plus our pilots seen on the killmails.</p>
-  <div id="presbox"></div>
-  <div class="legend"><span><u style="background:var(--amber)"></u>Black Ops</span><span><u style="background:#e8f6fa"></u>Force Recon</span><span><u style="background:var(--accent)"></u>others</span><span>✕ died · ✓ left alive</span></div>
-  <div class="sub" id="survline" style="margin-top:6px"></div>
-</section>
 
 <section id="ships" aria-labelledby="shH">
   <h2 id="shH">Ships we flew</h2>
@@ -757,30 +750,6 @@ function renderBridge() {
   box.innerHTML = cards.map((x) => '<div class="stat ' + x[0] + '"><b>' + E(x[1]) + '</b><span>' + (x[0] === 'hot' || /^bridgers lost|first cyno/.test(x[2]) ? x[2] : E(x[2])) + '</span></div>').join('');
 }
 
-/* ---------- presence lanes ---------- */
-function drawPresence() {
-  const sec = $('pres'); sec.hidden = !D.fleet; if (!D.fleet) return;
-  const box = $('presbox'), W = Math.max(300, box.clientWidth || 600), phone = W < 520, lab = phone ? 84 : 130, ml = lab + 4, mr = 10, rh = 30, gh = 22, pw = W - ml - mr, shown = D.P.slice(0, 80);
-  const x = (t) => ml + (t - S.a) / (S.b - S.a) * pw;
-  const order = shown.slice().sort((a, b) => (ROLE_RANK[a.cls] ?? 9) - (ROLE_RANK[b.cls] ?? 9) || a.cls.localeCompare(b.cls) || a.j - b.j);
-  let yy = 6, cur = null, rows = '';
-  for (const p of order) {
-    if (p.cls !== cur) { cur = p.cls; const gp = D.P.filter((q) => q.cls === cur), lost = gp.filter((q) => q.d !== null).length; rows += '<text x="2" y="' + (yy + 14) + '" fill="#d6e2ee" font-size="13.5" font-weight="600">' + E((roleLab(cur) || 'No ship type') + ' · ' + gp.length + ' flown, ' + lost + ' lost') + '</text>'; yy += gh; }
-    const c = roleCol(p.cls), x1 = clamp(x(p.j), ml, ml + pw), x2 = clamp(x(p.l), ml, ml + pw);
-    rows += '<text x="2" y="' + (yy + 12) + '" fill="#d6e2ee" font-size="13">' + E(p.n.length > (phone ? 13 : 19) ? p.n.slice(0, phone ? 12 : 18) + '…' : p.n) + '</text><text x="2" y="' + (yy + 24) + '" fill="#7f93a8" font-size="11.5">' + E(p.ship) + '</text><rect x="' + ml + '" y="' + (yy + 8) + '" width="' + pw + '" height="12" rx="6" fill="#0d1724"/>';
-    if (x2 > x1) rows += '<rect x="' + x1 + '" y="' + (yy + 8) + '" width="' + (x2 - x1) + '" height="12" rx="6" fill="' + c + '" fill-opacity=".6"/>';
-    if (p.d !== null) { if (p.d >= S.a && p.d <= S.b) rows += '<text x="' + x(p.d) + '" y="' + (yy + 19) + '" fill="' + COL.B + '" font-size="16.5" font-weight="700" text-anchor="middle" stroke="#05080d" stroke-width="3" paint-order="stroke">✕</text>'; }
-    else if (p.l >= S.a && p.l <= S.b) rows += '<text x="' + x(p.l) + '" y="' + (yy + 19) + '" fill="#9be8a8" font-size="13.5" font-weight="700" text-anchor="middle" stroke="#05080d" stroke-width="3" paint-order="stroke">✓</text>';
-    yy += rh;
-  }
-  let grid = ''; for (const t of ticks(S.a, S.b)) grid += '<line x1="' + x(t) + '" x2="' + x(t) + '" y1="2" y2="' + yy + '" stroke="#16222f"/><text x="' + x(t) + '" y="' + (yy + 14) + '" fill="#7f93a8" font-size="12" text-anchor="middle">' + hm(t) + '</text>';
-  const H = yy + 22;
-  box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" id="prsvg" role="img" aria-label="Which pilots were in the fleet over time, and who died">' + grid + rows + '<line x1="' + x(S.P) + '" x2="' + x(S.P) + '" y1="2" y2="' + yy + '" stroke="' + COL.C + '" stroke-width="1.6" stroke-dasharray="4 3"/></svg>';
-  box.dataset.ml = ml; box.dataset.pw = pw; box.dataset.w = W;
-  const alive = D.P.filter((p) => p.d === null).length, surv = (cls) => { const g = D.P.filter((p) => p.cls === cls); return g.filter((p) => p.d === null).length + '/' + g.length; };
-  $('survline').textContent = 'Got out alive: ' + alive + ' of ' + D.P.length + ' pilots' + (N.bo.length ? ' · Black Ops ' + surv('Black Ops') : '') + (N.cyno.length ? ' · Force Recon ' + surv('Force Recon Ship') : '') + '.' + (D.P.length > 80 ? ' Showing the first 80 pilots.' : '') + (D.demo ? '' : ' A pilot who died is shown in the ship they died in.');
-}
-
 /* ---------- ships ---------- */
 function renderShips() { /* 0.17.27: one row per role, one chip per hull; capsules are not ships we flew */
   const g = new Map();
@@ -896,7 +865,7 @@ async function copy(text, ta) { try { await navigator.clipboard.writeText(text);
 /* ---------- playhead and loop ---------- */
 function syncSlider() { $('slider').value = String(Math.round(S.P / D.end * 1000)); }
 function setP(t) { S.P = clamp(t, 0, D.end); syncSlider(); redrawViews(); }
-function redrawViews() { drawTimeline(); drawPresence(); drawStrip(); drawLive(); }
+function redrawViews() { drawTimeline(); drawStrip(); drawLive(); }
 function setPlaying(on) { S.playing = on; S.last = performance.now(); const l = on ? '❚❚ Pause' : '▶ Replay'; $('play').textContent = l; document.querySelectorAll('.playbtn').forEach((b) => { b.textContent = l; }); }
 function toggle() { if (!S.playing && S.P >= D.end) S.P = S.a; else if (!S.playing && S.P < S.a) S.P = S.a; setPlaying(!S.playing); }
 function tick(now) { if (S.playing) { S.P = Math.min(D.end, S.P + (now - S.last) / 1000 * S.speed / 60); S.last = now; if (S.P >= Math.min(D.end, S.b)) setPlaying(false); syncSlider(); redrawViews(); } requestAnimationFrame(tick); }
@@ -913,19 +882,18 @@ function showData() {
   renderHero(); renderTrophies(); renderBridge(); renderShips(); renderCampaign(); $('txt').value = reportText(); redrawViews();
   picP = null; cardP = null; if (!D.demo && !D.lite) setTimeout(() => { if (!picP) picP = cardPicture(); }, 1500); /* 0.17.35: the Discord card picture, ready before Copy link */
   $('kcard').innerHTML = '<div class="vc empty">Tap a ship in the timeline to see its kill card.</div>';
-  $('mini').querySelector('a[href="#pres"]').hidden = !D.fleet; $('zall').hidden = S.a === 0 && S.b === D.end;
+  $('zall').hidden = S.a === 0 && S.b === D.end;
   if (D.notes && D.notes.length) { $('notes').hidden = false; $('notes').textContent = 'Note: ' + D.notes.join('; ') + '.'; } else $('notes').hidden = true;
   if (D.meta && D.meta.until) { $('keep').hidden = false; $('keep').textContent = 'Saved report: kept until ' + new Date(D.meta.until).toISOString().slice(0, 10) + '.'; } else $('keep').hidden = true;
 }
 function showError(msg) {
-  for (const id of ['hero', 'trophies', 'tl', 'bridge', 'pres', 'ships', 'camp', 'share']) $(id).hidden = true; $('banner').hidden = true; $('chipMode').hidden = true;
+  for (const id of ['hero', 'trophies', 'tl', 'bridge', 'ships', 'camp', 'share']) $(id).hidden = true; $('banner').hidden = true; $('chipMode').hidden = true;
   $('err').hidden = false; $('errtxt').textContent = 'This report could not be opened: ' + msg + '.';
   $('again').hidden = !/could not be read|the relay answered/.test(msg); $('again').onclick = () => location.reload();
 }
 async function start() {
   $('slider').addEventListener('input', () => { setPlaying(false); S.P = +$('slider').value / 1000 * D.end; redrawViews(); });
   $('tlbox').addEventListener('click', (e) => { const m = e.target.closest && e.target.closest('.mk'); if (m) { pick(+m.dataset.i); return; } const sv = $('tlsvg'); if (!sv) return; const r = sv.getBoundingClientRect(), px = (e.clientX - r.left) * (L.W / r.width); if (px >= L.ml) setP(clamp(S.a + (px - L.ml) / L.pw * (S.b - S.a), 0, D.end)); });
-  $('presbox').addEventListener('click', (e) => { const b = $('presbox'), sv = $('prsvg'); if (!sv) return; const r = sv.getBoundingClientRect(), px = (e.clientX - r.left) * (+b.dataset.w / r.width); if (px >= +b.dataset.ml) setP(clamp(S.a + (px - +b.dataset.ml) / +b.dataset.pw * (S.b - S.a), 0, D.end)); });
   $('play').addEventListener('click', toggle); document.querySelectorAll('.playbtn').forEach((b) => b.addEventListener('click', toggle));
   document.querySelectorAll('[data-sp]').forEach((b) => b.addEventListener('click', () => { S.speed = +b.dataset.sp; document.querySelectorAll('[data-sp]').forEach((x) => x.classList.toggle('on', x === b)); }));
   $('zin').addEventListener('click', () => zoom(0.5)); $('zout').addEventListener('click', () => zoom(2)); $('zreset').addEventListener('click', () => { fitView(); redrawViews(); }); $('zall').addEventListener('click', () => { S.a = 0; S.b = D.end; redrawViews(); });
