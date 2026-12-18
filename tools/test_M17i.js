@@ -127,7 +127,7 @@ const hh = (s) => new Date(s * 1000).toISOString().slice(11, 16);
   check('a note says how many kills without us were added', /1 kill without us added/.test(await txt(page, '#notes')), await txt(page, '#notes'));
   const nAll = await page.evaluate(() => ({ n: D.K.length, ids: D.K.map((k) => k.id) }));
   check('the extra kill is in the report: 5 kills instead of 4, and it is the one from zKillboard', nPlain === 4 && nAll.n === 5 && nAll.ids.includes(9001), nPlain + ' -> ' + nAll.n);
-  check('a report with &all=1 has no card link source, so Copy link keeps the full page link (with &all=1)', (await page.evaluate(() => cardSrcNow())) === '' && /all=1/.test(await page.evaluate(() => pageUrl())));
+  check('0.17.46: a report with &all=1 gets a card link that keeps &all=1', (await page.evaluate(() => cardSrcNow())) === 'br=' + KILLS[0].t + '-' + KILLS[3].t + '-' + PZ + '.' + VL + '&all=1', await page.evaluate(() => cardSrcNow()));
   S.zkDown = true; S.zk.length = 0;
   await page.goto(base + '&all=1', { waitUntil: 'load' }); await until(async () => /missing|could not/.test(await txt(page, '#notes')), 60000);
   check('zKillboard down: the report still opens with our kills, and a note says kills without us are missing', /kills without us are missing/.test(await txt(page, '#notes')) && /P-ZMZV|V-LEKM/.test(await txt(page, '#kick')), await txt(page, '#notes'));

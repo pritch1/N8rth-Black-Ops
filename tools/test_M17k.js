@@ -61,6 +61,7 @@ const hh = (s) => new Date(s * 1000).toISOString().slice(11, 16);
   check('Clear brings every fight back', (await nF()) === 2 && !(await page.isVisible('#fX')));
   await setR(day(KILLS[0].t), '', ''); check('a date alone covers that whole day (the P-ZMZV fight is in it)', /P-ZMZV/.test(await page.$$eval('.fight', (e) => e.map((x) => x.innerText).join('|'))));
   console.log('Custom time');
+  check('0.17.49: the Build-from-date button is in the top box, right under the date row (above the fight list)', await page.evaluate(() => { const c = document.getElementById('custom').getBoundingClientRect().top, f = document.getElementById('fights').getBoundingClientRect().top, r = document.getElementById('fD').getBoundingClientRect().top; return c > r && c <= f + 1; }));
   await setR(day(KILLS[0].t), '03:00', '04:30'); await page.click('#custom'); await until(async () => await page.isVisible('#s2'));
   check('the custom route opens the check screen with that time and no systems', (await txt(page, '#t0t')).includes('03:00') && (await txt(page, '#t1t')).includes('04:30') && (await page.$$('#sysChips .sc')).length === 0, await txt(page, '#t0t'));
   check('Build report is off until a system is added', (await page.getAttribute('#build', 'aria-disabled')) === 'true' && await page.isVisible('#s2err'));
