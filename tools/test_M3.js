@@ -414,6 +414,7 @@ async function dragMap(page, dx, dy) {
   await page.click('#acctBtn');
   m = await me(page);
   check('0.17.9: the REPORT link next to PULSE is not shown to an ordinary pilot', !(await page.isVisible('#reportLink')));
+  check('0.17.42: the BUILD A BR link is not shown to an ordinary pilot either', !(await page.isVisible('#buildLink')));
   check('...no Advanced and no admin badge for them', !(await page.isVisible('#adv')) && !(await page.isVisible('#whoRole')) && m.admin === false && m.verified === true);
   await c.ctx.close();
 
@@ -423,6 +424,7 @@ async function dragMap(page, dx, dy) {
   await page.click('#acctBtn'); await sleep(150);
   check('an admin (character on the list in data/config.json) sees Advanced and an Admin badge', (await page.isVisible('#adv')) && (await page.isVisible('#whoRole')) && (await me(page)).admin === true);
   check('0.17.9: the page Admin sees the REPORT link next to PULSE, pointing at report.html', (await page.isVisible('#reportLink')) && (await page.getAttribute('#reportLink', 'href')) === 'report.html');
+  check('0.17.42: the page Admin also sees BUILD A BR, pointing at build.html', (await page.isVisible('#buildLink')) && (await page.getAttribute('#buildLink', 'href')) === 'build.html');
   await shot(page, 'NBO-M3-admin-box.jpg');
   await page.click('#logoutBtn'); await page.click('#acctBtn'); await sleep(100);
   check('after logging out the Advanced box is hidden again', !(await page.isVisible('#adv')));

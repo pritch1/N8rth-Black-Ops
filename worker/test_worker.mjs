@@ -45,7 +45,7 @@ await W.refreshIntel(DB, minute);
   check('before our alliance is known, nothing is kept as ours', sq.prepare('SELECT COUNT(*) n FROM our_kill').get().n === 0);
   const a = await W.refreshTrack(DB, {});
   check('our alliance is looked up from the corporation (The Northerners -> its alliance)', a === 99 && sq.prepare("SELECT value FROM collector_state WHERE key='track_alliance'").get().value === '99');
-  const loss = km(13, 30002538, [7, 8], 55); loss.killmail.victim.alliance_id = 99; loss.killmail.attackers.push({ character_id: 9, corporation_id: 6, alliance_id: 55, ship_type_id: 24690, damage_done: 900, final_blow: true });
+  const loss = km(13, 30002538, [7, 8], 55); loss.killmail.victim.alliance_id = 99; loss.killmail.victim.corporation_id = 4242; loss.killmail.attackers.push({ character_id: 9, corporation_id: 6, alliance_id: 55, ship_type_id: 24690, damage_done: 900, final_blow: true });
   feed.set(1013, loss); feed.set(1014, km(14, 30002539, [7], 55)); feed.set(1015, km(15, 30002537, Array.from({ length: 700 }, (_, x) => 10000 + x), 99));
   edge = 1015;
   const r2 = await W.collect(DB, minute + 1);
@@ -53,6 +53,8 @@ await W.refreshIntel(DB, minute);
   const rq = (p) => W.route(new Request('https://w.example' + p, { headers: { Origin: 'https://pritch1.github.io' } }), env).then(async (x) => ({ s: x.status, j: await x.json() }));
   let x = await rq('/api/v1/ours?days=1');
   check('"Our fights" list: id, time, system, ISK, loss flag', x.s === 200 && x.j.alliance === 99 && x.j.kills.length === 2 && x.j.kills.some((k) => k[0] === 13 && k[4] === 1) && x.j.kills.some((k) => k[0] === 15 && k[4] === 0), JSON.stringify(x.j));
+  { const l = x.j.kills.find((k) => k[0] === 13), w = x.j.kills.find((k) => k[0] === 15);
+    check('0.17.3: each row names our corps on it: the victim corp on a loss, our attackers\' corps on a kill (not the enemy\'s)', l && JSON.stringify(l[5]) === '[4242]' && w && JSON.stringify(w[5]) === '[5]', JSON.stringify([l, w])); }
   const now = Math.floor(Date.now() / 1000);
   x = await rq('/api/v1/ours/full?from=' + (now - 3600) + '&to=' + now);
   const f = x.j.kills && x.j.kills.find((k) => k.id === 13), big = x.j.kills && x.j.kills.find((k) => k.id === 15);

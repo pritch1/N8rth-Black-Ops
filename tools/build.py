@@ -69,16 +69,18 @@ def report_csp(html):
 
 
 def build_report(version):
-    html = read("src", "report.html").replace("__FONT__", base64.b64encode(open(os.path.join(ROOT, "src", "fonts", "GermaniaOne-subset.woff2"), "rb").read()).decode()).replace("__VERSION__", version)
-    html = html.replace("__CSP__", report_csp(html), 1)
-    for d in (os.path.join(ROOT, "dist"), ROOT):
-        os.makedirs(d, exist_ok=True)
-        with open(os.path.join(d, "report.html"), "w", encoding="utf-8") as f:
-            f.write(html)
-    for name in ("config.json", "ships.json"):  # the report page reads these two small files; dist/ gets a copy for the tests
+    font = base64.b64encode(open(os.path.join(ROOT, "src", "fonts", "GermaniaOne-subset.woff2"), "rb").read()).decode()
+    for page in ("report.html", "build.html"):  # 0.17.42: build.html, the page that builds a report, is made the same way
+        html = read("src", page).replace("__FONT__", font).replace("__VERSION__", version)
+        html = html.replace("__CSP__", report_csp(html), 1)
+        for d in (os.path.join(ROOT, "dist"), ROOT):
+            os.makedirs(d, exist_ok=True)
+            with open(os.path.join(d, page), "w", encoding="utf-8") as f:
+                f.write(html)
+        print("built %s  %.0f KB" % (page, os.path.getsize(os.path.join(ROOT, "dist", page)) / 1024))
+    for name in ("config.json", "ships.json", "universe.json"):  # the report and build pages read these; dist/ gets a copy for the tests (the site root already has data/)
         os.makedirs(os.path.join(ROOT, "dist", "data"), exist_ok=True)
         open(os.path.join(ROOT, "dist", "data", name), "wb").write(open(os.path.join(ROOT, "data", name), "rb").read())
-    print("built report.html  %.0f KB" % (os.path.getsize(os.path.join(ROOT, "dist", "report.html")) / 1024))
 
 
 def main():
