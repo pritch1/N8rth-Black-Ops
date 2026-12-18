@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="nbo-build-version" content="__VERSION__">
+<meta http-equiv="Content-Security-Policy" content="__CSP__">
+<title>NØRTH-BLACK-OPS · Build a report</title>
+<link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
+<style>[hidden]{display:none!important}
+@font-face{font-family:"NBO Nord";src:url(data:font/woff2;base64,__FONT__) format("woff2");font-display:swap}
+:root{--bg:#05080d;--panel:#0a1019;--panel2:#0d1724;--line:#1c2b3c;--line2:#2a4058;--text:#d6e2ee;--muted:#7f93a8;--accent:#4fd1e8;--amber:#ffb454;--red:#ff5d5d;--green:#5bd68a;
+  --font:"NBO Nord",system-ui,sans-serif;--nord:"NBO Nord",Bahnschrift,"Segoe UI",system-ui,sans-serif;--mono:"NBO Nord",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15.5px/1.45 var(--font);-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:0 12px 40px}
+header.top{background:linear-gradient(#0b121c,#080d15);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;padding-top:10px;padding-bottom:10px}
+h1{margin:0;font:400 19px/1 var(--nord);letter-spacing:.09em;white-space:nowrap}h1 i{font-style:normal;color:var(--accent);opacity:.75}
+.sub{color:var(--muted);font-size:13.5px}
+.chip{display:inline-block;font:600 12.5px var(--mono);letter-spacing:.04em;padding:3px 8px;border-radius:999px;border:1px solid var(--line2);background:#0d1624;color:var(--accent)}
+a.chip.back{text-decoration:none;border-color:var(--accent);padding:5px 12px}
+.brand{display:flex;align-items:center;gap:10px}.brand img{display:block;width:36px;height:36px;border-radius:7px}
+section{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+h2{margin:0 0 2px;font:400 17px/1.2 var(--nord);letter-spacing:.08em;text-transform:uppercase}
+.step{font:600 12.5px var(--mono);letter-spacing:.07em;color:var(--accent);text-transform:uppercase}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line2);background:#0f1b2b;cursor:pointer;text-decoration:none;color:var(--text)}
+.btn:hover{border-color:var(--accent)}
+.btn.pri{background:#0f3a46;border-color:var(--accent);color:#fff;font:400 18px var(--nord);letter-spacing:.08em;text-transform:uppercase}
+.btn.pri[aria-disabled=true]{opacity:.45;pointer-events:none}
+.btn.sm{min-height:36px;padding:4px 11px;font-size:14px;border-radius:8px}
+.fights{display:grid;gap:8px;margin-top:10px}
+.fight{display:block;width:100%;text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}
+.fight:hover,.fight:focus-visible{border-color:var(--accent)}
+.fight b{display:block;font:400 18px/1.2 var(--nord);letter-spacing:.04em}
+.fight .when{color:var(--muted);font-size:13.5px}
+.fight .nums{margin-top:2px;font-size:14.5px}.won{color:var(--green)}.lost{color:var(--red)}.isk{color:var(--amber)}
+.days{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.days .chip{cursor:pointer;background:#0a111b;color:var(--text)}.days .chip[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.paste{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.paste input,.add input{flex:1;min-width:0;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--line2);background:#08111b}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.sc{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:4px 6px 4px 12px;border-radius:999px;border:1px solid var(--accent);background:#0d1d2a}
+.sc small{color:var(--muted);font-size:13px}
+.sc button{min-width:30px;min-height:30px;border-radius:50%;border:1px solid var(--line2);background:#0a111b;cursor:pointer;line-height:1}
+.nx{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:4px 12px;border-radius:999px;border:1px dashed var(--line2);background:#0a111b;cursor:pointer}
+.nx:hover{border-color:var(--accent)}.nx small{color:var(--muted);font-size:13px}
+.lab{margin:12px 0 0;font:600 12.5px var(--mono);letter-spacing:.07em;color:var(--amber);text-transform:uppercase}
+.trow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+.trow .t{min-width:130px;font:400 20px var(--nord);letter-spacing:.04em}.trow .t small{display:block;font:13px var(--font);color:var(--muted);letter-spacing:0}
+.sug{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:4px}
+.sug button{width:100%;text-align:left;min-height:40px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:#0a111b;cursor:pointer}
+.sw{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);cursor:pointer}
+.sw input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--accent);flex:none}
+.sw small{display:block;color:var(--muted);font-size:13.5px}
+.sides{margin:8px 0 0;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2)}
+.err{margin:12px 0 0;padding:8px 10px;border:1px solid #6b4a1c;background:#1a1409;border-radius:8px;color:#f3d9ad;font-size:14px}
+.note{color:var(--muted);font-size:13.5px;margin:8px 0 0}
+.go{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brand"><a href="index.html" title="Back to the map" aria-label="Back to the map"><img alt="" width="36" height="36" decoding="async" referrerpolicy="no-referrer" src="https://images.evetech.net/corporations/98335809/logo?size=64"></a><div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub">Build a report</div></div></div>
+  <div><a class="chip back" href="index.html">← Back to map</a> <span class="chip" id="chipVer">build page v__VERSION__</span></div>
+</div></header>
+<main class="wrap">
+  <section id="s1" aria-label="Pick the fight">
+    <div class="step">Step 1 of 2</div><h2>Pick the fight</h2>
+    <div class="sub" id="s1sub">Our recent fights, newest first. Tap one.</div>
+    <div class="days" id="who" role="group" aria-label="Whose fights" hidden></div>
+    <div class="days" id="days" role="group" aria-label="How far back"></div>
+    <div class="err" id="s1err" hidden></div>
+    <div class="fights" id="fights"></div>
+    <div class="go"><button class="btn sm" id="more" type="button" hidden></button></div>
+    <div class="lab">Or paste a zKillboard link</div>
+    <div class="paste"><input id="zkin" type="text" inputmode="url" autocomplete="off" placeholder="zkillboard.com/related/… or zkillboard.com/kill/…" aria-label="zKillboard link"><button class="btn" id="zkgo" type="button">Open</button></div>
+    <div class="note">Links from br.evetools.org cannot be read by a tool (their site does not allow it). Pick the fight from the list above, or paste its zKillboard related link.</div>
+  </section>
+  <section id="s2" aria-label="Check it" hidden>
+    <div class="step">Step 2 of 2 · optional</div><h2>Check it</h2>
+    <div class="sub" id="s2sub"></div>
+    <div class="lab">Systems</div>
+    <div class="chips" id="sysChips"></div>
+    <div class="add" style="display:flex;gap:8px"><input id="addIn" type="text" autocomplete="off" placeholder="+ Add a system by name" aria-label="Add a system"></div>
+    <ul class="sug" id="sug"></ul>
+    <div class="lab" id="nxLab">Next door</div>
+    <div class="chips" id="nxChips"></div>
+    <div class="lab">Time (EVE time)</div>
+    <div class="trow"><div class="t" id="t0t"></div><button class="btn sm" data-t="0,-900" type="button">−15 min</button><button class="btn sm" data-t="0,900" type="button">+15 min</button></div>
+    <div class="trow"><div class="t" id="t1t"></div><button class="btn sm" data-t="1,-900" type="button">−15 min</button><button class="btn sm" data-t="1,900" type="button">+15 min</button></div>
+    <div class="lab">Sides</div>
+    <div class="sides" id="sides">Working out the sides…</div>
+    <label class="sw"><input type="checkbox" id="allK"><span>Also kills without us in these systems<small>Asks zKillboard system by system, so it is a little slower.</small></span></label>
+    <div class="err" id="s2err" hidden></div>
+    <div class="go"><a class="btn pri" id="build" href="#" role="button">Build report</a><button class="btn" id="back" type="button">← Pick another</button></div>
+  </section>
+</main>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id), ESI = 'https://esi.evetech.net/latest';
+const GAP = 15 * 60, HOPS = 2, MAXWIN = 12 * 3600;
+let U = null, CFG = null, ALLI = 0, ALLROWS = [], ROWS = [], FIGHTS = [], DAYS = 3, SHOWALL = false, WHO = 'alli', CORP = 98335809, HASCORP = false;
+try { if (localStorage.getItem('nbo.build.who') === 'corp') WHO = 'corp'; } catch (_) { /* storage blocked */ }
+const byId = new Map(), nameOf = [], idOf = [], adj = [];
+const C = { f: null, sys: [], t0: 0, t1: 0, all: false, full: null, fullFrom: 0, fullTo: 0, fullBusy: false, names: new Map(), side: 0 };
+const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const jget = async (url, opts) => { const r = await fetch(url, Object.assign({ headers: { Accept: 'application/json' }, cache: 'no-store' }, opts || {})); if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return r.json(); };
+const hh = (s) => new Date(s * 1000).toISOString().slice(11, 16), dd = (s) => new Date(s * 1000).toUTCString().slice(0, 11).replace(',', '');
+const iskText = (v) => (v >= 1e9 ? (v / 1e9).toFixed(1) + 'b' : v >= 1e6 ? Math.round(v / 1e6) + 'm' : Math.round(v / 1e3) + 'k');
+const hopsMemo = new Map();
+function hops(i) { let h = hopsMemo.get(i); if (h) return h; h = new Map([[i, 0]]); let q = [i]; for (let d = 1; d <= HOPS; d++) { const nq = []; for (const u of q) for (const v of adj[u]) if (!h.has(v)) { h.set(v, d); nq.push(v); } q = nq; } hopsMemo.set(i, h); return h; }
+function group(rows) { /* [id, t, system, isk, loss] by time -> fights, newest first (the map's rule: gaps up to 15 min, up to 2 gate jumps) */
+  const fights = [];
+  for (const [id, t, sid, isk, loss] of rows) {
+    const s = byId.get(+sid); if (s === undefined) continue;
+    const h = hops(s); let f = null;
+    for (let k = fights.length - 1; k >= 0 && !f; k--) { const g = fights[k]; if (t - g.t1 > GAP) continue; for (const x of g.sys.keys()) if (h.has(x)) { f = g; break; } }
+    if (!f) fights.push(f = { t0: t, t1: t, sys: new Map(), n: 0, lost: 0, won: 0, iskLost: 0, iskWon: 0 });
+    f.t1 = Math.max(f.t1, t); f.sys.set(s, (f.sys.get(s) || 0) + 1); f.n++;
+    if (loss) { f.lost++; f.iskLost += +isk; } else { f.won++; f.iskWon += +isk; }
+  }
+  return fights.reverse();
+}
+/* ---------- step 1 ---------- */
+function renderDays() {
+  const box = $('days'); box.textContent = '';
+  const who = $('who'); who.textContent = ''; who.hidden = !HASCORP; /* 0.17.43: whole alliance, or only fights our corporation was in */
+  for (const [k, label] of [['alli', 'Alliance'], ['corp', 'Our corp']]) { const b = mk('button', 'chip', label); b.type = 'button'; b.setAttribute('aria-pressed', String(k === WHO)); b.addEventListener('click', () => { if (k === WHO) return; WHO = k; try { localStorage.setItem('nbo.build.who', k); } catch (_) { /* storage blocked */ } SHOWALL = false; applyWho(); }); who.append(b); }
+  for (const d of [3, 7, 14]) { const b = mk('button', 'chip', 'Last ' + d + ' days'); b.type = 'button'; b.setAttribute('aria-pressed', String(d === DAYS)); b.addEventListener('click', () => { if (d !== DAYS) { DAYS = d; SHOWALL = false; loadFights(); } }); box.append(b); }
+}
+function renderFights() {
+  const box = $('fights'); box.textContent = '';
+  const big = FIGHTS.filter((f) => f.n >= 3), shown = SHOWALL || !big.length ? FIGHTS : big;
+  for (const f of shown.slice(0, 40)) {
+    const names = [...f.sys].sort((a, b) => b[1] - a[1]).map((x) => nameOf[x[0]]), b = mk('button', 'fight'); b.type = 'button';
+    b.append(mk('b', '', names.slice(0, 2).join(' + ') + (names.length > 2 ? ' +' + (names.length - 2) : '')));
+    b.append(mk('span', 'when', dd(f.t0) + ' · ' + hh(f.t0) + '–' + hh(f.t1) + ' EVE'));
+    const n = mk('div', 'nums'); n.append(mk('span', 'won', f.won + ' killed'), document.createTextNode(' · '), mk('span', 'lost', f.lost + ' lost'), document.createTextNode(' · '), mk('span', 'isk', iskText(f.iskWon + f.iskLost)));
+    b.append(n); b.addEventListener('click', () => pick(f)); box.append(b);
+  }
+  const m = $('more'), hidden = FIGHTS.length - big.length;
+  m.hidden = SHOWALL || !big.length || hidden <= 0; m.textContent = 'Show ' + hidden + ' smaller fights';
+  const corp = WHO === 'corp' && HASCORP;
+  $('s1sub').textContent = FIGHTS.length ? (corp ? 'Fights our corp was in' : 'Our alliance\'s fights') + ', newest first. Tap one.' : 'No fights ' + (corp ? 'with our corp in them' : 'of our alliance') + ' in the last ' + DAYS + ' days.';
+}
+function applyWho() { /* corp: keep only kills with our corporation on them (as victim, or among our attackers) */
+  ROWS = WHO === 'corp' && HASCORP ? ALLROWS.filter((r) => Array.isArray(r[5]) && r[5].includes(CORP)) : ALLROWS;
+  FIGHTS = group(ROWS); renderDays(); renderFights();
+}
+async function loadFights() {
+  renderDays(); $('s1err').hidden = true; $('fights').textContent = '';
+  try {
+    const u = (CFG.intelUrl || '').replace(/\/$/, ''); if (!u) throw new Error('no intel server is set on this copy of the page');
+    const j = await jget(u + '/api/v1/ours?days=' + DAYS); if (!Array.isArray(j.kills)) throw new Error('bad answer');
+    ALLI = +j.alliance || 0; ALLROWS = j.kills; HASCORP = j.kills.some((r) => Array.isArray(r[5])); applyWho();
+  } catch (e) { const x = $('s1err'); x.hidden = false; x.textContent = 'Our fights could not be read from the intel server (' + (e && e.message || e) + '). You can still paste a zKillboard link below.'; }
+}
+const zkParse = (str) => { str = String(str || ''); const k = /zkillboard\.com\/kill\/(\d{3,12})/.exec(str) || /^k(\d{3,12})$/.exec(str); if (k) return 'k' + k[1]; const m = /(\d{8})\D+(\d{12})\b/.exec(str); return m ? m[1] + '-' + m[2] : null; };
+function pasteGo() { const z = zkParse($('zkin').value), x = $('s1err'); if (!z) { x.hidden = false; x.textContent = 'That is not a zKillboard link. Use a related link (zkillboard.com/related/30003978/202612132000/) or a single kill link (zkillboard.com/kill/140467806/).'; return; } location.href = 'report.html?zk=' + z; }
+/* ---------- step 2 ---------- */
+function pick(f) {
+  C.f = f; C.sys = [...f.sys].sort((a, b) => b[1] - a[1]).map((x) => x[0]); C.t0 = f.t0; C.t1 = f.t1; C.all = false; C.full = null; C.fullFail = false; C.side = 0; $('allK').checked = false; $('addIn').value = ''; $('sug').textContent = '';
+  $('s1').hidden = true; $('s2').hidden = false; window.scrollTo(0, 0); render2(); loadFull();
+}
+const inWin = (t) => t >= C.t0 - 60 && t <= C.t1 + 60;
+const sysCount = (i) => { let n = 0; for (const r of ROWS) if (byId.get(+r[2]) === i && inWin(r[1])) n++; return n; };
+function render2() {
+  const sc = $('sysChips'); sc.textContent = '';
+  for (const i of C.sys) {
+    const n = sysCount(i), c = mk('span', 'sc'); c.append(mk('span', '', nameOf[i]), mk('small', '', n + (n === 1 ? ' kill' : ' kills')));
+    const x = mk('button', '', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remove ' + nameOf[i]); x.disabled = C.sys.length < 2;
+    x.addEventListener('click', () => { C.sys = C.sys.filter((s) => s !== i); render2(); }); c.append(x); sc.append(c);
+  }
+  const near = new Map(); for (const i of C.sys) for (const v of adj[i]) if (!C.sys.includes(v)) near.set(v, sysCount(v));
+  const list = [...near].sort((a, b) => b[1] - a[1] || nameOf[a[0]].localeCompare(nameOf[b[0]])).slice(0, 8), nc = $('nxChips'); nc.textContent = '';
+  for (const [v, n] of list) { const b = mk('button', 'nx'); b.type = 'button'; b.append(mk('span', '', '+ ' + nameOf[v]), mk('small', '', n ? n + (n === 1 ? ' kill' : ' kills') : 'next door')); b.addEventListener('click', () => { C.sys.push(v); render2(); }); nc.append(b); }
+  $('nxLab').hidden = nc.hidden = !list.length;
+  $('t0t').textContent = hh(C.t0); $('t0t').prepend(mk('small', '', 'Start · ' + dd(C.t0))); $('t1t').textContent = hh(C.t1); $('t1t').prepend(mk('small', '', 'End · ' + dd(C.t1)));
+  const ok = C.t1 > C.t0 && C.t1 - C.t0 <= MAXWIN && C.sys.length > 0, tot = C.sys.reduce((t, i) => t + sysCount(i), 0), e = $('s2err');
+  e.hidden = ok; e.textContent = C.t1 - C.t0 > MAXWIN ? 'A report can cover at most 12 hours. Move the start or the end in.' : 'Pick at least one system and keep the end after the start.';
+  $('s2sub').textContent = tot + ' kill' + (tot === 1 ? '' : 's') + ' of ours in ' + C.sys.length + ' system' + (C.sys.length === 1 ? '' : 's') + ' · ' + hh(C.t0) + '–' + hh(C.t1) + ' EVE';
+  const a = $('build'); a.setAttribute('aria-disabled', String(!ok)); a.href = ok ? 'report.html?br=' + C.t0 + '-' + C.t1 + '-' + C.sys.map((i) => idOf[i]).join('.') + (C.all ? '&all=1' : '') : '#';
+  sides();
+}
+function addSug() {
+  const q = $('addIn').value.trim().toLowerCase(), box = $('sug'); box.textContent = ''; if (q.length < 2) return;
+  const hit = []; for (let i = 0; i < nameOf.length && hit.length < 8; i++) if (!C.sys.includes(i) && nameOf[i].toLowerCase().startsWith(q)) hit.push(i);
+  for (let i = 0; i < nameOf.length && hit.length < 8; i++) if (!C.sys.includes(i) && !hit.includes(i) && nameOf[i].toLowerCase().includes(q)) hit.push(i);
+  for (const i of hit) { const li = mk('li'), b = mk('button', '', nameOf[i]); b.type = 'button'; b.addEventListener('click', () => { C.sys.push(i); $('addIn').value = ''; box.textContent = ''; render2(); }); li.append(b); box.append(li); }
+}
+/* sides: who is us, who is them, worked out from who shot whom (same rule as the report page) */
+const gOf = (corp, alli) => alli || (corp >= 2000000 ? corp : 0);
+function sidesOf(kills, ours) {
+  const side = new Map(), fA = new Map(), eA = new Map(), all = new Set(), isA = (g) => g === ours, inc = (m, g) => m.set(g, (m.get(g) || 0) + 1);
+  for (const k of kills) { const vg = gOf(k.v[1], k.v[2]), ag = [...new Set(k.a.map((x) => gOf(x[1], x[2])).filter(Boolean))]; if (vg) all.add(vg); for (const g of ag) all.add(g);
+    if (vg && isA(vg)) for (const g of ag) if (!isA(g)) inc(eA, g); if (ag.some(isA)) { if (vg && !isA(vg)) inc(eA, vg); for (const g of ag) if (!isA(g)) inc(fA, g); } }
+  for (const g of all) { if (isA(g)) side.set(g, 'A'); else if ((eA.get(g) || 0) > (fA.get(g) || 0)) side.set(g, 'B'); else if ((fA.get(g) || 0) > (eA.get(g) || 0)) side.set(g, 'A'); }
+  return { side, eA };
+}
+async function loadFull() {
+  const need0 = C.t0 - 60, need1 = C.t1 + 60; if (C.full && C.fullFrom <= need0 && C.fullTo >= need1) return; if (C.fullBusy) return;
+  C.fullBusy = true; const f = C.f, from = Math.max(need0 - 3600, need1 - MAXWIN), to = need1 + 3600;
+  try {
+    if (need1 - need0 > MAXWIN) throw new Error('window too long');
+    const u = (CFG.intelUrl || '').replace(/\/$/, ''), j = await jget(u + '/api/v1/ours/full?from=' + from + '&to=' + Math.min(to, from + MAXWIN));
+    if (C.f !== f) return; C.full = Array.isArray(j.kills) ? j.kills : []; C.fullFrom = from; C.fullTo = Math.min(to, from + MAXWIN); ALLI = +j.alliance || ALLI;
+  } catch (_) { if (C.f === f) { C.full = null; C.fullFrom = C.fullTo = 0; C.fullFail = true; } }
+  C.fullBusy = false; if (C.f === f) sides();
+}
+async function sides() {
+  const box = $('sides'); if (!C.full) { box.textContent = C.fullFail ? 'The sides could not be worked out (the intel server did not answer). The report will still work them out.' : 'Working out the sides…'; if (!C.fullBusy && !C.fullFail) loadFull(); return; }
+  const set = new Set(C.sys.map((i) => idOf[i])), kills = C.full.filter((k) => set.has(+k.s) && inWin(k.t));
+  if (!kills.length) { box.textContent = 'No kills of ours in these systems and times.'; return; }
+  const { side, eA } = sidesOf(kills, ALLI), foes = [...side].filter((x) => x[1] === 'B').map((x) => x[0]).sort((a, b) => (eA.get(b) || 0) - (eA.get(a) || 0)).slice(0, 3), want = [ALLI, ...foes].filter((x) => x && !C.names.has(x)), mySeq = ++C.side;
+  if (want.length) { try { const r = await fetch(ESI + '/universe/names/', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(want) }); if (r.ok) for (const x of await r.json()) C.names.set(+x.id, x.name); } catch (_) { /* names are a nicety */ } if (mySeq !== C.side) return; }
+  const nm = (id) => C.names.get(id) || 'Alliance ' + id, allFoes = [...side].filter((x) => x[1] === 'B').length;
+  box.textContent = (ALLI ? nm(ALLI) : 'Us') + '  vs  ' + (foes.length ? foes.map(nm).join(', ') + (allFoes > foes.length ? ' and ' + (allFoes - foes.length) + ' more' : '') : 'nobody found on the other side') + ' · ' + kills.length + ' killmails';
+}
+let tmr = 0;
+function shift(which, d) { const t = which ? C.t1 : C.t0; if (which) C.t1 = t + d; else C.t0 = t + d; render2(); clearTimeout(tmr); tmr = setTimeout(loadFull, 700); }
+async function start() {
+  try {
+    CFG = await jget('data/config.json'); U = await jget('data/universe.json'); if (+CFG.corpId > 0) CORP = +CFG.corpId;
+    U.systems.forEach((s, i) => { byId.set(s[0], i); idOf.push(s[0]); nameOf.push(s[1]); adj.push([]); });
+    for (const [a, b] of U.gates) { adj[a].push(b); adj[b].push(a); }
+  } catch (e) { const x = $('s1err'); x.hidden = false; x.textContent = 'The page could not start (' + (e && e.message || e) + ').'; return; }
+  $('more').addEventListener('click', () => { SHOWALL = true; renderFights(); });
+  $('zkgo').addEventListener('click', pasteGo); $('zkin').addEventListener('keydown', (e) => { if (e.key === 'Enter') pasteGo(); });
+  $('back').addEventListener('click', () => { C.f = null; $('s2').hidden = true; $('s1').hidden = false; window.scrollTo(0, 0); });
+  $('addIn').addEventListener('input', addSug);
+  $('allK').addEventListener('change', () => { C.all = $('allK').checked; render2(); });
+  for (const b of document.querySelectorAll('[data-t]')) b.addEventListener('click', () => { const [w, d] = b.dataset.t.split(',').map(Number); shift(w, d); });
+  $('build').addEventListener('click', (e) => { if ($('build').getAttribute('aria-disabled') === 'true') e.preventDefault(); });
+  loadFights();
+}
+start();
+</script>
+</body>
+</html>

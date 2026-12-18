@@ -7,7 +7,7 @@
    0.17.1 (M17 battle reports): every kill where OUR alliance (the alliance of corporation TRACK_CORP, looked up at EVE every hour) is
    killer or victim is kept IN FULL (all attackers) for 90 days in table our_kill. /api/v1/ours lists them (for the page's "Our fights"),
    /api/v1/ours/full returns the full kills of a window (battle report + replay). Public killmail data only. */
-const VERSION = "0.17.2";
+const VERSION = "0.17.3";
 const SCHEMA = "3";
 const TRACK_CORP = 98335809;       /* The Northerners; "ours" = its alliance (WOMP). Override with the TRACK_CORP variable. */
 const OURS_DAYS = 90, OURS_ATT = 500; /* keep our kills 90 days; at most 500 attackers stored per kill */
@@ -239,11 +239,17 @@ async function route(request, env) {
     const rows = (await db.prepare("SELECT value FROM collector_state WHERE key>='esi_history:' AND key<'esi_history;' ORDER BY key DESC LIMIT 168").all()).results || [];
     return { history: rows.map((r) => { const s = JSON.parse(r.value); return { hour: new Date(s.sampledAt).toISOString().slice(0, 13), recordedAt: s.sampledAt, kills: s.kills, jumps: s.jumps }; }).reverse() };
   }), 200, 300);
-  if (path === "/api/v1/ours") { /* 0.17.1: our kills of the last N days (1-14): [id, timeSec, system, isk, loss] for "Our fights" */
+  if (path === "/api/v1/ours") { /* 0.17.1: our kills of the last N days (1-14): [id, timeSec, system, isk, loss, corps] for "Our fights".
+       0.17.3: corps = our corporations on that killmail (the victim's corp on a loss, plus the corps of our attackers), so the page
+       can show one corporation's fights. Worked out by D1 (json_each), so no Worker CPU is spent reading the kills. */
     const days = safeInt(new URL(request.url).searchParams.get("days"), 1, 14) || 3, since = Math.floor(Date.now() / 1000) - days * 86400;
     return reply(request, await cached("ours:" + days, 300000, async () => {
-      const rows = (await db.prepare("SELECT id,t,sys,isk,loss FROM our_kill WHERE t>=? ORDER BY t").bind(since).all()).results || [];
-      return { days, alliance: await trackAlliance(db), kills: rows.map((r) => [r.id, r.t, r.sys, r.isk, r.loss]) };
+      const ally = await trackAlliance(db);
+      const rows = (await db.prepare("SELECT id,t,sys,isk,loss,CASE WHEN loss=1 THEN json_extract(data,'$.v[1]') END AS vc," +
+        "(SELECT group_concat(c) FROM (SELECT DISTINCT json_extract(value,'$[1]') AS c FROM json_each(our_kill.data,'$.a') WHERE json_extract(value,'$[2]')=?)) AS ac " +
+        "FROM our_kill WHERE t>=? ORDER BY t").bind(ally || 0, since).all()).results || [];
+      const corps = (r) => [...new Set([r.vc, ...String(r.ac || "").split(",")].map(Number).filter((x) => x > 0))];
+      return { days, alliance: ally, kills: rows.map((r) => [r.id, r.t, r.sys, r.isk, r.loss, corps(r)]) };
     }), 200, 300);
   }
   if (path === "/api/v1/ours/full") { /* 0.17.1: full kills (all attackers) between from and to (seconds; at most 12 h, last 90 days) */

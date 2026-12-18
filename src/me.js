@@ -87,6 +87,7 @@ function renderPerms() {
   }
   const use = PERMS.filter((p) => LG['has' + p.key]).map((p) => p.name.toLowerCase());
   $('reportLink').hidden = !isAdmin();
+  $('buildLink').hidden = !isAdmin();
 }
 
 /* ---------- Back to my location ---------- */
