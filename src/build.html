@@ -55,6 +55,7 @@ h2{margin:0 0 2px;font:400 17px/1.2 var(--nord);letter-spacing:.08em;text-transf
 .sc button{min-width:30px;min-height:30px;border-radius:50%;border:1px solid var(--line2);background:#0a111b;cursor:pointer;line-height:1}
 .nx{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:4px 12px;border-radius:999px;border:1px dashed var(--line2);background:#0a111b;cursor:pointer}
 .nx:hover{border-color:var(--accent)}.nx small{color:var(--muted);font-size:13px}
+.rng{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}.rng input{min-height:42px;background:#0a111b;color:var(--text);border:1px solid var(--line2);border-radius:10px;padding:4px 8px;font:inherit;color-scheme:dark}.rng input[type=date]{flex:1 1 150px}.rng input[type=time]{flex:0 1 104px}.rng span{color:var(--muted)}
 .lab{margin:12px 0 0;font:600 12.5px var(--mono);letter-spacing:.07em;color:var(--amber);text-transform:uppercase}
 .trow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
 .trow .t{min-width:130px;font:400 20px var(--nord);letter-spacing:.04em}.trow .t small{display:block;font:13px var(--font);color:var(--muted);letter-spacing:0}
@@ -80,9 +81,13 @@ h2{margin:0 0 2px;font:400 17px/1.2 var(--nord);letter-spacing:.08em;text-transf
     <div class="sub" id="s1sub">Our recent fights, newest first. Tap one.</div>
     <div class="days" id="who" role="group" aria-label="Whose fights" hidden></div>
     <div class="days" id="days" role="group" aria-label="How far back"></div>
+    <div class="lab">Search by date and time (EVE time)</div>
+    <div class="rng"><input type="date" id="fD" aria-label="Date, EVE time"><input type="time" id="fA" aria-label="From, EVE time"><span>to</span><input type="time" id="fB" aria-label="To, EVE time"><button class="btn sm" id="fX" type="button" hidden>Clear</button></div>
     <div class="err" id="s1err" hidden></div>
     <div class="fights" id="fights"></div>
     <div class="go"><button class="btn sm" id="more" type="button" hidden></button></div>
+    <div class="go"><button class="btn" id="custom" type="button">Build from this date and time →</button></div>
+    <div class="note" id="customNote">Not in the list? This opens the check screen with the time above and no systems: add the systems yourself.</div>
     <div class="lab">Or paste a zKillboard link</div>
     <div class="paste"><input id="zkin" type="text" inputmode="url" autocomplete="off" placeholder="zkillboard.com/related/… or zkillboard.com/kill/…" aria-label="zKillboard link"><button class="btn" id="zkgo" type="button">Open</button></div>
     <div class="note">Links from br.evetools.org cannot be read by a tool (their site does not allow it). Pick the fight from the list above, or paste its zKillboard related link.</div>
@@ -132,6 +137,20 @@ function group(rows) { /* [id, t, system, isk, loss] by time -> fights, newest f
   }
   return fights.reverse();
 }
+/* 0.17.46: date + time search. Date alone = that whole day; times narrow it; fights overlapping the window are listed. */
+function win() {
+  const d = $('fD').value, a = $('fA').value, b = $('fB').value; if (!d && !a && !b) return null;
+  const day = d || new Date().toISOString().slice(0, 10), t0 = Date.parse(day + 'T' + (a || '00:00') + ':00Z') / 1000; let t1 = Date.parse(day + 'T' + (b || '23:59') + ':59Z') / 1000; if (!(t0 > 0) || !(t1 > 0)) return null; if (t1 < t0) t1 += 86400; return [t0, t1];
+}
+function onRange() { /* a date further back than the list loads makes the list reach back by itself (3, 7 or 14 days) */
+  const w = win(); if (w) { const need = Math.ceil((Date.now() / 1000 - w[0]) / 86400); const d = need <= 3 ? 3 : need <= 7 ? 7 : 14; if (d > DAYS && ALLROWS.length >= 0 && need <= 14) { DAYS = d; SHOWALL = false; loadFights(); return; } }
+  renderFights();
+}
+function customGo() { /* no fight picked: the check screen with this window and no systems */
+  let w = win(); if (!w) { const n = Math.floor(Date.now() / 1000); w = [n - 2 * 3600, n]; } else if (!$('fB').value && !$('fA').value) w = [w[0], w[0] + 2 * 3600]; else if (!$('fB').value) w[1] = w[0] + 2 * 3600; else if (!$('fA').value) w[0] = Math.max(w[0], w[1] - 2 * 3600);
+  C.f = { sys: new Map(), custom: true }; C.sys = []; C.t0 = Math.floor(w[0]); C.t1 = Math.floor(w[1]); C.all = false; C.full = null; C.fullFail = false; C.side = 0; $('allK').checked = false; $('addIn').value = ''; $('sug').textContent = '';
+  $('s1').hidden = true; $('s2').hidden = false; window.scrollTo(0, 0); render2(); loadFull();
+}
 /* ---------- step 1 ---------- */
 function renderDays() {
   const box = $('days'); box.textContent = '';
@@ -141,7 +160,7 @@ function renderDays() {
 }
 function renderFights() {
   const box = $('fights'); box.textContent = '';
-  const big = FIGHTS.filter((f) => f.n >= 3), shown = SHOWALL || !big.length ? FIGHTS : big;
+  const w = win(), LIST = w ? FIGHTS.filter((f) => f.t1 >= w[0] && f.t0 <= w[1]) : FIGHTS, big = LIST.filter((f) => f.n >= 3), shown = SHOWALL || !big.length || w ? LIST : big;
   for (const f of shown.slice(0, 40)) {
     const names = [...f.sys].sort((a, b) => b[1] - a[1]).map((x) => nameOf[x[0]]), b = mk('button', 'fight'); b.type = 'button';
     b.append(mk('b', '', names.slice(0, 2).join(' + ') + (names.length > 2 ? ' +' + (names.length - 2) : '')));
@@ -149,10 +168,11 @@ function renderFights() {
     const n = mk('div', 'nums'); n.append(mk('span', 'won', f.won + ' killed'), document.createTextNode(' · '), mk('span', 'lost', f.lost + ' lost'), document.createTextNode(' · '), mk('span', 'isk', iskText(f.iskWon + f.iskLost)));
     b.append(n); b.addEventListener('click', () => pick(f)); box.append(b);
   }
-  const m = $('more'), hidden = FIGHTS.length - big.length;
-  m.hidden = SHOWALL || !big.length || hidden <= 0; m.textContent = 'Show ' + hidden + ' smaller fights';
+  const m = $('more'), hidden = LIST.length - big.length;
+  m.hidden = SHOWALL || !big.length || hidden <= 0 || !!w; m.textContent = 'Show ' + hidden + ' smaller fights';
   const corp = WHO === 'corp' && HASCORP;
-  $('s1sub').textContent = FIGHTS.length ? (corp ? 'Fights our corp was in' : 'Our alliance\'s fights') + ', newest first. Tap one.' : 'No fights ' + (corp ? 'with our corp in them' : 'of our alliance') + ' in the last ' + DAYS + ' days.';
+  $('fX').hidden = !w; const oldW = w && w[0] < Date.now() / 1000 - 14 * 86400;
+  $('s1sub').textContent = w ? (LIST.length ? LIST.length + ' fight' + (LIST.length === 1 ? '' : 's') + ' between ' + dd(w[0]) + ' ' + hh(w[0]) + ' and ' + hh(w[1]) + ' EVE. Tap one.' : (oldW ? 'That is older than the 14 days the list covers.' : 'No fights in that time.') + ' Use "Build from this date and time" below, or paste a zKillboard link.') : FIGHTS.length ? (corp ? 'Fights our corp was in' : 'Our alliance\'s fights') + ', newest first. Tap one.' : 'No fights ' + (corp ? 'with our corp in them' : 'of our alliance') + ' in the last ' + DAYS + ' days.';
 }
 function applyWho() { /* corp: keep only kills with our corporation on them (as victim, or among our attackers) */
   ROWS = WHO === 'corp' && HASCORP ? ALLROWS.filter((r) => Array.isArray(r[5]) && r[5].includes(CORP)) : ALLROWS;
@@ -235,6 +255,9 @@ async function start() {
     U.systems.forEach((s, i) => { byId.set(s[0], i); idOf.push(s[0]); nameOf.push(s[1]); adj.push([]); });
     for (const [a, b] of U.gates) { adj[a].push(b); adj[b].push(a); }
   } catch (e) { const x = $('s1err'); x.hidden = false; x.textContent = 'The page could not start (' + (e && e.message || e) + ').'; return; }
+  for (const id of ['fD', 'fA', 'fB']) $(id).addEventListener('input', onRange);
+  $('fX').addEventListener('click', () => { for (const id of ['fD', 'fA', 'fB']) $(id).value = ''; renderFights(); });
+  $('custom').addEventListener('click', customGo);
   $('more').addEventListener('click', () => { SHOWALL = true; renderFights(); });
   $('zkgo').addEventListener('click', pasteGo); $('zkin').addEventListener('keydown', (e) => { if (e.key === 'Enter') pasteGo(); });
   $('back').addEventListener('click', () => { C.f = null; $('s2').hidden = true; $('s1').hidden = false; window.scrollTo(0, 0); });
