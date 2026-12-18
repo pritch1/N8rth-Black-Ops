@@ -10,7 +10,7 @@ const realErrors = (log) => log.errors.filter((e) => !/^console: Failed to load 
 const J = { 'access-control-allow-origin': '*', 'content-type': 'application/json' };
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = () => b64({ alg: 'RS256' }) + '.' + b64({ scp: ['esi-location.read_location.v1'], sub: 'CHARACTER:EVE:90000001', name: 'Test Pilot', aud: [CFG.clientId, 'EVE Online'], iss: 'https://login.eveonline.com', exp: Math.floor(Date.now() / 1000) + 1200 }) + '.sig';
-const R = { posts: [], dels: [], gets: 0, slow: false, admin: true, notes: [
+const R = { cards: [{ id: 'CCCCCCCCCCCCCCCC', at: Date.now() - 60000, src: 'zk=1', sysN: ['P-ZMZV'], shipN: 'Proteus', k: 1, l: 2, loss: true }, { id: 'DDDDDDDDDDDDDDDD', at: Date.now() - 120000, src: 'zk=2', sysN: ['V-LEKM'], shipN: 'Sin', k: 1, l: 0, loss: false }], cpDels: [], pics: 0, posts: [], dels: [], gets: 0, slow: false, admin: true, notes: [
   { id: 'AAAAAAAAAAAAAAAA', at: Date.now() - 60000, text: 'Range button\nhard to find', page: 'tool', ver: '0.17.12', name: 'Hunter Two', cid: 2 },
   { id: 'BBBBBBBBBBBBBBBB', at: Date.now() - 3600000, text: 'Love the report page', page: 'tool', ver: '', name: '', cid: 0 }] };
 const handle = async (route, rq) => {
@@ -22,6 +22,11 @@ const handle = async (route, rq) => {
     R.posts.push({ body: JSON.parse(rq.postData()), auth });
     await (R.slow ? f({ error: 'slow_down' }, 429) : f({ ok: true })); return true;
   }
+  if (/workers\.dev\/card/.test(u)) { /* 0.17.51: card pictures list */
+    const auth = rq.headers().authorization || '', q = new URL(u).searchParams;
+    if (q.get('del')) { R.cpDels.push(q.get('del') + ':' + rq.method()); R.cards = R.cards.filter((c) => c.id !== q.get('del')); await f({ ok: true }); return true; }
+    await (auth && R.admin ? f({ ok: true, cards: R.cards }) : f({ error: 'not_found' }, 404)); return true; }
+  if (/workers\.dev\/b\/[A-Za-z0-9_-]{16}\.jpg/.test(u)) { R.pics++; await route.fulfill({ status: 200, headers: { 'content-type': 'image/jpeg' }, body: Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP////////////////////////////////////////////////////////////////////////////////////8AAAj/2Q==', 'base64') }); return true; }
   if (/workers\.dev\/shared/.test(u)) { await f({ ok: true, admin: R.admin, ansi: '', harb: [], at: 0 }); return true; }
   if (/login\.eveonline\.com\/v2\/oauth\/token/.test(u)) { await f({ access_token: jwt(), refresh_token: 'r', expires_in: 1199 }); return true; }
   if (/characters\/90000001\/location/.test(u)) { await f({ solar_system_id: 30004759 }); return true; }
@@ -78,6 +83,14 @@ const showSettings = (page) => page.evaluate(() => { document.getElementById('wi
   await page.click('#fbCopy'); await sleep(300);
   const copied = await page.evaluate(async () => { try { return await navigator.clipboard.readText(); } catch (_) { return document.getElementById('fbText').value; } });
   check('Copy all gives one line per note, ready to paste', /^- .* EVE · no name · tool: Love the report page$/.test(copied), copied);
+
+  await page.click('#cpLoad'); await until(async () => (await page.$$('#cpBox .cpn')).length === 2);
+  const cpb = await page.textContent('#cpBox');
+  check('0.17.51: the page Admin sees the Discord card pictures with time, systems and ship (a loss says so)', /2 card pictures/.test(cpb) && /P-ZMZV · loss: Proteus/.test(cpb) && /V-LEKM · Sin/.test(cpb), cpb.slice(0, 200));
+  check('...each picture is shown from the relay and links to its card', await until(async () => R.pics >= 1, 4000) && /\/b\/CCCCCCCCCCCCCCCC$/.test(await page.getAttribute('[data-cp="CCCCCCCCCCCCCCCC"] a', 'href')));
+  await page.click('[data-cp="CCCCCCCCCCCCCCCC"] button'); await until(async () => (await page.$$('#cpBox .cpn')).length === 1);
+  check('...Remove picture asks the relay (POST) and drops it from the list', R.cpDels.join() === 'CCCCCCCCCCCCCCCC:POST' && (await page.$$('#cpBox .cpn')).length === 1);
+  check('...no page errors from the pictures (allowed by the page\'s rules)', realErrors(c.log).filter((e) => /Content Security|Refused/.test(e)).length === 0, realErrors(c.log).join(' | ').slice(0, 300));
 
   console.log('Logged in, not the Admin');
   R.admin = false; await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);

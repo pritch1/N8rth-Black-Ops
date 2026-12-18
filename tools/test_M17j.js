@@ -76,6 +76,8 @@ const hh = (s) => new Date(s * 1000).toISOString().slice(11, 16);
   await page.click('#vAll');
   const pic = await page.evaluate(async () => { N.ouch = { sid: 12015, ship: 'Muninn', isk: 5000 }; N.best = { sid: 12034, ship: 'Hound', isk: 100 }; const a = await cardPicture(); N.ouch = null; const b2 = await cardPicture(); return [a.length, b2.length]; });
   check('card picture is made for a biggest-loss card and a normal card', pic[0] > 2000 && pic[1] > 2000, String(pic));
+  const cb = await page.evaluate(() => { const o = [N.ouch, N.best]; N.ouch = { sid: 12015, ship: 'Muninn', isk: 5000 }; N.best = { sid: 12034, ship: 'Hound', isk: 100 }; const a = cardBody('zk=1'); N.ouch = { sid: 12015, ship: 'Muninn', isk: 50 }; const b2 = cardBody('zk=1'); [N.ouch, N.best] = o; return [a.loss, a.best && a.best.type, 'loss' in b2, b2.best && b2.best.type]; });
+  check('0.17.51: the card sent to the relay says loss and names our loss when it beat theirs; otherwise their kill, no loss flag', cb[0] === true && cb[1] === 12015 && cb[2] === false && cb[3] === 12034, JSON.stringify(cb));
   console.log('Biggest 40 first');
   await page.evaluate(() => { for (let i = 0; i < 60; i++) D.K.push({ i: 100 + i, id: 5000 + i, t: 1 + i * 0.1, s: 0, v: i % 3 ? 'B' : 'A', ship: 'Test', cls: 'Frigate', sid: 0, isk: 5 + i, vn: 'P' + i }); V.full = false; V.sig = ''; drawVt(); });
   check('over 40 kills: 40 are shown and a "Show all" button says how many', (await page.$$eval('#vl .k2', (e) => e.length)) === 40 && /Show all 65/.test(await txt(page, '#vMore')), await txt(page, '#vMore'));

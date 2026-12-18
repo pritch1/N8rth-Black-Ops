@@ -11,7 +11,7 @@ const kp = await subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 
 const pub = await subtle.exportKey('jwk', kp.publicKey);
 const evil = await subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
 async function token(id, name, opt = {}) {
-  const h = b64u(Buffer.from(JSON.stringify({ alg: 'RS256', kid: 'JWT-Signature-Key', typ: 'JWT' })));
+  const h = b64u(Buffer.from(JSON.stringify({ alg: 'RS256', kid: opt.kid || 'JWT-Signature-Key', typ: 'JWT' })));
   const p = b64u(Buffer.from(JSON.stringify({ sub: 'CHARACTER:EVE:' + id, name, iss: 'https://login.eveonline.com', aud: ['client123', 'EVE Online'], exp: Math.floor(Date.now() / 1000) + (opt.exp ?? 1000), scp: opt.scp || ['esi-location.read_location.v1'] })));
   const sig = new Uint8Array(await subtle.sign('RSASSA-PKCS1-v1_5', (opt.key || kp).privateKey, new TextEncoder().encode(h + '.' + p)));
   return h + '.' + p + '.' + b64u(sig);
@@ -20,7 +20,7 @@ const CHARS = { 1: { corporation_id: 98335809, alliance_id: 500 }, 2: { corporat
 let esiCalls = 0;
 globalThis.fetch = async (u, opt = {}) => {
   u = String(u);
-  if (u.includes('/oauth/jwks')) return new Response(JSON.stringify({ keys: [{ ...pub, kid: 'JWT-Signature-Key', alg: 'RS256' }, { kty: 'EC', kid: 'other' }] }));
+  if (u.includes('/oauth/jwks')) { globalThis.jwksCalls = (globalThis.jwksCalls || 0) + 1; } if (u.includes('/oauth/jwks')) return new Response(JSON.stringify({ keys: [{ ...pub, kid: 'JWT-Signature-Key', alg: 'RS256' }, { kty: 'EC', kid: 'other' }] }));
   if (u.includes('/universe/names/')) { globalThis.namesCalls = (globalThis.namesCalls || 0) + 1; if (globalThis.esiDown) return new Response('', { status: 502 }); const N = { 30003978: ['P-ZMZV', 'solar_system'], 30003979: ['X"<b>y', 'solar_system'], 29988: ['Proteus', 'inventory_type'], 30003980: ['Q-DOWN', 'solar_system'], 90000001: ['Some Pilot', 'character'] }; if (JSON.parse(opt.body).some((i) => !N[i])) return new Response('{"error":"Ensure all IDs are valid"}', { status: 404 }); return new Response(JSON.stringify(JSON.parse(opt.body).filter((i) => N[i]).map((i) => ({ id: i, name: N[i][0], category: N[i][1] })))); }
   const m = /characters\/(\d+)\//.exec(u); if (m) { esiCalls++; return CHARS[m[1]] ? new Response(JSON.stringify(CHARS[m[1]])) : new Response('{}', { status: 404 }); }
   return new Response('', { status: 404 });
@@ -744,6 +744,86 @@ console.log('0.17.12: Discord link cards');
   check('a real card still works after all that', x.s === 200 && x.j.id === id);
   const cs = stores.get('__cards'), ci = cs.get('cidx'), j0 = ci.findIndex(([x0]) => x0 === id); ci[j0][1] -= 91 * 86400000; const cc = cs.get('card:' + id); cc.at -= 91 * 86400000; cs.set('card:' + id, cc); cs.set('cidx', ci);
   check('a card older than 90 days is gone', (await page('/b/' + id)).s === 404);
+}
+
+console.log('0.17.16: security review S1, S3, S5, S8, S9, S12 and loss cards');
+{
+  const good = { src: 'zk=30003978-202612132000', sys: [30003978], t0: 1797192000, k: 3400.5, l: 225, nk: 2, nl: 1, nd: 3, best: { type: 29988, isk: 3174.41 } };
+  const page = async (path) => { const res = await handle(new Request('https://relay.example' + path), env); return { s: res.status, t: await res.text() }; };
+  const viaIp = (ipn, body) => handle(new Request('https://relay.example/card', { method: 'POST', headers: { Origin: ORIGIN, 'CF-Connecting-IP': ipn }, body: JSON.stringify(body) }), env).then(async (r) => ({ s: r.status, j: await r.json() }));
+  cardTries.clear(); cardEsi.length = 0; rooms.get('__cards').cardRate.clear(); if (rooms.get('__cards').picRate) rooms.get('__cards').picRate.clear();
+  /* S9 */
+  for (const o of ['http://localhost:8080', 'http://127.0.0.1:5500']) { const x = await call('/card', { body: good, origin: o }); check('S9: a test address is refused (' + o + ')', x.s === 403, String(x.s)); }
+  const pre = await handle(new Request('https://relay.example/card', { method: 'OPTIONS', headers: { Origin: 'http://localhost:8080' } }), env);
+  check('S9: the browser is not told localhost may read answers', pre.headers.get('access-control-allow-origin') === ORIGIN);
+  /* S3 */
+  globalThis.jwksCalls = 0; const odd = await token(2, 'Hunter Pilot', { kid: 'made-up-key' }), odd2 = await token(3, 'Trouble Pilot', { kid: 'another-made-up' });
+  await call('/feedback', { tok: odd }); await call('/feedback', { tok: odd2 }); await call('/feedback', { tok: odd });
+  check('S3: unknown key IDs load CCP\'s keys at most once a minute', globalThis.jwksCalls <= 1, String(globalThis.jwksCalls));
+  check('S3: a token with an unknown key ID is still refused', (await call('/feedback', { tok: odd })).s === 404);
+  /* loss card */
+  let x = await call('/card', { body: { ...good, k: 1601, loss: true } });
+  const lp = await page('/b/' + x.j.id);
+  check('a loss card says "Lossmail of the night"', x.s === 200 && /Lossmail of the night: Proteus/.test(lp.t) && !/Kill of the night/.test(lp.t));
+  x = await call('/card', { body: { ...good, k: 1602, loss: 'yes' } });
+  check('loss must be exactly true, else it is a normal card', /Kill of the night: Proteus/.test((await page('/b/' + x.j.id)).t));
+  x = await call('/card', { body: { ...good, k: 1603, best: null, loss: true } });
+  check('loss without a ship is ignored (nothing stored for it)', x.s === 200 && !('loss' in stores.get('__cards').get('card:' + x.j.id)));
+  /* S1: 5 pictures a day per address */
+  const J = fs.readFileSync('./test_card.jpg').toString('base64');
+  const got = []; for (let i = 0; i < 7; i++) { const y = await viaIp('10.9.9.9', { ...good, k: 1700 + i, img: J }); got.push(y.s === 200 && (await handle(new Request('https://relay.example/b/' + y.j.id + '.jpg'), env)).status === 200); }
+  check('S1: one address adds at most 5 card pictures a day; the 6th and 7th cards are made without one', got.filter(Boolean).length === 5 && !got[5] && !got[6], got.join());
+  const other = await viaIp('10.9.9.10', { ...good, k: 1710, img: J });
+  check('S1: another address still can', (await handle(new Request('https://relay.example/b/' + other.j.id + '.jpg'), env)).status === 200);
+  /* S1: Admin list and delete */
+  x = await call('/card');
+  check('S1: no login: the picture list is not there (404)', x.s === 404);
+  x = await call('/card', { tok: T.hunt });
+  check('S1: a pilot who is not the page Admin gets 404', x.s === 404);
+  x = await call('/card', { tok: T.admin });
+  check('S1: the page Admin lists card pictures, newest first, with system and ship', x.s === 200 && x.j.cards.length >= 6 && x.j.cards[0].id === other.j.id && x.j.cards[0].sysN[0] === 'P-ZMZV' && x.j.cards[0].shipN === 'Proteus', JSON.stringify(x.j.cards && x.j.cards[0]));
+  x = await call('/card?del=' + other.j.id, { tok: T.hunt, method: 'POST' });
+  check('S1: only the page Admin deletes', x.s === 404 && (await handle(new Request('https://relay.example/b/' + other.j.id + '.jpg'), env)).status === 200);
+  x = await call('/card?del=' + other.j.id, { tok: T.admin });
+  check('S1: delete must be a POST', x.s === 404);
+  x = await call('/card?del=' + other.j.id, { tok: T.admin, method: 'POST' });
+  const after = await page('/b/' + other.j.id);
+  check('S1: the Admin removes a picture: it is gone, the card stays with the ship picture', x.s === 200 && (await handle(new Request('https://relay.example/b/' + other.j.id + '.jpg'), env)).status === 404 && after.s === 200 && /types\/29988\/render/.test(after.t));
+  check('S1: ...and it leaves the list', !(await call('/card', { tok: T.admin })).j.cards.some((c) => c.id === other.j.id));
+  check('S1: deleting it again is a 404', (await call('/card?del=' + other.j.id, { tok: T.admin, method: 'POST' })).s === 404);
+  /* S5 */
+  cardTries.clear(); rooms.get('__cards').cardRate.clear(); let lim = 0;
+  const h7 = await (async () => { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('nbo-card:10.7.7.7')); return [...new Uint8Array(d)].map((v) => v.toString(16).padStart(2, '0')).join(''); })(), cr = rooms.get('__cards').cardRate;
+  for (let i = 0; i < 55; i++) { cardTries.clear(); if (i % 15 === 0) cr.set(h7, (cr.get(h7) || []).map((t) => t - 700000)); /* step past the 10-minute limit */ const y = await viaIp('10.7.7.7', { ...good, k: 1800 + i }); if (y.s === 429) lim++; }
+  check('S5: one address makes at most 50 new cards a day', lim === 5, String(lim));
+  const cs = stores.get('__cards'), ci = cs.get('cidx'), repId0 = ci.find((e) => e[2]);
+  check('S5: saved-report cards are marked in the list', !!repId0, JSON.stringify(ci.filter((e) => e[2]).length));
+  { const now0 = Date.now() - 2 * 86400000, fill = [['REPREPREPREPREP0', now0, 1], ...Array.from({ length: 4999 }, (_, i) => ['fill' + String(i).padStart(12, '0'), now0 + 1 + i])];
+    cs.set('cidx', fill); cs.set('card:REPREPREPREPREP0', { src: 'rep=ABCDEFGHIJKLMNOP', at: now0 }); cs.set('card:fill000000000000', { src: 'zk=1', at: now0 + 1 });
+    cardTries.clear(); cr.clear(); const y = await viaIp('10.6.6.6', { ...good, k: 1900 });
+    const ci2 = cs.get('cidx');
+    check('S5: store full (5000): the oldest card that is NOT a saved report goes, the saved report stays', y.s === 200 && ci2.length === 5000 && ci2[0][0] === 'REPREPREPREPREP0' && cs.has('card:REPREPREPREPREP0') && !cs.has('card:fill000000000000'), JSON.stringify(ci2.slice(0, 2))); }
+  /* S8 */
+  const keep = env.SHARED_ADMINS; env.SHARED_ADMINS = 'admin pilot,1';
+  const fake = await token(99, 'Admin Pilot'); CHARS[99] = { corporation_id: 98335809, alliance_id: 500 };
+  check('S8: with a character ID in the list, the right ID is the page Admin', (await call('/feedback', { tok: T.admin })).s === 200);
+  check('S8: ...and the same NAME on another character is not', (await call('/feedback', { tok: fake })).s === 404 && (await call('/card', { tok: fake })).s === 404);
+  env.SHARED_ADMINS = 'admin pilot';
+  check('S8: an old list with names only still works', (await call('/feedback', { tok: fake })).s === 200);
+  env.SHARED_ADMINS = keep;
+  /* S12 */
+  const fb = rooms.get('__feedback'), fs3 = stores.get('__feedback'); fb.fbRate.clear();
+  fs3.set('fbidx', Array.from({ length: 100 }, (_, i) => ['anon' + String(i).padStart(12, '0'), Date.now() - 1000, 1]));
+  for (let i = 0; i < 100; i++) fs3.set('fb:anon' + String(i).padStart(12, '0'), { at: Date.now() - 1000, text: 'anon ' + i, page: 'tool', ver: '', name: '', cid: 0 });
+  x = await call('/feedback', { body: { text: 'one more anonymous' } });
+  check('S12: 100 notes without a name today: no more without a name', x.s === 429);
+  fb.fbRate.clear(); x = await call('/feedback', { tok: T.hunt, body: { text: 'a named note still gets in' } });
+  check('S12: ...but a logged-in pilot can still send', x.s === 200);
+  const big = Array.from({ length: 300 }, (_, i) => ['note' + String(i).padStart(12, '0'), Date.now() - 2 * 86400000 + i, i < 3 ? undefined : 1].filter((v) => v !== undefined));
+  for (const [id0] of big) fs3.set('fb:' + id0, { at: 1, text: id0, page: '', ver: '', name: '', cid: 0 }); fs3.set('fbidx', big); fb.fbRate.clear();
+  x = await call('/feedback', { tok: T.hunt, body: { text: 'store full' } });
+  const ix = fs3.get('fbidx');
+  check('S12: store full: a note without a name goes, the oldest named ones stay', x.s === 200 && ix.length === 300 && ix.slice(0, 3).every((e) => !e[2]) && !fs3.has('fb:note000000000003'), JSON.stringify(ix.slice(0, 4)));
 }
 console.log('\n' + pass + ' passed, ' + fails + ' failed');
 process.exit(fails ? 1 : 0);

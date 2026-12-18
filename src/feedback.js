@@ -58,7 +58,35 @@ async function fbCopy() {
   try { await navigator.clipboard.writeText(text); flash('Copied ' + FB.notes.length + ' notes. Paste them to Claude to file in the inbox.'); }
   catch (_) { const t = $('fbText'); t.value = text; t.select(); flash('Copy did not work here: the notes are in the box above, selected.'); }
 }
+/* 0.17.51 (security review S1, option B): the page Admin sees the pictures added to Discord cards and removes one (relay 0.17.16) */
+const CP = { cards: null };
+const cpUrl = () => huUrl() ? huUrl() + '/card' : '';
+async function cpLoad() {
+  const box = $('cpBox'); if (!box) return;
+  box.textContent = 'Loading…';
+  try { const r = await fetch(cpUrl(), { headers: await fbHeaders(false), cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); CP.cards = (await r.json()).cards || []; cpList(); }
+  catch (e) { box.textContent = 'Could not load the card pictures (' + (e && e.message || e) + ').'; }
+}
+function cpList() {
+  const box = $('cpBox'); if (!box || !CP.cards) return;
+  box.textContent = '';
+  box.append(el('div', 'str', CP.cards.length ? CP.cards.length + ' card picture' + (CP.cards.length === 1 ? '' : 's') : 'No card pictures.'));
+  for (const c of CP.cards) {
+    const row = el('div', 'fbn cpn'); row.dataset.cp = c.id;
+    const a = el('a'); a.href = cpUrl().replace(/\/card$/, '/b/' + c.id); a.target = '_blank'; a.rel = 'noopener noreferrer';
+    const im = el('img'); im.src = cpUrl().replace(/\/card$/, '/b/' + c.id + '.jpg'); im.alt = 'Card picture'; im.width = 240; im.height = 126; im.loading = 'lazy'; im.decoding = 'async'; im.referrerPolicy = 'no-referrer'; a.append(im);
+    const what = new Date(c.at).toISOString().slice(0, 16).replace('T', ' ') + ' EVE · ' + (c.sysN || []).join(', ') + (c.shipN ? ' · ' + (c.loss ? 'loss: ' : '') + c.shipN : '');
+    const d = el('button', 'btn sm', 'Remove picture'); d.type = 'button';
+    d.addEventListener('click', async () => {
+      d.disabled = true;
+      try { const r = await fetch(cpUrl() + '?del=' + encodeURIComponent(c.id), { method: 'POST', headers: await fbHeaders(false), cache: 'no-store' }); if (!r.ok && r.status !== 404) throw new Error('HTTP ' + r.status); CP.cards = CP.cards.filter((x) => x.id !== c.id); cpList(); }
+      catch (e) { d.disabled = false; flash('Could not remove (' + (e && e.message || e) + ').'); }
+    });
+    row.append(a, el('div', 'sub', what), d); box.append(row);
+  }
+}
 function bindFeedback() {
+  $('cpLoad').addEventListener('click', cpLoad);
   $('fbSend').addEventListener('click', fbSend);
   $('fbText').addEventListener('input', fbRender);
   $('fbLoad').addEventListener('click', fbLoad);

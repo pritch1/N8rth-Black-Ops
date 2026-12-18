@@ -45,7 +45,7 @@ def csp(html):
         "default-src 'none'",
         "script-src 'sha256-%s'" % digest,
         "style-src 'unsafe-inline'",
-        "img-src 'self' data: blob: https://images.evetech.net",
+        "img-src 'self' data: blob: https://images.evetech.net" + ("".join(" " + o for o in own if "relay" in o)),  # 0.17.51: card pictures in Settings (page Admin)
         "font-src data:",
         "connect-src " + " ".join(dict.fromkeys(connect)),
         "base-uri 'none'",
