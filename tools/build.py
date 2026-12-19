@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 CSS = ["core.css"]
-JS = ["core.js", "map.js", "range.js", "fuel.js","target.js", "login.js", "me.js", "shell.js", "fleet.js", "timers.js", "intel.js", "chat.js", "plan.js", "gates.js", "kills.js", "hunters.js", "ops.js", "br.js", "status.js", "pulse.js", "shared.js", "feedback.js", "ui.js", "main.js"]
+JS = ["core.js", "map.js", "range.js", "fuel.js","target.js", "login.js", "land.js", "me.js", "shell.js", "fleet.js", "timers.js", "intel.js", "chat.js", "plan.js", "gates.js", "kills.js", "hunters.js", "ops.js", "br.js", "status.js", "pulse.js", "shared.js", "feedback.js", "ui.js", "main.js"]
 
 
 def read(*p):
@@ -91,6 +91,8 @@ def main():
     parts = {
         "VERSION": version,
         "FONT_NORD": base64.b64encode(open(os.path.join(ROOT, "src", "fonts", "GermaniaOne-subset.woff2"), "rb").read()).decode(),
+        "FONT_RUNIC": base64.b64encode(open(os.path.join(ROOT, "src", "fonts", "NotoSansRunic-subset.woff2"), "rb").read()).decode(),
+        "PHOENIX": base64.b64encode(open(os.path.join(ROOT, "src", "phoenix.webp"), "rb").read()).decode(),
         "CSS": "\n".join(read("src", f) for f in CSS),
         "JS": "(function(){'use strict';\n" + "\n".join(read("src", f) for f in JS) + "\n})();",
         "DATA": json.dumps(json.load(open(os.path.join(ROOT, "data", "universe.json"), encoding="utf-8")),
@@ -99,7 +101,7 @@ def main():
         "SHIPS": json.dumps(json.load(open(os.path.join(ROOT, "data", "ships.json"), encoding="utf-8")), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c"),
         "CONFIG": safe_json(json.load(open(os.path.join(ROOT, "data", "config.json"), encoding="utf-8"))),
     }
-    parts["CSS"] = parts["CSS"].replace("{{FONT_NORD}}", parts["FONT_NORD"])
+    parts["CSS"] = parts["CSS"].replace("{{FONT_NORD}}", parts["FONT_NORD"]).replace("{{FONT_RUNIC}}", parts["FONT_RUNIC"]).replace("{{PHOENIX}}", parts["PHOENIX"])
     html = re.sub(r"\{\{(\w+)\}\}", lambda m: parts[m.group(1)], read("src", "template.html"))
     html = html.replace("__CSP__", csp(html), 1)
     os.makedirs(os.path.join(ROOT, "dist"), exist_ok=True)

@@ -38,6 +38,7 @@ try {
     idx: (name) => nameIdx.get(String(name).toLowerCase()),
     setup: (on) => { LG.setup = !!on; renderIntel(); }, /* tests: page set-up mode = Admin tools visible */
     name: (i) => sName[i],
+    landTest: (st, cid) => { if (st != null) LG.state = st; if (cid != null) LG.clientId = cid; landSync(); }, /* tests: the landing page follows the login state */
     screen: (i) => ({ x: toScreenX(curX[i]), y: toScreenY(curY[i]) }),
     world: (i) => ({ x: curX[i], y: curY[i] }),
     settled: () => !cam && !modeAnim,
