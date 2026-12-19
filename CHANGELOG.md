@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.63 | 2026-12-19 | DEV BRANCH ONLY: spoken briefing tidy-up: quiet-gap lines now count the real kills, burst lines read as one sentence, the biggest loss burst is included, system names are spelled out letter by letter.
 0.17.62 | 2026-12-19 | DEV BRANCH ONLY: the voice now reads a proper spoken briefing (Jarvis-style: calm, dry, a friend in your ear). Short beats with built-in pauses instead of leaning on commas, one time at the start, on escalations and at the end, ships and isk told in plain words, a new Briefing voice style (male UK voice preferred), and the script shown on the page.
 0.17.61 | 2026-12-19 | DEV BRANCH ONLY: "Read it to me" voice on top of the 0.17.60 fixes (short story starts with the title, apostrophes, 1 second).
 0.17.58 | 2026-12-19 | Report page: "Read it to me" reads the short story aloud in the phone voice, opening "Greetings Capsuleer I have prepared the battle report for you." Style (Calm AI, Newsreader, Quick brief), voice, speed and pitch can be tuned and are remembered on the device.
