@@ -1077,7 +1077,7 @@ try { V.com = localStorage.getItem('nbo.vtcom') !== '0'; } catch (_) { V.com = t
 try { V.story = localStorage.getItem('nbo.story') !== '0'; } catch (_) { V.story = true; }
 const burstTier = (sd, n, isk, half) => (sd === 'B' ? (isk >= 30000 || n >= 40 ? 'Annihilation' : isk >= 10000 || n >= 20 ? 'Massacre' : isk >= 3000 || n >= 10 ? 'Slaughter' : isk >= 1000 || n >= 6 ? 'Big swing' : 'Clean sweep')
   : half ? 'Half the fleet lost in a minute' : isk >= 30000 || n >= 40 ? 'Wiped out' : isk >= 10000 || n >= 20 ? 'Disaster' : isk >= 3000 || n >= 10 ? 'Bloodbath' : isk >= 1000 || n >= 6 ? 'Heavy loss' : 'Rough patch'); /* 0.17.56: sliding scale */
-const dsec = (m) => (m < 1.5 ? Math.max(1, Math.round(m * 60)) + ' seconds' : Math.round(m) + ' minutes');
+const dsec = (m) => (m < 1.5 ? ((x) => x + (x === 1 ? ' second' : ' seconds'))(Math.max(1, Math.round(m * 60))) : Math.round(m) + ' minutes');
 function buildCm() { /* 0.17.52: commentary bars worked out from the same kills; nothing is made up */
   const out = [], K = D.K.slice().sort((a, b) => a.t - b.t), sys = (i) => D.sys[i] || '?', fleetA = sideStats('A').pilots;
   for (const k of K) if (CAPC.has(k.cls)) out.push({ t: k.t + 0.001, cls: 'cap', k, h: '<b>Capital ' + (k.v === 'A' ? 'lost' : 'down') + '</b>' + E(k.ship) + ' · ' + iskS(k.isk) + ' · ' + clk(k.t) });
@@ -1115,7 +1115,8 @@ function buildStory() {
   const bur0 = cm.filter((c) => c.sl).sort((a, b) => b.isk - a.isk)[0], caps = cm.filter((c) => c.cls === 'cap' && c.k), capL = caps.length ? caps.length + ' capital' + (caps.length === 1 ? '' : 's') + ' went down (' + caps.filter((c) => c.k.v === 'A').length + ' ours).' : '';
   const midB = bur0 ? bur0.tier + ': ' + bur0.sl.length + ' ships, ' + tot(bur0.isk) + ', ' + dsec(bur0.span) + ' (from ' + clk(bur0.sl[0].t) + ').' : '';
   /* 0.17.57: the short version for Discord (2000 character limit): opener, the biggest swing, capitals, kill of the night, our biggest bill, the tally */
-  let bits = [opener + ' ' + first, [midB, capL].filter(Boolean).join(' '), bestL, ouchL, tally + ' ' + foot].filter(Boolean);
+  const une = (x) => x.replace(/&(amp|lt|gt|quot|#39);/g, (m, k) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[k])); /* 0.17.60: plain text, not page markup */
+  let bits = [opener + ' ' + first, [midB, capL].filter(Boolean).join(' '), bestL, ouchL, tally + ' ' + foot].filter(Boolean).map(une);
   const head = '**' + $('heroH').textContent + '** · ' + dayTxt(), mk = () => head + '\n' + bits.join('\n');
   for (const drop of [3, 1, 2]) { if (mk().length <= 1500) break; bits = bits.filter((x, i) => !(i === drop && bits.length > 2)); } /* long ones lose our bill first */
   let brief = mk(); if (brief.length > 1500) brief = brief.slice(0, 1490).replace(/\s+\S*$/, '') + '… Fly safe!';
@@ -1177,7 +1178,7 @@ function showData() {
   document.title = 'NØRTH-BLACK-OPS battle report · ' + mainSys() + (D.demo ? ' (demo)' : '');
   $('onmap').href = D.link || 'index.html'; $('onmapNote').textContent = D.demo ? '"Replay on map" opens the main page with the fight loaded (in this demo it opens the main page).' : '"Replay on map" opens the main page with this fight loaded. No map is loaded on this page.';
   $('bridgeSub').textContent = 'What the jump bought.'; $('pstrip').textContent = D.demo || D.fleet ? 'Where it happened: the route' : 'Where it happened: the systems';
-  renderHero(); renderTrophies(); renderBridge(); renderShips(); renderCampaign(); $('txt').value = reportText(); redrawViews();
+  renderHero(); if (!$('story').hidden) renderStory(); /* 0.17.60: the short story needs the title */ renderTrophies(); renderBridge(); renderShips(); renderCampaign(); $('txt').value = reportText(); redrawViews();
   picP = null; cardP = null; if (!D.demo && !D.lite) setTimeout(() => { if (!picP) picP = cardPicture(); }, 1500); /* 0.17.35: the Discord card picture, ready before Copy link */
   $('kcard').innerHTML = '<div class="vc empty">Tap a ship in the timeline to see its kill card.</div>';
   $('zall').hidden = S.a === 0 && S.b === D.end;
