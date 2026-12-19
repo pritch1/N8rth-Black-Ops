@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-report-version" content="0.17.58">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-k9eu8ddDCVKZ0UIjvM6bfnkAyn/G6111wGJh0YCqhQ8='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-report-version" content="0.17.59">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1brZgs88bAV10UgR5M8zmQMyDv5mIE0Ws0max5mQTh8='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -233,14 +233,14 @@ input,textarea,select,button{letter-spacing:inherit}
 .k2.cap{border-color:#b48cff;box-shadow:0 0 12px #b48cff55}.k2.cap .by{border-color:#b48cff;color:#b48cff}
 .al{position:relative;z-index:2;margin:12px 0;border-radius:12px;padding:7px 10px;font-size:13px;text-align:center;border:1px solid}.al b{display:block;font:400 16px var(--nord);letter-spacing:.05em}
 .al.half{border-color:var(--red);background:#2a1114;color:#ffc4c4}.al.win{border-color:var(--green);background:#0c2218;color:#c4ffe0}.al.move{border-color:var(--accent);background:#0b2128;color:#bff3ff}.al.third{border-color:var(--amber);background:#2a1f0c;color:#ffe0b0}.al.cap{border-color:#b48cff;background:#1a1230;color:#e0d0ff}
-.vxrow{display:flex;flex-wrap:wrap;gap:10px 16px;font-size:13px;color:var(--muted)}.vxrow label{display:flex;align-items:center;gap:6px}.vxrow select{max-width:100%;background:var(--panel,#10161d);color:inherit;border:1px solid var(--line,#2a3a4a);border-radius:6px;padding:4px}.stsh{margin:18px 0 2px;font:400 15px var(--nord);letter-spacing:.05em;color:var(--accent)}.stbr{white-space:pre-wrap;line-height:1.5;font-size:14px;border:1px solid var(--line,#2a3a4a);border-radius:8px;padding:10px;margin:6px 0 10px;overflow-wrap:anywhere}.stp{margin:10px 0}.stp h3{margin:0 0 3px;font:400 17px var(--nord);letter-spacing:.05em;color:var(--accent)}.stp p{margin:0;line-height:1.5;font-size:14.5px}.stp.sg{color:var(--muted);font-size:13.5px}
+.stsh{margin:18px 0 2px;font:400 15px var(--nord);letter-spacing:.05em;color:var(--accent)}.stbr{white-space:pre-wrap;line-height:1.5;font-size:14px;border:1px solid var(--line,#2a3a4a);border-radius:8px;padding:10px;margin:6px 0 10px;overflow-wrap:anywhere}.stp{margin:10px 0}.stp h3{margin:0 0 3px;font:400 17px var(--nord);letter-spacing:.05em;color:var(--accent)}.stp p{margin:0;line-height:1.5;font-size:14.5px}.stp.sg{color:var(--muted);font-size:13.5px}
 .jn{text-align:center;margin:10px 0;position:relative}.jn span{position:relative;z-index:2;display:inline-block;padding:2px 12px;border-radius:999px;border:1px solid;font-size:13px;background:var(--panel)}.jn.A span{border-color:var(--accent);color:var(--accent)}.jn.B span{border-color:var(--red);color:var(--red)}.jn.C span{border-color:var(--amber);color:var(--amber)}
 </style>
 </head>
 <body>
 <header class="top"><div class="wrap">
   <div class="brand"><a class="home" href="index.html" title="Back to the map" aria-label="Back to the map"><img alt="" width="36" height="36" decoding="async" referrerpolicy="no-referrer" src="https://images.evetech.net/corporations/98335809/logo?size=64" srcset="https://images.evetech.net/corporations/98335809/logo?size=64 1x, https://images.evetech.net/corporations/98335809/logo?size=128 2x"></a><div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div></div>
-  <div><a class="chip back" href="index.html">← Back to map</a> <a class="chip back" id="toBuild" href="build.html">← Build a report</a> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.58</span></div>
+  <div><a class="chip back" href="index.html">← Back to map</a> <a class="chip back" id="toBuild" href="build.html">← Build a report</a> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.59</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
   <a href="#hero">Result</a><a href="#trophies">Trophies</a><a href="#roam" id="navRoam" hidden>Roam</a><a href="#sides">Sides</a><a href="#vt">Timeline</a><a href="#story">Story</a><a href="#tl">Replay</a><a href="#bridge">Bridge</a><a href="#ships">Ships</a><a href="#camp">Campaign</a><a href="#share">Share</a>
@@ -308,13 +308,6 @@ input,textarea,select,button{letter-spacing:inherit}
   <p class="sub">Under the 2000 character limit. The button adds the link, so Discord shows the card.</p>
   <div id="stBrief" class="stbr"></div>
   <div class="tools"><button class="btn pri" id="cpStory" type="button">Copy story + card for Discord</button></div>
-  <h3 class="stsh">Read it to me</h3>
-  <p class="sub">Your phone reads the short story aloud in its own voice. Tune it below; it remembers your choice on this device.</p>
-  <div class="tools"><button class="btn pri" id="vxPlay" type="button">Read it to me</button></div>
-  <div class="vxrow"><label>Style <select id="vxPre"><option value="aura">Calm AI (slow, low)</option><option value="news">Newsreader (steady)</option><option value="fast">Quick brief</option></select></label>
-  <label>Voice <select id="vxVoice"></select></label>
-  <label>Speed <input type="range" id="vxRate" min="0.6" max="1.4" step="0.02"></label>
-  <label>Pitch <input type="range" id="vxPitch" min="0.5" max="1.5" step="0.02"></label></div>
 </section>
 
 <section id="tl" aria-labelledby="tlH">
@@ -377,7 +370,7 @@ input,textarea,select,button{letter-spacing:inherit}
   <div class="sub warn" style="margin-top:6px">Pilots seen = in the fleet record or on a public killmail. A pilot who was OFF or HIDDEN in the room shows only if a killmail names them.</div>
 </section>
 
-<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.58 · ship and pilot pictures © CCP Games.</footer>
+<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.59 · ship and pilot pictures © CCP Games.</footer>
 </main>
 <div class="toast" id="toast" role="status"></div>
 
@@ -1197,31 +1190,6 @@ async function start() {
   $('zin').addEventListener('click', () => zoom(0.5)); $('zout').addEventListener('click', () => zoom(2)); $('zreset').addEventListener('click', () => { fitView(); redrawViews(); }); $('zall').addEventListener('click', () => { S.a = 0; S.b = D.end; redrawViews(); });
   $('pl').addEventListener('click', () => pan(-0.4)); $('pr').addEventListener('click', () => pan(0.4));
   const storyCopy = () => { if (!D.cm) D.cm = buildCm(); const st = buildStory(); const t = st ? st.brief : ''; return copyLater(cardLink().then((l) => t + '\n' + l), cardToast); };
-  /* 0.17.58: read the short story aloud with the phone's own voice; style, voice, speed and pitch are kept on this device */
-  const VXP = { aura: [0.88, 0.9], news: [1, 1], fast: [1.15, 1] }, synth = window.speechSynthesis; let vx = { pre: 'aura', voice: '', rate: 0.88, pitch: 0.9 };
-  try { Object.assign(vx, JSON.parse(localStorage.getItem('nbo.voice') || '{}')); } catch (_) { }
-  const vxSave = () => { try { localStorage.setItem('nbo.voice', JSON.stringify(vx)); } catch (_) { } };
-  const vxVoices = () => (synth ? synth.getVoices().filter((v) => /^en/i.test(v.lang)) : []);
-  const vxPick = () => { const vs = vxVoices(); return vs.find((v) => v.voiceURI === vx.voice) || vs.find((v) => /female|samantha|serena|karen|moira|tessa|fiona|zira|hazel|susan|libby|sonia/i.test(v.name) && /^en[-_]GB/i.test(v.lang)) || vs.find((v) => /female|samantha|serena|karen|moira|tessa|zira/i.test(v.name)) || vs[0] || null; };
-  const vxFill = () => { const sel = $('vxVoice'); if (!sel) return; const vs = vxVoices(), cur = vxPick(); sel.textContent = ''; if (!vs.length) { const o = document.createElement('option'); o.textContent = 'Phone default'; sel.append(o); return; } for (const v of vs) { const o = document.createElement('option'); o.value = v.voiceURI; o.textContent = v.name + ' (' + v.lang + ')'; sel.append(o); } if (cur) sel.value = cur.voiceURI; };
-  const vxSay = (t) => t.replace(/\*\*/g, '').replace(/\bo7\b/gi, 'oh seven').replace(/\bo\/(?=\s|$|[.,!])/gi, 'hello').replace(/\bgf\b/gi, 'good fight').replace(/\bRIP\b/g, 'R I P').replace(/\bISK\b/g, 'isk').replace(/(\d+(?:\.\d+)?)\s?b\b/g, '$1 billion').replace(/(\d+(?:\.\d+)?)\s?m\b/g, '$1 million').replace(/(\d+)%/g, '$1 percent').replace(/\b(\d{1,2}):(\d{2})\b/g, (m, h, mi) => h + ' ' + mi).replace(/[·→]/g, ',').replace(/\n+/g, '. ').replace(/\.\s*\./g, '.');
-  const vxStop = () => { if (synth) synth.cancel(); const b = $('vxPlay'); if (b) { b.textContent = 'Read it to me'; b.classList.remove('on'); } };
-  const vxPlay = () => {
-    const b = $('vxPlay'); if (!synth || !window.SpeechSynthesisUtterance) { toast('This browser cannot read aloud.'); return; }
-    if (synth.speaking || synth.pending) { vxStop(); return; }
-    if (!D.cm) D.cm = buildCm(); const st = buildStory(); if (!st) return;
-    const u = new SpeechSynthesisUtterance('Greetings, Capsuleer. I have prepared the battle report for you. ' + vxSay(st.brief.split('\n').slice(1).join('\n'))), v = vxPick();
-    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB'; u.rate = vx.rate; u.pitch = vx.pitch;
-    u.onend = u.onerror = vxStop; b.textContent = 'Stop'; b.classList.add('on'); synth.cancel(); synth.speak(u);
-  };
-  if ($('vxPlay')) {
-    $('vxPre').value = vx.pre in VXP ? vx.pre : 'aura'; $('vxRate').value = vx.rate; $('vxPitch').value = vx.pitch; vxFill(); if (synth) synth.addEventListener('voiceschanged', vxFill);
-    $('vxPlay').addEventListener('click', vxPlay);
-    $('vxPre').addEventListener('change', () => { const q = VXP[$('vxPre').value]; vx.pre = $('vxPre').value; vx.rate = q[0]; vx.pitch = q[1]; $('vxRate').value = q[0]; $('vxPitch').value = q[1]; vxSave(); });
-    $('vxVoice').addEventListener('change', () => { vx.voice = $('vxVoice').value; vxSave(); });
-    $('vxRate').addEventListener('input', () => { vx.rate = +$('vxRate').value; vxSave(); }); $('vxPitch').addEventListener('input', () => { vx.pitch = +$('vxPitch').value; vxSave(); });
-    window.addEventListener('pagehide', vxStop);
-  }
   $('cpStory').addEventListener('click', storyCopy); $('cpStory2').addEventListener('click', storyCopy);
   $('cpLink').addEventListener('click', () => copyLater(cardLink(), cardToast)); $('cpText').addEventListener('click', () => copy($('txt').value, $('txt'))); $('cpDisc').addEventListener('click', () => copyLater(cardLink().then(discordText), cardToast));
   let rz = 0; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (D) redrawViews(); }, 120); });
