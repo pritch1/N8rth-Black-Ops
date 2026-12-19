@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.61 | 2026-12-19 | DEV BRANCH ONLY: "Read it to me" voice on top of the 0.17.60 fixes (short story starts with the title, apostrophes, 1 second).
 0.17.58 | 2026-12-19 | Report page: "Read it to me" reads the short story aloud in the phone voice, opening "Greetings Capsuleer I have prepared the battle report for you." Style (Calm AI, Newsreader, Quick brief), voice, speed and pitch can be tuned and are remembered on the device.
 0.17.57 | 2026-12-19 | Report page: a short version of the story (under 1500 characters, fits Discord) with "Copy story + card for Discord" buttons that add the card link, in the Story section and in Brag about it.
 0.17.56 | 2026-12-19 | Report page: the pilots badge on kill cards no longer spills over on phones. "Black Ops" titles only when a Black Ops was on a kill. Big swings and heavy losses now use a sliding scale (kills: Clean sweep, Big swing, Slaughter, Massacre, Annihilation; losses: Rough patch, Heavy loss, Bloodbath, Disaster, Wiped out).
