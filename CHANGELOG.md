@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.55 | 2026-12-19 | Everyone who was logged in before the landing page is logged out once, so they see it. New logins are kept as normal.
 0.17.54 | 2026-12-19 | Landing page: everyone not logged in lands on "The Northerners" (phoenix, rune transition, EVE login button); a logged-in member goes straight to the map. New Discord link preview picture. The corp-only lock follows in the next release (it needs the relay).
 0.17.53 | 2026-12-19 | Report: "The story" section, the fight told in EVE speak from the kills (o7, gf local, Back to the lobby, Fly safe!). Short version for roams and small fights, headed parts with blow-by-blow for rapid bursts on big fights; same link always reads the same. "Story" button turns it off. Template text only for now; every number is real.
 0.17.52 | 2026-12-19 | Report timeline: fight escalation commentary. Each kill shows how many pilots were on it, "joined" lines say +N pilots, capital kills and losses get a purple frame and a bar, big swings and heavy losses (4+ ships in 2 minutes, "half the fleet lost in a minute", cyno ship died) get a bar, and a fight that moves system gets a bar. A "Commentary" button turns the extras off (only the timeline; ship tabs unchanged).
