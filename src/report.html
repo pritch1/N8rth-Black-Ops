@@ -1210,7 +1210,7 @@ async function start() {
     const b = $('vxPlay'); if (!synth || !window.SpeechSynthesisUtterance) { toast('This browser cannot read aloud.'); return; }
     if (synth.speaking || synth.pending) { vxStop(); return; }
     if (!D.cm) D.cm = buildCm(); const st = buildStory(); if (!st) return;
-    const u = new SpeechSynthesisUtterance('Greetings, Capsuleer. I have prepared the battle report for you. ' + vxSay(st.brief.split('\n').slice(1).join('\n'))), v = vxPick();
+    const u = new SpeechSynthesisUtterance('Greetings Capsuleer I have prepared the battle report for you. ' + vxSay(st.brief.split('\n').slice(1).join('\n'))), v = vxPick();
     if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB'; u.rate = vx.rate; u.pitch = vx.pitch;
     u.onend = u.onerror = vxStop; b.textContent = 'Stop'; b.classList.add('on'); synth.cancel(); synth.speak(u);
   };
