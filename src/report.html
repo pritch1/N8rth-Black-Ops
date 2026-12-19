@@ -311,10 +311,12 @@ input,textarea,select,button{letter-spacing:inherit}
   <h3 class="stsh">Read it to me</h3>
   <p class="sub">Your phone reads the short story aloud in its own voice. Tune it below; it remembers your choice on this device.</p>
   <div class="tools"><button class="btn pri" id="vxPlay" type="button">Read it to me</button></div>
-  <div class="vxrow"><label>Style <select id="vxPre"><option value="aura">Calm AI (slow, low)</option><option value="news">Newsreader (steady)</option><option value="fast">Quick brief</option></select></label>
+  <div class="vxrow"><label>Style <select id="vxPre"><option value="jarvis">Briefing (calm, dry)</option><option value="aura">Calm AI (slow, low)</option><option value="news">Newsreader (steady)</option><option value="fast">Quick brief</option></select></label>
   <label>Voice <select id="vxVoice"></select></label>
   <label>Speed <input type="range" id="vxRate" min="0.6" max="1.4" step="0.02"></label>
   <label>Pitch <input type="range" id="vxPitch" min="0.5" max="1.5" step="0.02"></label></div>
+  <p class="sub">What it will say (the pauses are built in, not left to commas):</p>
+  <div id="vxText" class="stbr"></div>
 </section>
 
 <section id="tl" aria-labelledby="tlH">
@@ -1136,9 +1138,56 @@ function buildStory() {
   parts.push({ h: 'Last orders', p: bestL + ' ' + ouchL + ' ' + tally + ' ' + foot });
   return { short: false, brief, parts };
 }
+/* 0.17.62: the spoken briefing. Not the Discord text: short beats with their own pauses (ms) so the voice breathes where a person would, instead of
+   leaning on commas. Tone: calm, dry, a friend in your ear. One time at the start, one on each escalation, one at the end. Same fight, same script. */
+const SP = {
+  open: ['Here is what happened.', 'Here is the situation.', 'I have the details.'],
+  next: ['Moments later.', 'It does not stay quiet for long.', 'Then the situation changes.', 'Meanwhile.', 'And then it escalates.', 'I should mention what happened next.'],
+  winQ: { 'Clean sweep': ['A tidy bit of housekeeping.', 'Nothing dramatic. Just efficient.'], 'Big swing': ['I would call that a statement.', 'Their fleet commander has gone very quiet.'], Slaughter: ['I have checked. That is not a fair fight. That is a lesson.', 'Somebody will need a moment.'], Massacre: ['Local, I believe, is in mourning.', 'I have stopped counting. I am joking. I have not.'], Annihilation: ['I ran the numbers twice. They did not improve for the other side.', 'There is a word for this. I will let you pick it.'] },
+  lossQ: { 'Rough patch': ['A small wobble. Nothing to see here.', 'We shall call it a learning opportunity.'], 'Heavy loss': ['I would describe the mood in fleet as thoughtful.', 'This was not in the plan. I checked.'], Bloodbath: ['I have started drafting the S R P forms.', 'The fleet commander is typing. It is going to be a long message.'], Disaster: ['I would not open the corp mail tonight.', 'That is the sort of number that gets its own meeting.'], 'Wiped out': ['The S R P officer has asked me to say nothing. I am saying nothing.', 'I suggest we all agree this was lag.'], 'Half the fleet lost in a minute': ['Half the fleet, gone in a minute. I did suggest caution. Quietly. In my head.'] },
+  capA: ['I am told the pilot blames lag. It is always lag.', 'Oh seven. They will be remembered, mostly as a lossmail.'], capB: ['Local, you may want to sit down.', 'Somebody is explaining that one to the corp.'],
+  join: ['The odds, I am afraid, have changed.', 'I did say it would not stay quiet.'],
+  eff: [[75, 'Local went very quiet.'], [55, 'A good night, and good work.'], [45, 'A proper brawl. Nobody gets the high ground.'], [0, 'We have had better nights. I would suggest we do not discuss this in the lobby.']],
+  bye: ['That concludes the briefing. I will keep an eye on local. G F local boys. Fly safe.', 'That is everything. I will be here when you need me. G F local boys. Fly safe.', 'End of report. I took the liberty of enjoying it. G F local boys. Fly safe.']
+};
+function buildSpoken() {
+  if (!D || !D.K || !D.K.length) return null; if (!D.cm) D.cm = buildCm();
+  const rnd = seeded(((D.T0 | 0) ^ (D.K.length * 2654435761)) + 7), used = new Set(), pick = (a) => { const f = a.filter((x) => !used.has(x)), r = f.length ? f : a, v = r[Math.floor(rnd() * r.length)]; used.add(v); return v; }, K = D.K.slice().sort((a, b) => a.t - b.t);
+  const sys = (i) => D.sys[i] || 'the system', tm = (m) => clk(m).replace(':', ' '), spI = (m) => (m >= 1000 ? (m / 1000).toFixed(2) + ' billion' : Math.round(m) + ' million') + ' isk';
+  const span = (m) => (m < 1.5 ? ((x) => x + (x === 1 ? ' second' : ' seconds'))(Math.max(1, Math.round(m * 60))) : Math.round(m) + ' minutes'), womp = !D.neutral && CFG && CFG.ourAlliance === 99010468, us = womp ? 'Womp' : 'us';
+  const fill = (t, p) => t.replace(/\{p\}/g, p), out = [], PS = 380, PQ = 760, PL = 1050;
+  const para = (...ls) => { ls = ls.filter(Boolean); ls.forEach((l, i) => { const q = ls[i + 1] && ls[i + 1][0] === '~'; out.push({ s: l[0] === '~' ? l.slice(1) : l, p: i === ls.length - 1 ? PL : q ? PQ : PS }); }); };
+  out.push({ s: 'Greetings Capsuleer I have prepared the battle report for you.', p: 900 });
+  const f = K[0], main = sys(f.s), caps = D.cm.out.filter((c) => c.cls === 'cap' && c.k), tot = N.iskK + N.iskL;
+  para('At ' + tm(f.t) + ' EVE time, we arrive in ' + main + '.', f.v === 'A' ? 'First blood goes to them. A ' + f.ship + ', ours. I did say it might happen.' : f.v === 'B' ? 'First blood is ours: a ' + f.ship + '. A promising start.' : 'First blood goes to a third party. Rude.');
+  para(pick(['I took the liberty of counting everything.', 'I have been through every killmail, so you do not have to.', 'I have tallied the damage. Gently.']), K.length + ' ships die before the night is out, and ' + spI(tot) + ' changes hands.', caps.length ? 'Stay with me. There are capital ships in this story, and somebody is about to have a very bad evening.' : 'Stay with me. It gets interesting.');
+  /* the story, event by event; only the escalations get a time */
+  const ev = [], bursts = D.cm.out.filter((c) => c.sl).sort((a, b) => b.isk - a.isk).slice(0, D.roam || K.length < 25 ? 2 : 5), moves = D.cm.out.filter((c) => c.cls === 'move').slice(0, 2);
+  for (const c of caps.slice(0, 5)) ev.push({ t: c.t, c });
+  for (const c of bursts) ev.push({ t: c.t, c });
+  for (const c of moves) ev.push({ t: c.t, c });
+  for (const g of D.G.filter((x) => x.side !== 'C' && x.n >= 3 && x.first > 1.5 && x.first < 1e8 && x.pil && x.pil.size >= 8).sort((a, b) => b.pil.size - a.pil.size).slice(0, 2)) ev.push({ t: g.first, g });
+  ev.sort((a, b) => a.t - b.t); let last = f.t, told = new Set();
+  ev.forEach((e, i) => {
+    const gap = e.t - last, lead = gap >= 25 ? 'The next ' + Math.round(gap) + ' minutes are quiet, by our standards.' : i ? pick(SP.next) : pick(SP.open); last = e.t; const c = e.c;
+    if (c && c.cls === 'cap') { const k = c.k, mine = k.v === 'A'; told.add(k.i); const pn = k.vn || 'the pilot';
+      para(lead, mine ? 'At ' + tm(k.t) + ', disaster strikes ' + us + '! A ' + k.ship + ' is destroyed. ' + spI(k.isk) + ', gone. Flown by ' + pn + '.' : 'At ' + tm(k.t) + ', a capital falls! Their ' + k.ship + ', ' + spI(k.isk) + (natk(k) >= 2 ? ', with ' + natk(k) + ' pilots on the kill.' : '.'), '~' + (mine ? pick(SP.capA) : pick(SP.capB))); }
+    else if (c && c.sl) { const win = c.sd === 'B', n = c.sl.length, big = c === bursts[0], q = (win ? SP.winQ : SP.lossQ)[c.tier] || [''];
+      const tp = big ? 'At ' + tm(c.sl[0].t) + ', ' : '', W = tp ? 'we' : 'We', body = tp + (win ? pick([n + ' ships die in quick succession, in ' + span(c.span) + '.', n + ' of their ships stop being ships, in ' + span(c.span) + '.', 'in ' + span(c.span) + ', ' + n + ' hostile ships go up.']) : pick([n + ' of ours go down in ' + span(c.span) + '.', W + ' lose ' + n + ' ships in ' + span(c.span) + '.']));
+      para(lead, body[0].toUpperCase() + body.slice(1), spI(c.isk) + (win ? '.' : ', lost.'), '~' + pick(q)); }
+    else if (c && c.cls === 'move') para(lead, 'The fight moves to ' + sys(c.to) + '.', c.n + ' kills there before it is done.');
+    else if (e.g) para(lead, e.g.name.replace(/\.$/, '') + ' ' + (e.g.side === 'A' ? 'arrives to help' : 'joins them') + ', with ' + e.g.pil.size + ' more pilots, at ' + tm(e.g.first) + '.', '~' + (e.g.side === 'A' ? 'Friends are good.' : pick(SP.join)));
+  });
+  const b = N.best, o = N.ouch;
+  if (b) para('The kill of the evening: a ' + b.ship + ', ' + spI(b.isk) + (b.vn ? ', belonging to ' + b.vn : '') + (natk(b) >= 10 ? ', with ' + natk(b) + ' pilots on the killmail' : '') + '.', '~' + fill(pick(ST.theirs), b.vn || 'The pilot'));
+  if (o && !told.has(o.i)) para('Our most expensive mistake: a ' + o.ship + ', ' + spI(o.isk) + (o.vn ? ', flown by ' + o.vn : '') + '.', '~' + fill(pick(ST.ours), o.vn || 'The pilot'));
+  para('By ' + tm(K[K.length - 1].t) + ' it is over. Final figures.', spI(N.iskK) + ' destroyed, across ' + N.wins.length + ' ships.', spI(N.iskL) + ' lost, across ' + N.losses.length + ' ships.', 'That works out at ' + N.eff + ' percent.', '~' + SP.eff.find((x) => N.eff >= x[0])[1]);
+  out.push({ s: pick(SP.bye), p: 0 });
+  return out;
+}
 function renderStory() {
   const box = $('stBox'), on = V.story; $('stTog').textContent = 'Story: ' + (on ? 'on' : 'off'); $('stTog').classList.toggle('on', on); $('stTog').setAttribute('aria-pressed', on ? 'true' : 'false');
-  if (!D.cm) D.cm = buildCm(); const st = buildStory(); const bb = $('stBrief'); if (bb) bb.textContent = st ? st.brief.replace(/\*\*/g, '') : '';
+  if (!D.cm) D.cm = buildCm(); const st = buildStory(); const bb = $('stBrief'); if (bb) bb.textContent = st ? st.brief.replace(/\*\*/g, '') : ''; const vt = $('vxText'); if (vt) { const sp = buildSpoken(); vt.textContent = sp ? sp.map((x, i) => x.s + (x.p >= 1000 && i < sp.length - 1 ? '\n' : '')).join(' ').replace(/ \n /g, '\n\n') : ''; }
   if (!on || !st) { box.textContent = ''; return; }
   box.innerHTML = st.parts.map((x) => '<div class="stp' + (x.sg ? ' sg' : '') + '">' + (x.h ? '<h3>' + x.h + '</h3>' : '') + '<p>' + x.p + '</p></div>').join('');
 }
@@ -1199,21 +1248,24 @@ async function start() {
   $('pl').addEventListener('click', () => pan(-0.4)); $('pr').addEventListener('click', () => pan(0.4));
   const storyCopy = () => { if (!D.cm) D.cm = buildCm(); const st = buildStory(); const t = st ? st.brief : ''; return copyLater(cardLink().then((l) => t + '\n' + l), cardToast); };
   /* 0.17.58: read the short story aloud with the phone's own voice; style, voice, speed and pitch are kept on this device */
-  const VXP = { aura: [0.88, 0.9], news: [1, 1], fast: [1.15, 1] }, synth = window.speechSynthesis; let vx = { pre: 'aura', voice: '', rate: 0.88, pitch: 0.9 };
+  const VXP = { jarvis: [0.95, 0.95], aura: [0.88, 0.9], news: [1, 1], fast: [1.15, 1] }, synth = window.speechSynthesis; let vx = { pre: 'jarvis', voice: '', rate: 0.95, pitch: 0.95 }, vxRun = 0;
   try { Object.assign(vx, JSON.parse(localStorage.getItem('nbo.voice') || '{}')); } catch (_) { }
   const vxSave = () => { try { localStorage.setItem('nbo.voice', JSON.stringify(vx)); } catch (_) { } };
   const vxVoices = () => (synth ? synth.getVoices().filter((v) => /^en/i.test(v.lang)) : []);
-  const vxPick = () => { const vs = vxVoices(); return vs.find((v) => v.voiceURI === vx.voice) || vs.find((v) => /female|samantha|serena|karen|moira|tessa|fiona|zira|hazel|susan|libby|sonia/i.test(v.name) && /^en[-_]GB/i.test(v.lang)) || vs.find((v) => /female|samantha|serena|karen|moira|tessa|zira/i.test(v.name)) || vs[0] || null; };
+  const vxPick = () => { const vs = vxVoices(); return vs.find((v) => v.voiceURI === vx.voice) || (vx.pre === 'jarvis' && (vs.find((v) => /^en[-_]GB/i.test(v.lang) && /male|daniel|arthur|oliver|james|ryan/i.test(v.name) && !/female/i.test(v.name)) || vs.find((v) => /male|daniel|alex|aaron|fred/i.test(v.name) && !/female/i.test(v.name)))) || vs.find((v) => /female|samantha|serena|karen|moira|tessa|fiona|zira|hazel|susan|libby|sonia/i.test(v.name) && /^en[-_]GB/i.test(v.lang)) || vs.find((v) => /female|samantha|serena|karen|moira|tessa|zira/i.test(v.name)) || vs[0] || null; };
   const vxFill = () => { const sel = $('vxVoice'); if (!sel) return; const vs = vxVoices(), cur = vxPick(); sel.textContent = ''; if (!vs.length) { const o = document.createElement('option'); o.textContent = 'Phone default'; sel.append(o); return; } for (const v of vs) { const o = document.createElement('option'); o.value = v.voiceURI; o.textContent = v.name + ' (' + v.lang + ')'; sel.append(o); } if (cur) sel.value = cur.voiceURI; };
-  const vxSay = (t) => t.replace(/\*\*/g, '').replace(/\bo7\b/gi, 'oh seven').replace(/\bo\/(?=\s|$|[.,!])/gi, 'hello').replace(/\bgf\b/gi, 'good fight').replace(/\bRIP\b/g, 'R I P').replace(/\bISK\b/g, 'isk').replace(/(\d+(?:\.\d+)?)\s?b\b/g, '$1 billion').replace(/(\d+(?:\.\d+)?)\s?m\b/g, '$1 million').replace(/(\d+)%/g, '$1 percent').replace(/\b(\d{1,2}):(\d{2})\b/g, (m, h, mi) => h + ' ' + mi).replace(/[·→]/g, ',').replace(/\n+/g, '. ').replace(/\.\s*\./g, '.');
-  const vxStop = () => { if (synth) synth.cancel(); const b = $('vxPlay'); if (b) { b.textContent = 'Read it to me'; b.classList.remove('on'); } };
+  const vxSay = (t) => t.replace(/\*\*/g, '').replace(/\bo7\b/gi, 'oh seven').replace(/\bo\/(?=\s|$|[.,!])/gi, 'hello').replace(/\bgf\b/gi, 'G F').replace(/\bRIP\b/g, 'R I P').replace(/\bISK\b/g, 'isk').replace(/(\d+(?:\.\d+)?)\s?b\b/g, '$1 billion').replace(/(\d+(?:\.\d+)?)\s?m\b/g, '$1 million').replace(/(\d+)%/g, '$1 percent').replace(/\b(\d{1,2}):(\d{2})\b/g, (m, h, mi) => h + ' ' + mi).replace(/[·→]/g, ',').replace(/\n+/g, '. ').replace(/\.\s*\./g, '.');
+  const vxStop = () => { vxRun = 0; if (synth) synth.cancel(); const b = $('vxPlay'); if (b) { b.textContent = 'Read it to me'; b.classList.remove('on'); } };
   const vxPlay = () => {
     const b = $('vxPlay'); if (!synth || !window.SpeechSynthesisUtterance) { toast('This browser cannot read aloud.'); return; }
-    if (synth.speaking || synth.pending) { vxStop(); return; }
-    if (!D.cm) D.cm = buildCm(); const st = buildStory(); if (!st) return;
-    const u = new SpeechSynthesisUtterance('Greetings Capsuleer I have prepared the battle report for you. ' + vxSay(st.brief.split('\n').slice(1).join('\n'))), v = vxPick();
-    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB'; u.rate = vx.rate; u.pitch = vx.pitch;
-    u.onend = u.onerror = vxStop; b.textContent = 'Stop'; b.classList.add('on'); synth.cancel(); synth.speak(u);
+    if (vxRun) { vxStop(); return; }
+    if (!D.cm) D.cm = buildCm(); const beats = buildSpoken(); if (!beats) return;
+    const run = ++vxRun, v = vxPick(), fast = !!window.__vxFast; b.textContent = 'Stop'; b.classList.add('on'); synth.cancel();
+    /* one beat at a time: each is its own short utterance, and the pause after it is ours, so no engine decides the rhythm (this also dodges the cut-off long utterances get on some phones) */
+    const go = (i) => { if (run !== vxRun) return; if (i >= beats.length) { vxStop(); return; }
+      const u = new SpeechSynthesisUtterance(vxSay(beats[i].s)); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB'; u.rate = vx.rate; u.pitch = vx.pitch;
+      let done = false; const nx = () => { if (done) return; done = true; setTimeout(() => go(i + 1), fast ? 0 : beats[i].p); }; u.onend = nx; u.onerror = nx; synth.speak(u); };
+    go(0);
   };
   if ($('vxPlay')) {
     $('vxPre').value = vx.pre in VXP ? vx.pre : 'aura'; $('vxRate').value = vx.rate; $('vxPitch').value = vx.pitch; vxFill(); if (synth) synth.addEventListener('voiceschanged', vxFill);
