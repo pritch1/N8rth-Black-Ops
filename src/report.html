@@ -233,6 +233,7 @@ input,textarea,select,button{letter-spacing:inherit}
 .k2.cap{border-color:#b48cff;box-shadow:0 0 12px #b48cff55}.k2.cap .by{border-color:#b48cff;color:#b48cff}
 .al{position:relative;z-index:2;margin:12px 0;border-radius:12px;padding:7px 10px;font-size:13px;text-align:center;border:1px solid}.al b{display:block;font:400 16px var(--nord);letter-spacing:.05em}
 .al.half{border-color:var(--red);background:#2a1114;color:#ffc4c4}.al.win{border-color:var(--green);background:#0c2218;color:#c4ffe0}.al.move{border-color:var(--accent);background:#0b2128;color:#bff3ff}.al.third{border-color:var(--amber);background:#2a1f0c;color:#ffe0b0}.al.cap{border-color:#b48cff;background:#1a1230;color:#e0d0ff}
+.stp{margin:10px 0}.stp h3{margin:0 0 3px;font:400 17px var(--nord);letter-spacing:.05em;color:var(--accent)}.stp p{margin:0;line-height:1.5;font-size:14.5px}.stp.sg{color:var(--muted);font-size:13.5px}
 .jn{text-align:center;margin:10px 0;position:relative}.jn span{position:relative;z-index:2;display:inline-block;padding:2px 12px;border-radius:999px;border:1px solid;font-size:13px;background:var(--panel)}.jn.A span{border-color:var(--accent);color:var(--accent)}.jn.B span{border-color:var(--red);color:var(--red)}.jn.C span{border-color:var(--amber);color:var(--amber)}
 </style>
 </head>
@@ -242,7 +243,7 @@ input,textarea,select,button{letter-spacing:inherit}
   <div><a class="chip back" href="index.html">← Back to map</a> <a class="chip back" id="toBuild" href="build.html">← Build a report</a> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v__VERSION__</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
-  <a href="#hero">Result</a><a href="#trophies">Trophies</a><a href="#roam" id="navRoam" hidden>Roam</a><a href="#sides">Sides</a><a href="#vt">Timeline</a><a href="#tl">Replay</a><a href="#bridge">Bridge</a><a href="#ships">Ships</a><a href="#camp">Campaign</a><a href="#share">Share</a>
+  <a href="#hero">Result</a><a href="#trophies">Trophies</a><a href="#roam" id="navRoam" hidden>Roam</a><a href="#sides">Sides</a><a href="#vt">Timeline</a><a href="#story">Story</a><a href="#tl">Replay</a><a href="#bridge">Bridge</a><a href="#ships">Ships</a><a href="#camp">Campaign</a><a href="#share">Share</a>
 </div></nav>
 
 <main class="wrap">
@@ -296,6 +297,13 @@ input,textarea,select,button{letter-spacing:inherit}
   <div class="vtot"><div class="l"><b id="vtL">0</b><small>we lost</small></div><div class="m" id="vtC"></div><div class="r"><b id="vtR">0</b><small>they lost</small></div></div>
   <div class="vhd"><span>◀ OUR LOSSES</span><span>THEIR LOSSES ▶</span></div>
   <div class="vl" id="vl"></div>
+</section>
+
+<section id="story" aria-labelledby="stH" hidden>
+  <h2 id="stH">The story</h2>
+  <p class="sub">The fight told in words, written from the kills. Every number is real; the jokes are not.</p>
+  <div class="tools"><button class="btn on" id="stTog" type="button" aria-pressed="true">Story: on</button></div>
+  <div id="stBox"></div>
 </section>
 
 <section id="tl" aria-labelledby="tlH">
@@ -988,7 +996,7 @@ function sideStats(sd) {
   return { gs, pilots: pil.size, cls: [...cls].sort((a, b) => b[1] - a[1]).slice(0, 3), lost: lost.length, isk: lost.reduce((t, k) => t + k.isk, 0), name: name || (sd === 'A' ? 'Us' : 'Them') };
 }
 function renderSides() {
-  const ok = !!(D.G && D.G.length && D.K.length); $('sides').hidden = !ok; $('vt').hidden = !ok; if (!ok) return;
+  const ok = !!(D.G && D.G.length && D.K.length); $('sides').hidden = !ok; $('vt').hidden = !ok; $('story').hidden = true; if (!ok) return;
   const A = sideStats('A'), B = sideStats('B'), card = (s, c, big, lab) => '<div class="sd ' + c + '"><div class="nm">' + E(s.name) + '</div><div class="bg">' + iskS(big) + '<small>' + lab + '</small></div><div class="rw"><b>Pilots seen</b><span>' + s.pilots + '</span></div><div class="rw"><b>Ships lost</b><span>' + s.lost + ' · ' + iskS(s.isk) + '</span></div>' + s.cls.map((x) => '<div class="rw"><b>' + E(x[0]) + '</b><span>' + x[1] + '</span></div>').join('') + '</div>';
   $('sdSub').textContent = D.sys.slice(0, 3).join(', ') + ' · ' + D.K.length + ' killmails · pilots seen = on a killmail';
   $('vs2').innerHTML = card(A, 'a', B.isk, 'ISK they lost') + card(B, 'b', A.isk, 'ISK we lost');
@@ -1001,7 +1009,7 @@ function renderSides() {
   const moved = D.G.filter((g) => g.side !== g.auto).length;
   $('sdNote').innerHTML = (moved ? 'You moved ' + moved + ' group' + (moved === 1 ? '' : 's') + ' (kept in the link). <a href="#" id="sdReset" style="color:var(--accent)">Back to automatic</a>. ' : '') + 'Third parties are amber and stay out of both totals. Tap a name to cycle Us, Them, Third. Sides are worked out from who shot whom; blue standings are not known here.';
   const r = $('sdReset'); if (r) r.addEventListener('click', (e) => { e.preventDefault(); const q = new URLSearchParams(location.search); q.delete('s'); location.search = q.toString(); });
-  V.on = false; V.playing = false; drawVt();
+  V.on = false; V.playing = false; drawVt(); $('story').hidden = false; renderStory();
 }
 /* ---------- 0.17.48: roam map (Follow me) ---------- */
 const RM = { U: null, vis: [], legs: [], pts: null, busy: false };
@@ -1054,19 +1062,63 @@ function moveGroup(id) { /* reloads the page with the change in the link: every 
 }
 const CAPC = new Set(['Dreadnought', 'Lancer Dreadnought', 'Carrier', 'Supercarrier', 'Titan', 'Force Auxiliary']), natk = (k) => k.n || (k.at ? k.at.length : 0);
 try { V.com = localStorage.getItem('nbo.vtcom') !== '0'; } catch (_) { V.com = true; }
+try { V.story = localStorage.getItem('nbo.story') !== '0'; } catch (_) { V.story = true; }
 const dsec = (m) => (m < 1.5 ? Math.max(1, Math.round(m * 60)) + ' seconds' : Math.round(m) + ' minutes');
 function buildCm() { /* 0.17.52: commentary bars worked out from the same kills; nothing is made up */
   const out = [], K = D.K.slice().sort((a, b) => a.t - b.t), sys = (i) => D.sys[i] || '?', fleetA = sideStats('A').pilots;
-  for (const k of K) if (CAPC.has(k.cls)) out.push({ t: k.t + 0.001, cls: 'cap', h: '<b>Capital ' + (k.v === 'A' ? 'lost' : 'down') + '</b>' + E(k.ship) + ' · ' + iskS(k.isk) + ' · ' + clk(k.t) });
+  for (const k of K) if (CAPC.has(k.cls)) out.push({ t: k.t + 0.001, cls: 'cap', k, h: '<b>Capital ' + (k.v === 'A' ? 'lost' : 'down') + '</b>' + E(k.ship) + ' · ' + iskS(k.isk) + ' · ' + clk(k.t) });
   const seen = new Set(); let nf = 0;
   for (const k of K) { for (const a of k.at || []) if (a.id && a.foe && CAPC.has(a.cls) && !seen.has(a.id) && nf < 6) { seen.add(a.id); nf++; out.push({ t: k.t - 0.002, cls: 'cap', h: '<b>Capital on the field</b>' + E(a.ship || a.cls) + ' first seen shooting at ' + clk(k.t) }); } }
   for (const sd of ['A', 'B']) { const ks = K.filter((k) => k.v === sd); let i = 0;
     while (i < ks.length) { let j = i; while (j + 1 < ks.length && ks[j + 1].t - ks[i].t <= 2) j++; const n = j - i + 1;
       if (n >= 4) { const sl = ks.slice(i, j + 1), isk = sl.reduce((t, k) => t + k.isk, 0), span = ks[j].t - ks[i].t, half = sd === 'A' && span <= 1.5 && n * 2 >= fleetA && fleetA >= 6, cy = sd === 'A' && sl.some((k) => k.cyno);
-        out.push({ t: ks[j].t + 0.001, cls: sd === 'B' ? 'win' : 'half', h: '<b>' + (sd === 'B' ? 'Big swing: ' + iskS(isk) + ' in ' + dsec(span) : half ? 'Half the fleet lost in a minute' : 'Heavy loss: ' + n + ' ships in ' + dsec(span)) + '</b>' + n + ' ship' + (n === 1 ? '' : 's') + ' died ' + clk(ks[i].t) + ' – ' + clk(ks[j].t) + (sd === 'A' ? ' (' + iskS(isk) + ')' : '') + (cy ? '. A cyno ship died in it.' : '') }); i = j + 1; } else i++; } }
-  if (!D.roam) { let cur = K.length ? K[0].s : 0; for (let i = 1; i + 2 < K.length; i++) if (K[i].s !== cur && K[i + 1].s === K[i].s && K[i + 2].s === K[i].s) { let n = 0; while (i + n < K.length && K[i + n].s === K[i].s) n++; out.push({ t: K[i].t - 0.003, cls: 'move', h: '<b>Fight moved: ' + E(sys(cur)) + ' → ' + E(sys(K[i].s)) + '</b>The next ' + n + ' kill' + (n === 1 ? '' : 's') + ' are in ' + E(sys(K[i].s)) + ', first at ' + clk(K[i].t) + '.' }); cur = K[i].s; } }
+        out.push({ t: ks[j].t + 0.001, cls: sd === 'B' ? 'win' : 'half', sl, sd, span, isk, h: '<b>' + (sd === 'B' ? 'Big swing: ' + iskS(isk) + ' in ' + dsec(span) : half ? 'Half the fleet lost in a minute' : 'Heavy loss: ' + n + ' ships in ' + dsec(span)) + '</b>' + n + ' ship' + (n === 1 ? '' : 's') + ' died ' + clk(ks[i].t) + ' – ' + clk(ks[j].t) + (sd === 'A' ? ' (' + iskS(isk) + ')' : '') + (cy ? '. A cyno ship died in it.' : '') }); i = j + 1; } else i++; } }
+  if (!D.roam) { let cur = K.length ? K[0].s : 0; for (let i = 1; i + 2 < K.length; i++) if (K[i].s !== cur && K[i + 1].s === K[i].s && K[i + 2].s === K[i].s) { let n = 0; while (i + n < K.length && K[i + n].s === K[i].s) n++; out.push({ t: K[i].t - 0.003, cls: 'move', from: cur, to: K[i].s, n, k0: K[i], h: '<b>Fight moved: ' + E(sys(cur)) + ' → ' + E(sys(K[i].s)) + '</b>The next ' + n + ' kill' + (n === 1 ? '' : 's') + ' are in ' + E(sys(K[i].s)) + ', first at ' + clk(K[i].t) + '.' }); cur = K[i].s; } }
   const both = new Set(); for (const g of D.G) if (g.side === 'C') { const sd = new Set(); for (const k of K) if ((k.v === 'A' || k.v === 'B') && (k.at || []).some((a) => (a.alli || a.corp) === g.id)) sd.add(k.v); if (sd.size === 2) both.add(g.id); }
   return { out, both };
+}
+/* ---------- 0.17.53: story time. Template text only, picked with a fixed seed so a link always reads the same. ---------- */
+const ST = {
+  open: ['Curious capsuleers, o/ Local was quiet in {sys} at {t}. Then it wasn\'t.', 'Another night, another Black Ops roam, and somehow nobody was AFK. {sys}, {t}.', 'o/ local. We show up in {sys} at {t} and immediately start making friends.'],
+  bye: ['gf local, all round.', 'gf local boys!', 'Back to the lobby.', 'o7', 'RIP to everyone who bought the ship.'],
+  eff: [[75, 'Local went very quiet.'], [55, 'A good night\'s work.'], [45, 'A proper brawl, nobody gets the high ground.'], [0, 'We have had better nights. We will not be discussing this in the lobby.']],
+  ours: ['{p}, o7. You will be remembered, mostly as a lossmail.', '{p} says it was lag. It is always lag.'], theirs: ['{p} will be explaining that one to the corp.', '{p} did not, in the end, get away with it.'],
+  winb: ['The tide turns, and fast.', 'Then it all goes our way at once.'], lostb: ['It goes wrong, and fast.', 'Somebody blinks and the fleet melts.'], winEnd: ['Somebody\'s FC on the other side is typing a very long apology.', 'Zerg tears are the sweetest tears.'], lostEnd: ['Our FC is composing a very long message to fleet chat.', 'Lesson learned. Probably.']
+};
+function seeded(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function buildStory() {
+  const rnd = seeded((D.T0 | 0) ^ (D.K.length * 2654435761)), pick = (a) => a[Math.floor(rnd() * a.length)], fill = (t, o) => t.replace(/\{(\w+)\}/g, (m, k) => (o[k] == null ? m : o[k]));
+  const K = D.K.slice().sort((a, b) => a.t - b.t), sys = (i) => E(D.sys[i] || '?'), pn = (k) => E(k.vn || 'a pilot'), sh = (k) => E(k.ship), tot = iskS, eff = N.eff;
+  if (!K.length) return null;
+  const short = !!D.roam || K.length < 25, cm = D.cm.out.slice(), parts = [];
+  const opener = fill(pick(ST.open), { sys: sys(K[0].s), t: clk(K[0].t) });
+  const f = K[0], first = 'First blood goes to ' + (f.v === 'A' ? 'them' : f.v === 'B' ? 'us' : 'a third party') + ': ' + sh(f) + ' (' + pn(f) + ') at ' + clk(f.t) + '.' + (f.v === 'A' ? ' Apparently we were the bait.' : '');
+  const effLine = ST.eff.find((x) => eff >= x[0])[1], bye = pick(ST.bye), bye2 = pick(ST.bye.filter((x) => x !== bye));
+  const tally = tot(N.iskK) + ' destroyed (' + N.wins.length + ' ships), ' + tot(N.iskL) + ' lost (' + N.losses.length + '), ' + eff + '% win. ' + effLine;
+  const best = N.best, ouch = N.ouch, foot = bye + ' ' + bye2 + ' Fly safe!';
+  const bestL = best ? sh(best) + ' (' + pn(best) + ', ' + tot(best.isk) + ') was the kill of the night' + (natk(best) >= 10 ? ', with ' + natk(best) + ' pilots on it' : '') + '. ' + fill(pick(ST.theirs), { p: pn(best) }) : '';
+  const ouchL = ouch ? 'Our biggest bill: ' + sh(ouch) + ' (' + pn(ouch) + ', ' + tot(ouch.isk) + '). ' + fill(pick(ST.ours), { p: pn(ouch) }) : '';
+  if (short) { const bur = cm.filter((c) => c.sl).sort((a, b) => b.isk - a.isk)[0];
+    const mid = bur ? 'At ' + clk(bur.sl[0].t) + ' ' + (bur.sd === 'B' ? fill(pick(ST.winb), {}) : fill(pick(ST.lostb), {})) + ' ' + bur.sl.length + ' ships, ' + tot(bur.isk) + ', ' + dsec(bur.span) + '. ' : '';
+    return { short: true, parts: [{ p: opener + ' ' + first }, { p: mid + bestL + ' ' + ouchL }, { p: tally + ' ' + foot }] }; }
+  parts.push({ h: 'The opening (' + clk(K[0].t) + ')', p: opener + ' ' + first });
+  const items = [];
+  for (const c of cm) { if (c.cls === 'cap' && c.k) items.push({ t: c.t, h: c.k.v === 'A' ? sh(c.k) + ', o7' : sh(c.k) + ' down', p: c.k.v === 'A' ? sh(c.k) + ' (' + pn(c.k) + ') goes pop, ' + tot(c.k.isk) + ' at ' + clk(c.k.t) + '. ' + fill(pick(ST.ours), { p: pn(c.k) }) : sh(c.k) + ' (' + pn(c.k) + ') is down, ' + tot(c.k.isk) + ' at ' + clk(c.k.t) + '. gf.' });
+    else if (c.sl) { const win = c.sd === 'B', sl = c.sl, lines = sl.slice(0, 8).map((k) => sh(k) + ' (' + pn(k) + '), ' + tot(k.isk) + '.').join(' ') + (sl.length > 8 ? ' And ' + (sl.length - 8) + ' more.' : '');
+      items.push({ t: c.t, h: win ? 'Rapid fire (' + sl.length + ' in ' + dsec(c.span) + ')' : 'Rough minutes (' + sl.length + ' lost)', p: (win ? fill(pick(ST.winb), {}) : fill(pick(ST.lostb), {})) + ' ' + lines + ' ' + sl.length + ' ships, ' + tot(c.isk) + ', ' + dsec(c.span) + '. ' + (win ? fill(pick(ST.winEnd), {}) : fill(pick(ST.lostEnd), {})) }); }
+    else if (c.cls === 'move') { const nx = K.filter((k) => k.s === c.to && k.t >= c.k0.t).slice(0, 12).sort((a, b) => b.isk - a.isk)[0];
+      items.push({ t: c.t, h: 'On the move', p: 'The fight spills from ' + sys(c.from) + ' to ' + sys(c.to) + ', ' + c.n + ' kills in the new system, first at ' + clk(c.k0.t) + '.' + (nx ? ' ' + (natk(nx) >= 10 ? natk(nx) + ' pilots' : 'A few pilots') + ' go after ' + sh(nx) + ' (' + pn(nx) + ', ' + tot(nx.isk) + ').' : '') }); } }
+  for (const g of D.G) if (g.n >= 3 && g.first > 1.5 && g.first < 1e8 && g.side !== 'C') items.push({ t: g.first, h: E(g.name) + (g.side === 'A' ? ' arrive' : ' join'), p: E(g.name) + ' (+' + g.pil.size + ' pilots) ' + (g.side === 'A' ? 'arrive to help at ' : 'join them at ') + clk(g.first) + '.' + (g.side === 'B' ? ' The blob grows.' : ' Friends are good.') });
+  items.sort((a, b) => a.t - b.t); let last = K[0].t; const cut = items.slice(0, 14);
+  for (const it of cut) { if (it.t - last >= 25) { const gk = K.filter((k) => k.t > last && k.t < it.t); if (gk.length) parts.push({ sg: 1, p: 'From ' + clk(last) + ' to ' + clk(it.t) + ' it is a slow grind: ' + gk.length + ' kill' + (gk.length === 1 ? '' : 's') + ', ' + tot(gk.reduce((t, k) => t + k.isk, 0)) + '.' }); } parts.push({ h: it.h, p: it.p }); last = it.t; }
+  parts.push({ h: 'Last orders', p: bestL + ' ' + ouchL + ' ' + tally + ' ' + foot });
+  return { short: false, parts };
+}
+function renderStory() {
+  const box = $('stBox'), on = V.story; $('stTog').textContent = 'Story: ' + (on ? 'on' : 'off'); $('stTog').classList.toggle('on', on); $('stTog').setAttribute('aria-pressed', on ? 'true' : 'false');
+  if (!on) { box.textContent = ''; return; }
+  if (!D.cm) D.cm = buildCm(); const st = buildStory(); if (!st) { box.textContent = ''; return; }
+  box.innerHTML = st.parts.map((x) => '<div class="stp' + (x.sg ? ' sg' : '') + '">' + (x.h ? '<h3>' + x.h + '</h3>' : '') + '<p>' + x.p + '</p></div>').join('');
 }
 function drawVt() {
   if (!D.G || !D.G.length) return;
@@ -1136,6 +1188,7 @@ async function start() {
   $('vPlay').addEventListener('click', () => { if (!V.on || V.T >= D.end) V.T = 0; V.on = true; V.playing = !V.playing || V.T === 0; V.last = performance.now(); drawVt(); });
   const vc = $('vCom'); const vcl = () => { vc.textContent = 'Commentary: ' + (V.com ? 'on' : 'off'); vc.classList.toggle('on', V.com); vc.setAttribute('aria-pressed', V.com ? 'true' : 'false'); }; vcl();
   vc.addEventListener('click', () => { V.com = !V.com; try { localStorage.setItem('nbo.vtcom', V.com ? '1' : '0'); } catch (_) {} vcl(); drawVt(); });
+  $('stTog').addEventListener('click', () => { V.story = !V.story; try { localStorage.setItem('nbo.story', V.story ? '1' : '0'); } catch (_) {} renderStory(); });
   $('vSp').addEventListener('click', () => { const l = [1, 3, 10, 30]; V.sp = l[(l.indexOf(V.sp) + 1) % l.length]; $('vSp').textContent = V.sp + '×'; });
   $('vMore').addEventListener('click', () => { V.full = !V.full; drawVt(); });
   $('vl').addEventListener('click', (e) => { const b = e.target.closest('.k2'); if (!b) return; pick(+b.dataset.i); $('kcard').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
