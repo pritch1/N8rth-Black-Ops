@@ -231,6 +231,7 @@ function beginSession(fresh) {
   pollNow();
 }
 function restoreSession() {
+  if (store.get('nbo.landed') !== '1') { store.set('nbo.landed', '1'); store.del('nbo.auth'); return false; } /* 0.17.55: once, everyone logged in before the landing page is logged out so they see it (new logins are kept) */
   let o = null;
   try { o = JSON.parse(store.get('nbo.auth') || 'null'); } catch (_) { o = null; }
   if (!o || !o.rt || !o.id) return false;
