@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.60 | 2026-12-19 | Report page fixes: the short Discord story now starts with the fight's title (it began with just the date), names with an apostrophe no longer show as &#39;, and "1 seconds" reads "1 second".
 0.17.59 | 2026-12-19 | Took "Read it to me" back out of the live page (it moved to the dev branch for more testing). The short Discord story and its copy buttons stay.
 0.17.57 | 2026-12-19 | Report page: a short version of the story (under 1500 characters, fits Discord) with "Copy story + card for Discord" buttons that add the card link, in the Story section and in Brag about it.
 0.17.56 | 2026-12-19 | Report page: the pilots badge on kill cards no longer spills over on phones. "Black Ops" titles only when a Black Ops was on a kill. Big swings and heavy losses now use a sliding scale (kills: Clean sweep, Big swing, Slaughter, Massacre, Annihilation; losses: Rough patch, Heavy loss, Bloodbath, Disaster, Wiped out).
