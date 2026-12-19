@@ -1,5 +1,8 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.58 | 2026-12-19 | Report page: "Read it to me" reads the short story aloud in the phone voice, opening "Greetings, Capsuleer. I have prepared the battle report for you." Style (Calm AI, Newsreader, Quick brief), voice, speed and pitch can be tuned and are remembered on the device.
+0.17.57 | 2026-12-19 | Report page: a short version of the story (under 1500 characters, fits Discord) with "Copy story + card for Discord" buttons that add the card link, in the Story section and in Brag about it.
+0.17.56 | 2026-12-19 | Report page: the pilots badge on kill cards no longer spills over on phones. "Black Ops" titles only when a Black Ops was on a kill. Big swings and heavy losses now use a sliding scale (kills: Clean sweep, Big swing, Slaughter, Massacre, Annihilation; losses: Rough patch, Heavy loss, Bloodbath, Disaster, Wiped out).
 0.17.55 | 2026-12-19 | Everyone who was logged in before the landing page is logged out once, so they see it. New logins are kept as normal.
 0.17.54 | 2026-12-19 | Landing page: everyone not logged in lands on "The Northerners" (phoenix, rune transition, EVE login button); a logged-in member goes straight to the map. New Discord link preview picture. The corp-only lock follows in the next release (it needs the relay).
 0.17.53 | 2026-12-19 | Report: "The story" section, the fight told in EVE speak from the kills (o7, gf local, Back to the lobby, Fly safe!). Short version for roams and small fights, headed parts with blow-by-blow for rapid bursts on big fights; same link always reads the same. "Story" button turns it off. Template text only for now; every number is real.
