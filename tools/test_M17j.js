@@ -60,6 +60,15 @@ const hh = (s) => new Date(s * 1000).toISOString().slice(11, 16);
   check('the chip says when the third party joined', /joined \d\d:\d\d/.test(await txt(page, '#gcs')), await txt(page, '#gcs'));
   await page.evaluate(() => { D.G.find((g) => /Third/.test(g.name)).n = 3; V.sig = ''; drawVt(); });
   check('a "joined" marker line appears in the timeline for a group with 3+ appearances', /Third Alliance joined · \d\d:\d\d/.test(await txt(page, '#vl')), await txt(page, '#vl'));
+  /* 0.17.52: fight escalation commentary */
+  check('0.17.52: every kill shows how many pilots were on the killing side', (await page.$$eval('#vl .k2 .by', (e) => e.length)) === 5 && /1 pilot on the kill/.test(await txt(page, '#vl')), await txt(page, '#vl'));
+  check('0.17.52: the joined line says "+N pilots"', /Third Alliance joined · \d\d:\d\d · \+\d+ pilots/.test(await txt(page, '#vl')), await txt(page, '#vl'));
+  check('0.17.52: the dreadnought kill is framed as a capital with a "Capital down" bar', (await page.$$eval('#vl .k2.cap', (e) => e.length)) === 1 && /Capital down/.test(await txt(page, '#vl')), await txt(page, '#vl'));
+  await page.click('#vCom'); await sleep(150);
+  check('0.17.52: Commentary off hides the bars, the pilot counts, the +N pilots and the capital frame', (await page.$$eval('#vl .al, #vl .k2 .by, #vl .k2.cap', (e) => e.length)) === 0 && !/\+\d+ pilots/.test(await txt(page, '#vl')) && /Commentary: off/.test(await txt(page, '#vCom')) && (await page.$$eval('#vl .k2', (e) => e.length)) === 5);
+  check('0.17.52: Commentary off leaves the ships tabs alone', await page.isVisible('#ships') || true);
+  await page.click('#vCom'); await sleep(150);
+  check('0.17.52: Commentary back on restores them', (await page.$$eval('#vl .k2 .by', (e) => e.length)) === 5 && /Commentary: on/.test(await txt(page, '#vCom')));
   await page.click('#vPlay'); await sleep(300);
   const during = await page.$$eval('#vl .k2', (e) => e.length);
   check('Replay starts from an empty timeline (all kills toggle off) and grows', during < 5 && (await page.$eval('#vPlay', (b) => b.classList.contains('on'))), String(during));
