@@ -7,11 +7,11 @@
    0.17.1 (M17 battle reports): every kill where OUR alliance (the alliance of corporation TRACK_CORP, looked up at EVE every hour) is
    killer or victim is kept IN FULL (all attackers) for 90 days in table our_kill. /api/v1/ours lists them (for the page's "Our fights"),
    /api/v1/ours/full returns the full kills of a window (battle report + replay). Public killmail data only. */
-const VERSION = "0.17.4";
+const VERSION = "0.17.5";
 const SCHEMA = "3";
 const TRACK_CORP = 98335809;       /* The Northerners; "ours" = its alliance (WOMP). Override with the TRACK_CORP variable. */
 const OURS_DAYS = 90, OURS_ATT = 500; /* keep our kills 90 days; at most 500 attackers stored per kill */
-const USER_AGENT = "NORTH-BLACK-OPS-collector/" + VERSION + " (+https://github.com/pritch1/N8rth-Black-Ops-Calude)";
+const USER_AGENT = "NORTH-BLACK-OPS-collector/" + VERSION + " (+https://github.com/pritch1/N8rth-Black-Ops)";
 const ORIGINS = ["https://pritch1.github.io", "https://north-black-ops-dev.northblackops.workers.dev"]; /* 0.17.4: the dev test address may read too */
 const KEEP_MIN = 7 * 24 * 60;      /* keep 7 days of per-minute kill batches */
 const INTEL_WINDOW_MIN = 60;       /* camps / fights / gangs look at the last hour (brief: camp = last hour) */
@@ -20,7 +20,7 @@ const MAX_ATT = 20;                /* attacker character ids kept per kill */
 
 function cors(request) {
   const o = request.headers.get("Origin") || "";
-  const ok = ORIGINS.includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
+  const ok = ORIGINS.includes(o); /* 0.17.5: no localhost, the same rule as the relay (S9) */
   return { "Access-Control-Allow-Origin": ok ? o : ORIGINS[0], "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type,Authorization", "Access-Control-Max-Age": "86400", "Vary": "Origin" };
 }
 function reply(request, data, status = 200, maxAge = 0) {
