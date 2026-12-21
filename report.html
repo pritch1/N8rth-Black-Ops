@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-report-version" content="0.17.60">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-pYM15OP8o2lYVw8BCAt5O+30bE3St+K7pZw9f6sD6B8='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-report-version" content="0.17.61">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MfyWjOhkIsO4BRVydDn/CxbGnh6/DHbdZtDlYV4qg04='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -240,7 +240,7 @@ input,textarea,select,button{letter-spacing:inherit}
 <body>
 <header class="top"><div class="wrap">
   <div class="brand"><a class="home" href="index.html" title="Back to the map" aria-label="Back to the map"><img alt="" width="36" height="36" decoding="async" referrerpolicy="no-referrer" src="https://images.evetech.net/corporations/98335809/logo?size=64" srcset="https://images.evetech.net/corporations/98335809/logo?size=64 1x, https://images.evetech.net/corporations/98335809/logo?size=128 2x"></a><div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div></div>
-  <div><a class="chip back" href="index.html">← Back to map</a> <a class="chip back" id="toBuild" href="build.html">← Build a report</a> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.60</span></div>
+  <div><a class="chip back" href="index.html">← Back to map</a> <a class="chip back" id="toBuild" href="build.html">← Build a report</a> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.61</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
   <a href="#hero">Result</a><a href="#trophies">Trophies</a><a href="#roam" id="navRoam" hidden>Roam</a><a href="#sides">Sides</a><a href="#vt">Timeline</a><a href="#story">Story</a><a href="#tl">Replay</a><a href="#bridge">Bridge</a><a href="#ships">Ships</a><a href="#camp">Campaign</a><a href="#share">Share</a>
@@ -370,7 +370,7 @@ input,textarea,select,button{letter-spacing:inherit}
   <div class="sub warn" style="margin-top:6px">Pilots seen = in the fleet record or on a public killmail. A pilot who was OFF or HIDDEN in the room shows only if a killmail names them.</div>
 </section>
 
-<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.60 · ship and pilot pictures © CCP Games.</footer>
+<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.61 · ship and pilot pictures © CCP Games.</footer>
 </main>
 <div class="toast" id="toast" role="status"></div>
 
@@ -967,21 +967,23 @@ async function cardPicture() {
   return '';
 }
 let cardP = null, picP = null;
-function cardLink() { /* the card link, or the plain page link if the relay cannot make one */
+const LONG_LINK = 150; /* 0.17.61: a longer page link (many systems, sides or pilots) looks like spam in Discord, so it is never copied as the fallback */
+function cardLink() { /* the card link, or the plain page link if the relay cannot make one and it is short; null = no link to give */
   const relay = ((CFG && CFG.relayUrl) || '').replace(/\/$/, ''), src = cardSrcNow();
   if (D.demo || !relay || !src || !D.sysIds || !D.sysIds.length) return Promise.resolve(pageUrl());
   if (!picP) picP = cardPicture();
   if (!cardP) { cardP = picP.then((img) => fetch(relay + '/card', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...cardBody(src), img }), cache: 'no-store' }))
     .then((r) => (r.ok ? r.json() : null)).then((j) => (j && /^https:\/\/[^\s"<>]+\/b\/[A-Za-z0-9_-]{16}$/.test(j.url) ? j.url : null)).catch(() => null)
-    .then((u) => { if (!u) cardP = null; return u || pageUrl(); }); }
+    .then((u) => { if (!u) cardP = null; return u || (pageUrl().length <= LONG_LINK ? pageUrl() : null); }); }
   return cardP;
 }
 async function copyLater(p, ok) { /* iPhone Safari only copies inside the tap, so the text is handed over as a promise where it can be */
+  p = p.then((t) => { if (!t) throw new Error('no_link'); return t; }); /* 0.17.61: cardLink gave no link: copy nothing */
   try {
     if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) await navigator.clipboard.write([new ClipboardItem({ 'text/plain': p.then((t) => new Blob([t], { type: 'text/plain' })) })]);
     else await navigator.clipboard.writeText(await p);
     toast(ok(await p));
-  } catch (_) { const t = await p, ta = $('txt'); ta.value = t; ta.focus(); ta.select(); toast('Copy did not work here: the text is selected below, copy it from there.'); }
+  } catch (_) { const t = await p.catch(() => null), ta = $('txt'); if (!t) { toast('The short link could not be made right now. Try again in a few minutes.'); return; } ta.value = t; ta.focus(); ta.select(); toast('Copy did not work here: the text is selected below, copy it from there.'); }
 }
 const cardToast = (t) => (/\/b\/[A-Za-z0-9_-]{16}$/.test(t.trim().split('\n').pop()) ? 'Copied. Discord will show it as a card.' : 'Copied.');
 let toastT = 0; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2200); }
@@ -1190,9 +1192,9 @@ async function start() {
   document.querySelectorAll('[data-sp]').forEach((b) => b.addEventListener('click', () => { S.speed = +b.dataset.sp; document.querySelectorAll('[data-sp]').forEach((x) => x.classList.toggle('on', x === b)); }));
   $('zin').addEventListener('click', () => zoom(0.5)); $('zout').addEventListener('click', () => zoom(2)); $('zreset').addEventListener('click', () => { fitView(); redrawViews(); }); $('zall').addEventListener('click', () => { S.a = 0; S.b = D.end; redrawViews(); });
   $('pl').addEventListener('click', () => pan(-0.4)); $('pr').addEventListener('click', () => pan(0.4));
-  const storyCopy = () => { if (!D.cm) D.cm = buildCm(); const st = buildStory(); const t = st ? st.brief : ''; return copyLater(cardLink().then((l) => t + '\n' + l), cardToast); };
+  const storyCopy = () => { if (!D.cm) D.cm = buildCm(); const st = buildStory(); const t = st ? st.brief : ''; return copyLater(cardLink().then((l) => l && t + '\n' + l), cardToast); };
   $('cpStory').addEventListener('click', storyCopy); $('cpStory2').addEventListener('click', storyCopy);
-  $('cpLink').addEventListener('click', () => copyLater(cardLink(), cardToast)); $('cpText').addEventListener('click', () => copy($('txt').value, $('txt'))); $('cpDisc').addEventListener('click', () => copyLater(cardLink().then(discordText), cardToast));
+  $('cpLink').addEventListener('click', () => copyLater(cardLink(), cardToast)); $('cpText').addEventListener('click', () => copy($('txt').value, $('txt'))); $('cpDisc').addEventListener('click', () => copyLater(cardLink().then((l) => l && discordText(l)), cardToast));
   let rz = 0; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (D) redrawViews(); }, 120); });
   const links = [...document.querySelectorAll('#mini a')], secs = links.map((a) => document.querySelector(a.getAttribute('href')));
   if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) links.forEach((a, i) => a.classList.toggle('on', secs[i] === e.target)); }), { rootMargin: '-45% 0px -50% 0px' }); secs.forEach((s) => io.observe(s)); }
