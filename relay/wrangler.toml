@@ -1,0 +1,19 @@
+# Record of the live Cloudflare setup for the M12 relay (deployed via the Cloudflare API, not wrangler).
+name = "north-black-ops-relay"
+main = "index.js"
+compatibility_date = "2026-12-14"
+workers_dev = true
+
+[vars]
+CREATORS = "98335809"                              # who may create rooms: The Northerners (corporation ID)
+SHARED_ALLIANCES = "99010468"                      # 0.17.2: who may read the alliance bridges/structures (WOMP)
+SHARED_ADMINS = "1086224349"                      # 0.17.16 (S8): pritch1 by character ID (once an ID is listed, names no longer count)
+CLIENT_IDS = "b4d97134ac434742ae9beb799a91fdcf"     # only tokens issued to the tool's EVE app
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]   # free plan: SQLite-backed Durable Objects
