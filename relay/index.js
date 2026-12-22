@@ -106,8 +106,14 @@
      sent back) and used every LOC_EVERY_MS to read its EVE notifications: only locate results for listed targets are kept, the rest is
      dropped unread. A key is deleted on Remove, when EVE revokes it, or when its main loses the role or leaves the corporation.
      Our intel server asks this store which pilots are listed (loc-ids) and sends their killmails (loc-hits) through a private Cloudflare
-     binding to this class; neither path can be reached from outside. */
-const VERSION = "0.17.20";
+     binding to this class; neither path can be reached from outside.
+   - 0.17.21 (23 Dec 2026): LOCATOR alerts, habits and company. A killmail less than an hour old with a target in the ship we want makes an
+     alert: only holders who are also FC or Admin get it (closing it on one device closes it on the others), and, if the owner has set one,
+     a Discord webhook gets one message (the address is kept encrypted and never sent back; at most 30 an hour; the only mention it can
+     make is the one Discord role the owner entered). Habits and company come from the target's public killmails of the last 90 days: the
+     list from zKillboard once when a target is added, each killmail from EVE, a few a minute, then the live feed. Company = the other
+     attackers on kills with at most 60 of them; kept as IDs for 90 days and deleted with the target. */
+const VERSION = "0.17.21";
 const ORIGINS = ["https://pritch1.github.io"];
 const DEV_ORIGIN = "https://north-black-ops-dev.northblackops.workers.dev", DEV_PATHS = /^\/(link|card|rep)(\/|$)/; /* 0.17.17: the dev page may use the report parts only */
 const JWKS_URL = "https://login.eveonline.com/oauth/jwks";
@@ -122,6 +128,7 @@ const chosen = (x) => (x === "trouble" ? "trouble" : "fleet"); /* 0.17.19: what 
 const ROLES_MS = 5000, ROLES_GRACE_MS = 300000, ROLE_MAX = 1000; /* 0.17.19: how often a room asks N8RTH for the roles; longest use of an old answer if that fails; longest role list */
 const LEAD_OPS = ["grantHunter", "revokeHunter", "approve", "unapprove"], ADMIN_OPS = ["grantFC", "revokeFC", "revokeAllFC", "grantAdmin", "revokeAdmin"], OWNER_OPS = ["grantLocator", "revokeLocator"];
 const LOC_ROOM = "__locator", LOC_SCOPE = "esi-characters.read_notifications.v1", LOC_EVERY_MS = 600000, LOC_KEEP_MS = 90 * 86400000, LOC_TARGETS = 100, LOC_KEYS = 40, LOC_KEYS_EACH = 5, LOC_HIST = 300; /* 0.17.20 */
+const LOC_FRESH_MS = 3600000, LOC_SAME_MS = 30 * 60000, LOC_ALERTS = 20, LOC_POSTS = 30, LOC_BACK = 200, LOC_BACK_RUN = 25, LOC_GANG = 60; /* 0.17.21: newest sightings only; the same ship in the same system again within 30 min is no new alert; Discord posts an hour; old killmails read per target / per run (free plan: 50 requests a run); biggest gang that counts as company */
 const PODS = [670, 33328]; /* a capsule says where a pilot is, not what they fly */
 const WAIT_MS = 24 * 3600000, WAIT_MAX = 60, DENY_MS = 24 * 3600000; /* 0.17.5: join requests */
 const SEEN_KEEP_MS = 7 * 86400000, SEEN_WRITE_MS = 5 * 60000, SEEN_MAX = 2000; /* 0.17.5: pilots using the tool */
@@ -756,7 +763,7 @@ export class Room {
     await this.save();
   }
   async alarm() { /* 0.17.9: every minute while a fleet is up. 0.17.14: every 2 minutes while the room holds a fleet key, to start fleets by themselves */
-    if (await this.state.storage.get("lk")) return this.locAlarm(Date.now()); /* 0.17.20: the locator store */
+    if (await this.state.storage.get("loc")) return this.locAlarm(Date.now()); /* 0.17.20: the locator store */
     await this.load(); if (!this.cfg) return;
     const now = Date.now(), f0 = this.cfg.fleet, up = !!(f0 && !this.fleetEnd(f0));
     const haveKeys = Object.keys((await this.state.storage.get("fk")) || {}).length > 0;
@@ -1219,16 +1226,20 @@ export class Room {
   async locLoad() { if (!this.loc) { this.loc = (await this.state.storage.get("loc")) || { t: {} }; this.lk = (await this.state.storage.get("lk")) || {}; } }
   async locSave() { await this.state.storage.put("loc", this.loc); }
   async lkSave() { await this.state.storage.put("lk", this.lk); }
-  async locSeen(id, x, now) { /* one sighting { t (ms), sys, how: locate | kill | loss, ship, st } of a listed target. true = something new */
+  async locSeen(id, x, now) { /* one sighting { t (ms), sys, how: locate | kill | loss, ship, st, mates } of a listed target. true = something new */
     const T = this.loc.t[id]; if (!T || !okSys(x.sys) || !(x.t > now - LOC_KEEP_MS && x.t < now + 600000)) return false;
     const h = ((await this.state.storage.get("h:" + id)) || []).filter((e) => e[0] > now - LOC_KEEP_MS);
     if (h.some((e) => e[0] === x.t && e[1] === x.sys)) return false;
     const ship = okInt(x.ship, 1, 2147483647) && !PODS.includes(+x.ship) ? +x.ship : 0;
     h.push([x.t, +x.sys, x.how, ship, x.st ? 1 : 0]); h.sort((a, b) => b[0] - a[0]); h.length = Math.min(h.length, LOC_HIST);
     await this.state.storage.put("h:" + id, h);
+    if (Array.isArray(x.mates) && x.mates.length) { /* 0.17.21: who was on that kill with them */
+      const m = ((await this.state.storage.get("m:" + id)) || []).filter((e) => e[0] > now - LOC_KEEP_MS); m.push([x.t, [...new Set(x.mates.map(Number))].filter((c) => okInt(c, 1, 2147483647) && c !== +id).slice(0, LOC_GANG)]);
+      m.sort((a, b) => b[0] - a[0]); m.length = Math.min(m.length, LOC_HIST); await this.state.storage.put("m:" + id, m);
+    }
     if (x.t > (T.at || 0)) { T.at = x.t; T.sys = +x.sys; T.how = x.how; T.st = x.st ? 1 : 0; }
     if (ship && x.t > (T.shipAt || 0)) { T.ship = ship; T.shipAt = x.t; T.shipHow = x.how; }
-    if (ship && ship === T.want) { if (x.how === "loss" && x.t > (T.dead || 0)) T.dead = x.t; else if (x.how !== "loss" && T.dead && x.t > T.dead) T.dead = 0; } /* seen in a new one: hunt on */
+    if (ship && ship === T.want) { if (x.how === "loss" && x.t > (T.dead || 0) && x.t >= T.shipAt - (T.shipHow === "hand" ? LOC_FRESH_MS : 0)) T.dead = x.t; else if (x.how !== "loss" && T.dead && x.t > T.dead) T.dead = 0; } /* seen in a new one: hunt on */
     return true;
   }
   async locFind(b) { /* { id } or { name } -> { id, name } at EVE; null = no such pilot */
@@ -1237,16 +1248,68 @@ export class Room {
     const name = plain(b.name, 40); if (name.length < 3) return null;
     const j = await post("/universe/ids/", [name]), x = ((j && j.characters) || [])[0]; return x ? { id: +x.id, name: plain(x.name, 40) } : null;
   }
-  async locPast(id, now) { /* a new target: the newest public killmails, so there is something to show at once. Not essential: any failure is ignored */
-    try {
-      const o = () => ({ headers: { Accept: "application/json", "User-Agent": UA }, signal: AbortSignal.timeout(6000) }), r = await fetch("https://zkillboard.com/api/characterID/" + id + "/", o()); if (!r.ok) return;
-      for (const z of (await r.json()).slice(0, 5)) {
-        const kid = +z.killmail_id, hash = String((z.zkb || {}).hash || ""); if (!okInt(kid, 1, 1e13) || !/^[0-9a-f]{40}$/i.test(hash)) continue;
-        const q = await fetch(ESI + "/killmails/" + kid + "/" + hash + "/", o()); if (!q.ok) continue;
-        const k = await q.json(), v = k.victim || {}, a = (k.attackers || []).find((y) => +y.character_id === id), lost = +v.character_id === id;
-        if (lost || a) await this.locSeen(id, { t: Date.parse(k.killmail_time), sys: +k.solar_system_id, how: lost ? "loss" : "kill", ship: +(lost ? v : a).ship_type_id || 0 }, now);
+  async locKill(id, kid, hash, now) { /* one public killmail, read at EVE. Returns its time, or 0 when it is not about them */
+    const q = await fetch(ESI + "/killmails/" + kid + "/" + hash + "/", { headers: { Accept: "application/json", "User-Agent": UA }, signal: AbortSignal.timeout(6000) }); if (!q.ok) throw new Error("esi " + q.status);
+    const k = await q.json(), v = k.victim || {}, A = k.attackers || [], a = A.find((y) => +y.character_id === +id), lost = +v.character_id === +id, t = Date.parse(k.killmail_time);
+    if (lost || a) await this.locSeen(id, { t, sys: +k.solar_system_id, how: lost ? "loss" : "kill", ship: +(lost ? v : a).ship_type_id || 0, mates: !lost && A.length <= LOC_GANG ? A.map((y) => y.character_id) : [] }, now);
+    return t || 0;
+  }
+  async locPast(id, now) { /* a new target: the newest public killmails at once, so there is something to show; the older ones are read bit by bit (locBack). true = the list was read */
+    let L; try { const r = await fetch("https://zkillboard.com/api/characterID/" + id + "/", { headers: { Accept: "application/json", "User-Agent": UA }, signal: AbortSignal.timeout(6000) }); if (!r.ok) return false; L = await r.json(); } catch (_) { return false; }
+    const q = (Array.isArray(L) ? L : []).slice(0, LOC_BACK).map((z) => [+z.killmail_id, String((z.zkb || {}).hash || "")]).filter(([k, h]) => okInt(k, 1, 1e13) && /^[0-9a-f]{40}$/i.test(h));
+    for (const [k, h] of q.splice(0, 5)) { try { await this.locKill(id, k, h, now); } catch (_) { /* the live feed fills it in */ } }
+    if (q.length) await this.state.storage.put("q:" + id, q); else await this.state.storage.delete("q:" + id);
+    this.loc.t[id].back = q.length; return true;
+  }
+  async locBack(now, room) { /* 0.17.21: older killmails, a few per run, until 90 days back; then "back" is 0 */
+    for (const T of Object.values(this.loc.t)) {
+      if (room <= 0) return;
+      if (T.back === undefined) { room -= 6; if (!(await this.locPast(T.id, now))) { T.back = -1; T.retry = now + LOC_FRESH_MS; } else delete T.retry; continue; }
+      if (!T.back) continue;
+      let q = (await this.state.storage.get("q:" + T.id)) || [], bad = 0;
+      while (q.length && room > 0 && bad < 3) {
+        room--; try { const t = await this.locKill(T.id, q[0][0], q[0][1], now); q.shift(); if (t && t < now - LOC_KEEP_MS) q = []; } catch (_) { bad++; q.push(q.shift()); }
       }
-    } catch (_) { /* the live feed fills it in */ }
+      if (bad >= 3) { T.miss = (T.miss || 0) + 1; if (T.miss >= 5) q = []; } else delete T.miss; /* EVE keeps failing: enough, the live feed goes on */
+      T.back = q.length; if (q.length) await this.state.storage.put("q:" + T.id, q); else await this.state.storage.delete("q:" + T.id);
+    }
+  }
+  async locHabits(id, h, now) { /* usual hours (distinct hours with a kill or loss), home systems (distinct days seen there), company */
+    const hours = new Array(24).fill(0), slots = new Set(), days = new Map(), n = new Map(); let kills = 0;
+    for (const [t, sys, how] of h) {
+      const day = Math.floor(t / DAY_MS); if (!days.has(sys)) days.set(sys, new Set()); days.get(sys).add(day);
+      if (how === "locate") continue; kills++; const s = Math.floor(t / 3600000); if (!slots.has(s)) { slots.add(s); hours[s % 24]++; }
+    }
+    const M = ((await this.state.storage.get("m:" + id)) || []).filter((e) => e[0] > now - LOC_KEEP_MS); for (const [, ids] of M) for (const c of ids) n.set(c, (n.get(c) || 0) + 1);
+    const top = [...n].filter((e) => e[1] > 1).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 6), nm = await this.locNames(top.map((e) => e[0]));
+    return { hours, homes: [...days].map(([s, d]) => [s, d.size]).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 4), mates: top.map(([c, k]) => [c, nm(c), k]), gangs: M.length, kills, from: h.length ? h[h.length - 1][0] : 0 };
+  }
+  async locNames(ids) { let f = null; if (ids.length) { try { f = await esiNames(ids, fetch); } catch (_) { f = null; } } return (id) => ((f && f(id)) || {}).name || "#" + id; }
+  /* ---------- 0.17.21: alerts ---------- */
+  locAlert(T, x, now) { /* a fresh killmail with the target in the ship we want */
+    const L = this.loc.al = this.loc.al || [];
+    if (x.t < now - LOC_FRESH_MS || L.some((a) => a.id === T.id && a.sys === x.sys && a.ship === x.ship && Math.abs(x.t - a.at) < LOC_SAME_MS)) return null;
+    const a = { n: this.loc.aln = (this.loc.aln || 0) + 1, id: T.id, name: T.name, sys: x.sys, ship: x.ship, at: x.t, kid: x.kid || 0 };
+    L.unshift(a); L.length = Math.min(L.length, LOC_ALERTS); return a;
+  }
+  async locPost(list, now) { /* Discord: one message per alert. Never holds up the list: a failure is only noted for the owner */
+    const H = this.loc.hook; if (!H) return { sent: false, why: "no_webhook" };
+    let out = { sent: false, why: "nothing" };
+    for (const a of list) {
+      this.posts = this.posts.filter((t) => now - t < 3600000);
+      if (this.posts.length >= LOC_POSTS) { out = { sent: false, why: "hourly_limit" }; break; }
+      let text = "Test: alerts for the wanted ship arrive here.";
+      if (!a.test) {
+        const nm = await this.locNames([a.sys, a.ship]), m = Math.max(0, Math.round((now - a.at) / 60000));
+        text = "**" + alertText(a.name).replace(/[*_`~|>\\]/g, "") + "** is on a kill in a **" + alertText(nm(a.ship)) + "**, " + alertText(nm(a.sys)) + ", " + m + " min ago." + (a.kid ? " <https://zkillboard.com/kill/" + a.kid + "/>" : "");
+      }
+      this.posts.push(now);
+      try {
+        const r = await fetch(await fkOpen(this.env, "locator-hook", H), { method: "POST", signal: AbortSignal.timeout(6000), headers: { "Content-Type": "application/json", "User-Agent": UA }, body: JSON.stringify({ username: "NØRTH-BLACK-OPS", content: (H.role ? "<@&" + H.role + "> " : "") + text, allowed_mentions: { parse: [], roles: H.role ? [H.role] : [] } }) });
+        out = r.ok ? { sent: true, why: "" } : { sent: false, why: r.status === 404 || r.status === 401 ? "webhook_refused" : "discord_" + r.status };
+      } catch (_) { out = { sent: false, why: "discord_unreachable" }; }
+    }
+    H.at = now; H.why = out.why; return out;
   }
   async locKeysCheck(now) { /* keys whose main lost the role or left the corporation go. Roles unreadable or EVE down: nothing is deleted, asked again next time */
     const ok = await this.syncRoles(now); let ch = false;
@@ -1258,8 +1321,11 @@ export class Room {
     if (ch) await this.lkSave();
   }
   async locAlarm(now) { /* every 10 minutes while there is a key (EVE renews this list no faster) */
-    await this.locLoad(); await this.locKeysCheck(now);
-    for (const sid of Object.keys(this.lk)) {
+    await this.locLoad(); for (const T of Object.values(this.loc.t)) if (T.back < 0 && now >= (T.retry || 0)) delete T.back; /* zKillboard did not answer last time: once more */
+    const busy = Object.values(this.loc.t).some((T) => T.back > 0 || T.back === undefined);
+    if (busy && now < (this.loc.keysAt || 0) - 5000) { await this.locBack(now, LOC_BACK_RUN); await this.locSave(); return this.locWake(now); } /* 0.17.21: a run in between, for old killmails only */
+    this.loc.keysAt = now + LOC_EVERY_MS; await this.locKeysCheck(now);
+    for (const sid of Object.keys(this.lk).sort((a, b) => (this.lk[a].ok || 0) - (this.lk[b].ok || 0))) { /* longest unread first */
       const id = +sid, k = this.lk[sid]; if (!k || k.gone) continue;
       try {
         const tok = await this.fkAccess(id, k, LOC_SCOPE); delete k.rot;
@@ -1278,16 +1344,28 @@ export class Room {
         else k.err = String(e && e.message || e).slice(0, 60);
       }
     }
+    if (busy && !Object.keys(this.lk).length) await this.locBack(now, LOC_BACK_RUN); /* with keys to read, the old killmails wait for the next run */
     await this.locSave(); await this.lkSave(); await this.locWake(now);
   }
-  async locWake(now, soon) { if (this.state.storage.setAlarm && Object.values(this.lk).some((k) => !k.gone)) await this.state.storage.setAlarm(now + (soon ? 3000 : LOC_EVERY_MS)); }
+  async locWake(now, soon) { /* soon = a key was just added: read it at once. A minute while old killmails wait, else when the keys are due */
+    if (!this.state.storage.setAlarm) return; if (soon) { this.loc.keysAt = 0; await this.locSave(); return this.state.storage.setAlarm(now + 3000); }
+    const back = Object.values(this.loc.t).some((T) => T.back > 0 || T.back === undefined), keys = Object.values(this.lk).some((k) => !k.gone), due = Math.max(now + 60000, this.loc.keysAt || 0);
+    if (back || keys || Object.values(this.loc.t).some((T) => T.back < 0)) await this.state.storage.setAlarm(back ? Math.min(now + 60000, due) : due);
+  }
   async locatorStore(request, path) {
     const now = Date.now(); await this.locLoad(); const T = this.loc.t;
-    if (path === "loc-ids") return this.out({ ids: Object.keys(T).map(Number) }); /* our intel server, once a minute */
+    if (path === "loc-ids") { /* our intel server, once a minute */
+      if (Object.values(T).some((x) => x.back === undefined) && this.state.storage.getAlarm && !(await this.state.storage.getAlarm())) await this.locWake(now); /* 0.17.21: targets from before habits: start reading */
+      return this.out({ ids: Object.keys(T).map(Number) });
+    }
     if (path === "loc-hits") { /* our intel server: killmails with a listed pilot on them */
-      let b = null; try { b = await request.json(); } catch (_) { b = null; } let n = 0;
-      for (const x of Array.isArray(b && b.hits) ? b.hits.slice(0, 500) : []) if (x && await this.locSeen(+x.c, { t: +x.t * 1000, sys: +x.s, how: x.lost ? "loss" : "kill", ship: +x.ship || 0 }, now)) n++;
-      if (n) await this.locSave(); return this.out({ ok: true, n });
+      let b = null; try { b = await request.json(); } catch (_) { b = null; } let n = 0; const al = [];
+      for (const x of Array.isArray(b && b.hits) ? b.hits.slice(0, 500) : []) {
+        const e = x && { t: +x.t * 1000, sys: +x.s, how: x.lost ? "loss" : "kill", ship: +x.ship || 0, kid: okInt(x.k, 1, 1e13) ? +x.k : 0, mates: x.lost || !Array.isArray(x.m) ? [] : x.m.slice(0, LOC_GANG) }; if (!e || !(await this.locSeen(+x.c, e, now))) continue;
+        n++; const W = T[+x.c]; if (e.how === "kill" && W.want && e.ship === W.want) { const a = this.locAlert(W, e, now); if (a) al.push(a); }
+      }
+      if (n) await this.locSave(); if (al.length && this.loc.hook) { await this.locPost(al, now); await this.locSave(); }
+      return this.out({ ok: true, n });
     }
     if (path === "loc-keys") { const alts = {}; for (const k of Object.values(this.lk)) (alts[k.main] = alts[k.main] || []).push(k.name); return this.out({ alts }); } /* for the owner's Users and roles */
     if (path === "loc-check") { this.siteAt = 0; await this.locKeysCheck(now); return this.out({ ok: true }); }
@@ -1298,7 +1376,11 @@ export class Room {
     if (!this.isLocator(who)) { this.siteAt = 0; if (!(await this.syncRoles(now)) || !this.isLocator(who)) return this.out({ error: "not_found" }, 404); } /* given a moment ago: ask N8RTH once more before saying no */
     if (request.method === "GET") {
       const h = new URL(request.url).searchParams.get("h");
-      if (h !== null) return Object.prototype.hasOwnProperty.call(T, h) ? this.out({ ok: true, id: +h, h: ((await this.state.storage.get("h:" + +h)) || []).filter((e) => e[0] > now - LOC_KEEP_MS).slice(0, 50) }) : this.out({ error: "not_found" }, 404);
+      if (h !== null) {
+        if (!Object.prototype.hasOwnProperty.call(T, h)) return this.out({ error: "not_found" }, 404);
+        const H = ((await this.state.storage.get("h:" + +h)) || []).filter((e) => e[0] > now - LOC_KEEP_MS);
+        return this.out({ ok: true, id: +h, h: H.slice(0, 50), hab: await this.locHabits(+h, H, now) });
+      }
       return this.out(this.locList(who, now));
     }
     let b = {}; try { b = JSON.parse(await request.text() || "{}"); } catch (_) { b = {}; }
@@ -1310,7 +1392,7 @@ export class Room {
       if (T[p.id]) return this.out({ error: "listed" }, 400);
       T[p.id] = { id: p.id, name: p.name, by: who.name, added: now, want: 0 };
       for (const k of Object.values(this.lk)) k.last = 0; /* locates already in the characters' notifications count for the new target too */
-      await this.locPast(p.id, now); await this.locSave(); await this.lkSave();
+      if (!(await this.locPast(p.id, now))) { T[p.id].back = -1; T[p.id].retry = now + 600000; } await this.locSave(); await this.lkSave(); await this.locWake(now);
     } else if (op === "key") {
       let alt = null; try { alt = JSON.parse(request.headers.get("X-NBO-Alt") || "null"); } catch (_) { alt = null; }
       const rt = String(b.rt || ""), cid = String(b.cid || "");
@@ -1324,8 +1406,20 @@ export class Room {
     } else if (op === "keydel") {
       const k = this.lk[id]; if (!k || (k.main !== who.id && !this.isOwner(who))) return this.out({ error: "not_found" }, 404);
       delete this.lk[id]; (this.fkTok || new Map()).delete(id); await this.lkSave();
+    } else if (op === "seen" && this.isLead(who)) { /* alerts up to this number were closed by this pilot */
+      const n = okInt(b.n, 1, this.loc.aln || 0) ? +b.n : 0; this.loc.seen = this.loc.seen || {}; if (n > (this.loc.seen[who.id] || 0)) { this.loc.seen[who.id] = n; await this.locSave(); }
+    } else if (["hook", "hooktest", "hookdel"].includes(op)) { /* the owner's Discord webhook */
+      if (!this.isOwner(who)) return this.out({ error: "bad_op" }, 400);
+      if (op === "hookdel") this.loc.hook = null;
+      else if (op === "hook") {
+        const u = String(b.url || "").trim(), role = String(b.role || "").trim(), H = this.loc.hook; if ((u || !H) && !HOOK_RE.test(u)) return this.out({ error: "bad_webhook" }, 400); if (role && !/^\d{15,21}$/.test(role)) return this.out({ error: "bad_role" }, 400);
+        let box = H; if (u) { try { box = await fkSeal(this.env, "locator-hook", u); } catch (_) { return this.out({ error: "not_set_up" }, 503); } }
+        this.loc.hook = { c: box.c, iv: box.iv, role, at: 0, why: "" };
+      } else if (!this.loc.hook) return this.out({ error: "no_webhook" }, 400);
+      else await this.locPost([{ test: true }], now);
+      await this.locSave();
     } else if (!t) return this.out({ error: ["remove", "want", "ship"].includes(op) ? "not_listed" : "bad_op" }, 400);
-    else if (op === "remove") { delete T[id]; await this.state.storage.delete("h:" + id); await this.locSave(); }
+    else if (op === "remove") { delete T[id]; for (const k of ["h:", "m:", "q:"]) await this.state.storage.delete(k + id); this.loc.al = (this.loc.al || []).filter((a) => a.id !== id); await this.locSave(); }
     else if (op === "want" || op === "ship") {
       const ship = +b.ship === 0 && op === "want" ? 0 : okInt(b.ship, 1, 2147483647) ? +b.ship : -1; if (ship < 0) return this.out({ error: "bad_ship" }, 400);
       if (op === "want") { if (t.want !== ship) { t.want = ship; t.dead = 0; } } else { t.ship = ship; t.shipAt = now; t.shipHow = "hand"; t.shipBy = who.name; if (ship === t.want) t.dead = 0; }
@@ -1334,7 +1428,8 @@ export class Room {
     return this.out(this.locList(who, now));
   }
   locList(who, now) {
-    return { ok: true, now, targets: Object.values(this.loc.t), mine: Object.entries(this.lk).filter(([, k]) => k.main === who.id).map(([sid, k]) => ({ id: +sid, name: k.name, ok: k.ok || 0, err: k.err || "", gone: !!k.gone, odd: k.odd || 0 })) }; /* never a key */
+    const lead = this.isLead(who), seen = (this.loc.seen || {})[who.id] || 0, H = this.loc.hook;
+    return { ok: true, now, alerts: lead ? (this.loc.al || []).filter((a) => a.n > seen && a.at > now - LOC_FRESH_MS) : undefined, hook: this.isOwner(who) ? (H ? { on: true, role: H.role || "", at: H.at || 0, why: H.why || "" } : { on: false }) : undefined, targets: Object.values(this.loc.t).map(({ retry, miss, ...T }) => T), mine: Object.entries(this.lk).filter(([, k]) => k.main === who.id).map(([sid, k]) => ({ id: +sid, name: k.name, ok: k.ok || 0, err: k.err || "", gone: !!k.gone, odd: k.odd || 0 })) }; /* never a key */
   }
   waitList(now) { return Object.entries(this.cfg.waiting || {}).filter(([id, w]) => now - w.at <= WAIT_MS && !this.allowed({ id: +id, corp: w.corp, alliance: w.alliance })).map(([id, w]) => ({ id: +id, name: w.name, corp: w.corp, alliance: w.alliance, role: w.role, at: w.at })).sort((a, b) => a.at - b.at); }
   async noteSeen(who, role) { /* 0.17.5: "__shared" only; one storage key per pilot, written at most every 5 minutes */
