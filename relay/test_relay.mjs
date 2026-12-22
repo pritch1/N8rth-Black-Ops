@@ -27,7 +27,7 @@ globalThis.fetch = async (u, opt = {}) => {
 };
 /* in-memory Durable Objects: one Room per name; "restart" drops the instance but keeps storage */
 const stores = new Map(), rooms = new Map();
-const mkState = (name) => { if (!stores.has(name)) stores.set(name, new Map()); const s = stores.get(name); return { storage: { get: async (k) => structuredClone(s.get(k)), put: async (k, v) => { s.set(k, structuredClone(v)); }, delete: async (k) => s.delete(k), list: async ({ prefix }) => new Map([...s].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k, structuredClone(v)])), setAlarm: async (t) => { alarms.set(name, t); }, getAlarm: async () => alarms.get(name) ?? null, deleteAlarm: async () => { alarms.delete(name); } } }; };
+const mkState = (name) => { if (!stores.has(name)) stores.set(name, new Map()); const s = stores.get(name); return { storage: { get: async (k) => structuredClone(s.get(k)), put: async (k, v) => { s.set(k, structuredClone(v)); }, delete: async (k) => s.delete(k), list: async ({ prefix, limit = Infinity, startAfter = '' }) => new Map([...s].filter(([k]) => k.startsWith(prefix) && k > startAfter).sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(0, limit).map(([k, v]) => [k, structuredClone(v)])), setAlarm: async (t) => { alarms.set(name, t); }, getAlarm: async () => alarms.get(name) ?? null, deleteAlarm: async () => { alarms.delete(name); } } }; };
 const alarms = new Map();
 const env = { SHARED_ALLIANCES: '500', SHARED_ADMINS: 'admin pilot', CREATORS: '98335809', CLIENT_IDS: 'client123', FLEETKEY_SECRET: 'test-secret-0123456789abcdef0123456789abcdef', ROOMS: { idFromName: (n) => n, get: (n) => { if (!rooms.has(n)) rooms.set(n, new Room(mkState(n), env)); return rooms.get(n); } } };
 const ORIGIN = 'https://pritch1.github.io';
@@ -668,7 +668,8 @@ console.log('0.17.12: Discord link cards');
   check('og:title is the page headline for that fight', /P-ZMZV/.test(og('title')) && ['We took P-ZMZV', 'P-ZMZV: came, saw, bridged', 'Bridge over troubled P-ZMZV', 'Black Ops at P-ZMZV, no returns', 'P-ZMZV got the Northern treatment', 'Dark night at P-ZMZV (ours)', 'A massacre at P-ZMZV', 'P-ZMZV will be needing a new paint job', 'Closed for repairs: P-ZMZV', 'Nothing but wrecks at P-ZMZV'].includes(og('title')), og('title'));
   check('og:description has the ISK, the kill of the night and the counts', /Destroyed 3\.40b · Lost 225m · 94% ISK win rate/.test(og('description')) && /Kill of the night: Proteus \(3\.17b\)/.test(og('description')) && /2 kills, 1 loss · P-ZMZV · 2026-12-13 20:00 EVE/.test(og('description')), og('description'));
   check('the picture is CCP\'s 512 px render of the kill of the night, shown large', og('image') === 'https://images.evetech.net/types/29988/render?size=512' && /summary_large_image/.test(pg.t));
-  check('a person is sent on to the report page with the same fight', pg.t.includes('http-equiv="refresh" content="0;url=https://pritch1.github.io/N8rth-Black-Ops/report.html?zk=30003978-202612132000"'));
+  check('0.17.17: a person is sent on to the report page by the card ID; the page source shows no fight link', pg.t.includes('http-equiv="refresh" content="0;url=https://pritch1.github.io/N8rth-Black-Ops/report.html?r=' + id + '"') && !/30003978-202612132000|[?;](br|zk|roam)=/.test(pg.t));
+  { const y = await call('/link/' + id); check('0.17.17: ...and the card ID opens the same fight', y.s === 200 && y.j.src === good.src, JSON.stringify(y.j)); }
   check('the card page runs no script', !/<script/i.test(pg.t) && /default-src 'none'/.test(pg.h.get('content-security-policy')));
   x = await call('/card', { body: { ...good, sys: [30003979] } });
   const pg2 = await page('/b/' + x.j.id);
@@ -680,7 +681,7 @@ console.log('0.17.12: Discord link cards');
   const brAll = 'br=1797190000-1797193000-30003978.30003953&all=1&s=99003581:C,99001:A';
   x = await call('/card', { body: { ...good, src: brAll, k: 501 } });
   check('0.17.15: a kill-window link with &all=1 and &s= makes a card', x.s === 200 && !!x.j.id, String(x.s));
-  if (x.j.id) { const pa = await page('/b/' + x.j.id); check('...and the card sends people to that same link, settings kept', pa.t.includes('report.html?br=1797190000-1797193000-30003978.30003953&amp;all=1&amp;s=99003581:C,99001:A')); }
+  if (x.j.id) { const pa = await page('/b/' + x.j.id); const y = await call('/link/' + x.j.id); check('...and the card opens that same link, settings kept', pa.t.includes('report.html?r=' + x.j.id) && !pa.t.includes('1797190000') && y.j.src === brAll, JSON.stringify(y.j)); }
   x = await call('/card', { body: { ...good, src: 'rep=ABCDEFGHIJKLMNOP&s=99003581:B', k: 502 } });
   check('0.17.15: a saved report link with &s= makes a card', x.s === 200);
   for (const [what, src] of [['&all=1 on a zKillboard link', 'zk=30003978-202612132000&all=1'], ['a side that is not A, B or C', 'br=1797190000-1797193000-30003978&s=99003581:D'], ['anything else after the link', 'br=1797190000-1797193000-30003978&x=1'], ['a script in &s=', 'br=1797190000-1797193000-30003978&s=<script>'], ['61 side moves', 'br=1797190000-1797193000-30003978&s=' + Array.from({ length: 61 }, (_, i) => (99000000 + i) + ':A').join(',')], ['&s= before &all=1', 'br=1797190000-1797193000-30003978&s=99003581:C&all=1']]) {
@@ -824,6 +825,36 @@ console.log('0.17.16: security review S1, S3, S5, S8, S9, S12 and loss cards');
   x = await call('/feedback', { tok: T.hunt, body: { text: 'store full' } });
   const ix = fs3.get('fbidx');
   check('S12: store full: a note without a name goes, the oldest named ones stay', x.s === 200 && ix.length === 300 && ix.slice(0, 3).every((e) => !e[2]) && !fs3.has('fb:note000000000003'), JSON.stringify(ix.slice(0, 4)));
+}
+console.log('0.17.17: private report links');
+{
+  const DEV = 'https://north-black-ops-dev.northblackops.workers.dev', src = 'br=1797711613-1797711694-30004019';
+  let x = await call('/link', { body: { src } }); const id = x.j && x.j.id, ls = stores.get('__links'), lr = rooms.get('__links');
+  check('a report link gets a 10-character code', x.s === 200 && /^[A-Za-z0-9]{10}$/.test(id), JSON.stringify(x.j));
+  check('the code opens the same fight', (await call('/link/' + id)).j.src === src);
+  check('the answer that makes the code repeats nothing about the fight', Object.keys(x.j).sort().join() === 'id,ok');
+  x = await call('/link', { body: { src } }); check('the same link gives the same code', x.j.id === id);
+  x = await call('/link', { body: { src: src.replace('694', '695') } }); check('a link one second longer gives a completely different code', x.s === 200 && x.j.id !== id && [...x.j.id].filter((c, i) => c === id[i]).length < 5, id + ' ' + x.j.id);
+  rooms.delete('__links'); x = await call('/link', { body: { src } }); check('the relay restarting does not change the code', x.j.id === id);
+  { const keep = stores.get('__links'); stores.delete('__links'); rooms.delete('__links'); const y = await call('/link', { body: { src } }); check('the code depends on a secret made by the server: another server gives another code', y.s === 200 && y.j.id !== id); stores.set('__links', keep); rooms.delete('__links'); }
+  for (const [what, s] of [['roam', 'roam=1797190000-1797193000-2112345678.90000001'], ['zKillboard', 'zk=30003978-202612132000'], ['saved report with moved sides', 'rep=ABCDEFGHIJKLMNOP&s=99003581:B'], ['kill window with all=1 and moved sides', 'br=1797190000-1797193000-30003978&all=1&s=99003581:C']]) { x = await call('/link', { body: { src: s } }); check('works for: ' + what, x.s === 200 && (await call('/link/' + x.j.id)).j.src === s, JSON.stringify(x.j)); }
+  for (const [what, s] of [['another web site', 'https://evil.example/'], ['script', 'br=<script>'], ['nothing', ''], ['a number', 5], ['extra parts', src + '&x=1']]) { x = await call('/link', { body: { src: s } }); check('refused: ' + what, x.s === 400, String(x.s)); }
+  check('a body that is too big is refused', (await call('/link', { body: { src: 'br=' + '1'.repeat(4000) } })).s === 413);
+  check('unknown codes, wrong lengths and the salt itself give a plain 404', (await call('/link/AAAAAAAAAA')).s === 404 && (await call('/link/salt')).s === 404 && (await call('/link/AAAAAAAAAAAAAAAA')).s === 404 && (await call('/link')).s === 404);
+  check('another web site can neither make nor read codes', (await call('/link', { body: { src }, origin: 'https://evil.example' })).s === 403 && (await call('/link/' + id, { origin: 'https://evil.example' })).s === 403);
+  x = await call('/link', { body: { src }, origin: DEV }); check('the dev test page may use report links', x.s === 200 && x.h.get('access-control-allow-origin') === DEV);
+  x = await call('/shared', { tok: T.admin, origin: DEV }); const x2 = await call('/r/northerners/roster', { tok: T.admin, origin: DEV }), x3 = await call('/feedback', { tok: T.admin, origin: DEV });
+  check('...but not rooms, the alliance store or feedback', x.s === 403 && x2.s === 403 && x3.s === 403 && x.h.get('access-control-allow-origin') !== DEV);
+  const st = stores.get('__links'), e = st.get('l:' + id);
+  st.set('l:' + id, { ...e, at: Date.now() - 80 * 86400000 }); await call('/link', { body: { src } }); check('asking for a link again keeps it 90 more days', Date.now() - st.get('l:' + id).at < 5000);
+  st.set('l:' + id, { ...e, at: Date.now() - 91 * 86400000 }); check('after 90 days the code is gone', (await call('/link/' + id)).s === 404);
+  st.set('meta', { ...st.get('meta'), swept: 0 }); await call('/link', { body: { src: 'zk=k777' } }); check('...and it is deleted at the daily clean-up', !st.has('l:' + id) && st.has('salt'));
+  for (let i = 0; i < 20050; i++) st.set('l:Z' + String(i).padStart(9, '0'), { src: 'zk=k123', at: Date.now() - 1e6 + i }); st.set('meta', { ...st.get('meta'), swept: 0 });
+  await call('/link', { body: { src: 'zk=k778' } }); const nL = [...st.keys()].filter((k) => k.startsWith('l:')).length;
+  check('store full: the oldest codes go first, newer ones stay', nL <= 20001 && !st.has('l:Z000000000') && st.has('l:Z000020049'), String(nL));
+  rooms.get('__links').linkRate.clear(); let ok = 0; for (let i = 0; i < 45; i++) if ((await call('/link', { body: { src: 'zk=k9' + (100 + i) } })).s === 200) ok++;
+  check('one address: at most 40 new codes in 10 minutes; known links still answer', ok === 40 && (await call('/link', { body: { src: 'zk=k778' } })).s === 200, String(ok));
+  rooms.get('__links').linkRate.clear(); st.set('meta', { ...st.get('meta'), n: 2000 }); check('at most 2000 new codes a day in all', (await call('/link', { body: { src: 'zk=k5555' } })).s === 429);
 }
 console.log('\n' + pass + ' passed, ' + fails + ' failed');
 process.exit(fails ? 1 : 0);
