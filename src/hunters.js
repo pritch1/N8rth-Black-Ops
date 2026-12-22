@@ -98,7 +98,7 @@ async function huPoll0() {
     HU.st = 'in'; HU.err = ''; HU.me = j.me; HU.whoSees = j.whoSees; if ((HU.op && HU.op.at) !== (j.op && j.op.at)) { HU.op = j.op || null; invalidateFx(); } /* M17 */ HU.fleet = j.fleet || null; /* 0.17.3 */ HU.fk = j.fk || null; /* 0.17.9 */ huWaiting(j.waiting); /* 0.17.5 */ HU.roster = Array.isArray(j.roster) ? j.roster : []; HU.at = Date.now(); HU.skew = Date.now() - (+j.now || Date.now());
     if (body.report) HU.reports = (HU.reports || 0) + 1;
     if (!HU.cfg.joined) { HU.cfg.joined = true; saveHu(); }
-    urShow();
+    urShow(); lcSync();
     if (first) { altTick(); if (LG.hasShip) huShip(); }
     huAfterRoster();
   } catch (e) { HU.err = 'The relay could not be reached (' + (e && e.message || e) + '). Trying again.'; if (HU.st === 'joining') HU.st = 'error'; renderHunters(); }
@@ -446,7 +446,8 @@ function altSection(box) {
     row.append(nm, sh, rl, huBtn('✕', () => removeAlt(a)));
     box.append(row);
   }
-  const add = huBtn('+ Add character', () => startLogin('alt')); add.id = 'huAddAlt'; box.append(add);
+  if (LC.on) lcChars(box);
+  const add = huBtn('+ Add character', () => { if (!LC.on) { startLogin('alt'); return; } LC.choose = !LC.choose; renderHunters(); }); add.id = 'huAddAlt'; if (LC.on) add.setAttribute('aria-expanded', String(LC.choose)); box.append(add); if (LC.on) lcChooser(box);
   box.append(huMk('div', 'sub', 'Extra characters are read every 20 seconds (location, ship, jump fatigue) for Range from and the Timers window, room or not. Each one needs its own EVE login once; it is kept only in this browser. On EVE\'s page pick the character; for a character on another EVE account, log out on EVE\'s page first. Only characters in the corporation can be shared to a room. Hunter is given to each character by an FC or Admin.'));
 }
 

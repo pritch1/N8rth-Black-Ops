@@ -284,6 +284,7 @@ function drawFx(now) {
   drawBr(now); /* v0.17.1: battle report replay (br.js) */
   drawOps(); /* M17: shared op route and target (ops.js) */
   drawHunters(now); /* M12: hunter -> trouble maker link lines (hunters.js) */
+  drawLocator(); /* 0.17.70 */
   drawPins(); /* pinned systems as stars (shell.js) */
   drawMe(now); /* M3: my location ring, pulses, portrait pin / edge arrow (me.js) */
 }
