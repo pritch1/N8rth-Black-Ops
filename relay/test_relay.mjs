@@ -1,8 +1,8 @@
 /* Local test of the relay: real RS256 tokens signed with a test key (served as a mocked CCP JWKS), mocked ESI, Durable Objects in memory.
    Covers the brief Part 8.7 checklist parts that a server can prove. */
 import fs from 'node:fs';
-fs.writeFileSync('./.test_build.mjs', fs.readFileSync('./index.js', 'utf8') + '\nexport { handle, verifyToken, sha256, cardTries, cardEsi, badIds };\n');
-const { handle, Room, cardTries, cardEsi, badIds } = await import('./.test_build.mjs');
+fs.writeFileSync('./.test_build.mjs', fs.readFileSync('./index.js', 'utf8') + '\nexport { handle, verifyToken, sha256, cardTries, cardEsi, badIds, charInfo, charCache, isMember };\n');
+const { handle, Room, cardTries, cardEsi, badIds, charCache, verifyToken } = await import('./.test_build.mjs');
 const { subtle } = globalThis.crypto;
 let pass = 0, fails = 0;
 const check = (n, ok, d = '') => { console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (d ? '  (' + d + ')' : '')); ok ? pass++ : fails++; };
@@ -22,14 +22,14 @@ globalThis.fetch = async (u, opt = {}) => {
   u = String(u);
   if (u.includes('/oauth/jwks')) { globalThis.jwksCalls = (globalThis.jwksCalls || 0) + 1; } if (u.includes('/oauth/jwks')) return new Response(JSON.stringify({ keys: [{ ...pub, kid: 'JWT-Signature-Key', alg: 'RS256' }, { kty: 'EC', kid: 'other' }] }));
   if (u.includes('/universe/names/')) { globalThis.namesCalls = (globalThis.namesCalls || 0) + 1; if (globalThis.esiDown) return new Response('', { status: 502 }); const N = { 30003978: ['P-ZMZV', 'solar_system'], 30003979: ['X"<b>y', 'solar_system'], 29988: ['Proteus', 'inventory_type'], 30003980: ['Q-DOWN', 'solar_system'], 90000001: ['Some Pilot', 'character'] }; if (JSON.parse(opt.body).some((i) => !N[i])) return new Response('{"error":"Ensure all IDs are valid"}', { status: 404 }); return new Response(JSON.stringify(JSON.parse(opt.body).filter((i) => N[i]).map((i) => ({ id: i, name: N[i][0], category: N[i][1] })))); }
-  const m = /characters\/(\d+)\//.exec(u); if (m) { esiCalls++; return CHARS[m[1]] ? new Response(JSON.stringify(CHARS[m[1]])) : new Response('{}', { status: 404 }); }
+  if (u.includes('/characters/affiliation/')) { esiCalls++; if (globalThis.affDown) return new Response('', { status: 502 }); return new Response(JSON.stringify(JSON.parse(opt.body).filter((i) => CHARS[i]).map((i) => ({ character_id: i, ...CHARS[i] })))); } /* 0.17.18 */
   return new Response('', { status: 404 });
 };
 /* in-memory Durable Objects: one Room per name; "restart" drops the instance but keeps storage */
 const stores = new Map(), rooms = new Map();
 const mkState = (name) => { if (!stores.has(name)) stores.set(name, new Map()); const s = stores.get(name); return { storage: { get: async (k) => structuredClone(s.get(k)), put: async (k, v) => { s.set(k, structuredClone(v)); }, delete: async (k) => s.delete(k), list: async ({ prefix, limit = Infinity, startAfter = '' }) => new Map([...s].filter(([k]) => k.startsWith(prefix) && k > startAfter).sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(0, limit).map(([k, v]) => [k, structuredClone(v)])), setAlarm: async (t) => { alarms.set(name, t); }, getAlarm: async () => alarms.get(name) ?? null, deleteAlarm: async () => { alarms.delete(name); } } }; };
 const alarms = new Map();
-const env = { SHARED_ALLIANCES: '500', SHARED_ADMINS: 'admin pilot', CREATORS: '98335809', CLIENT_IDS: 'client123', FLEETKEY_SECRET: 'test-secret-0123456789abcdef0123456789abcdef', ROOMS: { idFromName: (n) => n, get: (n) => { if (!rooms.has(n)) rooms.set(n, new Room(mkState(n), env)); return rooms.get(n); } } };
+const env = { MEMBER_CORPS: '98335809,777', /* two corporations here, so the older allow-list tests still have a pilot who is not on a room's list; the lock itself is tested at the end */ SHARED_ADMINS: 'admin pilot', CREATORS: '98335809', CLIENT_IDS: 'client123', FLEETKEY_SECRET: 'test-secret-0123456789abcdef0123456789abcdef', ROOMS: { idFromName: (n) => n, get: (n) => { if (!rooms.has(n)) rooms.set(n, new Room(mkState(n), env)); return rooms.get(n); } } };
 const ORIGIN = 'https://pritch1.github.io';
 async function call(path, { tok, key, body, method, origin = ORIGIN } = {}) {
   const h = { Origin: origin }; if (tok) h.Authorization = 'Bearer ' + tok; if (key) h['X-Room-Key'] = key;
@@ -441,7 +441,7 @@ console.log('FLEET role, join requests, pilots using the tool (0.17.5)');
   x = await call('/shared?seen=1', { tok: T.admin });
   check('...the Admin sees counts and names, corp, first and last seen; no locations', x.s === 200 && x.j.now === 3 && x.j.today === 3 && x.j.pilots.some((p) => p.id === 2 && p.name === 'Hunter Pilot' && p.corp === 98335809 && p.first && p.last) && !JSON.stringify(x.j).includes('3000014'), JSON.stringify(x.j).slice(0, 200));
   x = await call('/shared?seen=1', { tok: T.out });
-  check('...pilots outside the alliance are not seen or let in', x.s === 404);
+  check('...only the page Admin reads it, whatever the corporation', x.s === 404);
   const ss = stores.get('__shared'), v = ss.get('seen:3'); v.last -= 8 * 86400000; ss.set('seen:3', v); rooms.get('__shared').seenMem.delete(3);
   x = await call('/shared?seen=1', { tok: T.admin });
   check('...a pilot not seen for 7 days is forgotten (and deleted)', !x.j.pilots.some((p) => p.id === 3) && !ss.has('seen:3'));
@@ -455,10 +455,10 @@ console.log('Alliance bridges and structures (0.17.2)');
   const S = (tok, body) => call('/shared', { tok, body });
   let x = await call('/shared');
   check('no login: nothing (404)', x.s === 404);
-  x = await S(T.out);
-  check('a pilot outside the alliance gets nothing (404)', x.s === 404);
+  env.MEMBER_CORPS = '98335809'; x = await S(T.out); env.MEMBER_CORPS = '98335809,777';
+  check('0.17.18: a pilot outside the corporation is refused (403 not_corp), with nothing in the answer', x.s === 403 && JSON.stringify(x.j) === '{"error":"not_corp"}');
   x = await S(T.hunt);
-  check('an alliance pilot reads the (empty) list, and is not an editor', x.s === 200 && x.j.ansi === '' && x.j.harb.length === 0 && x.j.admin === false);
+  check('an alliance pilot reads the (empty) list, and is not an editor', x.s === 200 && x.j.member === true && x.j.ansi === '' && x.j.harb.length === 0 && x.j.admin === false);
   x = await S(T.hunt, { ansi: '1DQ1-A » T5ZI-S', harb: [[30004759, 'K']] });
   check('...and cannot change it (404)', x.s === 404);
   x = await S(T.admin, { ansi: '1DQ1-A » T5ZI-S\n\u0007bad', harb: [[30004759, 'K'], [1, 'K'], [30000142, 'Z'], [30000144, 'F']] });
@@ -479,7 +479,7 @@ console.log('0.17.10: the alliance room N8RTH (no key)');
   x = await c('sync', { tok: T.hunt, body: { report: { role: 'hunter', system: 30000142 } } });
   check('an alliance pilot is in N8RTH with no key and no link', x.s === 200 && x.j.ok && x.j.me && !x.j.me.admin, JSON.stringify(x.j).slice(0, 200));
   const cfg = stores.get('n8rth').get('cfg');
-  check('...N8RTH was made on first use: allow rule = the alliance, no key', cfg && cfg.home && cfg.keyHash === '' && cfg.rules.some((r) => r.kind === 'alliance' && r.value === 500));
+  check('...N8RTH was made on first use: allow rule = the corporation, no alliance rule, no key', cfg && cfg.home && cfg.keyHash === '' && cfg.rules.some((r) => r.kind === 'corp' && r.value === 98335809) && !cfg.rules.some((r) => r.kind === 'alliance'));
   await c('sync', { tok: T.tm, body: { report: { role: 'trouble', system: 30000144 } } });
   await c('sync', { tok: T.fc, body: { report: { role: 'fleet', system: 30000144 } } });
   x = await c('sync', { tok: T.hunt, body: { report: { role: 'hunter', system: 30000142 } } });
@@ -489,8 +489,8 @@ console.log('0.17.10: the alliance room N8RTH (no key)');
   x = await c('admin', { tok: T.admin, body: { op: 'grantFC', id: 5 } });
   const y = await c('sync', { tok: T.fc, body: { report: { role: 'fleet', system: 30000144 } } });
   check('...the Admin makes a pilot FC once; the FC sees everyone', x.s === 200 && y.j.me.fc === true && y.j.roster.length === 4);
-  x = await c('sync', { tok: T.out, body: { report: { role: 'hunter', system: 30000142 } } });
-  check('...a pilot outside the alliance is not let in (waits for an FC or Admin)', x.s === 403 && x.j.error === 'waiting');
+  env.MEMBER_CORPS = '98335809'; x = await c('sync', { tok: T.out, body: { report: { role: 'hunter', system: 30000142 } } }); env.MEMBER_CORPS = '98335809,777';
+  check('0.17.18: a pilot outside the corporation is not let in and does not wait either', x.s === 403 && x.j.error === 'not_corp' && !rooms.get('n8rth').roster.has(4));
   x = await c('admin', { tok: T.admin, body: { op: 'rotateKey', key: 'new key 12345' } });
   check('...N8RTH has no key to rotate', x.s === 400 && x.j.error === 'no_key_room');
   x = await c('sync', { tok: T.hunt, key: 'wrong key 999', body: { report: { role: 'hunter', system: 30000142 } } });
@@ -855,6 +855,72 @@ console.log('0.17.17: private report links');
   rooms.get('__links').linkRate.clear(); let ok = 0; for (let i = 0; i < 45; i++) if ((await call('/link', { body: { src: 'zk=k9' + (100 + i) } })).s === 200) ok++;
   check('one address: at most 40 new codes in 10 minutes; known links still answer', ok === 40 && (await call('/link', { body: { src: 'zk=k778' } })).s === 200, String(ok));
   rooms.get('__links').linkRate.clear(); st.set('meta', { ...st.get('meta'), n: 2000 }); check('at most 2000 new codes a day in all', (await call('/link', { body: { src: 'zk=k5555' } })).s === 429);
+}
+console.log('0.17.18: corporation only');
+{
+  env.MEMBER_CORPS = '98335809';
+  const min = 60000, now = () => Math.floor(Date.now() / 1000), n8 = (tok, body) => call('/r/n8rth/sync', { tok, body: body || {} });
+  const iatToken = async (id, name, iat) => { const h = b64u(Buffer.from(JSON.stringify({ alg: 'RS256', kid: 'JWT-Signature-Key', typ: 'JWT' }))), p = b64u(Buffer.from(JSON.stringify({ sub: 'CHARACTER:EVE:' + id, name, iss: 'https://login.eveonline.com', aud: ['client123', 'EVE Online'], iat, exp: now() + 1100 }))); return h + '.' + p + '.' + b64u(new Uint8Array(await subtle.sign('RSASSA-PKCS1-v1_5', kp.privateKey, new TextEncoder().encode(h + '.' + p)))); };
+  CHARS[60] = { corporation_id: 555, alliance_id: 500 }; CHARS[61] = { corporation_id: 98335809, alliance_id: 500 }; CHARS[62] = { corporation_id: 98335809 };
+  let x = await n8(await token(60, 'Alliance Mate'), { report: { role: 'hunter', system: 30000142 } });
+  check('an alliance pilot from another corporation is refused in N8RTH', x.s === 403 && x.j.error === 'not_corp' && !rooms.get('n8rth').roster.has(60));
+  const g = 'guest room key 1'; await call('/r/guestroom/create', { tok: T.admin, key: g, body: {} });
+  await call('/r/guestroom/admin', { tok: T.admin, key: g, body: { op: 'addRule', kind: 'char', value: 60, name: 'Alliance Mate' } });
+  await call('/r/guestroom/admin', { tok: T.admin, key: g, body: { op: 'grantFC', id: 60, name: 'Alliance Mate' } });
+  check('(the guest room does list that pilot, as FC)', rooms.get('guestroom').cfg.fcs.includes(60));
+  x = await call('/r/guestroom/sync', { tok: await token(60, 'Alliance Mate'), key: g, body: { report: { role: 'hunter', system: 30000142 } } });
+  check('...a room key, an allow rule and FC do not get around the lock', x.s === 403 && x.j.error === 'not_corp' && !rooms.get('guestroom').roster.has(60));
+  x = await call('/shared?ping=1', { tok: await token(60, 'Alliance Mate') });
+  check('...and the bridges, structures and pilot list are closed too', x.s === 403 && ![...stores.get('__shared').keys()].includes('seen:60'));
+  x = await n8(await token(62, 'No Alliance'));
+  check('a corporation pilot is let in even if the corporation has no alliance', x.s === 200);
+
+  /* leaving the corporation */
+  const t61 = await token(61, 'Leaver');
+  x = await n8(t61, { report: { role: 'hunter', system: 30000142 } });
+  check('a member is in and on the roster', x.s === 200 && rooms.get('n8rth').roster.has(61));
+  const calls = esiCalls; await n8(t61); await n8(t61);
+  check('...the corporation is not asked again on every request', esiCalls === calls);
+  stores.get('n8rth').set('fk', { 61: { name: 'Leaver', c: 'x', iv: 'y', set: Date.now(), used: Date.now() } });
+  CHARS[61] = { corporation_id: 555, alliance_id: 500 };
+  charCache.get(61).at -= 31 * min;
+  x = await n8(t61, { report: { role: 'hunter', system: 30000142 } });
+  check('...after leaving, the 30-minute check cuts them off, takes them off the roster and deletes their fleet key', x.s === 403 && x.j.error === 'not_corp' && !rooms.get('n8rth').roster.has(61) && !stores.get('n8rth').get('fk')[61]);
+  check('...and the audit trail says so', rooms.get('n8rth').cfg.audit.some((a) => a.by === 61 && /not in the corporation/.test(a.what)));
+  CHARS[61] = { corporation_id: 98335809 }; charCache.get(61).at -= 31 * min; await n8(t61); CHARS[61] = { corporation_id: 555 };
+  charCache.get(61).at -= 5 * min;
+  x = await n8(await iatToken(61, 'Leaver', now()));
+  check('a renewed login is checked at once, not after 30 minutes', x.s === 403 && x.j.error === 'not_corp');
+
+  /* EVE down */
+  CHARS[61] = { corporation_id: 98335809 }; charCache.delete(61); await n8(t61); globalThis.affDown = true; charCache.get(61).at -= 40 * min;
+  const c0 = esiCalls; x = await n8(t61); const y = await n8(t61);
+  check('EVE down: a known member stays in, and EVE is not asked again on every request', x.s === 200 && y.s === 200 && esiCalls === c0 + 1, String(esiCalls - c0));
+  charCache.get(61).at -= 90 * min; x = await n8(t61);
+  check('...for at most 2 hours', x.s === 503 && x.j.error === 'eve_unreachable');
+  charCache.delete(4); x = await n8(T.out);
+  check('...a pilot nobody has checked yet is not let in', x.s === 503);
+  globalThis.affDown = false;
+
+  /* fleet keys are checked without the pilot's page */
+  const real = Date.now; Date.now = () => real() + 16000; /* past the pause after a failed look-up */
+  rooms.get('n8rth').cfg.fleet = null; stores.get('n8rth').set('fk', { 60: { name: 'Alliance Mate', c: 'x', iv: 'y', set: real(), used: real() } });
+  await rooms.get('n8rth').alarm();
+  check('a fleet key of a pilot outside the corporation is deleted by the watcher, page open or not', !stores.get('n8rth').get('fk')[60] && rooms.get('n8rth').cfg.audit.some((a) => a.by === 60 && /not in the corporation/.test(a.what)));
+  Date.now = real;
+
+  /* the N8RTH room made by an older version */
+  stores.set('n8rth', new Map([['cfg', { created: 1, home: true, keyHash: '', admins: [], fcs: [5], names: {}, rules: [{ id: 1, kind: 'alliance', value: 99010468, name: 'the alliance', on: true }], nextRule: 2, settings: { fcSeeAll: true, matrix: { hunter: {}, trouble: {} } }, audit: [] }]])); clearTimeout(rooms.get('n8rth').keep); rooms.delete('n8rth');
+  x = await n8(T.hunt); const cf = stores.get('n8rth').get('cfg');
+  check('the live N8RTH room changes over by itself: alliance rule out, corporation rule in, FCs kept', x.s === 200 && cf.rules.length === 1 && cf.rules[0].kind === 'corp' && cf.rules[0].value === 98335809 && cf.fcs.includes(5), JSON.stringify(cf.rules));
+  const mc = env.MEMBER_CORPS; delete env.MEMBER_CORPS; x = await n8(T.hunt); const z = await n8(await token(60, 'Alliance Mate')); env.MEMBER_CORPS = '';  const cr = env.CREATORS; env.CREATORS = ''; const w = await n8(T.hunt); env.CREATORS = cr; env.MEMBER_CORPS = mc;
+  check('no MEMBER_CORPS setting: CREATORS counts; neither set: nobody gets in', x.s === 200 && z.s === 403 && w.s === 403);
+
+  stores.delete('__links'); rooms.delete('__links'); /* the section above used up the day's limit */
+  x = await call('/link', { body: { src: 'br=1797536196-1797549509-30003978' } });
+  const rd = x.j && x.j.id ? await call('/link/' + x.j.id) : { s: 0 };
+  check('report links stay open to anyone, no login', x.s === 200 && rd.s === 200, JSON.stringify(x.j));
+  for (const q of rooms.values()) clearTimeout(q.keep);
 }
 console.log('\n' + pass + ' passed, ' + fails + ' failed');
 process.exit(fails ? 1 : 0);

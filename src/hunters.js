@@ -84,6 +84,7 @@ async function huPoll0() {
     if (HU.cfg.share !== 'off') body = { report: { role: HU.cfg.role, system: LG.loc.sys >= 0 ? DATA.systems[LG.loc.sys][0] : 0, ship: HU.ship || 0, note: HU.cfg.note || '', hidden: HU.cfg.share === 'hidden', blue: opBlue(), jump: LG.hasFat && TM.lastJump > 0 && HU.cfg.share !== 'hidden' ? Math.round(TM.lastJump) : undefined } }; /* 0.17.22: EVE's last jump time, for the fleet's landing times */ /* M17: blue-timer end (Jump fatigue permission only) */
     const { s, j } = await huCall('sync?role=' + HU.cfg.role + (HU.force && HU.me && HU.me.admin ? '&force=1' : ''), body);
     if (s === 404) { HU.st = 'denied'; HU.roster = []; HU.lines = []; HU.me = null; huStop(); renderHunters(); invalidateFx(); renderToolsChip(); return; }
+    if (s === 403 && j && j.error === 'not_corp') { notCorp(); return; } /* 0.17.67 */
     if (s === 403) { /* 0.17.5: right key, not on the allow list: wait for an FC or Admin (or turned away for 24 h) */
       HU.roster = []; HU.lines = []; HU.me = null; HU.waiting = [];
       if (j && j.error === 'waiting') { HU.st = 'waiting'; renderHunters(); invalidateFx(); renderToolsChip(); HU.pollT = setTimeout(huPoll, 15000); return; }
@@ -133,7 +134,7 @@ async function huLoggedOut(tok, rt, cid) {
   if (!tok && rt) { try { tok = (await tokenCall({ grant_type: 'refresh_token', refresh_token: rt, client_id: cid })).access_token; } catch (_) { tok = ''; } }
   const ok = await huLeaveAll(tok || 'none');
   HU.st = 'idle';
-  if (!ok) flash('Logged out, but the relay could not be told: your last position shows as "not reporting" until the room goes quiet.');
+  if (!ok && !GATE.msg) flash('Logged out, but the relay could not be told: your last position shows as "not reporting" until the room goes quiet.');
   renderHunters(); renderToolsChip();
 }
 function huLoginChanged() { /* v0.16.2: back in after a log out: rejoin the room you were in (sharing as you left it) */
@@ -411,8 +412,8 @@ async function altReport(a) {
       try { const x = await fetch(ESI_BASE + '/characters/' + a.id + '/fatigue' + esiQ(), H); if (x.ok) { a.fatAt = Date.now(); const fj = await x.json(), e = Date.parse(fj.jump_fatigue_expire_date || '') || 0; a.blueEnd = e > Date.now() ? e : 0; a.lastJump = Date.parse(fj.last_jump_date || '') || 0; } else if (x.status === 404) { a.fatAt = Date.now(); a.blueEnd = 0; } } catch (_) { /* next time */ }
     }
     if (a.share !== 'off' && HU.st === 'in' && huReady()) { /* reported to the room only while you are in one */
-      const { s } = await huCall('report', { role: a.role, system: a.sys >= 0 ? DATA.systems[a.sys][0] : 0, ship: a.ship || 0, hidden: a.share === 'hidden', blue: a.blueEnd === undefined ? undefined : a.blueEnd ? Math.round(a.blueEnd - (HU.skew || 0)) : 0, jump: a.lastJump > 0 && a.share !== 'hidden' ? a.lastJump : undefined }, 'POST', a);
-      if (s === 404 || s === 403) a.err = 'not admitted to the room (allow rules)';
+      const { s, j: aj } = await huCall('report', { role: a.role, system: a.sys >= 0 ? DATA.systems[a.sys][0] : 0, ship: a.ship || 0, hidden: a.share === 'hidden', blue: a.blueEnd === undefined ? undefined : a.blueEnd ? Math.round(a.blueEnd - (HU.skew || 0)) : 0, jump: a.lastJump > 0 && a.share !== 'hidden' ? a.lastJump : undefined }, 'POST', a);
+      if (s === 404 || s === 403) a.err = aj && aj.error === 'not_corp' ? 'not in The Northerners, so not shared to the room' : 'not admitted to the room (allow rules)';
     }
   } catch (e) { a.err = e && e.kind === 'expired' || (e && e.code === 'invalid_grant') ? 'login expired: remove and add again' : 'could not reach EVE or the relay'; }
   a.busy = false;
@@ -442,7 +443,7 @@ function altSection(box) {
     box.append(row);
   }
   const add = huBtn('+ Add character', () => startLogin('alt')); add.id = 'huAddAlt'; box.append(add);
-  box.append(huMk('div', 'sub', 'Extra characters are read every 20 seconds (location, ship, jump fatigue) for Range from and the Timers window, room or not. Each one needs its own EVE login once; it is kept only in this browser. On EVE\'s page pick the character; for a character on another EVE account, log out on EVE\'s page first. Each one must be on the room\'s allow list.'));
+  box.append(huMk('div', 'sub', 'Extra characters are read every 20 seconds (location, ship, jump fatigue) for Range from and the Timers window, room or not. Each one needs its own EVE login once; it is kept only in this browser. On EVE\'s page pick the character; for a character on another EVE account, log out on EVE\'s page first. Only characters in the corporation can be shared to a room.'));
 }
 
 /* ---------- panel ---------- */
@@ -570,7 +571,7 @@ function renderHuFixed(inRoom) {
   if (!HU.cfg.demo) {
     const lv = huBtn('Leave the room on this browser', huLeaveRoom); lv.id = 'huLeave';
     box.append(lv);
-    if (!huHome()) { const hb = huBtn('Back to N8RTH (alliance room)', huBackHome); hb.id = 'huHome'; box.append(hb); } /* 0.17.21 */
+    if (!huHome()) { const hb = huBtn('Back to N8RTH (corp room)', huBackHome); hb.id = 'huHome'; box.append(hb); } /* 0.17.21 */
   }
   if (HU.me && HU.me.admin && !HU.cfg.demo) huAdminPanel(box);
 }
@@ -587,8 +588,8 @@ function huSetup(box, enabled) {
   const take = () => { HU.cfg.room = huClean(room.value); room.value = HU.cfg.room; HU.key = key.value; HU.err = ''; saveHu(); };
   const jb = huBtn('Join', () => { take(); huJoin(); }, 'pri'), cb = huBtn('Create room', () => { take(); huCreate(); });
   jb.id = 'huJoin'; cb.id = 'huCreate'; jb.disabled = cb.disabled = !enabled; row.append(jb, cb);
-  if (!huHome()) { const hb = huBtn('Back to N8RTH (alliance room)', huBackHome); hb.id = 'huHome'; hb.disabled = !enabled; row.append(hb); }
-  fb.append(row, huMk('div', 'sub', (huHome() ? 'You are in N8RTH, the alliance room: every alliance pilot who logs in is in it, no key. You see your own pin (and what the Admin allows); FC and Admin see everyone. ' : '') + 'Rooms are private and not listed anywhere. Only pilots with the key, an EVE login and an allow rule get in. Creating a room needs an allowed corporation; you become its Admin.'));
+  if (!huHome()) { const hb = huBtn('Back to N8RTH (corp room)', huBackHome); hb.id = 'huHome'; hb.disabled = !enabled; row.append(hb); }
+  fb.append(row, huMk('div', 'sub', (huHome() ? 'You are in N8RTH, the corp room: every pilot of the corporation who logs in is in it, no key. You see your own pin (and what the Admin allows); FC and Admin see everyone. ' : '') + 'Rooms are private and not listed anywhere. Only pilots of the corporation with the key and an allow rule get in. Creating a room needs an allowed corporation; you become its Admin.'));
   if (isAdmin()) { const u = fld('Relay address (admins)', 'huUrl', HU.cfg.url || CONFIG.relayUrl || ''); u.addEventListener('change', () => { if (/^https:\/\/\S+$/.test(u.value.trim())) { HU.cfg.url = u.value.trim(); saveHu(); } }); }
   d.append(fb); box.append(d);
 }

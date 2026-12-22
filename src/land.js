@@ -22,7 +22,8 @@ function landCycle() {
   LAND.t = setTimeout(() => { el.classList.remove('go'); el.classList.add('back'); landSparks(30, false); LAND.t = setTimeout(landCycle, 7000); }, 4600);
 }
 function landSync() { /* called from the login render: show for anyone not logged in, hide for a logged-in member */
-  const want = !landSkip && LG.state !== 'in', el = $('land'), busy = LG.state === 'busy'; $('landLogin').disabled = busy; $('landLoginTxt').textContent = busy ? 'Logging in…' : 'Log in with EVE Online';
+  const want = !landSkip && (LG.state !== 'in' || GATE.st === 'check'), el = $('land'), chk = LG.state === 'in' && GATE.st === 'check', busy = LG.state === 'busy' || chk; $('landLogin').disabled = busy; $('landLoginTxt').textContent = chk ? 'Checking your corporation…' : busy ? 'Logging in…' : 'Log in with EVE Online';
+  if (GATE.msg || $('landNote').dataset.gate) { const n = $('landNote'); n.textContent = GATE.msg ? GATE.msg + ' This tool is for the corporation only.' : 'THE NORTHERNERS ONLY'; n.classList.toggle('bad', !!GATE.msg); if (GATE.msg) n.dataset.gate = '1'; else delete n.dataset.gate; } /* 0.17.67 */
   if (want === LAND.on && (el.hidden === !want)) return;
   LAND.on = want; el.hidden = !want; document.documentElement.classList.toggle('landed', want);
   if (want) { clearTimeout(LAND.t); LAND.run = true; LAND.t = setTimeout(landCycle, 2500); } else { clearTimeout(LAND.t); LAND.run = false; el.classList.remove('go', 'back'); }

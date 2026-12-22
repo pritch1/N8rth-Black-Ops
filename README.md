@@ -57,12 +57,13 @@ Each extra permission must be ticked on the EVE app first. Then tick it in the l
 ### Rooms (Admins)
 
 - **Create room:** type a new name (3–40 letters, digits or `-`) and a key (8–100 characters). Only allowed corporations can create one; the creator becomes Admin.
-- **Allow rules:** by pilot, corporation or alliance. Share the key privately.
+- **Corporation only:** the relay and the intel server answer pilots of `MEMBER_CORPS` only, whatever a room's allow rules say. The corporation is checked again every 30 minutes and at each login renewal (EVE itself can lag up to an hour). Battle report links stay open to anyone. In `worker/index.js` the same corporation is `TRACK_CORP` (or set the `MEMBER_CORPS` variable) and `CLIENT_IDS` is your EVE app.
+- **Allow rules:** by pilot, corporation or alliance, among those pilots. Share the key privately.
 - **Grant roles:** Hunter, Trouble maker, FC, Admin.
 - **Rotate key** if it leaks: everyone must use the new one.
 - 10 wrong keys from one pilot in 15 minutes lock that pilot out for 15 minutes.
 - **Shared op (FC/Admin):** set a target in Route, then **BLOPS › Ops › Share my target and route**.
-- **Alliance bridges and structures:** the page Admin's Ansiblex bridges and pinned Keepstars/Fortizars are saved on the relay and shown to every logged-in alliance pilot (relay settings `SHARED_ALLIANCES`, `SHARED_ADMINS`).
+- **Corp bridges and structures:** the page Admin's Ansiblex bridges and pinned Keepstars/Fortizars are saved on the relay and shown to every logged-in pilot of the corporation (relay settings `MEMBER_CORPS`, `SHARED_ADMINS`).
 - **Fleet up / Stand down (FC/Admin):** **BLOPS › Ops › Fleet up** when the fleet forms; the room records who reports, their ship types and the fleet's systems. **Stand down** opens the fleet report (fleet by ship type, Black Ops first, pilots and ships, and the kills: a fleet pilot on the killmail during their time in the fleet, or our kills in the fleet's systems, 30 seconds either side; zKillboard is used when our intel server cannot be read, or with **Check zKillboard too**). Pilots need the Ship type permission for their ship to show.
 - **Saved reports (FC/Admin):** **Save report** in the battle report window keeps it on the relay for 90 days with its own link (`?rep=…`). Anyone with the link can open it, pilot names and ships included. 20 saves per room per day.
 - **Battle reports:** the intel server records every kill by or against our alliance (the alliance of corporation `TRACK_CORP` in `worker/index.js`) for 90 days. **BLOPS › Ops › Our fights**, then press a fight.
@@ -102,7 +103,7 @@ In both `relay/index.js` and `worker/index.js`, change `ORIGINS` to your page's 
 
 ### HUNTERS relay (`relay/`)
 
-1. In `relay/wrangler.toml` set `CREATORS` (corporation, alliance or character IDs that may create rooms) and `CLIENT_IDS` (your Client ID).
+1. In `relay/wrangler.toml` set `MEMBER_CORPS` (corporation IDs that may use the tool at all; pilots of any other corporation are refused), `CREATORS` (corporation, alliance or character IDs that may create rooms) and `CLIENT_IDS` (your Client ID).
 2. Run `npx wrangler deploy` in `relay/`.
 3. Put the address it prints in `data/config.json` (`relayUrl`).
 

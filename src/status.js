@@ -1,8 +1,8 @@
 /* status (M16): server status panel in Settings. Intel server: health, version, collector times, last error and its own D1 use
    today against the free plan. Relay: health and version. Read only when Settings opens (at most once a minute) or on "Check now". */
 const ST = { at: 0, busy: false, intel: null, sum: null, relay: null };
-async function stGet(url) {
-  try { const r = await fetch(url, { cache: 'no-store', headers: { Accept: 'application/json' } }); let j = null; try { j = await r.json(); } catch (_) { j = null; } return { s: r.status, j }; }
+async function stGet(url, login) {
+  try { const r = await fetch(url, { cache: 'no-store', headers: login ? await intelHead() : { Accept: 'application/json' } }); let j = null; try { j = await r.json(); } catch (_) { j = null; } return { s: r.status, j }; }
   catch (e) { return { s: 0, j: null }; }
 }
 async function statusCheck(force) {
@@ -10,7 +10,7 @@ async function statusCheck(force) {
   if (ST.busy || (!force && ST.at && Date.now() - ST.at < 60000)) { renderStatus(); return; }
   ST.busy = true; renderStatus();
   const iu = inUrl(), ru = huUrl();
-  [ST.intel, ST.sum, ST.relay] = await Promise.all([iu ? stGet(iu + '/api/v1/health') : null, iu ? stGet(iu + '/api/v1/summary') : null, ru ? stGet(ru + '/health') : null]);
+  [ST.intel, ST.sum, ST.relay] = await Promise.all([iu ? stGet(iu + '/api/v1/health') : null, iu ? stGet(iu + '/api/v1/summary', true) : null, ru ? stGet(ru + '/health') : null]);
   ST.at = Date.now(); ST.busy = false; renderStatus();
 }
 const stAge = (t) => { if (!t) return 'never'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 120 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };

@@ -135,12 +135,22 @@ function applyTokens(j, clientId) {
 function saveAuth() {
   return store.set('nbo.auth', JSON.stringify({ rt: LG.rt, id: LG.id, name: LG.name, cid: LG.clientId }));
 }
+/* 0.17.67: our intel server answers pilots of the corporation only, so its reads carry the login */
+async function intelHead() {
+  const h = { Accept: 'application/json' };
+  if (LG.state === 'in') { try { h.Authorization = 'Bearer ' + await ensureToken(false); } catch (_) { /* the server then says "login" */ } }
+  return h;
+}
+function newestRt() { /* the build page can renew the same login: use the newest key, not the one this page started with */
+  try { const o = JSON.parse(store.get('nbo.auth') || 'null'); if (o && +o.id === LG.id && o.cid === LG.clientId && o.rt) LG.rt = String(o.rt); } catch (_) { /* keep ours */ }
+  return LG.rt;
+}
 let refreshing = null;
 function ensureToken(force) {
   if (!force && LG.at && Date.now() < LG.atExp) return Promise.resolve(LG.at);
   if (!LG.rt) { const x = new Error('no refresh token'); x.kind = 'expired'; return Promise.reject(x); }
   if (!refreshing) {
-    refreshing = tokenCall({ grant_type: 'refresh_token', refresh_token: LG.rt, client_id: LG.clientId })
+    refreshing = tokenCall({ grant_type: 'refresh_token', refresh_token: newestRt(), client_id: LG.clientId })
       .then((j) => { applyTokens(j, LG.clientId); saveAuth(); renderAcct(); return LG.at; })
       .catch((e) => { if (e.kind === 'http' && (e.code === 'invalid_grant' || e.status === 400 || e.status === 401 || e.status === 403)) e.kind = 'expired'; throw e; })
       .finally(() => { refreshing = null; });
@@ -162,6 +172,7 @@ function loginBlocker() {
 async function startLogin(mode) { /* mode 'alt' (v0.12.2): add another character for HUNTERS; your main login is kept */
   const bad = loginBlocker();
   if (bad) { setStatus('bad', bad[0], bad[1], 'login'); if (!LG.clientId && advancedVisible()) openAdvanced(); return; }
+  GATE.msg = '';
   try {
     const verifier = rnd(48), state = rnd(24), challenge = await challengeOf(verifier);
     const rec = JSON.stringify({ v: verifier, s: state, cb: LG.callback, cid: LG.clientId, t: Date.now(), alt: mode === 'alt', fk: mode === 'fleetkey' });
@@ -218,6 +229,7 @@ async function handleReturn() {
 
 /* ---------- session ---------- */
 function beginSession(fresh) {
+  gateStart(); /* 0.17.67: the landing page stays until the corporation is confirmed */
   LG.gen++; LG.state = 'in'; LG.first = true; LG.fails = 0; LG.stopped = false; LG.loc = { sys: -1, kind: 'none', at: 0, id: 0 };
   if (fresh) {
     LG.follow = store.get('nbo.follow') !== '0';

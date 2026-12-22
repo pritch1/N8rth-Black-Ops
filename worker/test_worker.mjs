@@ -1,7 +1,7 @@
 /* Local test: worker against an in-memory SQLite that mimics D1, with mocked R2Z2 and ESI. Counts rows read/written roughly via changes. */
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
-fs.writeFileSync('./.test_build.mjs', fs.readFileSync('./index.js', 'utf8') + '\nexport { compact, buildIntel, migrate, collect, refreshIntel, prune, collectEsi, route, cron, refreshTrack, trackMemo };\n');
+fs.writeFileSync('./.test_build.mjs', fs.readFileSync('./index.js', 'utf8') + '\nexport { compact, buildIntel, migrate, collect, refreshIntel, prune, collectEsi, route, cron, refreshTrack, trackMemo, corpCache, win };\n');
 const W = await import('./.test_build.mjs');
 const sq = new DatabaseSync(':memory:');
 sq.exec("CREATE TABLE collector_state(key TEXT PRIMARY KEY, value TEXT, updated_at INTEGER); CREATE TABLE killmails(killmail_id INTEGER PRIMARY KEY, raw_json TEXT); INSERT INTO killmails VALUES(1,'old');");
@@ -11,15 +11,23 @@ class St { constructor(sql) { this.sql = sql; this.args = []; } bind(...a) { thi
   async run() { stmts++; const r = sq.prepare(this.sql).run(...this.args); return { meta: { changes: Number(r.changes) } }; } }
 const DB = { prepare: (s) => new St(s), batch: async (list) => { sq.exec('BEGIN'); try { for (const s of list) await s.run(); sq.exec('COMMIT'); } catch (e) { sq.exec('ROLLBACK'); throw e; } } };
 const env = { DB, INTEL_REPORT_TOKEN: 'secret-token' };
+/* 0.17.6: real RS256 logins signed with a test key (served as CCP's keys), and a mocked affiliation list */
+const { subtle } = globalThis.crypto, RSA = { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' };
+const kp = await subtle.generateKey(RSA, true, ['sign', 'verify']), evil = await subtle.generateKey(RSA, true, ['sign', 'verify']), pub = await subtle.exportKey('jwk', kp.publicKey), b64 = (x) => Buffer.from(x).toString('base64url');
+const login = async (id, o = {}) => { const h = b64(JSON.stringify({ alg: 'RS256', kid: 'K1' })) + '.' + b64(JSON.stringify({ sub: 'CHARACTER:EVE:' + id, name: 'P' + id, iss: 'https://login.eveonline.com', aud: [o.app || 'b4d97134ac434742ae9beb799a91fdcf', 'EVE Online'], exp: Math.floor(Date.now() / 1000) + (o.exp ?? 1000), iat: o.iat || 0 })); return h + '.' + b64(new Uint8Array(await subtle.sign('RSASSA-PKCS1-v1_5', (o.key || kp).privateKey, new TextEncoder().encode(h)))); };
+const CORP = { 1: 98335809, 2: 555 }; let affDown = false, affCalls = 0;
+const ME = 'Bearer ' + await login(1);
 let edge = 1000, now0 = Date.now(), fails = 0, pass = 0;
 const check = (n, ok, d = '') => { console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (d ? '  (' + d + ')' : '')); ok ? pass++ : fails++; };
 const km = (id, sys, chars, alli) => ({ killmail_id: id, hash: 'h', zkb: { totalValue: 25e6 }, killmail: { killmail_id: id, killmail_time: new Date(Date.now() - 60000).toISOString(), solar_system_id: sys, victim: { character_id: 9000 + id, ship_type_id: 587, alliance_id: 77 }, attackers: chars.map((c) => ({ character_id: c, corporation_id: 5, alliance_id: alli })) } });
 const feed = new Map();
 const esiShape = ({ killmail, ...rest }) => ({ ...rest, esi: killmail, sequence_id: 0 }); /* 0.16.4: R2Z2's current packet shape (Dec 2026) */
 for (let i = 1; i <= 12; i++) feed.set(1000 + i, i % 2 ? km(i, 30002537, [1, 2, 3, 4], 99) : esiShape(km(i, 30002537, [1, 2, 3, 4], 99))); /* 12 kills (old and new packet shape) by the same 4 pilots in one system -> camp + gang */ /* 12 kills by the same 4 pilots in one system -> camp + gang */
-global.fetch = async (u) => {
+global.fetch = async (u, opt = {}) => {
   u = String(u);
   const j = (o, s = 200) => new Response(JSON.stringify(o), { status: s });
+  if (u.includes('/oauth/jwks')) return j({ keys: [{ ...pub, kid: 'K1', alg: 'RS256' }] });
+  if (u.includes('/characters/affiliation/')) { affCalls++; return affDown ? j({}, 502) : j(JSON.parse(opt.body).filter((i) => CORP[i]).map((i) => ({ character_id: i, corporation_id: CORP[i] }))); }
   if (u.endsWith('/ephemeral/sequence.json')) return j({ sequence: edge });
   const m = /ephemeral\/(\d+)\.json$/.exec(u); if (m) return feed.has(+m[1]) ? j(feed.get(+m[1])) : new Response('', { status: 404 });
   if (u.includes('/system_kills/')) return j([{ system_id: 30002537, npc_kills: 5, ship_kills: 4, pod_kills: 1 }]);
@@ -50,7 +58,7 @@ await W.refreshIntel(DB, minute);
   edge = 1015;
   const r2 = await W.collect(DB, minute + 1);
   check('a kill by us and a loss of ours are kept in full; a kill not involving us is not', r2.ours === 2 && sq.prepare('SELECT COUNT(*) n FROM our_kill').get().n === 2, JSON.stringify(r2));
-  const rq = (p) => W.route(new Request('https://w.example' + p, { headers: { Origin: 'https://pritch1.github.io' } }), env).then(async (x) => ({ s: x.status, j: await x.json() }));
+  const rq = (p) => W.route(new Request('https://w.example' + p, { headers: { Origin: 'https://pritch1.github.io', Authorization: ME } }), env).then(async (x) => ({ s: x.status, j: await x.json() }));
   let x = await rq('/api/v1/ours?days=1');
   check('"Our fights" list: id, time, system, ISK, loss flag', x.s === 200 && x.j.alliance === 99 && x.j.kills.length === 2 && x.j.kills.some((k) => k[0] === 13 && k[4] === 1) && x.j.kills.some((k) => k[0] === 15 && k[4] === 0), JSON.stringify(x.j));
   { const l = x.j.kills.find((k) => k[0] === 13), w = x.j.kills.find((k) => k[0] === 15);
@@ -70,7 +78,7 @@ await W.refreshIntel(DB, minute);
   check('upgrading from schema 2 adds our_kill and keeps the live-feed position', !!sq.prepare("SELECT name FROM sqlite_master WHERE name='our_kill'").get() && sq.prepare("SELECT value FROM collector_state WHERE key='r2z2_sequence'").get().value === seq0);
 }
 { /* 0.17.0: after-action window */
-  const rq = (q) => W.route(new Request('https://w.example/api/v1/kills' + q, { headers: { Origin: 'https://pritch1.github.io' } }), env).then(async (r) => ({ s: r.status, j: await r.json() }));
+  const rq = (q) => W.route(new Request('https://w.example/api/v1/kills' + q, { headers: { Origin: 'https://pritch1.github.io', Authorization: ME } }), env).then(async (r) => ({ s: r.status, j: await r.json() }));
   let x = await rq('?from=' + (minute - 30) + '&to=' + (minute + 1));
   check('after-action: kills in a time window come back as compact rows', x.s === 200 && x.j.kills.length === 15 && x.j.kills[0][2] === 30002537, JSON.stringify(x.j).slice(0, 120));
   x = await rq('?from=' + (minute - 600) + '&to=' + minute);
@@ -80,7 +88,7 @@ await W.refreshIntel(DB, minute);
 }
 const intel = JSON.parse(sq.prepare("SELECT value FROM collector_state WHERE key='intel_cache'").get().value);
 check('intel finds the camp and the gang trail', intel.camps.length === 1 && intel.camps[0].systemId === 30002537 && intel.gangs.length === 1 && intel.gangs[0].orgId === 99, JSON.stringify({ c: intel.camps.length, g: intel.gangs.length }));
-const call = async (p, init = {}) => { const res = await W.default.fetch(new Request('https://x' + p, init), env); return { s: res.status, j: await res.json(), h: res.headers }; };
+const call = async (p, init = {}) => { const q = new Request('https://x' + p, init); if (!q.headers.has('Authorization') && !p.includes('/reports')) q.headers.set('Authorization', ME); const res = await W.default.fetch(q, env); return { s: res.status, j: await res.json(), h: res.headers }; };
 let a = await call('/api/v1/summary', { headers: { Origin: 'https://pritch1.github.io' } });
 check('summary is served from the cache row, CORS for the site', a.s === 200 && a.j.killsLastHour === 12 && a.j.killmails.length === 12 && a.h.get('access-control-allow-origin') === 'https://pritch1.github.io');
 { const d = await call('/api/v1/summary', { headers: { Origin: 'https://north-black-ops-dev.northblackops.workers.dev' } }), e = await call('/api/v1/summary', { headers: { Origin: 'https://evil.example' } });
@@ -114,4 +122,34 @@ await W.refreshIntel(DB, minute); const sumRow = JSON.parse(sq.prepare("SELECT v
 check('the summary carries today\'s collector use and the free-plan limits', sumRow.collector.usageToday && sumRow.collector.usageToday.runs === 2 && sumRow.collector.usageToday.freeReads === 5000000, JSON.stringify(sumRow.collector.usageToday));
 const bad = await W.default.fetch(new Request('https://x/api/v1/reports', { headers: { Authorization: 'Bearer secret-token' } }), { INTEL_REPORT_TOKEN: 'secret-token', DB: { prepare: () => { throw new Error('secret detail'); } } });
 const bj = await bad.json(); check('a server error does not echo its message', bad.status === 500 && !JSON.stringify(bj).includes('secret detail'), JSON.stringify(bj));
+{ /* 0.17.6: corporation only (O-11) and the tighter read limit (S11) */
+  const go = async (p, auth, ip) => { const r = await W.default.fetch(new Request('https://x' + p, { headers: { Origin: 'https://pritch1.github.io', ...(auth ? { Authorization: 'Bearer ' + auth } : {}), ...(ip ? { 'CF-Connecting-IP': ip } : {}) } }), env); return { s: r.status, j: await r.json(), h: r.headers }; };
+  const n = Math.floor(Date.now() / 1000), full = (k) => '/api/v1/ours/full?from=' + (n - 7200 - k * 60) + '&to=' + (n - 3600 - k * 60), locked = ['summary', 'intelligence', 'esi', 'history', 'ours?days=3', 'kills'];
+  const st = async (auth) => { const o = []; for (const p of locked) o.push((await go('/api/v1/' + p, auth)).s); return o.join(); };
+  check('no login: every feed but the shared reports answers 401', await st() === '401,401,401,401,401,401');
+  check('a pilot of another corporation: 403 not_corp', await st(await login(2)) === '403,403,403,403,403,403' && (await go('/api/v1/summary', await login(2))).j.error === 'not_corp');
+  check('a corporation pilot reads them all', await st(await login(1)) === '200,200,200,200,200,200');
+  check('a login signed by someone else, expired, for another app or garbage: 401', (await go('/api/v1/summary', await login(1, { key: evil }))).s === 401 && (await go('/api/v1/summary', await login(1, { exp: -120 }))).s === 401 && (await go('/api/v1/summary', await login(1, { app: 'someoneelse' }))).s === 401 && (await go('/api/v1/summary', 'a.b.c')).s === 401);
+  let x = await go('/api/v1/summary', await login(1));
+  check('locked answers may not be kept by a shared cache; the refusal can be read by our page', /^private/.test(x.h.get('cache-control')) && (await go('/api/v1/summary')).h.get('access-control-allow-origin') === 'https://pritch1.github.io');
+  x = await go(full(0)); const h = await go('/api/v1/health');
+  check('battle report data and health stay open without a login', x.s === 200 && Array.isArray(x.j.kills) && h.s === 200);
+  const opt = await W.default.fetch(new Request('https://x/api/v1/summary', { method: 'OPTIONS', headers: { Origin: 'https://pritch1.github.io' } }), env);
+  check('the browser\'s question before sending a login is answered', opt.status === 204 && /Authorization/.test(opt.headers.get('access-control-allow-headers')));
+  const t1 = await login(1), c0 = affCalls; await go('/api/v1/summary', t1); await go('/api/v1/summary', t1);
+  check('the corporation is not asked on every request', affCalls === c0);
+  CORP[1] = 555; W.corpCache.get(1).at -= 31 * 60000; x = await go('/api/v1/summary', t1);
+  check('a pilot who left is cut off at the 30-minute check', x.s === 403);
+  CORP[1] = 98335809; W.corpCache.get(1).at -= 31 * 60000; await go('/api/v1/summary', t1); CORP[1] = 555; W.corpCache.get(1).at -= 60000; x = await go('/api/v1/summary', await login(1, { iat: n }));
+  check('...and at once with a renewed login', x.s === 403);
+  CORP[1] = 98335809; W.corpCache.get(1).at -= 31 * 60000; await go('/api/v1/summary', t1); affDown = true; W.corpCache.get(1).at -= 40 * 60000; const s1 = (await go('/api/v1/summary', t1)).s; W.corpCache.get(1).at -= 90 * 60000;
+  check('EVE down: a known member keeps access for at most 2 hours', s1 === 200 && (await go('/api/v1/summary', t1)).s === 503); affDown = false;
+  W.win.all = []; W.win.rows = []; W.win.ip.clear(); const got = [];
+  for (let k = 1; k <= 22; k++) got.push((await go(full(k), null, '1.1.1.1')).s);
+  check('one address gets 20 new windows in 10 minutes, then 429', got.filter((q) => q === 200).length === 20 && got[20] === 429);
+  check('...a window already in memory still opens, and another address is not blocked', (await go(full(3), null, '1.1.1.1')).s === 200 && (await go(full(40), null, '2.2.2.2')).s === 200);
+  W.win.all = []; W.win.ip.clear(); W.win.rows = [[Date.now(), 150000]];
+  check('...and nobody reads more once 150,000 rows were read in the hour', (await go(full(50), null, '3.3.3.3')).s === 429);
+  W.win.rows = [[Date.now() - 3700000, 150000]]; check('...until the hour has passed', (await go(full(50), null, '3.3.3.3')).s === 200);
+}
 console.log('\n' + pass + ' passed, ' + fails + ' failed'); process.exit(fails ? 1 : 0);

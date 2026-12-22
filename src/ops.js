@@ -333,7 +333,7 @@ async function opAar() {
   let rows = null, src = 'our server (7-day kill store)';
   try {
     const u = inUrl(); if (!u) throw new Error('no server');
-    const r = await fetch(u + '/api/v1/kills?from=' + Math.floor(from / 60000) + '&to=' + Math.ceil(to / 60000), { headers: { Accept: 'application/json' }, cache: 'no-store' });
+    const r = await fetch(u + '/api/v1/kills?from=' + Math.floor(from / 60000) + '&to=' + Math.ceil(to / 60000), { headers: await intelHead(), cache: 'no-store' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json(); if (!Array.isArray(j.kills)) throw new Error('bad answer');
     rows = j.kills.map((k) => ({ id: k[0], t: k[1] * 1000, s: idById.get(+k[2]), isk: (+k[5] || 0) * 1e6, va: +k[11] || 0, vco: +k[10] || 0, sides: (k[8] || []).filter((x) => x !== (+k[11] || +k[10])), aco: k[13] || [] }));

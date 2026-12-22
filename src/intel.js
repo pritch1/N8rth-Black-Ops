@@ -139,7 +139,7 @@ function intelChanged() { computeFlags(); computeZone(); checkAlerts(); renderIn
 /* ---------- live kill feed ---------- */
 async function feedWorker() {
   const u = inUrl(); if (!u) throw new Error('no worker address');
-  const r = await fetch(u + '/api/v1/intelligence', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+  const r = await fetch(u + '/api/v1/intelligence', { headers: await intelHead(), cache: 'no-store' });
   if (!r.ok) throw new Error('worker HTTP ' + r.status);
   const j = await r.json();
   if (!j || !Array.isArray(j.camps)) throw new Error('worker sent no data');

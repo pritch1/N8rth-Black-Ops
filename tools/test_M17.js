@@ -232,7 +232,7 @@ const dashes = (page) => page.evaluate(() => __nbo.ops.dashes());
   t = await txt(page, '#inHarbs');
   check('a pilot on a new browser sees the alliance structures (and keeps their own)', /Keepstar · T5ZI-S \(alliance\)/.test(t) && /Fortizar · HED-GP/.test(t), t);
   check('...and the alliance bridges are used for routes', await page.evaluate((a) => __nbo.gates.ansiOk && __nbo.gates.ansiAdj && [...(__nbo.gates.ansiAdj().get(a) || [])].length > 0, IDX('1DQ1-A')).catch(() => false) || /1 bridge/.test(await txt(page, '#shAnsiNote')));
-  check('...the note says they are saved on our server and set by the Admin', /Alliance list \(saved on our server\): 1 bridge, 1 structure.*by Boss.*Set by the Admin/.test(await txt(page, '#shHarbNote')), await txt(page, '#shHarbNote'));
+  check('...the note says they are saved on our server and set by the Admin', /Corp list \(saved on our server\): 1 bridge, 1 structure.*by Boss.*Set by the Admin/.test(await txt(page, '#shHarbNote')), await txt(page, '#shHarbNote'));
   await sleep(2000); check('...a pilot who is not the Admin never changes the alliance list', R.sharedPosts.length === 0);
   await c.ctx.close();
   R.shared = { admin: true, ansi: '1DQ1-A » T5ZI-S', harb: [[SID('T5ZI-S'), 'K']], at: Date.now(), byName: 'Test Pilot' }; R.sharedPosts = [];
