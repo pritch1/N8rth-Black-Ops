@@ -39,5 +39,13 @@ const st = (page) => page.evaluate(() => ({ s: window.__nbo.me().state, gate: wi
   check('...and so is the other tab', await until(async () => { const x = await st(q); return x.s === 'out' && x.land; }));
   check('...and no login is left in the browser', !(await q.evaluate(() => localStorage.getItem('nbo.auth'))));
   check('no page errors', realErrors(c.log).length === 0, realErrors(c.log).join(' | '));
-  await c.ctx.close(); await browser.close(); srv.close(); process.exit(summary() ? 0 : 1);
+  await c.ctx.close();
+  /* before any of the page's code has run (a slow phone coming back from EVE), only the landing page may show */
+  const n = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, javaScriptEnabled: false }), np = await n.newPage();
+  await np.goto(url, { waitUntil: 'domcontentloaded' });
+  const covered = [];
+  for (const [x, y] of [[360, 25], [320, 68], [195, 420], [60, 560], [195, 820]]) covered.push(await np.locator('#land').evaluate((l, [px, py]) => l.contains(document.elementFromPoint(px, py)), [x, y]).catch(() => false));
+  check('while the page loads, the landing page covers every button', covered.every(Boolean), covered.join());
+  check('...and its button waits', await np.locator('#landLogin').isDisabled() && /Loading/.test(await np.locator('#landLogin').textContent()));
+  await n.close(); await browser.close(); srv.close(); process.exit(summary() ? 0 : 1);
 })();
