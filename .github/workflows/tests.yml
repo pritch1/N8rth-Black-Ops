@@ -25,6 +25,11 @@ jobs:
           npx -y playwright@1 install --with-deps chromium
       - name: Build
         run: python3 -I tools/build.py
+      - name: Built files match the sources
+        # index.html, report.html, build.html and sw.js are committed for GitHub Pages; an edit made only there would be lost on the next build
+        run: |
+          cmp dist/index.html index.html || { echo "::error::index.html is out of date: run tools/build.py and copy dist/index.html"; exit 1; }
+          git diff --exit-code || { echo "::error::built files are out of date: run tools/build.py and commit the result"; exit 1; }
       - name: Intel worker and relay tests
         run: |
           (cd worker && node test_worker.mjs)
