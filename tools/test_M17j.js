@@ -23,6 +23,9 @@ const NAMES = { [OWN]: 'Our Alliance', [FRAT]: 'Rival Alliance', [THIRD]: 'Third
 const S = { rows: [], full: [], zk: [], esi: [], intelDown: false, zkDown: false, fullHits: 0, rowsHits: 0 };
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200) => route.fulfill({ status: s, headers: J, body: typeof b === 'string' ? b : JSON.stringify(b) });
+  if (/north-black-ops-relay\.northblackops\.workers\.dev\/link(\/\w+)?$/.test(u)) { /* 0.17.66: codes for report links */
+    const L = S.links = S.links || new Map(), id = (/link\/(\w+)$/.exec(u) || [])[1]; if (id) { await f(L.has(id) ? { ok: true, src: L.get(id) } : { error: 'not_found' }, L.has(id) ? 200 : 404); return true; }
+    const src = JSON.parse(rq.postData()).src; let c = [...L].find((e) => e[1] === src); if (!c) { c = ['Code' + (100001 + L.size), src]; L.set(...c); } await f({ ok: true, id: c[0] }); return true; }
   if (/north-black-ops-intel\.northblackops\.workers\.dev\/api\/v1\/ours\/full/.test(u)) { S.fullHits++; if (S.intelDown) await f({ error: 'x' }, 500); else { const m = /from=(\d+)&to=(\d+)/.exec(u); await f({ alliance: OWN, kills: S.full.filter((k) => k.t >= +m[1] && k.t <= +m[2]) }); } return true; }
   if (/north-black-ops-intel\.northblackops\.workers\.dev\/api\/v1\/ours\?days=(\d+)/.test(u)) { S.rowsHits++; if (S.intelDown) await f({ error: 'x' }, 500); else await f({ alliance: OWN, kills: S.rows }); return true; }
   if (/zkillboard\.com\/api\/systemID\/(\d+)\/(pastSeconds\/\d+|year\/\d+\/month\/\d+)\//.test(u)) { S.zk.push(u); if (S.zkDown) { await f({ error: 'x' }, 500); return true; } const sid = +/systemID\/(\d+)/.exec(u)[1];
@@ -107,7 +110,7 @@ const hh = (s) => new Date(s * 1000).toISOString().slice(11, 16);
   check('0.17.57: short Discord story is under 1500 characters, ends Fly safe!, and shows on the page', br.len > 40 && br.len <= 1500 && /Fly safe!$/.test(br.txt) && br.shown.length > 40, br.len + ' ' + br.txt.slice(-60));
   await c.ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin }).catch(() => {}); await page.click('#cpStory'); await sleep(2500);
   const cp = await page.evaluate(() => navigator.clipboard.readText()).catch(() => '') || await page.evaluate(() => $('txt').value);
-  check('0.17.57: Copy story + card puts the short story and a link in the clipboard', /Fly safe!/.test(cp) && /https?:\/\//.test(cp.split('\n').pop()) && cp.length < 2000, cp.slice(-120));
+  check('0.17.57: Copy story + card puts the short story and a link in the clipboard', /Fly safe!/.test(cp) && /https?:\/\//.test(cp.split('\n').pop()) && cp.length < 2000 && /report\.html\?r=Code\d{6}$/.test(cp), cp.slice(-120));
   check('over 40 kills: 40 are shown and a "Show all" button says how many', (await page.$$eval('#vl .k2', (e) => e.length)) === 40 && /Show all 65/.test(await txt(page, '#vMore')), await txt(page, '#vMore'));
   await page.click('#vMore'); check('"Show all" lists all 65, and the button flips back', (await page.$$eval('#vl .k2', (e) => e.length)) === 65 && /Biggest 40/.test(await txt(page, '#vMore')));
   console.log('Move a group (&s=)');
@@ -117,7 +120,7 @@ const hh = (s) => new Date(s * 1000).toISOString().slice(11, 16);
   check('with no pick, nothing "us" is lost to them: their kills are now amber', (await page.$$eval('#vl .k2.C', (e) => e.length)) >= 4);
   check('0.17.46: a link with &s= gets a card link that keeps the sides', /&all=1&s=99003581:C$/.test(await page.evaluate(() => cardSrcNow())), await page.evaluate(() => cardSrcNow()));
   await page.click('#gcs .gc.C'); await sleep(1500); await until(async () => await page.isVisible('#sides'), 20000);
-  check('tapping a chip moves it on (Third -> Us) and keeps the choice in the link', /[?&]s=/.test(page.url()), page.url());
+  check('tapping a chip moves it on (Third -> Us) and keeps the choice in the link', /&s=.*\d+:A/.test(S.links.get((/r=(\w+)$/.exec(page.url()) || [])[1]) || ''), page.url() + ' ' + [...S.links.values()].pop());
   await page.goto(base + '&s=abc,1:Z', { waitUntil: 'load' }); await until(async () => await page.isVisible('#sides'), 15000);
   check('a rubbish &s= is ignored', (await page.$$eval('#vs2 .sd', (e) => e.length)) === 2);
   await page.goto(url + 'build.html', { waitUntil: 'load' });

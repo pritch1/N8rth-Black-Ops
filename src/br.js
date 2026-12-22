@@ -234,8 +234,20 @@ async function brOpen(f, sysIds) { /* f: a fight from the list, or { t0, t1 } pl
   renderBrWin(); invalidateFx();
 }
 function brShareUrl() {
-  const B = BR.cur; if (!B || !B.kills || !B.kills.length) return '';
-  return brPageBase() + '?br=' + B.t0 + '-' + B.t1 + '-' + [...B.sys.keys()].map(sysId).join('.');
+  const B = BR.cur; return B && B.kills && B.kills.length && B.code ? brPageBase() + '?r=' + B.code : ''; /* 0.17.66: a code, never the times and systems; '' = the relay has not given one */
+}
+async function brGetCode(B) { /* 0.17.66: the relay keeps what the link stands for and gives a code (POST /link) */
+  if (!B || !B.kills || !B.kills.length || B.code) return;
+  const hu = huUrl(); if (!hu) return;
+  try {
+    const r = await fetch(hu + '/link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ src: 'br=' + B.t0 + '-' + B.t1 + '-' + [...B.sys.keys()].map(sysId).join('.') }), cache: 'no-store' });
+    const j = r.ok ? await r.json() : null; if (j && /^[A-Za-z0-9]{10}$/.test(j.id)) B.code = j.id;
+  } catch (_) { /* no code: the button tries again */ }
+  const ta = $('brText'); if (B.code && BR.cur === B && ta) ta.value = brText();
+}
+async function brShareCopy() {
+  const B = BR.cur; await brGetCode(B);
+  if (BR.cur !== B) return; if (brShareUrl()) brCopy(brShareUrl()); else flash('The share link could not be made right now. Try again in a few minutes.');
 }
 function brText() {
   const B = BR.cur; if (!B || !B.kills) return '';
@@ -347,8 +359,9 @@ function brTextBox(box) { /* text, share */
   cr.append(brBtn('Copy report', () => brCopy(ta.value, ta), '', 'brCopy'));
   if (B.saved) cr.append(brBtn('Copy saved link', () => brCopy(brSavedUrl(B.saved.id)), 'pri', 'brSavedLink'));
   else if (HU.me && (HU.me.fc || HU.me.admin) && !HU.cfg.demo) { const b = brBtn(B.saving ? 'Saving…' : 'Save report', brSave, 'pri', 'brSave'); b.disabled = !!B.saving; cr.append(b); }
-  if (brShareUrl()) cr.append(brBtn('Copy share link', () => brCopy(brShareUrl()), '', 'brShare'));
+  if (B.kills && B.kills.length) cr.append(brBtn('Copy share link', brShareCopy, '', 'brShare'));
   box.append(ta, cr);
+  if (!B.saved && !B.codeAsked) { B.codeAsked = true; brGetCode(B); } /* 0.17.66: once by itself; the button tries again */
   if (B.saved) box.append(brMk('div', 'sub', 'Saved' + (B.saved.by ? ' by ' + B.saved.by : '') + '; anyone with the saved link can open it until ' + new Date(B.saved.until).toISOString().slice(0, 10) + ' (pilot names and ships included).'));
   else if (cr.querySelector('#brSave')) box.append(brMk('div', 'sub', 'Save report keeps it for 90 days with its own link. Anyone with that link sees it, including pilot names and ships.'));
 }
@@ -387,6 +400,14 @@ function renderBr() {
     box.append(b);
   }
 }
+async function brOpenCode(code) { /* 0.17.66: ask the relay what the code stands for */
+  let q = null;
+  try { const r = await fetch(huUrl() + '/link/' + code, { headers: { Accept: 'application/json' }, cache: 'no-store' }); if (r.ok) q = new URLSearchParams(String((await r.json()).src || '')); else if (r.status === 404) { flash('That report link does not exist, or is older than 90 days.'); return; } } catch (_) { q = null; }
+  if (!q) { flash('The report link could not be read right now. Try again in a few minutes.'); return; }
+  const m = /^(\d{9,11})-(\d{9,11})-([\d.]+)$/.exec(q.get('br') || ''), rp = /^[A-Za-z0-9_-]{16}$/.exec(q.get('rep') || '');
+  if (m) brOpen({ t0: +m[1], t1: +m[2] }, m[3].split('.').filter(Boolean)); else if (rp) brOpenSaved(rp[0]);
+  else location.replace(brPageBase() + '?r=' + code);
+}
 function bindBr() {
   $('brDays').value = String(BR.days);
   $('brDays').addEventListener('change', () => { BR.days = +$('brDays').value; brLoad(true); });
@@ -399,10 +420,12 @@ function bindBr() {
   $('lkBr').addEventListener('click', async () => { await brLoad(false); const f = BR.list && BR.list.find((x) => x.n >= 2); if (f) brOpen(f); else { flash(BR.err || 'No fight with 2 or more kills recorded yet.'); toFights(); } });
   { /* 0.17.22: old and new share / saved links open the report page; "Replay on map" adds map=1 to stay here */
     const q = new URLSearchParams(location.search);
-    if ((q.get('br') || q.get('rep')) && !q.has('map')) { location.replace(location.origin + location.pathname.replace(/[^/]*$/, '') + 'report.html' + location.search); return; }
+    if ((q.get('br') || q.get('rep') || q.get('r')) && !q.has('map')) { location.replace(location.origin + location.pathname.replace(/[^/]*$/, '') + 'report.html' + location.search); return; }
   }
   const m = /^(\d{9,11})-(\d{9,11})-([\d.]+)$/.exec(new URLSearchParams(location.search).get('br') || ''); /* share link */
   if (m) setTimeout(() => brOpen({ t0: +m[1], t1: +m[2] }, m[3].split('.').filter(Boolean)), 300);
   const rp = /^[A-Za-z0-9_-]{16}$/.exec(new URLSearchParams(location.search).get('rep') || ''); /* 0.17.4: saved report link */
   if (rp) setTimeout(() => brOpenSaved(rp[0]), 300);
+  const cd = /^([A-Za-z0-9]{10}|[A-Za-z0-9_-]{16})$/.exec(new URLSearchParams(location.search).get('r') || ''); /* 0.17.66: a private link ("Replay on map") */
+  if (cd) setTimeout(() => brOpenCode(cd[0]), 300);
 }

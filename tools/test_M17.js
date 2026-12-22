@@ -40,6 +40,12 @@ const SINGLE = fk(105, 3 * 3600 - 600, FAR[0], [5009, 6100, FRAT, 587, 100], [[3
 const OURS = FIGHT.concat([SINGLE]).map((k) => [k.id, k.t, k.s, k.isk, k.v[2] === OWN_ALLI ? 1 : 0]);
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200) => route.fulfill({ status: s, headers: J, body: typeof b === 'string' ? b : JSON.stringify(b) });
+  if (/north-black-ops-relay\.northblackops\.workers\.dev\/link(\/\w+)?$/.test(u)) { /* 0.17.66: codes for report links */
+    R.links = R.links || new Map(); const id = (/link\/(\w+)$/.exec(u) || [])[1];
+    if (R.linkDown) await f({ error: 'slow_down' }, 429);
+    else if (id) await f(R.links.has(id) ? { ok: true, src: R.links.get(id) } : { error: 'not_found' }, R.links.has(id) ? 200 : 404);
+    else { const src = JSON.parse(rq.postData()).src; let c = [...R.links].find((e) => e[1] === src); if (!c) { c = ['Code' + String(100001 + R.links.size), src]; R.links.set(...c); } await f({ ok: true, id: c[0] }); }
+    return true; }
   if (/north-black-ops-relay\.northblackops\.workers\.dev\/shared$/.test(u)) {
     if (!R.shared) { await f({ error: 'not_found' }, 404); return true; }
     if (rq.method() === 'POST') { if (!R.shared.admin) { await f({ error: 'not_found' }, 404); return true; } const b = JSON.parse(rq.postData()); R.sharedPosts.push(b); Object.assign(R.shared, b, { at: Date.now(), byName: 'Test Pilot' }); }
@@ -195,8 +201,9 @@ const dashes = (page) => page.evaluate(() => __nbo.ops.dashes());
   const B = await page.evaluate(() => { const b = __nbo.br.BR.cur; const g = (x) => [...b.side].filter(([, s]) => s === x).map(([k]) => k).sort(); return { A: g('A'), B: g('B'), C: g('C'), lostA: b.S.A.lost, lostB: b.S.B.lost, iskA: b.S.A.iskLost, effA: b.S.A.eff, pA: b.S.A.pilots.size, pB: b.S.B.pilots.size }; });
   check('sides from who shot whom: us + the alliance that helped us; the enemy + their helper', JSON.stringify(B.A) === JSON.stringify([FRIEND, OWN_ALLI].sort()) && JSON.stringify(B.B) === JSON.stringify([FRAT, OTHER].sort()) && B.C.length === 0, JSON.stringify(B));
   check('ships and ISK lost per side, efficiency, pilots seen', B.lostA === 2 && B.lostB === 2 && B.iskA === 305e6 && B.effA === Math.round(100 * 140 / 445) && B.pA === 4 && B.pB === 4, JSON.stringify(B));
+  await until(async () => /\?r=/.test(await page.inputValue('#brText')));
   const brt = await page.inputValue('#brText');
-  check('copy-out text and a share link', /NØRTH-BLACK-OPS battle report/.test(brt) && /Us: 4 pilots seen, lost 2 ships/.test(brt) && /\?br=\d+-\d+-[\d.]+/.test(brt), brt);
+  check('copy-out text and a share link', /NØRTH-BLACK-OPS battle report/.test(brt) && /Us: 4 pilots seen, lost 2 ships/.test(brt) && /report\.html\?r=\w{10}$/.test(brt.trim()) && !/br=\d/.test(brt), brt);
   await page.click('[data-speed="60"]'); await page.click('#brPlay');
   const s0 = await page.evaluate(() => __nbo.br.BR.rp.cur); await sleep(2500);
   const rp = await page.evaluate(() => ({ cur: __nbo.br.BR.rp.cur, playing: __nbo.br.BR.rp.playing, anim: __nbo.br.anim() }));
@@ -205,7 +212,7 @@ const dashes = (page) => page.evaluate(() => __nbo.ops.dashes());
   await page.click('#brPlay'); await page.$eval('#brSlider', (s) => { s.value = s.max; s.dispatchEvent(new Event('input')); });
   check('...pause and the time slider (end = all 4 kills counted)', /Us lost 2/.test(await txt(page, '#brLive')) && /Enemy lost 2/.test(await txt(page, '#brLive')));
   await page.screenshot({ path: path.join(SHOTS, 'battle-report.jpg'), type: 'jpeg', quality: 80 });
-  const link = /(\?br=[\d.-]+)/.exec(brt)[1];
+  const link = /(\?r=\w{10})/.exec(brt)[1];
   const c2 = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle }); const p2 = c2.page;
   await p2.goto(url + '?map=1&' + link.slice(1), { waitUntil: 'load' }); await p2.waitForFunction(() => window.__nbo);
   await until(async () => p2.isVisible('#brPlay'));
