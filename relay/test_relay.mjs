@@ -1,8 +1,8 @@
 /* Local test of the relay: real RS256 tokens signed with a test key (served as a mocked CCP JWKS), mocked ESI, Durable Objects in memory.
    Covers the brief Part 8.7 checklist parts that a server can prove. */
 import fs from 'node:fs';
-fs.writeFileSync('./.test_build.mjs', fs.readFileSync('./index.js', 'utf8') + '\nexport { handle, verifyToken, sha256, cardTries, cardEsi, badIds, charInfo, charCache, isMember };\n');
-const { handle, Room, cardTries, cardEsi, badIds, charCache, verifyToken } = await import('./.test_build.mjs');
+fs.writeFileSync('./.test_build.mjs', fs.readFileSync('./index.js', 'utf8') + '\nexport { handle, verifyToken, sha256, cardTries, cardEsi, badIds, charInfo, charCache, isMember, readLocate };\n');
+const { handle, readLocate, Room, cardTries, cardEsi, badIds, charCache, verifyToken } = await import('./.test_build.mjs');
 const { subtle } = globalThis.crypto;
 let pass = 0, fails = 0;
 const check = (n, ok, d = '') => { console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (d ? '  (' + d + ')' : '')); ok ? pass++ : fails++; };
@@ -933,6 +933,97 @@ console.log('0.17.19: Users and roles, hunters protected');
   check('if the roles cannot be read, a private room answers "try again" instead of guessing', x.s === 503 && !x.j.roster, JSON.stringify(x.j));
   for (const q of rooms.values()) clearTimeout(q.keep);
   env.MEMBER_CORPS = mc; stores.delete('n8rth'); rooms.delete('n8rth');
+}
+console.log('0.17.20: locator');
+{
+  const mc = env.MEMBER_CORPS; env.MEMBER_CORPS = '98335809'; for (const q of rooms.values()) clearTimeout(q.keep);
+  for (const n of ['n8rth', '__shared', '__locator']) { stores.delete(n); rooms.delete(n); }
+  Object.assign(CHARS, { 80: { corporation_id: 98335809 }, 81: { corporation_id: 98335809 }, 82: { corporation_id: 98335809 }, 83: { corporation_id: 98335809 }, 700: { corporation_id: 555 } });
+  const SC = ['esi-characters.read_notifications.v1'], K = { own: T.admin, loc: await token(80, 'Holder'), adm: await token(81, 'An Admin'), fc: await token(82, 'An FC'), pil: await token(83, 'A Pilot'), alt: await token(700, 'Loc Alt', { scp: SC }) };
+  const HR = 3600000, iso = (h) => new Date(Date.now() - h * HR).toISOString(), store = () => stores.get('__locator'), lr = () => rooms.get('__locator');
+  const N = { notes: [], reads: 0, rts: { 'rt-loc-alt-1': 700 }, scp: SC, revoked: false, down: false }, NAMES = { 501: 'Big Target', 502: 'Second Target' }, H40 = 'a'.repeat(40), f0 = globalThis.fetch;
+  globalThis.fetch = async (u, o = {}) => {
+    u = String(u); const j = (d, s = 200) => new Response(JSON.stringify(d), { status: s });
+    if (u.includes('/v2/oauth/token')) { const rt = decodeURIComponent(/refresh_token=([^&]+)/.exec(String(o.body))[1]), id = N.rts[rt]; if (N.revoked || !id) return j({ error: 'invalid_grant' }, 400); return j({ access_token: await token(id, 'Loc Alt', { scp: N.scp }), refresh_token: rt, expires_in: 1199 }); }
+    if (/characters\/700\/notifications/.test(u)) { N.reads++; return N.down ? j({}, 502) : j(N.notes); }
+    if (u.includes('/universe/ids/')) { const q = JSON.parse(o.body)[0], e = Object.entries(NAMES).find(([, n]) => n.toLowerCase() === q.toLowerCase()); return j(e ? { characters: [{ id: +e[0], name: e[1] }] } : {}); }
+    if (u.includes('/universe/names/')) { const i = JSON.parse(o.body)[0]; return NAMES[i] ? j([{ id: i, name: NAMES[i], category: 'character' }]) : j({}, 404); }
+    if (u.includes('zkillboard.com/api/characterID/501/')) return j([{ killmail_id: 9001, zkb: { hash: H40 } }]);
+    if (u.includes('/killmails/9001/')) return j({ killmail_id: 9001, killmail_time: iso(50), solar_system_id: 30000142, victim: { character_id: 7, ship_type_id: 587 }, attackers: [{ character_id: 501, ship_type_id: 22456 }] });
+    return f0(u, o);
+  };
+  const ro = async (by, op, id) => { const x = await call('/roles', { tok: K[by], body: { op, id } }); for (const q of rooms.values()) { q.siteAt = 0; q.rate.clear(); } return x; };
+  const loc = async (by, body, q = '') => { const x = await call('/loc' + q, { tok: K[by], body }); if (lr()) lr().rate.clear(); return x; };
+  const hits = (list) => env.ROOMS.get('__locator').fetch(new Request('https://room/loc-hits', { method: 'POST', body: JSON.stringify({ hits: list }) })).then((x) => x.json());
+  const note = (id, h, text) => ({ notification_id: id, type: 'LocateCharMsg', timestamp: iso(h), text });
+  const yaml = (c, s, st) => 'agentLocation:\n  3: 10000002\n  5: 30000144\n  15: 60003760\ncharacterID: ' + c + '\nmessageIndex: 0\ntargetLocation:\n  3: 10000050\n  4: 20000500\n  5: ' + s + (st ? '\n  15: 60000001' : '') + '\n';
+
+  await ro('own', 'grantAdmin', 81); await ro('own', 'grantFC', 82);
+  let x = await ro('adm', 'grantLocator', 80); check('an Admin cannot give Locator', x.s === 403 && x.j.error === 'not_allowed'); x = await ro('fc', 'grantLocator', 80); check('...nor can an FC', x.s === 403);
+  const a = await loc('loc'), b = await call('/loc/none', { tok: K.loc });
+  check('without the role the answer is the same 404 as for an address that does not exist', a.s === 404 && b.s === 404 && JSON.stringify(a.j) === JSON.stringify(b.j) && (await call('/loc')).s === 404);
+  for (const k of ['adm', 'fc', 'pil']) check('...Admin, FC and pilot alike: ' + k, (await loc(k)).s === 404 && (await loc(k, { op: 'add', id: 501 })).s === 404 && (await loc(k, undefined, '?h=501')).s === 404);
+  x = await ro('own', 'grantLocator', 80); check('the owner gives Locator', x.s === 200 && x.j.pilots.find((p) => p.id === 80).locator);
+  x = await call('/roles', { tok: K.fc }); check('...an FC sees the tag, but not whose locator characters are whose', x.j.pilots.find((p) => p.id === 80).locator === true && !JSON.stringify(x.j).includes('alts'));
+  const s1 = await call('/r/n8rth/sync', { tok: K.loc, body: {} }), s2 = await call('/r/n8rth/sync', { tok: K.pil, body: {} });
+  check('the holder\'s page is told; another pilot\'s answer does not contain the word', s1.j.me.locator === true && !/locator/i.test(JSON.stringify(s2.j)));
+
+  x = await loc('loc', { op: 'add', name: 'Nobody Here' }); check('a name EVE does not know is refused', x.s === 400 && x.j.error === 'no_pilot');
+  x = await loc('loc', { op: 'add', name: 'big target' }); let t = (x.j.targets || [])[0] || {};
+  check('a target is added by name, with the last public killmail at once', x.s === 200 && t.id === 501 && t.name === 'Big Target' && t.sys === 30000142 && t.ship === 22456 && t.shipHow === 'kill', JSON.stringify(t));
+  check('...twice is refused', (await loc('loc', { op: 'add', id: 501 })).j.error === 'listed');
+  x = await loc('own'); check('...every holder (the owner is one) sees the same list', x.j.targets.length === 1);
+  check('odd words and numbers are refused', (await loc('loc', { op: 'want', id: 501, ship: 'x' })).s === 400 && (await loc('loc', { op: 'want', id: 999, ship: 1 })).j.error === 'not_listed' && (await loc('loc', { op: 'nonsense', id: 501 })).s === 400 && (await loc('loc', { op: 'want', id: 'constructor', ship: 1 })).s === 400 && (await loc('loc', undefined, '?h=constructor')).s === 404);
+
+  /* the kill feed */
+  const NYX = 23913; await loc('loc', { op: 'want', id: 501, ship: NYX });
+  check('the intel server is told who to look for (IDs only)', JSON.stringify(await (await env.ROOMS.get('__locator').fetch(new Request('https://room/loc-ids'))).json()) === '{"ids":[501]}');
+  for (const p of ['loc-ids', 'loc-hits', 'loc-keys', 'loc-check', 'role-snap']) check('...that door is not open to the outside: /' + p, (await call('/' + p, { tok: K.own })).s === 404 && (await call('/r/__locator/' + p, { tok: K.own })).s === 404 && (await call('/r/n8rth/' + p, { tok: K.own })).s === 404);
+  const sec = (h) => Math.floor((Date.now() - h * HR) / 1000);
+  await hits([{ c: 501, t: sec(1), s: 30000144, ship: NYX, lost: 0 }, { c: 777, t: sec(1), s: 30000144, ship: 1, lost: 0 }, null, { c: 501, t: 'x', s: 1 }]);
+  t = (await loc('loc')).j.targets[0]; check('a killmail moves the target and names the ship; pilots not on the list are dropped', t.sys === 30000144 && t.ship === NYX && t.how === 'kill' && ![...store().keys()].includes('h:777'));
+  await hits([{ c: 501, t: sec(3), s: 30000150, ship: 587, lost: 0 }]); t = (await loc('loc')).j.targets[0]; check('an older killmail that arrives late does not move them back', t.sys === 30000144 && t.ship === NYX);
+  await hits([{ c: 501, t: sec(0.5), s: 30000145, ship: NYX, lost: 1 }, { c: 501, t: sec(0.49), s: 30000145, ship: 670, lost: 1 }]);
+  t = (await loc('loc')).j.targets[0]; check('losing the wanted ship is marked; the pod that follows does not count as their ship', t.dead > 0 && t.ship === NYX && t.how === 'loss');
+  await hits([{ c: 501, t: sec(0.1), s: 30000145, ship: NYX, lost: 0 }]); t = (await loc('loc')).j.targets[0]; check('...seen in a new one: no longer "destroyed"', t.dead === 0);
+  x = await loc('loc', { op: 'ship', id: 501, ship: 22430 }); t = x.j.targets[0]; check('a ship set by hand says so, and who set it', t.ship === 22430 && t.shipHow === 'hand' && t.shipBy === 'Holder');
+
+  /* locator characters */
+  x = await loc('loc', { op: 'key', at: K.pil, rt: 'rt-loc-alt-1', cid: 'client123' }); check('a login without the one permission is refused', x.s === 400 && x.j.error === 'bad_key');
+  x = await loc('loc', { op: 'key', at: await token(700, 'Loc Alt', { scp: SC, key: evil }), rt: 'rt-loc-alt-1', cid: 'client123' }); check('...so is a login somebody else signed', x.s === 400);
+  N.rts['rt-other-pilot'] = 701; x = await loc('loc', { op: 'key', at: K.alt, rt: 'rt-other-pilot', cid: 'client123' }); check('...and a key that belongs to another character', x.s === 400);
+  x = await loc('pil', { op: 'key', at: K.alt, rt: 'rt-loc-alt-1', cid: 'client123' }); check('...and a pilot without the role', x.s === 404);
+  x = await loc('loc', { op: 'key', at: K.alt, rt: 'rt-loc-alt-1', cid: 'client123' });
+  check('the holder links an alt outside the corporation', x.s === 200 && x.j.mine.length === 1 && x.j.mine[0].id === 700 && x.j.mine[0].name === 'Loc Alt', JSON.stringify(x.j).slice(0, 200));
+  check('...its key is stored encrypted and never sent back', store().get('lk')[700].c && !JSON.stringify([...store().values()]).includes('rt-loc-alt-1') && !JSON.stringify(x.j).includes(store().get('lk')[700].c));
+  check('...it is read within seconds', alarms.get('__locator') - Date.now() < 5000);
+  check('...the alt itself gets nothing', (await loc('alt')).j.error === 'not_corp');
+  x = await call('/roles', { tok: K.own }); check('...the owner sees which characters belong to which main; an FC does not', JSON.stringify(x.j.pilots.find((p) => p.id === 80).alts) === '["Loc Alt"]' && !JSON.stringify((await call('/roles', { tok: K.fc })).j).includes('Loc Alt'));
+  N.notes = [note(11, 0.05, yaml(501, 30000200, true)), note(12, 0.04, yaml(888, 30000201)), { notification_id: 13, type: 'CorpNewsMsg', timestamp: iso(0), text: 'body: private words' }, note(14, 0.03, 'something: else')];
+  await lr().alarm(); x = await loc('loc'); t = x.j.targets[0];
+  check('a locate result moves the target (docked)', t.sys === 30000200 && t.how === 'locate' && t.st === 1 && t.ship === 22430, JSON.stringify(t));
+  check('...results for other pilots and other notifications are not kept anywhere', !/888|30000201|private words/.test(JSON.stringify([...store()])));
+  check('...a result in an unknown layout is counted, so the pilot can report it', x.j.mine[0].odd === 1 && x.j.mine[0].ok > 0);
+  check('...the next read is in 10 minutes', alarms.get('__locator') - Date.now() > 9 * 60000);
+  for (const [n, text] of [['quoted keys, as other EVE tools see it', "agentLocation: \n  '3': 10000031\n  '5': 30000001\n  '15': 60100008\ncharacterID: 501\nmessageIndex: 1\ntargetLocation: \n  '3': 10000032\n  '4': 20000322\n  '5': 30000210\n  '15': 60100009\n"], ['one line', 'agentLocation: {3: 1, 5: 30000001}\ncharacterID: 501\nmessageIndex: 0\ntargetLocation: {3: 10000032, 5: 30000210}\n'], ['agent last, Windows line ends', 'characterID: 501\r\ntargetLocation:\r\n  3: 10000032\r\n  5: 30000210\r\nagentLocation:\r\n  5: 30000001\r\n']]) {
+    const q = readLocate(text); check('layout: ' + n, q && q.id === 501 && q.sys === 30000210, JSON.stringify(q)); }
+  x = await loc('loc', undefined, '?h=501'); check('the sightings are listed, newest first', x.s === 200 && x.j.h.length >= 5 && x.j.h[0][1] === 30000200 && x.j.h.every((e, i, l) => !i || l[i - 1][0] >= e[0]), JSON.stringify(x.j.h));
+  N.notes.push(note(15, 30, yaml(502, 30000220))); await lr().alarm(); x = await loc('loc', { op: 'add', id: 502 }); await lr().alarm(); t = (await loc('loc')).j.targets.find((q) => q.id === 502);
+  check('a new target picks up a locate that was run before they were listed', t.sys === 30000220 && t.how === 'locate', JSON.stringify(t));
+  { const h = store().get('h:501'); h.push([Date.now() - 91 * 86400000, 30000142, 'kill', 1, 0]); store().set('h:501', h); check('sightings older than 90 days are not shown', !(await loc('loc', undefined, '?h=501')).j.h.some((e) => e[0] < Date.now() - 90 * 86400000)); }
+  N.down = true; await lr().alarm(); x = await loc('loc'); check('EVE down: the key stays and the pilot sees why', /502/.test(x.j.mine[0].err) && !x.j.mine[0].gone); N.down = false;
+  N.revoked = true; lr().fkTok.clear(); await lr().alarm(); x = await loc('loc');
+  check('revoked at EVE: the key is deleted, the pilot is told to add it again', x.j.mine[0].gone === true && !store().get('lk')[700].c); N.revoked = false;
+  const link = () => loc('loc', { op: 'key', at: K.alt, rt: 'rt-loc-alt-1', cid: 'client123' });
+  await link(); x = await loc('own', { op: 'keydel', id: 700 }); check('Remove deletes the key at once (the owner may remove anyone\'s)', x.s === 200 && !store().get('lk')[700]);
+  await link(); await ro('own', 'revokeLocator', 80); check('taking the role away deletes that pilot\'s keys at once and closes the list', !store().get('lk')[700] && (await loc('loc')).s === 404);
+  await ro('own', 'grantLocator', 80); await link(); CHARS[80] = { corporation_id: 555 }; charCache.delete(80); store().get('lk')[700].corpAt = 0; lr().lk[700].corpAt = 0; await lr().alarm();
+  check('...so does leaving the corporation, page open or not', !store().get('lk')[700]); CHARS[80] = { corporation_id: 98335809 }; charCache.delete(80);
+  await link(); const get0 = env.ROOMS.get; lr().site = null; lr().siteAt = 0; env.ROOMS.get = (id) => id === 'n8rth' ? { fetch: async () => new Response('', { status: 500 }) } : get0(id);
+  await lr().alarm(); x = await loc('loc'); env.ROOMS.get = get0; check('roles cannot be read: nobody gets the list, and no key is deleted by mistake', x.s === 503 && !!store().get('lk')[700].c);
+  rooms.delete('__locator'); x = await loc('loc'); check('everything survives a restart', x.s === 200 && x.j.targets.length === 2 && x.j.mine.length === 1);
+  x = await loc('loc', { op: 'remove', id: 501 }); check('removing a target deletes its sightings', x.j.targets.length === 1 && !store().has('h:501'));
+  globalThis.fetch = f0; env.MEMBER_CORPS = mc; stores.delete('n8rth'); rooms.delete('n8rth');
 }
 console.log('0.17.18: corporation only');
 {

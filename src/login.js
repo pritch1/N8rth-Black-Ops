@@ -3,6 +3,7 @@ const SSO = { auth: 'https://login.eveonline.com/v2/oauth/authorize', token: 'ht
 const SCOPE_FAT = 'esi-characters.read_fatigue.v1';
 const SCOPE_KM = 'esi-killmails.read_killmails.v1'; /* optional (M11): My stats reads your recent killmails */
 const SCOPE_SHIP = 'esi-location.read_ship_type.v1', SCOPE_WP = 'esi-ui.write_waypoint.v1'; /* optional (M12): ship shown to your room; set autopilot waypoints */ /* optional, chosen by a tick box in the login box (M8) */
+const SCOPE_NOTE = 'esi-characters.read_notifications.v1'; /* 0.17.70: asked only for a locator character, in a login of its own */
 const SCOPE_FLEET = 'esi-fleets.read_fleet.v1', SCOPE_STRUCT = 'esi-search.search_structures.v1 esi-universe.read_structures.v1'; /* optional (M15): fleet list; Ansiblex import (two EVE scopes, one tick) */
 /* M15: every optional permission in one list (login box). Order = order in the scope string. key -> LG.want<Key> / LG.has<Key> */
 const PERMS = [
@@ -176,12 +177,12 @@ async function startLogin(mode) { /* mode 'alt' (v0.12.2): add another character
   GATE.msg = '';
   try {
     const verifier = rnd(48), state = rnd(24), challenge = await challengeOf(verifier);
-    const rec = JSON.stringify({ v: verifier, s: state, cb: LG.callback, cid: LG.clientId, t: Date.now(), alt: mode === 'alt', fk: mode === 'fleetkey' });
+    const rec = JSON.stringify({ v: verifier, s: state, cb: LG.callback, cid: LG.clientId, t: Date.now(), alt: mode === 'alt', fk: mode === 'fleetkey', loc: mode === 'loc' });
     const a = store.sset('nbo.pkce', rec), b = store.set('nbo.pkce', rec);
     if (!a && !b) { setStatus('bad', 'Your browser is blocking site storage.', 'The login cannot finish after EVE sends you back. Allow site data for this page and try again.', 'login'); return; }
-    if (mode !== 'alt' && mode !== 'fleetkey') LG.state = 'busy';
-    setStatus('info', mode === 'fleetkey' ? 'Sending you to EVE: allow the server to read your fleet (one permission, fleet only)… Pick ' + LG.name + ' on EVE\'s page.' : mode === 'alt' ? 'Sending you to EVE to add a character… (pick the character on EVE\'s page; for another EVE account, log out there first)' : 'Sending you to EVE to log in…', adminOr('If EVE says "redirect URL does not match", the callback address in Advanced must be identical to the one on your EVE app, including the final "/".', 'If EVE says "redirect URL does not match", ' + ASK.toLowerCase().replace('tell', 'tell')), 'login');
-    const q = ['response_type=code', 'redirect_uri=' + enc(LG.callback), 'client_id=' + enc(LG.clientId), 'scope=' + enc(mode === 'fleetkey' ? SCOPE_FLEET : SSO.scope + permScopes()),
+    if (mode !== 'alt' && mode !== 'fleetkey' && mode !== 'loc') LG.state = 'busy';
+    setStatus('info', mode === 'loc' ? 'Sending you to EVE to add a locator character (one permission, its notifications)… Pick that character on EVE\'s page; for another EVE account, log out there first.' : mode === 'fleetkey' ? 'Sending you to EVE: allow the server to read your fleet (one permission, fleet only)… Pick ' + LG.name + ' on EVE\'s page.' : mode === 'alt' ? 'Sending you to EVE to add a character… (pick the character on EVE\'s page; for another EVE account, log out there first)' : 'Sending you to EVE to log in…', adminOr('If EVE says "redirect URL does not match", the callback address in Advanced must be identical to the one on your EVE app, including the final "/".', 'If EVE says "redirect URL does not match", ' + ASK.toLowerCase().replace('tell', 'tell')), 'login');
+    const q = ['response_type=code', 'redirect_uri=' + enc(LG.callback), 'client_id=' + enc(LG.clientId), 'scope=' + enc(mode === 'loc' ? SCOPE_NOTE : mode === 'fleetkey' ? SCOPE_FLEET : SSO.scope + permScopes()),
       'state=' + enc(state), 'code_challenge=' + enc(challenge), 'code_challenge_method=S256'].join('&');
     location.assign(SSO.auth + '?' + q);
   } catch (e) {
@@ -200,6 +201,7 @@ async function handleReturn() {
   let rec = null;
   try { rec = JSON.parse(store.sget('nbo.pkce') || store.get('nbo.pkce') || 'null'); } catch (_) { rec = null; }
   store.sdel('nbo.pkce'); store.del('nbo.pkce');
+  if (err && rec && rec.loc) { restoreSession(); setStatus('bad', 'The locator character was not added.', err === 'access_denied' ? 'Cancelled at EVE. Nothing was changed.' : err === 'invalid_scope' ? 'The EVE app behind this page does not have the permission esi-characters.read_notifications.v1. ' + adminOr('Tick it on developers.eveonline.com and save, then try again.', ASK) : 'EVE said: ' + err + '.', 'login'); return true; }
   const fail = (t, m) => { LG.state = 'out'; setStatus('bad', t, m, 'login'); openAcct(); return true; };
   if (err) {
     if (err === 'access_denied') return fail('Login cancelled at EVE.', 'Nothing was changed. Press "Log in with EVE" to try again.');
@@ -210,6 +212,7 @@ async function handleReturn() {
   if (!st || st !== rec.s) return fail('The login was rejected: the security check did not match.', 'Press "Log in with EVE" again. If it keeps happening, clear this site\'s data and retry.');
   if (Date.now() - rec.t > 20 * 60 * 1000) return fail('The login took too long.', 'Press "Log in with EVE" again.');
   if (rec.alt) { await altReturn(code, rec); restoreSession(); return true; } /* v0.12.2: an extra character for HUNTERS */
+  if (rec.loc) { restoreSession(); await lcKeyReturn(code, rec); return true; } /* 0.17.70 */
   if (rec.fk) { restoreSession(); await opFleetKeyReturn(code, rec); return true; } /* 0.17.9: a fleet-only key for the server */
   LG.state = 'busy'; setStatus('info', 'Finishing your login…', '', 'login'); openAcct();
   try {
