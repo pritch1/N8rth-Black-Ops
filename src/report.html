@@ -967,7 +967,7 @@ async function cardPicture() {
   return '';
 }
 let cardP = null, picP = null;
-const LONG_LINK = 150; /* 0.17.61: a longer page link (many systems, sides or pilots) looks like spam in Discord, so it is never copied as the fallback */
+const LONG_LINK = 150; /* 0.17.65: a longer page link (many systems, sides or pilots) looks like spam in Discord, so it is never copied as the fallback */
 function cardLink() { /* the card link, or the plain page link if the relay cannot make one and it is short; null = no link to give */
   const relay = ((CFG && CFG.relayUrl) || '').replace(/\/$/, ''), src = cardSrcNow();
   if (D.demo || !relay || !src || !D.sysIds || !D.sysIds.length) return Promise.resolve(pageUrl());
@@ -978,7 +978,7 @@ function cardLink() { /* the card link, or the plain page link if the relay cann
   return cardP;
 }
 async function copyLater(p, ok) { /* iPhone Safari only copies inside the tap, so the text is handed over as a promise where it can be */
-  p = p.then((t) => { if (!t) throw new Error('no_link'); return t; }); /* 0.17.61: cardLink gave no link: copy nothing */
+  p = p.then((t) => { if (!t) throw new Error('no_link'); return t; }); /* 0.17.65: cardLink gave no link: copy nothing */
   try {
     if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) await navigator.clipboard.write([new ClipboardItem({ 'text/plain': p.then((t) => new Blob([t], { type: 'text/plain' })) })]);
     else await navigator.clipboard.writeText(await p);
