@@ -31,6 +31,12 @@ const handle = async (route, rq) => {
   if (/zkillboard\.com\/api\/killID\/(\d+)\//.test(u)) { S.zk.push(u); const k = KILLS.find((x) => x.id === +/killID\/(\d+)/.exec(u)[1]); await f(k ? [{ killmail_id: k.id, zkb: { hash: k.h, droppedValue: k.isk * 0.2 } }] : []); return true; }
   if (/images\.evetech\.net\//.test(u)) { await f(PNG, 200, { 'content-type': 'image/png', 'access-control-allow-origin': '*' }); return true; }
   if (/north-black-ops-relay\.northblackops\.workers\.dev\/card$/.test(u)) { S.card.push(JSON.parse(rq.postData() || '{}')); if (S.cardDown) await f({ error: 'eve_unreachable' }, 503); else await f({ ok: true, id: 'CardIdCardId0123', url: 'https://north-black-ops-relay.northblackops.workers.dev/b/CardIdCardId0123' }); return true; }
+  if (/north-black-ops-relay\.northblackops\.workers\.dev\/link(\/\w+)?$/.test(u)) { /* 0.17.66: codes for report links */
+    S.links = S.links || new Map(); const id = (/link\/(\w+)$/.exec(u) || [])[1];
+    if (S.linkDown) await f({ error: 'slow_down' }, 429);
+    else if (id) await f(S.links.has(id) ? { ok: true, src: S.links.get(id) } : { error: 'not_found' }, S.links.has(id) ? 200 : 404);
+    else { const src = JSON.parse(rq.postData()).src; let c = [...S.links].find((e) => e[1] === src); if (!c) { c = ['Code' + String(100001 + S.links.size), src]; S.links.set(...c); } await f({ ok: true, id: c[0] }); }
+    return true; }
   if (/north-black-ops-relay\.northblackops\.workers\.dev\/rep\/(.+)$/.test(u)) { S.relay.push(u); if (S.rep404 || !/ABCDEFGHIJKLMNOP$/.test(u)) await f({ error: 'not_found' }, 404); else await f(REP); return true; }
   if (/north-black-ops-intel\.northblackops\.workers\.dev\/api\/v1\/ours\/full/.test(u)) { S.intel.push(u); if (S.intelDown) await f({ error: 'down' }, 500); else await f({ alliance: OWN, kills: KILLS }); return true; }
   if (/esi\.evetech\.net\/latest\/universe\/names\//.test(u)) { S.names++; const ids = JSON.parse(rq.postData() || '[]'); await f(ids.filter((i) => NAMES[i]).map((i) => ({ id: i, name: NAMES[i], category: 'x' }))); return true; }
@@ -118,11 +124,32 @@ const handle = async (route, rq) => {
   await page.goto(base + '?br=' + (T0 - 60) + '-' + (T0 + 1000) + '-' + SYS1 + '.' + SYS2, { waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000);
   check('?br= reads the window from the intel server and builds the report', S.intel.length >= 1 && /Kill window|Battle report/.test(await txt(page, '#subline')) && /Moros/i.test(await txt(page, '#kotn')));
   check('without a fleet record the presence section is hidden and the scorecard says what it needs', !(await page.isVisible('#pres')) && /fleet record/.test(await txt(page, '#bcards')));
-  check('"Replay on map" opens the main page with the same kill window', /^index\.html\?map=1&br=/.test(await page.getAttribute('#onmap', 'href')));
-  { S.cardDown = true; const sides = Array.from({ length: 20 }, (_, i) => (98000100 + i) + ':B').join(','); /* 0.17.65: a long link is never the fallback */
+  const BRS = 'br=' + (T0 - 60) + '-' + (T0 + 1000) + '-' + SYS1 + '.' + SYS2, clip = async () => page.evaluate(() => navigator.clipboard.readText()).catch(() => ''), openBr = async (u) => { await page.goto(u, { waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000); };
+  await until(async () => /r=/.test(await page.getAttribute('#onmap', 'href')));
+  { const at = page.url(), code = (/\?r=(\w{10})$/.exec(at) || [])[1], LEAK = new RegExp(SYS1 + '|' + SYS2 + '|' + (T0 - 60) + '|' + (T0 + 1000));
+    check('0.17.66 the address bar changes to a code and no longer shows times or systems', !!code && !LEAK.test(at), at);
+    check('0.17.66 the code stands for the same fight', S.links.get(code) === BRS, S.links.get(code));
+    check('0.17.66 "Replay on map" carries the code only', (await page.getAttribute('#onmap', 'href')) === 'index.html?map=1&r=' + code, await page.getAttribute('#onmap', 'href'));
+    check('0.17.66 the report text ends with the private link', (await page.inputValue('#txt')).endsWith('report.html?r=' + code) && !LEAK.test(await page.inputValue('#txt')), (await page.inputValue('#txt')).slice(-80));
+    S.intel.length = 0; await openBr(base + '?r=' + code);
+    check('0.17.66 opening ?r=<code> shows the same report and keeps the address', S.intel.length >= 1 && /Moros/i.test(await txt(page, '#kotn')) && page.url() === at, page.url());
+    await page.reload({ waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000); check('0.17.66 ...and so does a reload', /Moros/i.test(await txt(page, '#kotn')) && page.url() === at);
+    S.cardDown = true; await page.click('#cpLink'); await sleep(500); const t5 = await clip(); S.cardDown = false;
+    check('0.17.66 no Discord card: the private link is copied', t5 === at, t5);
+    S.links.set('CardIdCardId0123', BRS); await openBr(base + '?r=CardIdCardId0123'); check('0.17.66 a Discord card link (?r=<card id>) opens the report', /Moros/i.test(await txt(page, '#kotn')) && !(await page.isVisible('#err')));
+    const n0 = S.links.size; await page.click('#gcs .gc'); await until(async () => S.links.size > n0 && /You moved 1 group/.test(await txt(page, '#sdNote')), 10000);
+    check('0.17.66 moving a group to another side keeps a private address', /\?r=\w{10}$/.test(page.url()) && /^br=.*&s=\d+:[ABC]$/.test([...S.links.values()].pop()) && /You moved 1 group/.test(await txt(page, '#sdNote')), page.url());
+    await page.click('#sdReset'); await until(async () => page.url() === at, 10000); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000);
+    check('0.17.66 "Back to automatic" returns to the first link', page.url() === at && !/You moved/.test(await txt(page, '#sdNote')), page.url());
+    await page.goto(base + '?r=NoSuchCode', { waitUntil: 'load' }); await until(async () => page.isVisible('#err')); check('0.17.66 an unknown code: a plain message, never the demo fight', /does not exist, or is older than 90 days/.test(await txt(page, '#errtxt')) && !(await page.isVisible('#hero')), await txt(page, '#errtxt'));
+    S.linkDown = true; await page.goto(base + '?r=' + code, { waitUntil: 'load' }); await until(async () => page.isVisible('#err')); check('0.17.66 relay busy: it says so and offers to try again', /the relay answered 429/.test(await txt(page, '#errtxt')) && await page.isVisible('#again'), await txt(page, '#errtxt'));
+    await openBr(base + '?' + BRS); check('0.17.66 relay busy: an old long link still opens; the report text then has no link', /Moros/i.test(await txt(page, '#kotn')) && !LEAK.test(await page.inputValue('#txt')) && !/report\.html/.test(await page.inputValue('#txt')));
+    S.cardDown = true; await page.evaluate(() => navigator.clipboard.writeText('before')); await page.click('#cpLink'); await sleep(500); check('0.17.66 relay busy: a short long-style link is not copied either', (await clip()) === 'before' && /could not be made/.test(await txt(page, '#toast')), await clip());
+    S.linkDown = false; S.cardDown = false; }
+  { S.cardDown = true; S.linkDown = true; const sides = Array.from({ length: 20 }, (_, i) => (98000100 + i) + ':B').join(','); /* 0.17.65: a long link is never the fallback */
     await page.goto(base + '?br=' + (T0 - 60) + '-' + (T0 + 1000) + '-' + SYS1 + '.' + SYS2 + '&s=' + sides, { waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000);
     await page.evaluate(() => navigator.clipboard.writeText('before')).catch(() => {});
-    await page.click('#cpLink'); await sleep(500); const t4 = await page.evaluate(() => navigator.clipboard.readText()).catch(() => ''), msg = await txt(page, '#toast'); S.cardDown = false;
+    await page.click('#cpLink'); await sleep(500); const t4 = await page.evaluate(() => navigator.clipboard.readText()).catch(() => ''), msg = await txt(page, '#toast'); S.cardDown = false; S.linkDown = false;
     check('0.17.65 relay cannot make a card for a long link: nothing is copied and the page says so', t4 === 'before' && /could not be made/.test(msg), t4.slice(0, 80) + ' | ' + msg); }
 
   console.log('zKillboard related link (?zk=)');
@@ -131,7 +158,9 @@ const handle = async (route, rq) => {
   await page.goto(zurl, { waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000);
   check('?zk= reads the system list from zKillboard (pastSeconds form) and the killmails from EVE', S.zk.length === 1 && /pastSeconds/.test(S.zk[0]) && S.esi.length >= 4 && /Moros/i.test(await txt(page, '#kotn')), 'zk ' + S.zk.length + ' esi ' + S.esi.length);
   check('it says where the report came from; no fleet parts; our alliance is in the fight so no neutral note', /from zKillboard/i.test(await txt(page, '#subline')) && !(await page.isVisible('#pres')) && !(await page.isVisible('#banner')));
-  check('"Replay on map" opens the main page with exactly the kills that were found', /^index\.html\?map=1&br=\d+-\d+-30000142$/.test(await page.getAttribute('#onmap', 'href')));
+  await until(async () => /r=/.test(await page.getAttribute('#onmap', 'href')));
+  { const mc = (/^index\.html\?map=1&r=(\w{10})$/.exec(await page.getAttribute('#onmap', 'href')) || [])[1];
+    check('"Replay on map" opens the main page with exactly the kills that were found', /^br=\d+-\d+-30000142$/.test(S.links.get(mc) || ''), S.links.get(mc)); }
   check('0.17.25 zKillboard reports show dropped / destroyed, best drop and everything dropped', /[\d.]+[mb]\s*Destroyed[\s\S]*[\d.]+[mb]\s*Dropped[\s\S]*810m\s*Modules[\s\S]*900m\s*Ship \(est\.\)/i.test(await txt(page, '#kotn')) && !/Not recorded yet/i.test(await txt(page, '#tro')) && /EVERYTHING DROPPED/i.test(await txt(page, '#tro')), (await txt(page, '#tro')).replace(/\n/g, ' ').slice(0, 220));
   check('0.17.25 the victim corp and alliance link to zKillboard', (await page.$$eval('#kotn a.org', (a) => a.map((x) => x.getAttribute('href')))).join(' ') === 'https://zkillboard.com/corporation/6100/ https://zkillboard.com/alliance/' + FRAT + '/');
   check('0.17.27 pictures: 1024 px for the kill card ship, final blow and top damage; 512 px victim portrait', (await page.$$('#kotn .ico.xl img[src$="render?size=1024"]')).length === 1 && (await page.$$('#kotn .port.vp img[src$="portrait?size=512"]')).length === 1 && (await page.$$('#kotn .hlpic .ico.hx img[src$="render?size=1024"]')).length === 2);
@@ -155,7 +184,8 @@ const handle = async (route, rq) => {
   check('a link that is not a zKillboard link is refused', /not a zKillboard link/.test(await txt(page, '#errtxt')));
   await page.goto(base, { waitUntil: 'load' }); await until(async () => page.isVisible('#hero'));
   await page.fill('#zkin', 'https://zkillboard.com/related/' + SYS1 + '/' + zt + '/'); await page.click('#zkgo'); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000);
-  check('the paste box opens a fight from a pasted zKillboard link', /zk=30000142-/.test(page.url()) && /Moros/i.test(await txt(page, '#kotn')));
+  await until(async () => /\?r=/.test(page.url())); /* 0.17.66: the address becomes a code */
+  check('the paste box opens a fight from a pasted zKillboard link', /^zk=30000142-/.test(S.links.get((/r=(\w+)$/.exec(page.url()) || [])[1]) || '') && /Moros/i.test(await txt(page, '#kotn')));
 
   S.zk.length = 0;
   await page.goto(base + '?zk=https://zkillboard.com/kill/702/', { waitUntil: 'load' }); await until(async () => /Moros|Hound|Muninn|Scimitar/i.test(await txt(page, '#kotn')) || page.isVisible('#err'), 10000);

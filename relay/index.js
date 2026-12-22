@@ -73,11 +73,20 @@
      list, plus wormhole space) and ship numbers under 1,000,000; each address gets 30 tries per 10 minutes, counted BEFORE EVE is
      asked (failed tries count too); at most 30 EVE name look-ups a minute per server copy; numbers EVE said do not exist are remembered
      and never asked again. EVE blocks a server that makes too many failed requests, which would stop room logins.
+   - 0.17.17 (22 Dec 2026): private report links. A report link used to spell out the start, the end, the systems and the pilots of a
+     fight. The page now gives the link part (checked by cardSrc, nothing else is accepted) to POST /link and gets a random-looking
+     10-character code; the page then opens as report.html?r=<code> and asks GET /link/<code> what to show. The code is made from the
+     link and a secret random salt that never leaves this store ("__links"), so it cannot be decoded; the same link gives the same code.
+     Kept 90 days from the last time the link was asked for. ANYONE with the code can open the report, as before. The Discord card page
+     sends a reader to report.html?r=<card id> (16 characters), so it no longer shows the long link either. Limits: 40 new links per
+     10 minutes and 100 a day per address (kept only as a hash, in memory), 2000 a day in all, 20000 kept (oldest dropped first).
+     The dev test address may use the report parts (/link, /card, /rep) only: never rooms, logins or the alliance store.
    - 0.17.10: the alliance room "n8rth" (HOME_ROOM). No key: every pilot of SHARED_ALLIANCES is in it (allow rules = those alliances),
      the page Admin (SHARED_ADMINS) is its Admin, it is created on first use, and by default each pilot sees only their own pin
      (FC and Admin always see everyone). FC and the other roles are given there once and follow the pilot. Other rooms work as before. */
-const VERSION = "0.17.16";
+const VERSION = "0.17.17";
 const ORIGINS = ["https://pritch1.github.io"];
+const DEV_ORIGIN = "https://north-black-ops-dev.northblackops.workers.dev", DEV_PATHS = /^\/(link|card|rep)(\/|$)/; /* 0.17.17: the dev page may use the report parts only */
 const JWKS_URL = "https://login.eveonline.com/oauth/jwks";
 const ISSUERS = ["login.eveonline.com", "https://login.eveonline.com"];
 const ESI = "https://esi.evetech.net/latest";
@@ -98,6 +107,7 @@ const FLEET_PILOTS = 300, FLEET_SYS = 300, FLEET_SHIPS = 8, FLEET_SAVE_MS = 1200
 const FB_KEEP_MS = 90 * 86400000, FB_TOTAL = 300, FB_DAY_ALL = 100, FB_IP_10 = 3, FB_IP_DAY = 20, FB_TEXT = 1000; /* 0.17.7 */
 const CARD_KEEP_MS = 90 * 86400000, CARD_TOTAL = 5000, CARD_IP_10 = 20, CARD_IP_DAY = 50, CARD_DAY_ALL = 3000; /* 0.17.12 */
 const CARD_IMG_MAX = 350000, CARD_IMG_TOTAL = 1500, CARD_IMG_DAY_ALL = 300, CARD_IMG_IP_DAY = 5; /* 0.17.16 (S1 option B): 5 new pictures a day per address */ /* 0.17.12: card pictures (JPEG 1200x630 drawn by the report page) */
+const LINK_KEEP_MS = 90 * 86400000, LINK_TOTAL = 20000, LINK_IP_10 = 40, LINK_IP_DAY = 100, LINK_DAY_ALL = 2000, DAY_MS = 86400000; /* 0.17.17 */
 const REPORT_PAGE = "https://pritch1.github.io/N8rth-Black-Ops/report.html";
 const REP_KEEP_MS = 90 * 86400000, REP_DAY_MAX = 20, REP_KILLS = 600, REP_MAX_BYTES = 120000, REP_TOTAL = 5000; /* 0.17.4 */
 const HOOK_RE = /^https:\/\/(discord\.com|discordapp\.com|ptb\.discord\.com|canary\.discord\.com)\/api\/webhooks\/\d{5,25}\/[\w-]{20,100}$/;
@@ -109,12 +119,13 @@ function alertText(t) { /* no control characters, no links, no mentions, short *
 const HOME_ROOM = "n8rth", HOME_MATRIX = { hunter: { hunters: false, trouble: false }, trouble: { hunters: false, trouble: false } }; /* 0.17.10 */
 const DEFAULT_MATRIX = { hunter: { hunters: false, trouble: true }, trouble: { hunters: false, trouble: false } }; /* 0.12.2 (user): only FC and Admin see everyone; hunters see trouble makers */
 
+const originAllowed = (o, request) => ORIGINS.includes(o) || (o === DEV_ORIGIN && DEV_PATHS.test(new URL(request.url).pathname));
 function cors(request) {
   const o = request.headers.get("Origin") || "";
-  const ok = ORIGINS.includes(o); /* 0.17.16 (S9): test addresses no longer allowed */
+  const ok = originAllowed(o, request); /* 0.17.16 (S9): test addresses no longer allowed */
   return { "Access-Control-Allow-Origin": ok ? o : ORIGINS[0], "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Room-Key", "Access-Control-Max-Age": "86400", "Vary": "Origin" };
 }
-const originOk = (request) => { const o = request.headers.get("Origin"); return !o || ORIGINS.includes(o); };
+const originOk = (request) => { const o = request.headers.get("Origin"); return !o || originAllowed(o, request); };
 function json(request, data, status = 200) { return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors(request) } }); }
 const nothing = (request) => json(request, { error: "not_found" }, 404);
 const b64uBytes = (s) => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; const b = atob(s); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
@@ -180,6 +191,8 @@ async function handle(request, env, fetcher = fetch) {
   if (bi) return cardImage(request, env, bi[1]);
   if (!originOk(request)) return json(request, { error: "forbidden" }, 403);
   if (url.pathname === "/card") return card(request, env, fetcher);
+  if (url.pathname === "/link") return linkMake(request, env); /* 0.17.17 */
+  const lp = /^\/link\/([A-Za-z0-9]{10}|[A-Za-z0-9_-]{16})$/.exec(url.pathname); if (lp) return linkRead(request, env, lp[1]);
   if (url.pathname === "/shared") return shared(request, env, fetcher);
   if (url.pathname === "/feedback") return feedback(request, env, fetcher);
   const rp = /^\/rep\/([A-Za-z0-9_-]{16})$/.exec(url.pathname); /* 0.17.4: a saved battle report, readable by anyone with the link */
@@ -264,6 +277,24 @@ function cardSrc(t) { /* where the card sends a reader: only the three report li
   if (m[3] && m[1] !== "br") return null;
   return ok.test(m[2]) ? m[1] + "=" + m[2] + (m[3] || "") + (m[4] || "") : null;
 }
+/* ---------- 0.17.17: private report links ---------- */
+async function linkMake(request, env) { /* { src: "br=..." } -> { ok, id }: the page then uses ?r=<id> */
+  if (request.method !== "POST") return nothing(request);
+  if (+(request.headers.get("Content-Length") || 0) > 3000) return json(request, { error: "too_big" }, 413);
+  const text = await request.text(); if (text.length > 3000) return json(request, { error: "too_big" }, 413);
+  let src = null; try { src = cardSrc(JSON.parse(text).src); } catch (_) { src = null; }
+  if (!src) return json(request, { error: "bad_link" }, 400);
+  const ip = await sha256("nbo-link:" + (request.headers.get("CF-Connecting-IP") || "none"));
+  const r = await env.ROOMS.get(env.ROOMS.idFromName("__links")).fetch(new Request("https://room/link-put", { method: "POST", headers: { "Content-Type": "application/json", "X-NBO-Link-Ip": ip }, body: JSON.stringify({ src }) }));
+  return json(request, await r.json(), r.status);
+}
+async function linkRead(request, env, id) { /* a 10-character link code, or the 16-character ID of a Discord card */
+  if (request.method !== "GET") return nothing(request);
+  const isCard = id.length === 16, r = await env.ROOMS.get(env.ROOMS.idFromName(isCard ? "__cards" : "__links")).fetch(new Request("https://room/" + (isCard ? "card-get" : "link-get") + "?id=" + id));
+  if (r.status !== 200) return nothing(request);
+  const src = cardSrc((await r.json()).src);
+  return src ? json(request, { ok: true, src }) : nothing(request);
+}
 function cleanCard(b) {
   if (!b || typeof b !== "object") return null;
   const src = cardSrc(b.src), num = (x, hi) => (Number.isFinite(+x) && +x >= 0 && +x <= hi ? Math.round(+x * 100) / 100 : null);
@@ -325,7 +356,7 @@ function cardJpeg(t) { /* a 1200x630 baseline or progressive JPEG, whole, up to 
   }
   return null;
 }
-function cardHtml(c, self) {
+function cardHtml(c, self, id) {
   const ms = c.sysN[0], eff = c.k + c.l > 0 ? Math.round(100 * c.k / (c.k + c.l)) : 0;
   const kind = !c.nd ? "quiet" : !c.nk ? "bad" : eff >= 75 ? "big" : eff >= 55 ? "win" : eff >= 45 ? "brawl" : "bad", list = CARD_PUN[kind](ms);
   const head = list[cardHue(ms + c.t0) * 7 % list.length], d = new Date(c.t0 * 1000).toISOString();
@@ -333,7 +364,7 @@ function cardHtml(c, self) {
   const desc = ["Destroyed " + cardIsk(c.k) + " · Lost " + cardIsk(c.l) + " · " + eff + "% ISK win rate",
     c.best && c.shipN ? (c.loss ? "Lossmail of the night: " : "Kill of the night: ") + c.shipN + " (" + cardIsk(c.best.isk) + ")" : "",
     pl(c.nk, "kill") + ", " + c.nl + (c.nl === 1 ? " loss" : " losses") + " · " + c.sysN.join(" → ") + " · " + d.slice(0, 10) + " " + d.slice(11, 16) + " EVE"].filter(Boolean).join("\n");
-  const go = REPORT_PAGE + "?" + c.src, pic = !!c.img, img = pic ? self + ".jpg" : c.best ? "https://images.evetech.net/types/" + c.best.type + "/render?size=512" : "https://images.evetech.net/corporations/98335809/logo?size=256";
+  const go = REPORT_PAGE + "?" + (/^rep=[A-Za-z0-9_-]{16}$/.test(c.src) ? c.src : "r=" + id), pic = !!c.img, img = pic ? self + ".jpg" : c.best ? "https://images.evetech.net/types/" + c.best.type + "/render?size=512" : "https://images.evetech.net/corporations/98335809/logo?size=256";
   return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>' + esc(head) + ' · NØRTH-BLACK-OPS</title>' +
     '<meta property="og:site_name" content="NØRTH-BLACK-OPS battle report"><meta property="og:type" content="website">' +
     '<meta property="og:title" content="' + esc(head) + '">' + (pic ? '' : '<meta property="og:description" content="' + esc(desc) + '">') + /* with the picture, the numbers are in it */
@@ -356,7 +387,7 @@ async function cardPage(request, env, id) {
   const H = { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "default-src 'none'; img-src https:; style-src 'unsafe-inline'", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
   if (r.status !== 200) return new Response('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Report link expired · NØRTH-BLACK-OPS</title></head><body><p>This battle report link has expired or does not exist. <a href="' + REPORT_PAGE + '">Open the report page</a></p></body></html>', { status: 404, headers: { ...H, "Cache-Control": "no-store" } });
   const c = await r.json(), self = new URL(request.url).origin + "/b/" + id;
-  return new Response(request.method === "HEAD" ? null : cardHtml(c, self), { status: 200, headers: { ...H, "Cache-Control": "public, max-age=3600" } });
+  return new Response(request.method === "HEAD" ? null : cardHtml(c, self, id), { status: 200, headers: { ...H, "Cache-Control": "public, max-age=3600" } });
 }
 
 /* 0.17.13 (security review S2): a card is only looked up at EVE for REAL systems, never for made-up numbers, and only within the
@@ -644,6 +675,7 @@ export class Room {
     if (path === "rep-get" || path === "rep-save") return this.reports(request, path); /* 0.17.4: only in the "__reports" object */
     if (path === "fb-add" || path === "fb-list" || path === "fb-del") return this.feedback(request, path); /* 0.17.7: only in "__feedback" */
     if (path === "card-put" || path === "card-get" || path === "card-img" || path === "card-list" || path === "card-del") return this.cards(request, path); /* 0.17.12: only in "__cards" */
+    if (path === "link-put" || path === "link-get") return this.links(request, path); /* 0.17.17: only in "__links" */
     this.keepAwake();
     let who; try { who = JSON.parse(request.headers.get("X-NBO-Who") || "null"); } catch (_) { who = null; }
     if (!who || !who.id) return this.out({ error: "not_found" }, 404);
@@ -922,6 +954,44 @@ export class Room {
     await this.state.storage.put("rep:" + id, { ...rep, at: now });
     await this.state.storage.put("idx", idx);
     return this.out({ ok: true, id, until: now + REP_KEEP_MS });
+  }
+  async links(request, path) { /* 0.17.17: the "__links" store; only reached through linkMake() and linkRead() above */
+    const now = Date.now(), st = this.state.storage;
+    if (path === "link-get") {
+      const id = new URL(request.url).searchParams.get("id") || "", o = /^[A-Za-z0-9]{10}$/.test(id) ? await st.get("l:" + id) : null;
+      return o && now - o.at <= LINK_KEEP_MS ? this.out({ src: o.src }) : this.out({ error: "not_found" }, 404);
+    }
+    let src = ""; try { src = String(JSON.parse(await request.text()).src || ""); } catch (_) { src = ""; }
+    if (!src) return this.out({ error: "bad_body" }, 400);
+    if (!this.linkSalt) {
+      this.linkSalt = await st.get("salt");
+      if (!this.linkSalt) { this.linkSalt = [...crypto.getRandomValues(new Uint8Array(32))].map((x) => x.toString(16).padStart(2, "0")).join(""); await st.put("salt", this.linkSalt); }
+    }
+    const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789", h = await sha256(this.linkSalt + ":" + src);
+    let id = ""; for (let i = 0; i < 10; i++) id += A[parseInt(h.slice(i * 4, i * 4 + 4), 16) % 62];
+    const old = await st.get("l:" + id);
+    if (old && now - old.at <= LINK_KEEP_MS) {
+      if (old.src !== src) return this.out({ error: "try_later" }, 503); /* two links, one code: practically impossible, never show the wrong fight */
+      if (now - old.at > DAY_MS) await st.put("l:" + id, { src, at: now }); /* still in use: 90 days from now */
+      return this.out({ ok: true, id });
+    }
+    const ip = request.headers.get("X-NBO-Link-Ip") || "none", rl = (this.linkRate = this.linkRate || new Map());
+    const hits = (rl.get(ip) || []).filter((t) => now - t < DAY_MS), day = Math.floor(now / DAY_MS);
+    let meta = (await st.get("meta")) || { day, n: 0, swept: 0 }; if (meta.day !== day) meta = { ...meta, day, n: 0 };
+    if (hits.filter((t) => now - t < 600000).length >= LINK_IP_10 || hits.length >= LINK_IP_DAY || meta.n >= LINK_DAY_ALL) return this.out({ error: "slow_down" }, 429);
+    hits.push(now); rl.set(ip, hits); if (rl.size > 2000) rl.delete(rl.keys().next().value);
+    if (now - meta.swept > DAY_MS) { await this.sweepLinks(now); meta.swept = now; }
+    meta.n++; await st.put("l:" + id, { src, at: now }); await st.put("meta", meta);
+    return this.out({ ok: true, id });
+  }
+  async sweepLinks(now) { /* at most once a day: forget links older than 90 days, then the oldest above LINK_TOTAL */
+    const st = this.state.storage, live = []; let after = "";
+    for (;;) {
+      const page = await st.list({ prefix: "l:", limit: 1000, ...(after ? { startAfter: after } : {}) });
+      for (const [k, o] of page) { after = k; if (now - o.at > LINK_KEEP_MS) await st.delete(k); else live.push([k, o.at]); }
+      if (page.size < 1000) break;
+    }
+    live.sort((a, b) => a[1] - b[1]); for (const [k] of live.slice(0, Math.max(0, live.length - LINK_TOTAL))) await st.delete(k);
   }
   async cards(request, path) { /* 0.17.12: the "__cards" store; only reached through card() and cardPage() above */
     const now = Date.now();

@@ -376,7 +376,7 @@ input,textarea,select,button{letter-spacing:inherit}
 
 <script>
 'use strict';
-/* NØRTH-BLACK-OPS battle report page. Opens a saved report (?rep=<id>) or a kill-window link (?br=<from>-<to>-<systems>).
+/* NØRTH-BLACK-OPS battle report page. Opens a private link (?r=<code>), a saved report (?rep=<id>) or a kill-window link (?br=<from>-<to>-<systems>).
    With neither it shows an invented DEMO fight. No map is loaded here; "Replay on map" opens the main page. */
 const COL = { A: '#4fd1e8', B: '#ff5d5d', C: '#ffb454' };
 const ROLE_RANK = { 'Black Ops': 0, 'Force Recon Ship': 1 };
@@ -491,6 +491,36 @@ function mkDemo() {
 }
 
 /* ---------- real data ---------- */
+/* 0.17.66: private links. The page opens as ?r=<code>; what the code stands for (times, systems, pilots) is kept by the relay, not in the
+   address. Q is what this page shows, written as the old kind of link; an old long link still opens and its address is then swapped. */
+let Q = location.search, CODE = '';
+const relayUrl = () => ((CFG && CFG.relayUrl) || '').replace(/\/$/, ''), bareRep = (src) => /^rep=[A-Za-z0-9_-]{16}$/.test(src);
+async function codeFor(src) { /* the code of a link part ("br=..."), or '' if the relay cannot give one */
+  if (!relayUrl() || !src) return '';
+  try { const r = await fetch(relayUrl() + '/link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ src }), cache: 'no-store' }), j = r.ok ? await r.json() : null; return j && /^[A-Za-z0-9]{10}$/.test(j.id) ? j.id : ''; } catch (_) { return ''; }
+}
+async function openCode(code) { /* ?r=<code>: ask the relay what to show */
+  if (!/^([A-Za-z0-9]{10}|[A-Za-z0-9_-]{16})$/.test(code)) throw new Error('that is not a valid report link');
+  if (!CFG) CFG = await jget('data/config.json');
+  if (!relayUrl()) throw new Error('no relay is set on this copy of the page');
+  let j; try { j = await jget(relayUrl() + '/link/' + code); } catch (e) { throw new Error(e.status === 404 ? 'that link does not exist, or is older than 90 days' : 'the relay answered ' + (e.status || 'nothing')); }
+  CODE = code; Q = '?' + String(j.src || '');
+}
+let hideP = null;
+function hideLink() { /* swap the long address for the code; again later if the relay could not do it now */
+  if (D.demo || CODE || bareRep(cardSrcNow())) return Promise.resolve();
+  if (!hideP) hideP = codeFor(cardSrcNow()).then((c) => {
+    hideP = null; if (!c) return; const was = reportText(); CODE = c;
+    try { history.replaceState(null, '', location.pathname + '?r=' + c + location.hash); } catch (_) { /* not fatal */ }
+    if ($('txt').value === was) $('txt').value = reportText();
+  });
+  return hideP;
+}
+async function mapLink() { /* "Replay on map" without the fight in its address */
+  const m = /^index\.html\?map=1&(br=.+)$/.exec(D.link || ''); if (!m) return;
+  const want = D, src = decodeURIComponent(m[1]), c = CODE && cardSrcNow().split('&')[0] === src ? CODE : await codeFor(src); if (c && D === want) $('onmap').href = 'index.html?map=1&r=' + c;
+}
+async function go(src) { const c = bareRep(src) ? '' : await codeFor(src); location.search = c ? '?r=' + c : '?' + src; }
 async function jget(url, opts) { const r = await fetch(url, Object.assign({ headers: { Accept: 'application/json' }, cache: 'no-store' }, opts || {})); if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return r.json(); }
 const gOf = (corp, alli) => alli || (corp >= 2000000 ? corp : 0); /* NPC corporations are not a side */
 const shipOf = (id) => SH.byId.get(+id) || null;
@@ -576,7 +606,7 @@ async function loadReal(kind, arg) {
     if (t1 < t0 || t1 - t0 > 12 * 3600) throw new Error('that window is longer than 12 hours');
     let w; try { w = await serverWindow(t0 - 60, t1 + 60); } catch (e) { throw new Error('our intel server could not be read (' + (e.message || e) + ')'); }
     ours = w.alliance; const set = new Set(sysIds); raw = w.kills.filter((k) => !set.size || set.has(+k.s));
-    if (new URLSearchParams(location.search).get('all') === '1' && sysIds.length) { /* 0.17.42: also the kills without us, from zKillboard */
+    if (new URLSearchParams(Q).get('all') === '1' && sysIds.length) { /* 0.17.42: also the kills without us, from zKillboard */
       try { const extra = await zkWindowKills(sysIds, t0, t1, new Set(raw.map((k) => +k.id))); raw = raw.concat(extra); notes.push(extra.length ? extra.length + ' kill' + (extra.length === 1 ? '' : 's') + ' without us added from zKillboard' : 'zKillboard had no further kills in these systems and times'); }
       catch (e) { notes.push('kills without us are missing (' + (e && e.message || e) + ')'); }
     }
@@ -643,7 +673,7 @@ async function loadReal(kind, arg) {
   }
   if (!ours && fleet) { const ids = new Set(fleet.pilots.map((p) => p.id)), c = new Map(); for (const k of raw) for (const x of [k.v, ...k.a]) if (ids.has(x[0]) && x[2]) c.set(x[2], (c.get(x[2]) || 0) + 1); ours = [...c.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0])[0] || 0; }
   const side = sidesOf(raw, ours), autoSide = new Map(side), sideOf = (c, a) => side.get(gOf(c, a)) || 'C';
-  const sOv = new URLSearchParams(location.search).get('s'); /* 0.17.45: &s=<group id>:<A|B|C>,... moves a group to Us / Them / Third */
+  const sOv = new URLSearchParams(Q).get('s'); /* 0.17.45: &s=<group id>:<A|B|C>,... moves a group to Us / Them / Third */
   if (sOv) for (const p of sOv.split(',').slice(0, 60)) { const m = /^(\d{5,12}):([ABC])$/.exec(p); if (m && side.has(+m[1])) side.set(+m[1], m[2]); }
   /* systems in the order they first saw a kill, then the fleet's other systems */
   const sysOrder = []; for (const k of raw) if (!sysOrder.includes(+k.s)) sysOrder.push(+k.s); for (const s of (fleet ? fleet.sys || [] : sysIds)) if (!sysOrder.includes(+s)) sysOrder.push(+s);
@@ -903,13 +933,14 @@ function renderCampaign() {
 }
 
 /* ---------- share ---------- */
-const pageUrl = () => location.href.split('#')[0];
+const pageUrl = () => { /* the address to share: never one that spells out the fight. '' = there is none yet */
+  const b = location.origin + location.pathname, src = cardSrcNow(); return D.demo || !src ? b : CODE ? b + '?r=' + CODE : bareRep(src) ? b + '?' + src : ''; };
 function reportText() {
   const L = ['NØRTH-BLACK-OPS battle report' + (D.demo ? ' (DEMO)' : ''), mainSys() + ' · ' + dayTxt() + ' ' + hm(0) + '-' + hm(D.end) + ' EVE', 'We destroyed ' + isk(N.iskK) + ' (' + N.wins.length + ' ships), lost ' + isk(N.iskL) + ' (' + N.losses.length + ' ships): ' + N.eff + '% win rate'];
   const first = N.best; if (first) L.push('Kill of the night: ' + first.ship + ' (' + isk(first.isk) + ')' + (first.fbx ? ', final blow ' + first.fbx.n : '') + (first.top ? ', top damage ' + first.top.n : ''));
   if (N.topDmg) L.push('Top damage: ' + N.topDmg.n + ' (' + N.topDmg.ship + ', ' + num(N.topDmg.dmg) + ')' + (N.spoon ? ' · Wooden spoon: ' + N.spoon.n : ''));
   if (D.fleet) { if (N.firstKill !== null && N.arrive !== null) L.push((D.demo || D.arriveReal ? 'Bridge: first kill ' + dur(N.firstKill - N.arrive) + ' after the first bridger landed' : 'First kill ' + dur(Math.max(0, N.firstKill - N.arrive)) + ' after Fleet up') + ' · '); L[L.length - 1] = (L[L.length - 1] || '').replace(/ · $/, '') + ' · ' + D.P.filter((p) => p.d === null).length + ' of ' + D.P.length + ' got out alive'; }
-  L.push('', pageUrl()); return L.join('\n');
+  if (pageUrl()) L.push('', pageUrl()); return L.join('\n');
 }
 function discordText(link) {
   const first = N.best; return '**NØRTH-BLACK-OPS** · **' + mainSys() + '**' + (D.demo ? ' (DEMO)' : '') + '\n🟦 Destroyed **' + isk(N.iskK) + '** · lost **' + isk(N.iskL) + '** · **' + N.eff + '%**' + (first ? '\n🏆 Kill of the night: **' + first.ship + '** (' + iskS(first.isk) + ')' : '') + (N.topDmg ? '\n🎯 Top damage: **' + N.topDmg.n + '**' : '') + '\n' + (link || pageUrl());
@@ -917,7 +948,7 @@ function discordText(link) {
 /* 0.17.35: a short link that Discord shows as a card. The relay builds the card from these numbers (no text) and EVE's names. */
 const zkArg = (z) => (z.kill ? 'k' + z.kill : z.sys + '-' + new Date(z.t * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 12));
 function cardSrcNow() { /* 0.17.46: the card keeps &all=1 (kill-window links) and the sides moved by hand (&s=), as relay 0.17.15 allows */
-  const q = new URLSearchParams(location.search), z = parseZk(q.get('zk')), base = q.get('rep') ? 'rep=' + q.get('rep') : q.get('br') ? 'br=' + q.get('br') : q.get('roam') ? 'roam=' + q.get('roam') : z ? 'zk=' + zkArg(z) : ''; if (!base) return '';
+  const q = new URLSearchParams(Q), z = parseZk(q.get('zk')), base = q.get('rep') ? 'rep=' + q.get('rep') : q.get('br') ? 'br=' + q.get('br') : q.get('roam') ? 'roam=' + q.get('roam') : z ? 'zk=' + zkArg(z) : ''; if (!base) return '';
   const sv = (q.get('s') || '').split(',').filter((x) => /^\d{5,12}:[ABC]$/.test(x)).slice(0, 60);
   return base + (q.get('br') && q.get('all') === '1' ? '&all=1' : '') + (sv.length ? '&s=' + sv.join(',') : '');
 }
@@ -967,18 +998,17 @@ async function cardPicture() {
   return '';
 }
 let cardP = null, picP = null;
-const LONG_LINK = 150; /* 0.17.65: a longer page link (many systems, sides or pilots) looks like spam in Discord, so it is never copied as the fallback */
-function cardLink() { /* the card link, or the plain page link if the relay cannot make one and it is short; null = no link to give */
-  const relay = ((CFG && CFG.relayUrl) || '').replace(/\/$/, ''), src = cardSrcNow();
-  if (D.demo || !relay || !src || !D.sysIds || !D.sysIds.length) return Promise.resolve(pageUrl());
+function cardLink() { /* the card link, or this page's own private link if the relay cannot make a card; null = no link to give (0.17.66: never the long one) */
+  const src = cardSrcNow(), plain = () => hideLink().then(() => pageUrl() || null);
+  if (D.demo || !relayUrl() || !src || !D.sysIds || !D.sysIds.length) return plain();
   if (!picP) picP = cardPicture();
-  if (!cardP) { cardP = picP.then((img) => fetch(relay + '/card', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...cardBody(src), img }), cache: 'no-store' }))
+  if (!cardP) { cardP = picP.then((img) => fetch(relayUrl() + '/card', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...cardBody(src), img }), cache: 'no-store' }))
     .then((r) => (r.ok ? r.json() : null)).then((j) => (j && /^https:\/\/[^\s"<>]+\/b\/[A-Za-z0-9_-]{16}$/.test(j.url) ? j.url : null)).catch(() => null)
-    .then((u) => { if (!u) cardP = null; return u || (pageUrl().length <= LONG_LINK ? pageUrl() : null); }); }
+    .then((u) => { if (u) return u; cardP = null; return plain(); }); }
   return cardP;
 }
 async function copyLater(p, ok) { /* iPhone Safari only copies inside the tap, so the text is handed over as a promise where it can be */
-  p = p.then((t) => { if (!t) throw new Error('no_link'); return t; }); /* 0.17.65: cardLink gave no link: copy nothing */
+  p = p.then((t) => { if (!t) throw new Error('no_link'); return t; }); /* cardLink gave no link: copy nothing */
   try {
     if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) await navigator.clipboard.write([new ClipboardItem({ 'text/plain': p.then((t) => new Blob([t], { type: 'text/plain' })) })]);
     else await navigator.clipboard.writeText(await p);
@@ -1015,7 +1045,7 @@ function renderSides() {
     b.innerHTML = E(g.name) + ' <small>' + (g.side === 'A' ? 'us' : g.side === 'B' ? 'them' : 'third') + (g.first > 1.5 ? ' · joined ' + clk(g.first) : '') + '</small>'; b.addEventListener('click', () => moveGroup(g.id)); box.append(b); }
   const moved = D.G.filter((g) => g.side !== g.auto).length;
   $('sdNote').innerHTML = (moved ? 'You moved ' + moved + ' group' + (moved === 1 ? '' : 's') + ' (kept in the link). <a href="#" id="sdReset" style="color:var(--accent)">Back to automatic</a>. ' : '') + 'Third parties are amber and stay out of both totals. Tap a name to cycle Us, Them, Third. Sides are worked out from who shot whom; blue standings are not known here.';
-  const r = $('sdReset'); if (r) r.addEventListener('click', (e) => { e.preventDefault(); const q = new URLSearchParams(location.search); q.delete('s'); location.search = q.toString(); });
+  const r = $('sdReset'); if (r) r.addEventListener('click', (e) => { e.preventDefault(); go(cardSrcNow().replace(/&s=.*$/, '')); });
   V.on = false; V.playing = false; drawVt(); $('story').hidden = false; renderStory();
 }
 /* ---------- 0.17.48: roam map (Follow me) ---------- */
@@ -1064,8 +1094,8 @@ function drawRoam(T) {
 }
 function moveGroup(id) { /* reloads the page with the change in the link: every number is worked out again from the same kills */
   const next = { A: 'B', B: 'C', C: 'A' }, now = new Map(D.G.map((g) => [g.id, g.side])); now.set(id, next[now.get(id)] || 'A');
-  const parts = D.G.filter((g) => now.get(g.id) !== g.auto).map((g) => g.id + ':' + now.get(g.id)), q = new URLSearchParams(location.search);
-  if (parts.length) q.set('s', parts.join(',')); else q.delete('s'); location.search = q.toString();
+  const parts = D.G.filter((g) => now.get(g.id) !== g.auto).map((g) => g.id + ':' + now.get(g.id));
+  go(cardSrcNow().replace(/&s=.*$/, '') + (parts.length ? '&s=' + parts.slice(0, 60).join(',') : ''));
 }
 const CAPC = new Set(['Dreadnought', 'Lancer Dreadnought', 'Carrier', 'Supercarrier', 'Titan', 'Force Auxiliary']), natk = (k) => k.n || (k.at ? k.at.length : 0);
 try { V.com = localStorage.getItem('nbo.vtcom') !== '0'; } catch (_) { V.com = true; }
@@ -1202,7 +1232,6 @@ async function start() {
   const shown = (m) => { const b = $('banner'); b.hidden = false; b.textContent = m; };
   window.addEventListener('error', (e) => { if (e.target && e.target !== window) return; shown('Page error: ' + (e.message || 'unknown') + (e.lineno ? ' (line ' + e.lineno + ')' : '')); });
   window.addEventListener('unhandledrejection', (e) => shown('Page error: ' + ((e.reason && e.reason.message) || e.reason || 'unknown')));
-  const q = new URLSearchParams(location.search), rep = q.get('rep'), br = q.get('br'), zk = q.get('zk'), roam = q.get('roam');
   $('vAll').addEventListener('click', () => { V.on = false; V.playing = false; drawVt(); });
   $('vPlay').addEventListener('click', () => { if (!V.on || V.T >= D.end) V.T = 0; V.on = true; V.playing = !V.playing || V.T === 0; V.last = performance.now(); drawVt(); });
   const vc = $('vCom'); const vcl = () => { vc.textContent = 'Commentary: ' + (V.com ? 'on' : 'off'); vc.classList.toggle('on', V.com); vc.setAttribute('aria-pressed', V.com ? 'true' : 'false'); }; vcl();
@@ -1213,8 +1242,12 @@ async function start() {
   $('vl').addEventListener('click', (e) => { const b = e.target.closest('.k2'); if (!b) return; pick(+b.dataset.i); $('kcard').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
   $('zkgo').addEventListener('click', () => { const z = parseZk($('zkin').value); if (!z) { toast('Paste a zKillboard link: a related link (zkillboard.com/related/30003978/202612132000/) or a single kill link (zkillboard.com/kill/140467806/)'); return; } location.href = location.pathname + '?zk=' + (z.kill ? 'k' + z.kill : z.sys + '-' + new Date(z.t * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 12)); });
   $('zkin').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('zkgo').click(); });
+  const code = new URLSearchParams(location.search).get('r');
+  if (code) { $('banner').hidden = false; $('banner').textContent = 'Opening the report…'; $('chipMode').hidden = true;
+    try { await openCode(code); } catch (e) { D = mkDemo(); derive(); showError(e && e.message ? e.message : String(e)); return; } }
+  const q = new URLSearchParams(Q), rep = q.get('rep'), br = q.get('br'), zk = q.get('zk'), roam = q.get('roam');
   if (rep || br || zk || roam) {
-    try { const k = 'nbo.rpt.busy', old = JSON.parse(sessionStorage.getItem(k) || 'null'); if (old && old.q === location.search && Date.now() - old.t < 90000) LITE = true; sessionStorage.setItem(k, JSON.stringify({ q: location.search, t: Date.now() })); } catch (_) {}
+    try { const k = 'nbo.rpt.busy', old = JSON.parse(sessionStorage.getItem(k) || 'null'); if (old && old.q === Q && Date.now() - old.t < 90000) LITE = true; sessionStorage.setItem(k, JSON.stringify({ q: Q, t: Date.now() })); } catch (_) {}
     $('banner').hidden = false; $('banner').textContent = 'Opening the report…'; $('chipMode').hidden = true;
     try {
       if (rep && !/^[A-Za-z0-9_-]{16}$/.test(rep)) throw new Error('that is not a valid saved-report link');
@@ -1223,6 +1256,7 @@ async function start() {
     } catch (e) { D = mkDemo(); derive(); showError(e && e.message ? e.message : String(e)); return; }
   } else { D = mkDemo(); }
   showData();
+  if (!D.demo) hideLink().then(mapLink);
   try { sessionStorage.removeItem('nbo.rpt.busy'); } catch (_) {}
 }
 start();
