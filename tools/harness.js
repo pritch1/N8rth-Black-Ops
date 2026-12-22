@@ -47,7 +47,7 @@ async function open(browser, opts = {}) {
     if (opts.handle && await opts.handle(route, rq, log)) { log.mocked.push(u); return; }
     const m = (opts.mocks || []).find((x) => x.match.test(u));
     if (m) { log.mocked.push(u); return route.fulfill({ status: m.status || 200, headers: m.headers || { 'access-control-allow-origin': '*' }, body: (typeof m.body === 'string' || Buffer.isBuffer(m.body)) ? m.body : JSON.stringify(m.body) }); }
-    if (/workers\.dev\/shared$/.test(u)) { log.mocked.push(u); return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: '{"ok":true,"admin":false,"ansi":"","harb":[],"at":0}' }); } /* v0.17.2: an empty alliance list unless a test answers it */
+    if (/workers\.dev\/shared(\?ping=1&role=(trouble|fleet))?$/.test(u)) { log.mocked.push(u); return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: '{"ok":true,"admin":false,"ansi":"","harb":[],"at":0}' }); } /* v0.17.2: an empty alliance list unless a test answers it */
     log.external.push(u); return route.abort();
   });
   const page = await ctx.newPage();

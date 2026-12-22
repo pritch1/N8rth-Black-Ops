@@ -41,7 +41,7 @@ const handle = async (route, rq) => {
     if (m[2] === 'sync' && body.report) { R.reports.push(body.report); R.roster.set(1, { id: 1, name: 'Test Pilot', role: body.report.role, sys: body.report.system, at: Date.now(), ship: body.report.ship }); }
     if (m[2] === 'roster' || m[2] === 'sync') {
       const now = Date.now(), list = [...R.roster.values()].map((e) => ({ ...e, stale: now - e.at > 75000, me: e.id === 1 })); R.syncs = (R.syncs || 0) + 1;
-      await f({ ok: true, now, me: { id: 1, name: 'Test Pilot', admin: R.admin, fc: false, sharing: R.roster.has(1), role: 'hunter', view: { hunters: true, trouble: 'all', all: true } }, whoSees: { count: 3, kinds: ['Hunter', 'Admin'], fcView: true }, roster: list }); return true;
+      await f({ ok: true, now, me: { id: 1, name: 'Test Pilot', admin: R.admin, fc: false, sharing: R.roster.has(1), role: (R.roster.get(1) || {}).role || 'fleet', view: { hunters: true, trouble: 'all', all: true } }, whoSees: { count: 3, kinds: ['Hunter', 'Admin'], fcView: true }, roster: list }); return true;
     }
     await f({ error: 'not_found' }, 404); return true;
   }
@@ -110,7 +110,7 @@ const login = async (page, url) => {
   check('wrong key: not admitted, and the message does not say why (no leak)', /Not admitted\. Either the room name or key is wrong/.test(await txt(page)) && !/Trouble Four/.test(await txt(page)));
   await page.fill('#huKey', 'secret-key-1'); await page.click('#huJoin');
   await until(async () => R.reports.length > 0 && /Trouble Four/.test(await txt(page)));
-  check('sharing is ON by default after admission: a report is sent at once as HUNTER', R.reports.length >= 1 && R.reports[0].role === 'hunter' && R.reports[0].system === O[0], JSON.stringify(R.reports[0]));
+  check('sharing is ON by default after admission: a report is sent at once as FLEET (0.17.69: Hunter is only given)', R.reports.length >= 1 && R.reports[0].role === 'fleet' && R.reports[0].system === O[0], JSON.stringify(R.reports[0]));
   { await sleep(300); const s0 = R.syncs; await page.evaluate(() => { const h = __nbo.hunters; h.poll(); h.poll(); h.poll(); h.poll(); }); await sleep(1200);
     check('v0.15.2: four quick poll calls make at most two syncs (no second polling loop)', R.syncs - s0 <= 2, String(R.syncs - s0)); }
   check('one request reports and reads the roster (sync)', calls.some((x) => /POST \/r\/northerners\/sync/.test(x)) && !calls.some((x) => /\/r\/northerners\/(report|roster)/.test(x)));
@@ -129,7 +129,7 @@ const login = async (page, url) => {
   const d0 = await page.evaluate(() => __nbo.hunters.dashes());
   await page.click('[data-tool="links"] .tb'); await page.uncheck('#win-links [data-layer="huLines"]'); await sleep(200);
   const d1 = await page.evaluate(() => __nbo.hunters.dashes());
-  check('Links: switching off the lines hides the lines but keeps the pilot portraits', d0 >= 3 && d1 === 0 && await pinsOn(), d0 + ' -> ' + d1);
+  check('Links: switching off the lines hides the lines but keeps the pilot portraits', d0 >= 2 && d1 === 0 && await pinsOn(), d0 + ' -> ' + d1);
   await page.check('#win-links [data-layer="huLines"]'); await sleep(200);
   check('...and switching them on draws them again', (await page.evaluate(() => __nbo.hunters.dashes())) === d0);
   await page.click('[data-tool="layers"] .tb'); await page.uncheck('#win-layers [data-layer="hunters"]'); await sleep(200);
@@ -168,7 +168,7 @@ const login = async (page, url) => {
   check('ON again: reporting resumes', R.reports.length > before);
   await page.click('#huBody [data-role="trouble"]'); await until(async () => R.reports.at(-1).role === 'trouble');
   check('role TROUBLE MAKER is sent and remembered', R.reports.at(-1).role === 'trouble' && await page.evaluate(() => JSON.parse(localStorage.getItem('nbo.hunters')).role === 'trouble'));
-  await page.click('#huBody [data-role="hunter"]');
+  await page.click('#huBody [data-role="fleet"]');
 
   console.log('Hidden, extra characters');
   let n0 = R.reports.length;
@@ -184,19 +184,16 @@ const login = async (page, url) => {
   check('an extra character on this browser reports as its own pilot, ON by default', R.altReports.length > 0 && R.altReports[0].system === TM[0] && R.altReports[0].hidden === false, JSON.stringify(R.altReports[0]));
   await until(async () => /Alt Pilot · [A-Za-z0-9-]+ ·/.test(await page.evaluate(() => document.getElementById('acctAlts').textContent)), 6000);
   const alts = await page.evaluate(() => document.getElementById('acctAlts').textContent);
-  check('"My characters" (now in the EVE login box) lists it with its own system', /My characters on this browser \(2\)/.test(alts) && alts.includes('Alt Pilot') && /Alt Pilot · [A-Za-z0-9-]+ ·/.test(alts) && !/My characters/.test(await txt(page)), alts.slice(0, 160));
-  await page.click('#acctBtn'); await sleep(200);
-  check('"+ Add character" is offered in the EVE login box, not in HUNTERS', await page.isVisible('#huAddAlt') && !(await page.$('#huBody #huAddAlt')));
+  check('"My characters" (in Settings since 0.17.69) lists it with its own system', /2 on this browser: .* \(main login\)/.test(alts) && alts.includes('Alt Pilot') && /Alt Pilot · [A-Za-z0-9-]+ ·/.test(alts) && !/My characters/.test(await txt(page)), alts.slice(0, 160));
+  await page.click('#acctBtn'); await sleep(200); await page.click('#acctChars'); await sleep(200);
+  check('"+ Add character" is offered in Settings (the login box leads there), not in HUNTERS', await page.isVisible('#huAddAlt') && !(await page.$('#huBody #huAddAlt')));
   await page.click('[data-alt-share="90000002:off"]'); await until(async () => R.altLeaves > 0);
   check('switching the extra character OFF removes it at once', R.altLeaves === 1);
-  await page.click('#acctBtn'); await sleep(150); /* close the login box again */
   const na = R.altReports.length; await sleep(6500);
   check('...and it stops reporting', R.altReports.length === na);
 
   console.log('Log out and Leave the room (v0.16.2)');
-  await page.click('#acctBtn'); await sleep(150);
   await page.click('[data-alt-share="90000002:on"]'); await until(async () => R.altReports.length > na);
-  await page.click('#acctBtn'); await sleep(150);
   await until(async () => R.roster.has(1)); const lv0 = R.leaves, al0 = R.altLeaves;
   await page.click('#acctBtn'); await page.click('#logoutBtn');
   await until(async () => R.leaves > lv0 && R.altLeaves > al0);
@@ -229,19 +226,11 @@ const login = async (page, url) => {
   console.log('Admin');
   await page.click('#huAdmin summary'); await until(async () => /Allow rules/.test(await txt(page)));
   t = await txt(page);
-  check('admin panel: rules, FC, matrix, key, audit (no locations)', /Corporation The Northerners/.test(t) && /Grant FC/.test(t) && /Trouble makers see hunters/.test(t) && /Rotate key/.test(t) && /created the room/.test(t));
-  await page.selectOption('#huRolePick', '2'); await page.click('#huFcGrant'); await until(async () => R.adminOps.length >= 1);
-  check('Grant FC sends grantFC for the picked pilot', R.adminOps[0].op === 'grantFC' && R.adminOps[0].id === 2, JSON.stringify(R.adminOps[0]));
-  await page.click('#huBody >> text=Revoke all FC now'); await until(async () => R.adminOps.length >= 2);
-  check('"Revoke all FC now" works', R.adminOps[1].op === 'revokeAllFC');
-  await page.uncheck('#huFcAll'); await until(async () => R.adminOps.length >= 3);
-  check('"FC/Admin see everything" switch is sent', R.adminOps[2].op === 'setting' && R.adminOps[2].fcSeeAll === false);
-  await sleep(800); await page.fill('#huRuleName', 'Fraternity.'); await page.click('#huRuleAdd'); await until(async () => R.adminOps.length >= 4);
-  check('an alliance allow rule is added by name (resolved to its ID)', R.adminOps[3].op === 'addRule' && R.adminOps[3].kind === 'alliance' && R.adminOps[3].value === 99003581);
+  check('admin panel: rules, key, audit (no locations); roles are in Settings now', /Corporation The Northerners/.test(t) && /Settings › Users and roles/.test(t) && !/Grant FC|see hunters/.test(t) && /Rotate key/.test(t) && /created the room/.test(t));
+  await sleep(800); await page.fill('#huRuleName', 'Fraternity.'); await page.click('#huRuleAdd'); await until(async () => R.adminOps.length >= 1);
+  check('an alliance allow rule is added by name (resolved to its ID)', R.adminOps[0].op === 'addRule' && R.adminOps[0].kind === 'alliance' && R.adminOps[0].value === 99003581);
   await sleep(800); await page.check('#huForce'); await until(async () => calls.some((x) => /sync\?role=\w+&force=1/.test(x)));
   check('Admin "see hidden pilots" override asks the relay for hidden pilots', calls.some((x) => /force=1/.test(x)));
-  await sleep(800); await page.selectOption('#huRolePick', '2'); await page.click('#huRoleT'); await until(async () => R.adminOps.some((o) => o.op === 'setRole'));
-  check('Admin can assign a role', R.adminOps.some((o) => o.op === 'setRole' && o.id === 2 && o.role === 'trouble'));
   await sleep(800); await page.fill('#huNewKey', 'brand-new-key-2'); await page.click('#huBody >> text=Rotate key'); await until(async () => R.adminOps.some((o) => o.op === 'rotateKey') && await page.evaluate(() => localStorage.getItem('nbo.roomkey') === 'brand-new-key-2'));
   check('rotate key sends the new key and keeps it in this browser', R.adminOps.at(-1).op === 'rotateKey' && R.adminOps.at(-1).key === 'brand-new-key-2' && await page.evaluate(() => localStorage.getItem('nbo.roomkey') === 'brand-new-key-2'));
   await page.screenshot({ path: path.join(SHOTS, 'm12-room.jpg'), type: 'jpeg', quality: 80 });
