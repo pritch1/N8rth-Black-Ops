@@ -50,4 +50,4 @@ function renderStatus() { if (typeof fbRender === 'function') fbRender(); urShow
   else stRow(box, 'HUNTERS relay', 'OK · v' + r.j.version);
   box.append(el('p', 'sub', 'Checked ' + new Date(ST.at).toTimeString().slice(0, 5) + '.'));
 }
-function bindStatus() { $('stCheck').addEventListener('click', () => statusCheck(true)); bindRoles(); bindFeedback(); renderStatus(); }
+function bindStatus() { $('stCheck').addEventListener('click', () => statusCheck(true)); bindRoles(); bindLocator(); bindFeedback(); renderStatus(); }

@@ -152,4 +152,16 @@ const bj = await bad.json(); check('a server error does not echo its message', b
   check('...and nobody reads more once 150,000 rows were read in the hour', (await go(full(50), null, '3.3.3.3')).s === 429);
   W.win.rows = [[Date.now() - 3700000, 150000]]; check('...until the hour has passed', (await go(full(50), null, '3.3.3.3')).s === 200);
 }
+{ /* 0.17.7: looking out for the pilots the relay lists, through its private binding */
+  const got = [], R = { ids: [9101, 41], down: false, fails: 0 };
+  const E = { DB, ROOMS: { idFromName: (n) => n, get: (n) => ({ fetch: async (u, o = {}) => { if (R.down) throw new Error('down'); if (n !== '__locator') throw new Error('wrong store ' + n); if (/loc-ids$/.test(u)) return new Response(JSON.stringify({ ids: R.ids })); if (R.fails-- > 0) return new Response('', { status: 500 }); got.push(...JSON.parse(o.body).hits); return new Response('{"ok":true}'); } }) } };
+  const at = Number(sq.prepare("SELECT value FROM collector_state WHERE key='r2z2_sequence'").get().value), m0 = minute + 500;
+  feed.set(at + 1, km(101, 30002540, [40, 41, 42], 55)); feed.set(at + 2, esiShape(km(102, 30002541, [40], 55))); feed.set(at + 3, esiShape(km(103, 30002542, [41], 55)));
+  let x = await W.collect(DB, m0, E);
+  check('killmails with a listed pilot are sent to the relay: as victim and as attacker, both packet shapes', x.read === 3 && got.length === 3 && got.some((h) => h.c === 9101 && h.lost === 1 && h.s === 30002540 && h.ship === 587) && got.filter((h) => h.c === 41 && h.lost === 0).map((h) => h.s).join() === '30002540,30002542' && got.every((h) => h.t > 1e9), JSON.stringify(got));
+  check('...and nothing about the list is written to this database', !/watch|loc-|9101,41/.test(JSON.stringify(sq.prepare("SELECT key, value FROM collector_state WHERE key NOT LIKE '%cache'").all())));
+  got.length = 0; R.fails = 1; feed.set(at + 4, km(104, 30002543, [41], 55)); x = await W.collect(DB, m0 + 1, E); check('...one failed try is repeated', got.length === 1);
+  R.down = true; feed.set(at + 5, km(105, 30002544, [41], 55)); x = await W.collect(DB, m0 + 2, E); check('relay down, or no binding at all: the kill feed runs on', x.stored === 1);
+  feed.set(at + 6, km(106, 30002545, [41], 55)); x = await W.collect(DB, m0 + 3, { DB }); check('...(no binding)', x.stored === 1);
+}
 console.log('\n' + pass + ' passed, ' + fails + ' failed'); process.exit(fails ? 1 : 0);

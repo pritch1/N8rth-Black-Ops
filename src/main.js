@@ -58,6 +58,7 @@ try {
     intel: { IN, start: startIntel, changed: intelChanged, harbour: harbourOf, flags: () => [...IN.flags.entries()].map(([i, l]) => [sName[i], l.map((f) => f.type + '/' + f.src)]), zone: (n) => IN.zone[sName.indexOf(n)] === 1, feedTick, tick: intelTick },
     openSystem,
     pulse: { PU, record: puRecord, predict: puPredict, ratting: () => puRatting(puArea()), third: () => puThird(puArea()), bubbleArea: () => puBubbleArea(puArea()), bubbleSys: (n) => puBubbleSys(nameIdx.get(n.toLowerCase())), flow: (a, b, h) => puEdgeFlow(nameIdx.get(a.toLowerCase()), nameIdx.get(b.toLowerCase()), h, new Map()), ansi: () => PU.ansi.map(([a, b]) => [sName[a], sName[b]]), render: renderPulse, start: puStart, shape: PU_SHAPE },
+    locator: { LC, load: lcLoad, draw: drawLocator, show: (id) => { LC.sel = id; const i = lcSys(LC.T.find((x) => x.id === id)); focusSystem(i); M.cx = curX[i]; M.cy = curY[i]; } },
     shared: { SH, load: shLoad, apply: shApply, pingMs: (ms) => { SH.pingMs = ms; shPing(); } },
     br: { BR, load: brLoad, group: brGroup, open: brOpen, build: brBuild, text: brText, share: brShareUrl, play: brPlay, anim: brAnim },
     status: { ST, render: () => renderStatus() }, /* 0.17.17 test hook */
