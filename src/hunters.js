@@ -1,17 +1,18 @@
 /* hunters: HUNTERS tab (M12). Private rooms on our relay (Cloudflare): hunters (cyno ships) and trouble makers (looking for a fight),
    located live from EVE. Nothing is shown without an EVE login + room key + allow rule (checked by the relay), except Demo mode.
-   Sharing is ON by default once admitted (last role, HUNTER if none) and stays on until the pilot switches it OFF (remembered on this
+   Sharing is ON by default once admitted (last chosen role, FLEET if none; 0.17.69: Hunter is given by an FC or Admin, never chosen) and stays on until the pilot switches it OFF (remembered on this
    browser). OFF tells the relay to delete the entry at once. Pilots who stop reporting are greyed ("not reporting"), never removed.
    Every hunter row shows gate jumps + true ly to the focused trouble maker and whether that trouble maker is in your jump range.
    The map draws an animated link line from each hunter to the trouble maker along the real gate path (brief Part 11). */
 const HU = {
-  cfg: { url: '', room: '', role: 'hunter', share: 'on', joined: false, demo: false, alertOn: true, alertN: 5, note: '' },
+  cfg: { url: '', room: '', role: 'fleet', share: 'on', joined: false, demo: false, alertOn: true, alertN: 5, note: '' },
   key: '', st: 'idle', err: '', me: null, whoSees: null, roster: [], focus: 0, at: 0, skew: 0,
   admin: null, adminErr: '', force: false, alts: [], pollT: 0, repT: 0, shipT: 0, ship: 0, busy: false, near: new Set(), paths: new Map(), lines: [], demoT: 0, demo: null,
 };
-const HU_COL = { hunter: '#4fd1e8', trouble: '#ff7a59', fleet: '#7cf5c8' };
+const HU_COL = { hunter: '#3ddc84', trouble: '#c084fc', fleet: '#9fb3c8' }; /* 0.17.69: the same colours as the role tags in Users and roles */
 const HU_ROLE = { hunter: 'HUNTER', trouble: 'TROUBLE MAKER', fleet: 'FLEET' }; /* 0.17.5: FLEET = line pilot, seen only by FC/Admin */
-const huRoleOk = (r) => (r === 'trouble' || r === 'fleet' ? r : 'hunter');
+const huRoleOk = (r) => (r === 'trouble' ? 'trouble' : 'fleet'); /* 0.17.69: what a pilot may choose */
+const huIsHunter = () => !!(HU.me && !HU.cfg.demo && HU.me.role === 'hunter'), huMyRole = () => (huIsHunter() ? 'hunter' : HU.cfg.role); /* the relay says who is a hunter */
 const huEl = (id) => $(id);
 const huUrl = () => (HU.cfg.url || CONFIG.relayUrl || '').replace(/\/$/, '');
 const huRoom = () => String(HU.cfg.room || '').trim().toLowerCase();
@@ -97,7 +98,7 @@ async function huPoll0() {
     HU.st = 'in'; HU.err = ''; HU.me = j.me; HU.whoSees = j.whoSees; if ((HU.op && HU.op.at) !== (j.op && j.op.at)) { HU.op = j.op || null; invalidateFx(); } /* M17 */ HU.fleet = j.fleet || null; /* 0.17.3 */ HU.fk = j.fk || null; /* 0.17.9 */ huWaiting(j.waiting); /* 0.17.5 */ HU.roster = Array.isArray(j.roster) ? j.roster : []; HU.at = Date.now(); HU.skew = Date.now() - (+j.now || Date.now());
     if (body.report) HU.reports = (HU.reports || 0) + 1;
     if (!HU.cfg.joined) { HU.cfg.joined = true; saveHu(); }
-    if (j.me && j.me.roleLock && j.me.roleLock !== HU.cfg.role) { HU.cfg.role = j.me.roleLock; saveHu(); } /* role assigned by an Admin */
+    urShow();
     if (first) { altTick(); if (LG.hasShip) huShip(); }
     huAfterRoster();
   } catch (e) { HU.err = 'The relay could not be reached (' + (e && e.message || e) + '). Trying again.'; if (HU.st === 'joining') HU.st = 'error'; renderHunters(); }
@@ -188,14 +189,14 @@ async function setShare(state) {
   HU.cfg.share = state; saveHu();
   if (HU.cfg.demo) { if (HU.demo) HU.demo.meOn = state !== 'off'; demoRoster(); renderHunters(); renderToolsChip(); return; }
   if (state === 'off') { HU.roster = HU.roster.filter((e) => !e.me); if (HU.pollP) { try { await HU.pollP; } catch (_) { /* done */ } } /* v0.16.2: a report on its way must not land after the leave */ try { await huCall('leave', {}); } catch (_) { /* the relay greys it anyway */ } flash('Sharing OFF: you were removed from the room at once.'); }
-  else { huReport(); flash(state === 'hidden' ? 'HIDDEN: your location still goes to the room, but nobody sees it. Admins can switch on "see hidden pilots".' : 'Sharing ON as ' + HU_ROLE[HU.cfg.role] + '.'); }
+  else { huReport(); flash(state === 'hidden' ? 'HIDDEN: your location still goes to the room, but nobody sees it. Admins can switch on "see hidden pilots".' : 'Sharing ON as ' + HU_ROLE[huMyRole()] + '.'); }
   renderHunters(); renderToolsChip(); huPoll();
 }
 const nextShare = (s) => (s === 'on' ? 'off' : 'on');
 const cycleShare = (s) => (s === 'on' ? 'hidden' : s === 'hidden' ? 'off' : 'on'); /* 0.17.7: the chip under your portrait: ON -> HIDDEN -> OFF -> ON */
 function setRole(role) {
-  if (HU.me && HU.me.roleLock) { flash('Your role was assigned by an Admin.'); return; }
-  HU.cfg.role = huRoleOk(role); saveHu(); if (HU.cfg.demo) { demoRoster(); renderHunters(); return; } huReport(); huPoll(); renderHunters(); }
+  if (huIsHunter()) { flash('You are a hunter: an FC or Admin gave you that role, and only they can take it away.'); return; }
+  HU.cfg.role = huRoleOk(role); saveHu(); if (HU.cfg.demo) { demoRoster(); renderHunters(); return; } huReport(); huPoll(); shPingNow(); renderHunters(); }
 
 /* ---------- distances, gate paths, focus ---------- */
 const huSys = (e) => (e && e.sys ? idById.get(+e.sys) : undefined);
@@ -363,7 +364,7 @@ async function huCreate() {
   if (!huReady()) { HU.err = huWhyNot(); flash(HU.err); renderHunters(); return; }
   try {
     const { s } = await huCall('create', {});
-    if (s === 200) { flash('Room "' + huRoom() + '" created. You are its Admin. Share the room name and key privately.'); huJoin(); }
+    if (s === 200) { flash('Room "' + huRoom() + '" created. Share the room name and key privately. FCs and Admins run it, as everywhere.'); huJoin(); }
     else { HU.err = s === 404 ? 'Could not create "' + huRoom() + '": the name may already be taken (then press Join with its key), or your corporation is not allowed to create rooms. The relay does not say which.' : 'Could not create the room (HTTP ' + s + ').'; flash(HU.err); renderHunters(); }
   } catch (_) { HU.err = 'The relay could not be reached.'; flash(HU.err); renderHunters(); }
 }
@@ -392,7 +393,7 @@ async function altReturn(code, rec) { /* called by login.js when EVE sends us ba
     if (!who.scopes.includes(SSO.scope)) { setStatus('bad', 'That character was added without the location permission.', 'Try "Add character" again.', 'login'); return; }
     if (who.id === LG.id || (!LG.id && restoreId() === who.id)) { setStatus('warn', who.name + ' is already your main login.', 'On EVE\'s page pick a different character (for another EVE account, log out there first).', 'login'); return; }
     let a = HU.alts.find((x) => x.id === who.id);
-    if (!a) { if (HU.alts.length >= ALT_MAX) { setStatus('warn', 'Up to ' + ALT_MAX + ' extra characters per browser.', 'Remove one in HUNTERS first.', 'login'); return; } a = { id: who.id, name: who.name, share: 'on', role: 'hunter', sys: -1, err: '' }; HU.alts.push(a); }
+    if (!a) { if (HU.alts.length >= ALT_MAX) { setStatus('warn', 'Up to ' + ALT_MAX + ' extra characters per browser.', 'Remove one in Settings first.', 'login'); return; } a = { id: who.id, name: who.name, share: 'on', role: 'fleet', sys: -1, err: '' }; HU.alts.push(a); }
     a.rt = j.refresh_token || a.rt; a.cid = rec.cid; a.at = j.access_token; a.atExp = Date.now() + (+j.expires_in || 1200) * 1000 - 30000; a.err = ''; a.scopes = who.scopes;
     saveAlts(); setStatus('', ''); flash('Added ' + who.name + ' on this browser (location, ship and jump fatigue; shared to your room when you are in one).'); altTick();
   } catch (e) { setStatus('bad', 'The extra character could not be added.', String(e && e.message || e), 'login'); }
@@ -411,8 +412,10 @@ async function altReport(a) {
     if (sc.includes(SCOPE_FAT) && Date.now() - (a.fatAt || 0) > 120000) {
       try { const x = await fetch(ESI_BASE + '/characters/' + a.id + '/fatigue' + esiQ(), H); if (x.ok) { a.fatAt = Date.now(); const fj = await x.json(), e = Date.parse(fj.jump_fatigue_expire_date || '') || 0; a.blueEnd = e > Date.now() ? e : 0; a.lastJump = Date.parse(fj.last_jump_date || '') || 0; } else if (x.status === 404) { a.fatAt = Date.now(); a.blueEnd = 0; } } catch (_) { /* next time */ }
     }
+    if (SH.loaded && shUrl() && Date.now() - (a.pingAt || 0) > 300000) { a.pingAt = Date.now(); shCheckIn(tok, a.role).catch(() => { a.pingAt = 0; }); } /* 0.17.69: so an FC finds this character in Users and roles */
     if (a.share !== 'off' && HU.st === 'in' && huReady()) { /* reported to the room only while you are in one */
       const { s, j: aj } = await huCall('report', { role: a.role, system: a.sys >= 0 ? DATA.systems[a.sys][0] : 0, ship: a.ship || 0, hidden: a.share === 'hidden', blue: a.blueEnd === undefined ? undefined : a.blueEnd ? Math.round(a.blueEnd - (HU.skew || 0)) : 0, jump: a.lastJump > 0 && a.share !== 'hidden' ? a.lastJump : undefined }, 'POST', a);
+      a.hunter = s === 200 && !!aj && aj.role === 'hunter'; /* 0.17.69 */
       if (s === 404 || s === 403) a.err = aj && aj.error === 'not_corp' ? 'not in The Northerners, so not shared to the room' : 'not admitted to the room (allow rules)';
     }
   } catch (e) { a.err = e && e.kind === 'expired' || (e && e.code === 'invalid_grant') ? 'login expired: remove and add again' : 'could not reach EVE or the relay'; }
@@ -424,26 +427,27 @@ async function setAltShare(a, state) {
   else altReport(a);
   renderHunters();
 }
-function setAltRole(a, role) { a.role = huRoleOk(role); saveAlts(); altReport(a); renderHunters(); }
+function setAltRole(a, role) { a.role = huRoleOk(role); a.pingAt = 0; saveAlts(); altReport(a); renderHunters(); }
 async function removeAlt(a) {
   if (HU.st === 'in') { try { await huCall('leave', {}, 'POST', a); } catch (_) { /* fine */ } }
   HU.alts = HU.alts.filter((x) => x !== a); saveAlts(); renderHunters(); flash(a.name + ' removed from this browser.');
 }
 function altSection(box) {
   box.textContent = '';
-  box.append(huMk('h3', 'sh', 'My characters on this browser (' + (1 + HU.alts.length) + ')'));
+  if (LG.state !== 'in') { box.append(huMk('div', 'sub', 'Log in with EVE first.')); return; }
+  box.append(huMk('div', 'sub', (1 + HU.alts.length) + ' on this browser: ' + LG.name + ' (main login)' + (HU.alts.length ? ' and:' : '.')));
   for (const a of HU.alts) {
     const row = huMk('div', 'hur alt' + (a.share === 'off' ? ' stale' : ''));
     const sc = a.scopes || null, miss = sc ? [[SCOPE_SHIP, 'ship'], [SCOPE_FAT, 'fatigue']].filter(([x]) => !sc.includes(x)).map(([, n]) => n) : [];
     const bl = a.blueEnd === undefined ? '' : a.blueEnd > Date.now() ? ' · blue ' + fmtDur((a.blueEnd - Date.now()) / 60000) : ' · blue clear';
     const nm = huMk('span', 'grow'); nm.append(huMk('b', '', a.name), document.createTextNode(' · ' + (a.sys >= 0 ? sName[a.sys] : 'location unknown') + (a.ship ? ' · ' + kbName(a.ship, 'ship') : '') + bl + (miss.length ? ' · no ' + miss.join('/') + ' permission: remove and add again' : '') + (a.err ? ' · ' + a.err : '')));
     const sh = huMk('div', 'seg'); for (const v of ['on', 'hidden', 'off']) { const b = huBtn(SHARE_TXT[v], () => setAltShare(a, v)); b.dataset.altShare = a.id + ':' + v; b.setAttribute('aria-pressed', String(a.share === v)); sh.append(b); }
-    const rl = huMk('div', 'seg'); for (const [v, l] of [['hunter', 'H'], ['trouble', 'T'], ['fleet', 'F']]) { const b = huBtn(l, () => setAltRole(a, v)); b.title = v === 'hunter' ? 'Hunter' : v === 'fleet' ? 'Fleet' : 'Trouble maker'; b.setAttribute('aria-pressed', String(a.role === v)); rl.append(b); }
+    const rl = huMk('div', 'seg'); if (a.hunter) rl.append(huMk('span', 'urtag hunter', 'Hunter')); else for (const [v, l] of [['fleet', 'Fleet'], ['trouble', 'Trouble']]) { const b = huBtn(l, () => setAltRole(a, v)); b.title = HU_ROLE[v]; b.dataset.altRole = a.id + ':' + v; b.setAttribute('aria-pressed', String(a.role === v)); rl.append(b); }
     row.append(nm, sh, rl, huBtn('✕', () => removeAlt(a)));
     box.append(row);
   }
   const add = huBtn('+ Add character', () => startLogin('alt')); add.id = 'huAddAlt'; box.append(add);
-  box.append(huMk('div', 'sub', 'Extra characters are read every 20 seconds (location, ship, jump fatigue) for Range from and the Timers window, room or not. Each one needs its own EVE login once; it is kept only in this browser. On EVE\'s page pick the character; for a character on another EVE account, log out on EVE\'s page first. Only characters in the corporation can be shared to a room.'));
+  box.append(huMk('div', 'sub', 'Extra characters are read every 20 seconds (location, ship, jump fatigue) for Range from and the Timers window, room or not. Each one needs its own EVE login once; it is kept only in this browser. On EVE\'s page pick the character; for a character on another EVE account, log out on EVE\'s page first. Only characters in the corporation can be shared to a room. Hunter is given to each character by an FC or Admin.'));
 }
 
 /* ---------- panel ---------- */
@@ -456,7 +460,7 @@ function renderToolsChip() {
   const sh = HU.cfg.share, on = sh === 'on';
   c.textContent = (HU.cfg.demo ? 'DEMO · ' : '') + 'SHARING ' + SHARE_TXT[sh];
   c.classList.toggle('on', on); c.classList.toggle('hid', sh === 'hidden'); c.setAttribute('aria-pressed', String(on));
-  c.title = on ? 'Your location is shared with your room as ' + HU_ROLE[HU.cfg.role] + '. Click for HIDDEN.' : sh === 'hidden' ? 'Hidden: reported but not shown. Click to switch OFF.' : 'Not sharing. Click to share your location with your room (ON).';
+  c.title = on ? 'Your location is shared with your room as ' + HU_ROLE[huMyRole()] + '. Click for HIDDEN.' : sh === 'hidden' ? 'Hidden: reported but not shown. Click to switch OFF.' : 'Not sharing. Click to share your location with your room (ON).';
 }
 function huBoxes() {
   const body = $('huBody'); if (!body) return null;
@@ -466,7 +470,7 @@ function huBoxes() {
 /* full = also rebuild the alert settings and the admin panel (not on every roster poll, so typing there is never interrupted) */
 function renderHunters(full) {
   const D = huBoxes(); if (!D) return;
-  const ab = $('acctAlts'); if (ab) altSection(ab); /* 0.17.9: extra characters live in the EVE login box */
+  const ab = $('acctAlts'); if (ab) altSection(ab); /* 0.17.69: extra characters live in Settings */
   const box = D.main;
   box.textContent = '';
   const inRoom = HU.cfg.demo || HU.st === 'in';
@@ -478,9 +482,10 @@ function renderHunters(full) {
   const sw = huMk('button', 'husw' + (sh === 'on' ? ' on' : sh === 'hidden' ? ' hid' : ''), 'Share my location: ' + SHARE_TXT[sh]); sw.type = 'button'; sw.id = 'huShare';
   sw.setAttribute('aria-pressed', String(sh === 'on')); sw.addEventListener('click', () => setShare(nextShare(sh)));
   const hb = huBtn(sh === 'hidden' ? 'Stop hiding' : 'Hide me (keep reporting)', () => setShare(sh === 'hidden' ? 'on' : 'hidden')); hb.id = 'huHide';
-  const lock = HU.me && HU.me.roleLock;
-  const rs = huMk('div', 'seg'); for (const [r, l] of [['hunter', 'HUNTER (cyno)'], ['fleet', 'FLEET'], ['trouble', 'TROUBLE MAKER']]) { const b = huBtn(l, () => setRole(r)); b.dataset.role = r; b.disabled = !!lock && lock !== r; b.setAttribute('aria-pressed', String(HU.cfg.role === r)); rs.append(b); }
-  top.append(sw, hb, rs); if (lock) top.append(huMk('div', 'sub', 'Role assigned by an Admin.')); box.append(top);
+  top.append(sw, hb);
+  if (huIsHunter()) top.append(huMk('div', 'tgs', 'You are a HUNTER (given by an FC or Admin). ' + (HU.me.approved ? 'FCs, Admins, approved trouble makers and approved hunters see you.' : 'FCs, Admins and approved trouble makers see you.')));
+  else { const rs = huMk('div', 'seg'); for (const [r, l] of [['fleet', 'FLEET'], ['trouble', 'TROUBLE MAKER']]) { const b = huBtn(l, () => setRole(r)); b.dataset.role = r; b.setAttribute('aria-pressed', String(HU.cfg.role === r)); rs.append(b); } top.append(rs); }
+  box.append(top);
   if (isAdmin()) { /* 0.17.50: Demo mode is for Admins only */
     const dm = huMk('label', 'chk sm'), dc = huMk('input'); dc.type = 'checkbox'; dc.id = 'huDemo'; dc.checked = HU.cfg.demo; dc.addEventListener('change', () => setDemo(dc.checked));
     dm.append(dc, document.createTextNode(' Demo mode (simulated pilots, no server, no login)')); box.append(dm); }
@@ -495,7 +500,7 @@ function renderHunters(full) {
   if (HU.err) st('sub warnl', HU.err);
   /* who can see me */
   const w = HU.whoSees;
-  if (w) st('huwho', sh === 'off' ? 'You are not sharing: nothing is sent and nobody can see you.' : sh === 'hidden' ? 'HIDDEN: your location still goes to the room, but nobody sees you on the map. Admins can switch on "see hidden pilots" (written to the audit trail).' : 'Who can see me now: ' + w.count + ' pilot' + (w.count === 1 ? '' : 's') + (w.kinds.length ? ' (' + w.kinds.join(', ') + ')' : '') + '. FC/Admin "see everything": ' + (w.fcView ? 'ON' : 'OFF') + '.');
+  if (w) st('huwho', sh === 'off' ? 'You are not sharing: nothing is sent and nobody can see you.' : sh === 'hidden' ? 'HIDDEN: your location still goes to the room, but nobody sees you on the map. Admins can switch on "see hidden pilots" (written to the audit trail).' : 'Who can see me now: ' + w.count + ' pilot' + (w.count === 1 ? '' : 's') + (w.kinds.length ? ' (' + w.kinds.join(', ') + ')' : '') + '. FCs and Admins see everyone.');
   if (HU.me) st('sub', 'You: ' + HU.me.name + (HU.me.admin ? ' · Admin' : '') + (HU.me.fc ? ' · FC' : '') + ' · room ' + (HU.cfg.demo ? 'demo' : huRoom()));
   const lead = !!(HU.me && (HU.me.fc || HU.me.admin));
   if (lead && !HU.cfg.demo) { /* 0.17.5 */
@@ -511,10 +516,10 @@ function renderHunters(full) {
       st('sub', 'Approve adds this pilot to the room\'s allow list. Deny turns them away for 24 hours.');
     }
     const iv = huMk('div', 'row'); iv.id = 'huInvite';
-    for (const [r, l] of [['hunter', 'Copy hunter link'], ['fleet', 'Copy fleet link'], ['trouble', 'Copy trouble maker link']]) { const b = huBtn(l, () => huCopyInvite(r), r === 'fleet' ? 'pri' : ''); b.dataset.invite = r; iv.append(b); }
-    box.append(iv, huMk('div', 'sub', 'Post a link in Discord: pilots open it, log in and join with that role. The link holds the room key: pilots on the allow list get straight in, everyone else waits here for an FC or Admin.'));
+    for (const [r, l] of [['fleet', 'Copy fleet link'], ['trouble', 'Copy trouble maker link']]) { const b = huBtn(l, () => huCopyInvite(r), r === 'fleet' ? 'pri' : ''); b.dataset.invite = r; iv.append(b); }
+    box.append(iv, huMk('div', 'sub', 'Post a link in Discord: pilots open it, log in and join with that role. Hunter has no link: give it in Settings › Users and roles. The link holds the room key: pilots on the allow list get straight in, everyone else waits here for an FC or Admin.'));
   }
-  if (HU.cfg.role === 'fleet' && !lead && sh !== 'off') st('sub', 'You share as FLEET: only the FC and Admin see you (and Fleet up records your ship).');
+  if (huMyRole() === 'fleet' && !lead && sh !== 'off') st('sub', 'You share as FLEET: only the FC and Admin see you (and Fleet up records your ship).');
   /* 0.17.5: FLEET pilots (the relay sends them to FC/Admin only) */
   { const ref = huFleetRef(huFocus()), fh = ref >= 0 ? gateHops(ref) : null; /* measured at every render: your own location may arrive after the roster */
     for (const e of HU.roster) { if (e.role !== 'fleet') continue; const s = huSys(e); e.fj = fh && s !== undefined ? fh[s] : undefined; e.fly = ref >= 0 && s !== undefined ? tdist(s, ref) : undefined; } }
@@ -535,7 +540,7 @@ function renderHunters(full) {
   /* trouble makers (focus) */
   const tms = HU.roster.filter((e) => e.role === 'trouble'), f = huFocus();
   box.append(huMk('h3', 'sh', 'Trouble makers (' + tms.length + ')'));
-  if (!tms.length) st('soon', HU.me && HU.me.view && HU.me.view.trouble !== 'all' && HU.cfg.role === 'trouble' ? 'You see only your own trouble-maker entry.' : 'Nobody is sharing as trouble maker.');
+  if (!tms.length) st('soon', HU.cfg.demo || lead ? 'Nobody is sharing as trouble maker.' : huIsHunter() ? 'No approved trouble maker is sharing.' : 'Only FCs, Admins and hunters see trouble makers.');
   for (const e of tms) {
     const s = huSys(e), row = huMk('div', 'hur' + (e.stale ? ' stale' : '') + (f && e.id === f.id ? ' foc' : ''));
     const b = huMk('button', 'hun'); b.type = 'button'; b.dataset.focus = e.id;
@@ -547,7 +552,7 @@ function renderHunters(full) {
   /* hunters, linked to the focused trouble maker */
   const hs = HU.roster.filter((e) => e.role === 'hunter').sort((a, b) => (a.jumps ?? 1e9) - (b.jumps ?? 1e9));
   box.append(huMk('h3', 'sh', 'Hunters (' + hs.length + ')' + (f ? ' → ' + f.name : '')));
-  if (!hs.length) st('soon', 'Nobody is sharing as hunter.');
+  if (!hs.length) st('soon', HU.cfg.demo || lead ? 'Nobody is sharing as hunter.' : HU.me && HU.me.view && HU.me.view.hunters ? 'No ' + (huIsHunter() ? 'other approved ' : '') + 'hunter is sharing.' : 'Hunters are protected: only FCs, Admins and pilots they approved see them.');
   for (const e of hs) {
     const s = huSys(e), row = huMk('div', 'hur' + (e.stale ? ' stale' : ''));
     const b = huMk('button', 'hun'); b.type = 'button'; if (s !== undefined) b.dataset.i = s;
@@ -589,7 +594,7 @@ function huSetup(box, enabled) {
   const jb = huBtn('Join', () => { take(); huJoin(); }, 'pri'), cb = huBtn('Create room', () => { take(); huCreate(); });
   jb.id = 'huJoin'; cb.id = 'huCreate'; jb.disabled = cb.disabled = !enabled; row.append(jb, cb);
   if (!huHome()) { const hb = huBtn('Back to N8RTH (corp room)', huBackHome); hb.id = 'huHome'; hb.disabled = !enabled; row.append(hb); }
-  fb.append(row, huMk('div', 'sub', (huHome() ? 'You are in N8RTH, the corp room: every pilot of the corporation who logs in is in it, no key. You see your own pin (and what the Admin allows); FC and Admin see everyone. ' : '') + 'Rooms are private and not listed anywhere. Only pilots of the corporation with the key and an allow rule get in. Creating a room needs an allowed corporation; you become its Admin.'));
+  fb.append(row, huMk('div', 'sub', (huHome() ? 'You are in N8RTH, the corp room: every pilot of the corporation who logs in is in it, no key. You see your own pin; FCs and Admins see everyone. ' : '') + 'Rooms are private and not listed anywhere. Only pilots of the corporation with the key and an allow rule get in. Roles are the same in every room, so your FCs and Admins run a room you create.'));
   if (isAdmin()) { const u = fld('Relay address (admins)', 'huUrl', HU.cfg.url || CONFIG.relayUrl || ''); u.addEventListener('change', () => { if (/^https:\/\/\S+$/.test(u.value.trim())) { HU.cfg.url = u.value.trim(); saveHu(); } }); }
   d.append(fb); box.append(d);
 }
@@ -600,16 +605,9 @@ function huAdminPanel(box) {
   if (!d.open) return;
   const A = HU.admin;
   if (!A) { fb.append(huMk('div', 'sub', HU.adminErr || 'Loading…')); return; }
-  const fc = huMk('label', 'chk sm'), fcc = huMk('input'); fcc.type = 'checkbox'; fcc.checked = !!A.settings.fcSeeAll; fcc.id = 'huFcAll'; fcc.addEventListener('change', () => huAdmin('setting', { fcSeeAll: fcc.checked }));
-  fc.append(fcc, document.createTextNode(' FC and Admin see everything that is shared')); fb.append(fc);
   const fo = huMk('label', 'chk sm'), foc = huMk('input'); foc.type = 'checkbox'; foc.checked = HU.force; foc.id = 'huForce'; foc.addEventListener('change', () => { HU.force = foc.checked; huPoll(); });
   fo.append(foc, document.createTextNode(' See hidden pilots (Admin override, this browser only; written to the audit trail)')); fb.append(fo);
-  fb.append(huMk('h3', 'sh', 'Who sees what'));
-  fb.append(huMk('div', 'sub', 'Default: only FC and Admin see everyone; hunters see the trouble makers.'));
-  for (const [r, k, label] of [['hunter', 'hunters', 'Hunters see hunters'], ['hunter', 'trouble', 'Hunters see trouble makers'], ['trouble', 'hunters', 'Trouble makers see hunters'], ['trouble', 'trouble', 'Trouble makers see other trouble makers']]) {
-    const l = huMk('label', 'chk sm'), c = huMk('input'); c.type = 'checkbox'; c.checked = !!A.settings.matrix[r][k]; c.dataset.m = r + '.' + k;
-    c.addEventListener('change', () => huAdmin('setting', { matrix: { [r]: { [k]: c.checked } } })); l.append(c, document.createTextNode(' ' + label)); fb.append(l);
-  }
+  fb.append(huMk('div', 'sub', 'Roles are the same in every room: give them in Settings › Users and roles.'));
   fb.append(huMk('h3', 'sh', 'Allow rules'));
   for (const r of A.rules) {
     const row = huMk('div', 'hur' + (r.on ? '' : ' stale'));
@@ -624,25 +622,6 @@ function huAdminPanel(box) {
   ar.append(ak, an, huBtn('Allow', async () => { const id = await huResolve(ak.value, an.value); if (!id) { flash('No ' + ak.value + ' found for "' + an.value + '".'); return; } if (await huAdmin('addRule', { kind: ak.value, value: id, name: an.value.trim() })) an.value = ''; }, 'pri'));
   ar.lastChild.id = 'huRuleAdd';
   fb.append(ar);
-  /* v0.15.1: one "Grant roles" section: pick a pilot, then Hunter / Trouble maker / FC / Admin */
-  fb.append(huMk('h3', 'sh', 'Grant roles'));
-  if (!A.members.length) fb.append(huMk('div', 'sub', 'Pilots appear here once they have joined the room. To make someone FC before that, use Settings › Pilots using the tool.'));
-  const isFc = (id) => A.fcs.some((x) => x.id === id), isAd = (id) => A.admins.some((x) => x.id === id);
-  const tags = (m) => [HU_ROLE[m.role] || '', isFc(m.id) ? 'FC' : '', isAd(m.id) ? 'ADMIN' : ''].filter(Boolean).join(' · ');
-  const pr = huMk('div', 'row'), rp = huMk('select'); rp.id = 'huRolePick'; rp.setAttribute('aria-label', 'Pilot');
-  for (const m of A.members) { const t = tags(m), o = huMk('option', '', m.name + (t ? ' (' + t + ')' : '')); o.value = m.id; rp.append(o); }
-  if (HU.rolePick && A.members.some((m) => m.id === HU.rolePick)) rp.value = HU.rolePick;
-  rp.addEventListener('change', () => { HU.rolePick = +rp.value; });
-  pr.append(rp); fb.append(pr);
-  const pick = () => { HU.rolePick = +rp.value; return HU.rolePick; };
-  const rr = huMk('div', 'row');
-  rr.append(huBtn('Hunter', () => huAdmin('setRole', { id: pick(), role: 'hunter' })), huBtn('Trouble maker', () => huAdmin('setRole', { id: pick(), role: 'trouble' })), huBtn('Let them choose', () => huAdmin('setRole', { id: pick(), role: '' })), huBtn('Fleet', () => huAdmin('setRole', { id: pick(), role: 'fleet' })));
-  [...rr.querySelectorAll('button')].forEach((b, k) => { b.id = ['huRoleH', 'huRoleT', 'huRoleFree', 'huRoleF'][k]; });
-  const gr = huMk('div', 'row');
-  gr.append(huBtn('Grant FC', () => huAdmin('grantFC', { id: pick() })), huBtn('Revoke FC', () => huAdmin('revokeFC', { id: pick() })), huBtn('Make Admin', () => huAdmin('grantAdmin', { id: pick() })), huBtn('Remove Admin', () => huAdmin('revokeAdmin', { id: pick() })));
-  [...gr.querySelectorAll('button')].forEach((b, k) => { b.id = ['huFcGrant', 'huFcRevoke', 'huAdGrant', 'huAdRevoke'][k]; });
-  fb.append(rr, gr, huMk('div', 'sub', 'Hunter / Trouble maker: the pilot cannot change it. FC sees everyone shared. Admin runs this panel. Now: ' + (A.members.map((m) => { const t = tags(m); return t ? m.name + ' ' + t : ''; }).filter(Boolean).join(', ') || 'no roles granted') + '.'));
-  fb.append(huBtn('Revoke all FC now', () => huAdmin('revokeAllFC'), 'warn'));
   fb.append(huMk('h3', 'sh', 'Room key'));
   const kr = huMk('div', 'row'), ki = huMk('input'); maskField(ki); ki.placeholder = 'New key (8+ characters)'; ki.id = 'huNewKey';
   kr.append(ki, huBtn('Rotate key', async () => { const k = ki.value; if (k.length < 8) { flash('The new key needs 8 or more characters.'); return; } await huAdmin('rotateKey', { key: k }); }));
@@ -653,7 +632,7 @@ function huAdminPanel(box) {
 
 /* ---------- map: animated link lines hunter -> trouble maker along the gate path, ripple at the trouble maker ---------- */
 /* v0.12.1: calm map. No moving dots, dashes or ripples: a still line along the gate path, and each pilot shown with a small
-   EVE portrait (like your own), ringed cyan (hunter) or orange (trouble maker), faded when not reporting. Your own pilot already has its pin. */
+   EVE portrait (like your own), ringed green (hunter) or purple (trouble maker), faded when not reporting. Your own pilot already has its pin. */
 const huAnim = () => false;
 const huPinEls = new Map(), huMoreEls = new Map();
 function huPin(e) {
@@ -679,7 +658,7 @@ function drawHunters() {
     const mid = pts[Math.floor(pts.length / 2)];
     if (mid) fxText(L.jumps + 'j · ' + L.ly.toFixed(1) + ' ly', mid[0] + 8, mid[1] - 8, col);
   }
-  if (f) { const s = huSys(f); ring(toScreenX(curX[s]), toScreenY(curY[s]), r + 8, f.stale ? 'rgba(150,160,170,0.7)' : '#ff7a59', 2.2); } /* the focused trouble maker: a still ring */
+  if (f) { const s = huSys(f); ring(toScreenX(curX[s]), toScreenY(curY[s]), r + 8, f.stale ? 'rgba(150,160,170,0.7)' : HU_COL.trouble, 2.2); } /* the focused trouble maker: a still ring */
   /* v0.12.3: pilots in the same system are stacked: at most 2 portraits, slightly overlapped, then a "+N" chip (names on hover/tap) */
   const groups = new Map();
   for (const e of HU.roster) { if (e.me) continue; const sy = huSys(e); if (sy === undefined) continue; const g = groups.get(sy) || []; g.push(e); groups.set(sy, g); }

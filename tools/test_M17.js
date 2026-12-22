@@ -46,7 +46,7 @@ const handle = async (route, rq) => {
     else if (id) await f(R.links.has(id) ? { ok: true, src: R.links.get(id) } : { error: 'not_found' }, R.links.has(id) ? 200 : 404);
     else { const src = JSON.parse(rq.postData()).src; let c = [...R.links].find((e) => e[1] === src); if (!c) { c = ['Code' + String(100001 + R.links.size), src]; R.links.set(...c); } await f({ ok: true, id: c[0] }); }
     return true; }
-  if (/north-black-ops-relay\.northblackops\.workers\.dev\/shared$/.test(u)) {
+  if (/north-black-ops-relay\.northblackops\.workers\.dev\/shared(\?ping=1&role=\w+)?$/.test(u)) {
     if (!R.shared) { await f({ error: 'not_found' }, 404); return true; }
     if (rq.method() === 'POST') { if (!R.shared.admin) { await f({ error: 'not_found' }, 404); return true; } const b = JSON.parse(rq.postData()); R.sharedPosts.push(b); Object.assign(R.shared, b, { at: Date.now(), byName: 'Test Pilot' }); }
     await f({ ok: true, ...R.shared }); return true;

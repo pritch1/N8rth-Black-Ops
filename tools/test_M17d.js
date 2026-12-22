@@ -1,4 +1,4 @@
-/* 0.17.6 test: join links, waiting for approval, FLEET role, Settings › Pilots using the tool, check-ins.
+/* 0.17.6 test: join links, waiting for approval, FLEET role, check-ins.
    The relay is mocked here (its own tests are in relay/test_relay.mjs). */
 const { chromium, serve, open, check, summary, LOGO_MOCK, PRICES_MOCK } = require('./harness');
 const fs = require('fs'), path = require('path');
@@ -36,7 +36,7 @@ const handle = async (route, rq) => {
       if (R.mode === 'turned') { await f({ error: 'denied' }, 403); return true; }
       const roster = [{ id: 1, name: 'Test Pilot', role: R.role || 'hunter', sys: O[0], at: now(), stale: false, me: true }];
       if (R.lead) roster.push({ id: 7, name: 'Line Seven', role: 'fleet', sys: FAR[0], ship: 22430, at: now(), stale: false }, { id: 8, name: 'Line Eight', role: 'fleet', sys: O[0], at: now(), stale: false });
-      await f({ ok: true, now: now(), op: null, fleet: null, waiting: R.lead ? (R.waiting || []) : undefined, me: { id: 1, name: 'Test Pilot', admin: R.lead, fc: false, sharing: true, role: R.role || 'hunter', view: { hunters: true, trouble: 'all', all: R.lead } }, whoSees: { count: 0, kinds: [], fcView: true }, roster }); return true;
+      await f({ ok: true, now: now(), op: null, fleet: null, waiting: R.lead ? (R.waiting || []) : undefined, me: { id: 1, name: 'Test Pilot', admin: R.lead, fc: false, sharing: true, role: R.role || 'fleet', view: { hunters: true, trouble: 'all', all: R.lead } }, whoSees: { count: 0, kinds: [], fcView: true }, roster }); return true;
     }
     await f({ error: 'not_found' }, 404); return true;
   }
@@ -87,29 +87,21 @@ const LINK = '#join=invite-room&k=invite-key-1&role=fleet';
   await page.click('#tabs [data-tab="hunters"]');
   await until(async () => (await page.$('[data-wait="44"]')) !== null, 10000);
   const wt = await txt(page, '[data-wait="44"]');
-  check('a lead sees "Waiting to join" with name, corp, wanted role, Approve and Deny', /Outsider Pilot/.test(wt) && /wants HUNTER/.test(wt) && /Approve/.test(wt) && /Deny/.test(wt), wt);
+  check('a lead sees "Waiting to join" with name, corp, wanted role, Approve and Deny', /Outsider Pilot/.test(wt) && /wants FLEET/.test(wt) && /Approve/.test(wt) && /Deny/.test(wt), wt);
   await page.click('[data-wait="44"] button.pri');
   await until(() => R.waits.length > 0);
   check('..."Approve" asks the relay to let them in', R.waits[0].op === 'approve' && R.waits[0].id === 44);
   await until(async () => !(await page.$('[data-wait="44"]')));
-  const fleetRows = await page.$$eval('[data-fleet]', (l) => l.map((x) => x.textContent));
+  const fleetRows = (await page.$$eval('[data-fleet]', (l) => l.map((x) => x.textContent))).filter((x) => !/\(you\)/.test(x)); /* your own FLEET row is there too */
   check('the FLEET list shows line pilots with system, ship and jumps / ly, nearest first', fleetRows.length === 2 && /Line Eight/.test(fleetRows[0]) && /0 jumps · 0\.0 ly/.test(fleetRows[0]) && /Line Seven/.test(fleetRows[1]) && /\d+ jumps · \d+\.\d ly/.test(fleetRows[1]), JSON.stringify(fleetRows));
-  check('...the role switch has HUNTER, FLEET and TROUBLE MAKER', (await page.$$eval('#huBody .hutop [data-role]', (l) => l.map((x) => x.dataset.role))).join() === 'hunter,fleet,trouble');
-  check('invite links: hunter, fleet and trouble maker buttons', (await page.$$eval('#huInvite [data-invite]', (l) => l.map((x) => x.dataset.invite))).join() === 'hunter,fleet,trouble');
+  check('...the role switch has FLEET and TROUBLE MAKER; Hunter is only given (0.17.69)', (await page.$$eval('#huBody .hutop [data-role]', (l) => l.map((x) => x.dataset.role))).join() === 'fleet,trouble');
+  check('invite links: fleet and trouble maker buttons', (await page.$$eval('#huInvite [data-invite]', (l) => l.map((x) => x.dataset.invite))).join() === 'fleet,trouble');
   const link = await page.evaluate(() => __nbo.hunters.invite('fleet'));
   check('...the fleet link holds room, key and role in the part after # (not sent to the web host)', new URL(link).hash === '#join=invite-room&k=invite-key-1&role=fleet' && new URL(link).search === '', link);
   const pins = await page.$$eval('#huPins .hpin.fleet', (l) => l.length);
   check('...fleet pilots show on the map with their own colour ring', pins >= 1, String(pins));
 
-  console.log('Settings › Pilots using the tool');
-  await page.evaluate(() => document.querySelector('[data-win-open="settings"], #setBtn, [data-tool="settings"]') && 0);
-  await page.evaluate(() => { const w = document.getElementById('win-settings'); w.hidden = false; });
-  check('the page Admin sees the section', await page.isVisible('#seenWrap'));
-  await page.click('#seenLoad'); await until(async () => /Active now/.test(await txt(page, '#seenBox')));
-  const sb = await txt(page, '#seenBox');
-  check('..."Show pilots": counts, names, corp and last seen', /Active now \(15 min\): 2 · today: 3 · last 7 days: 4/.test(sb) && /Fresh Pilot · .* · 1 min ago/.test(sb) && /Old Pilot · .* · 2 d ago/.test(sb), sb.slice(0, 200));
-  await page.click('[data-seen="91"] button'); await until(() => R.admins.length > 0);
-  check('..."Make FC" grants FC in the room by ID, with the name', R.admins[0].op === 'grantFC' && R.admins[0].id === 91 && R.admins[0].name === 'Fresh Pilot', JSON.stringify(R.admins[0]));
+  console.log('Check-ins (the list itself: test_M17o.js)');
   await page.evaluate(() => { __nbo.shared.pingMs(200); }); await sleep(900);
   check('the page checks in on its own while open (every 5 minutes; shortened here)', R.pings >= 2, String(R.pings));
   { const p0 = R.pings; await page.evaluate(() => Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })); await sleep(900);
@@ -122,7 +114,7 @@ const LINK = '#join=invite-room&k=invite-key-1&role=fleet';
   await c.ctx.addInitScript((cid) => localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'r', id: 90000001, name: 'Test Pilot', cid })), CFG.clientId);
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo && __nbo.me().state === 'in'); await sleep(800);
   await page.evaluate(() => { document.getElementById('win-settings').hidden = false; });
-  check('...an ordinary pilot does not see "Pilots using the tool"', !(await page.isVisible('#seenWrap')));
+  check('...an ordinary pilot does not see "Users and roles"', !(await page.isVisible('#urWrap')));
   await browser.close(); srv.close();
   process.exit(summary() ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(1); });
