@@ -6,8 +6,14 @@
    summary shows them for the page's server status panel; report token compared in constant time; 500s no longer echo errors.
    0.17.1 (M17 battle reports): every kill where OUR alliance (the alliance of corporation TRACK_CORP, looked up at EVE every hour) is
    killer or victim is kept IN FULL (all attackers) for 90 days in table our_kill. /api/v1/ours lists them (for the page's "Our fights"),
-   /api/v1/ours/full returns the full kills of a window (battle report + replay). Public killmail data only. */
-const VERSION = "0.17.5";
+   /api/v1/ours/full returns the full kills of a window (battle report + replay). Public killmail data only.
+   0.17.6 (O-11): CORPORATION ONLY. Every read needs the EVE login of a pilot in MEMBER_CORPS (default TRACK_CORP), except /health,
+   /api/v1/reports (its own token) and /api/v1/ours/full, which battle report links use: those stay open to anyone with the link and
+   show public killmails only. 401 login = no valid login, 403 not_corp = another corporation. The login is checked here with CCP's
+   keys and is never stored. The corporation is asked again every 30 minutes and for every renewed login.
+   0.17.6 (O-2, S11): windows not in memory are limited per address (20 in 10 min), per server copy (30 in 10 min, 90 an hour) and by
+   the rows they really read (150,000 an hour), so nobody can use up the day's database allowance. */
+const VERSION = "0.17.6";
 const SCHEMA = "3";
 const TRACK_CORP = 98335809;       /* The Northerners; "ours" = its alliance (WOMP). Override with the TRACK_CORP variable. */
 const OURS_DAYS = 90, OURS_ATT = 500; /* keep our kills 90 days; at most 500 attackers stored per kill */
@@ -204,9 +210,84 @@ async function collectEsi(db) {
   return { sampledAt: at, systems: k.length };
 }
 
+/* ---------- 0.17.6: the corporation lock (same rules as relay/index.js 0.17.18) ---------- */
+const CLIENT_IDS = "b4d97134ac434742ae9beb799a91fdcf"; /* the tool's EVE app (public); override with the CLIENT_IDS variable */
+const JWKS_URL = "https://login.eveonline.com/oauth/jwks", ISSUERS = ["login.eveonline.com", "https://login.eveonline.com"];
+const CORP_MS = 30 * 60000, CORP_GRACE_MS = 2 * 3600000, CORP_RETRY_MS = 15000;
+const csv = (v) => String(v || "").split(",").map((x) => x.trim()).filter(Boolean);
+const b64uBytes = (t) => { t = t.replace(/-/g, "+").replace(/_/g, "/"); while (t.length % 4) t += "="; return Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); };
+const b64uJson = (t) => JSON.parse(new TextDecoder().decode(b64uBytes(t)));
+let jwks = null, jwksAt = 0, corpFailAt = 0;
+const keyCache = new Map(), idCache = new Map(), corpCache = new Map();
+async function getKey(kid) { /* an unknown key ID makes CCP's keys load again at most once a minute */
+  const unknown = !!jwks && !jwks.keys.some((k) => k.kid === kid);
+  if (!jwks || Date.now() - jwksAt > 3600000 || (unknown && Date.now() - jwksAt > 60000)) {
+    const r = await fetch(JWKS_URL, { headers: { Accept: "application/json", "User-Agent": USER_AGENT } });
+    if (!r.ok) throw new Error("jwks " + r.status);
+    jwks = await r.json(); jwksAt = Date.now(); keyCache.clear();
+  }
+  if (keyCache.has(kid)) return keyCache.get(kid);
+  const jwk = jwks.keys.find((k) => k.kid === kid && k.kty === "RSA"); if (!jwk) return null;
+  const key = await crypto.subtle.importKey("jwk", { kty: "RSA", n: jwk.n, e: jwk.e, alg: "RS256", ext: true }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  keyCache.set(kid, key); return key;
+}
+async function verifyLogin(token, env) { /* { id, iat } or null; throws when CCP's keys cannot be read */
+  const parts = token.split("."); if (parts.length !== 3 || token.length > 4096) return null;
+  const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  const hit = idCache.get(h); if (hit && hit.exp > Date.now()) return hit.who;
+  let head, body, sig; try { head = b64uJson(parts[0]); body = b64uJson(parts[1]); sig = b64uBytes(parts[2]); } catch (_) { return null; }
+  if (!head || !body || head.alg !== "RS256" || !head.kid) return null;
+  const key = await getKey(head.kid);
+  if (!key || !(await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, sig, new TextEncoder().encode(parts[0] + "." + parts[1])))) return null;
+  const aud = [].concat(body.aud || []);
+  if (!ISSUERS.includes(body.iss) || !aud.includes("EVE Online") || !(+body.exp > Date.now() / 1000 - 30) || !aud.some((a) => csv(env.CLIENT_IDS || CLIENT_IDS).includes(a))) return null;
+  const m = /^CHARACTER:EVE:(\d+)$/.exec(String(body.sub || "")); if (!m) return null;
+  const who = { id: +m[1], iat: (+body.iat || 0) * 1000 };
+  idCache.set(h, { who, exp: Math.min(+body.exp * 1000, Date.now() + 600000) }); if (idCache.size > 500) idCache.delete(idCache.keys().next().value);
+  return who;
+}
+async function corpOf(id, since) {
+  const c = corpCache.get(id), now = Date.now();
+  if (c && now - c.at < CORP_MS && c.at >= since) return c.corp;
+  try {
+    if (now - corpFailAt < CORP_RETRY_MS) throw new Error("esi paused");
+    let corp = 0;
+    try {
+      const r = await fetch("https://esi.evetech.net/latest/characters/affiliation/", { method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json", "User-Agent": USER_AGENT }, body: JSON.stringify([id]) });
+      if (!r.ok) throw new Error("esi " + r.status);
+      const row = (await r.json()).find((x) => +x.character_id === id); corp = row ? +row.corporation_id || 0 : 0;
+      if (!corp) throw new Error("esi: no corporation");
+    } catch (e) { corpFailAt = now; throw e; }
+    corpCache.delete(id); corpCache.set(id, { at: now, corp }); if (corpCache.size > 2000) corpCache.delete(corpCache.keys().next().value);
+    return corp;
+  } catch (e) { if (c && now - c.at < CORP_GRACE_MS) return c.corp; throw e; }
+}
+async function refused(request, env) { /* null = a pilot of the corporation, else [status, error] */
+  const a = request.headers.get("Authorization") || "", tok = a.toLowerCase().startsWith("bearer ") ? a.slice(7).trim() : "";
+  if (!tok) return [401, "login"];
+  try {
+    const who = await verifyLogin(tok, env); if (!who) return [401, "login"];
+    return csv(env.MEMBER_CORPS || env.TRACK_CORP || TRACK_CORP).map(Number).includes(await corpOf(who.id, who.iat)) ? null : [403, "not_corp"];
+  } catch (_) { return [503, "eve_unreachable"]; }
+}
+const priv = (r) => { if (r.headers.get("Cache-Control") !== "no-store") r.headers.set("Cache-Control", "private, " + r.headers.get("Cache-Control").replace("public, ", "")); return r; };
+
+/* ---------- 0.17.6 (S11): limits for windows that must be read from the database ---------- */
+const win = { all: [], ip: new Map(), rows: [] };
+const WIN_10 = 30, WIN_HOUR = 90, WIN_IP_10 = 20, WIN_ROWS_HOUR = 150000;
+function busy(request) { /* true = refuse; else this try is counted */
+  const t = Date.now(), ip = request.headers.get("CF-Connecting-IP") || "none";
+  win.all = win.all.filter((x) => t - x < 3600000); win.rows = win.rows.filter((x) => t - x[0] < 3600000);
+  if (win.ip.size > 2000) win.ip.clear();
+  const mine = (win.ip.get(ip) || []).filter((x) => t - x < 600000);
+  if (mine.length >= WIN_IP_10 || win.all.length >= WIN_HOUR || win.all.filter((x) => t - x < 600000).length >= WIN_10 || win.rows.reduce((n, x) => n + x[1], 0) >= WIN_ROWS_HOUR) return true;
+  mine.push(t); win.ip.set(ip, mine); win.all.push(t); return false;
+}
+const spent = (r) => { const m = r && r.meta; win.rows.push([Date.now(), (m && +m.rows_read) || ((r && r.results) || []).length]); return (r && r.results) || []; };
+
 /* ---------- API (each call reads at most one row, or the history rows; cached 30 s per isolate) ---------- */
-const memo = new Map();
-async function cached(key, ms, fn) { const m = memo.get(key); if (m && Date.now() - m.at < ms) return m.v; const v = await fn(); memo.set(key, { at: Date.now(), v }); return v; }
+const memo = new Map(), fresh = (key, ms) => { const m = memo.get(key); return !!m && Date.now() - m.at < ms; };
+async function cached(key, ms, fn) { if (fresh(key, ms)) return memo.get(key).v; const v = await fn(); memo.delete(key); memo.set(key, { at: Date.now(), v }); if (memo.size > 60) memo.delete(memo.keys().next().value); return v; }
 function sameText(a, b) { /* constant-time for equal lengths */ a = String(a); b = String(b); let d = a.length ^ b.length; for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0); return d === 0; }
 async function authorized(request, env) { const a = request.headers.get("Authorization") || ""; const t = a.toLowerCase().startsWith("bearer ") ? a.slice(7) : ""; return !!env.INTEL_REPORT_TOKEN && t.length > 0 && sameText(t, env.INTEL_REPORT_TOKEN); }
 async function reportsApi(request, env) {
@@ -222,7 +303,13 @@ async function reportsApi(request, env) {
   await env.DB.prepare("INSERT INTO intel_reports(id,type,system_id,system_name,source,confidence,notes,created_at,expires_at,visibility) VALUES(?,?,?,?,?,?,?,?,?,'PRIVATE')").bind(id, type, systemId, String(b.systemName).slice(0, 80), String(b.source || "").slice(0, 120), confidence, String(b.notes || "").slice(0, 1000), created, created + expiry * 60000).run();
   return { report: { id, type, systemId, systemName: String(b.systemName), createdAt: created, expiresAt: created + expiry * 60000 } };
 }
-async function route(request, env) {
+async function route(request, env) { /* 0.17.6: the corporation lock in front of everything but the open paths */
+  const path = new URL(request.url).pathname;
+  if (request.method === "OPTIONS" || path === "/api/v1/health" || path === "/api/v1/reports" || path === "/api/v1/ours/full") return route0(request, env);
+  const no = await refused(request, env);
+  return no ? reply(request, { error: no[1] }, no[0]) : priv(await route0(request, env));
+}
+async function route0(request, env) {
   const path = new URL(request.url).pathname, db = env.DB;
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(request) });
   if (path === "/api/v1/health") return reply(request, { ok: true, version: VERSION, service: "nbo-intelligence", now: Date.now() });
@@ -258,9 +345,9 @@ async function route(request, env) {
     if (from === null || to === null || !(to > from) || to - from > 12 * 3600 || from < now - OURS_DAYS * 86400) return reply(request, { error: "bad_window", max: "12 hours, last 90 days" }, 400);
     from -= from % 60; to += (60 - to % 60) % 60;
     const k = "oursfull:" + from + ":" + to;
-    if (!memo.has(k)) { const t = Date.now(); kwin.splice(0, kwin.length, ...kwin.filter((x) => t - x < 600000)); if (kwin.length >= 30) return reply(request, { error: "busy", retry: 60 }, 429); kwin.push(t); }
+    if (!fresh(k, 300000) && busy(request)) return reply(request, { error: "busy", retry: 60 }, 429);
     const body = await cached(k, 300000, async () => {
-      const rows = (await db.prepare("SELECT data FROM our_kill WHERE t>=? AND t<=? ORDER BY t LIMIT 2000").bind(from, to).all()).results || [];
+      const rows = spent(await db.prepare("SELECT data FROM our_kill WHERE t>=? AND t<=? ORDER BY t LIMIT 2000").bind(from, to).all());
       return '{"from":' + from + ',"to":' + to + ',"alliance":' + (await trackAlliance(db)) + ',"kills":[' + rows.map((r) => r.data).join(",") + "]}"; /* no JSON.parse: cheap on CPU */
     });
     return new Response(body, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=300", ...cors(request) } });
@@ -272,16 +359,15 @@ async function route(request, env) {
     to = Math.ceil(to / 10) * 10; from = Math.floor(from / 10) * 10;
     if (!(to > from) || to - from > 360 || from < nowMin - 7 * 1440) return reply(request, { error: "bad_window", max: "6 hours, last 7 days" }, 400);
     const k = "kills:" + from + ":" + to;
-    if (!memo.has(k)) { const t = Date.now(); kwin.splice(0, kwin.length, ...kwin.filter((x) => t - x < 600000)); if (kwin.length >= 30) return reply(request, { error: "busy", retry: 60 }, 429); kwin.push(t); }
+    if (!fresh(k, 120000) && busy(request)) return reply(request, { error: "busy", retry: 60 }, 429);
     return reply(request, await cached(k, 120000, async () => {
-      const rows = (await db.prepare("SELECT data FROM kill_min WHERE minute>=? AND minute<? ORDER BY minute").bind(from, to).all()).results || [];
+      const rows = spent(await db.prepare("SELECT data FROM kill_min WHERE minute>=? AND minute<? ORDER BY minute").bind(from, to).all());
       const kills = []; for (const r of rows) { try { for (const x of JSON.parse(r.data)) if (kills.length < 3000) kills.push(x); } catch (_) { /* skip */ } }
       return { from, to, kills, format: "[id, timeSec, system, victimChar, victimShip, iskMillions, attackerCount, [attacker chars], [sides], primaryOrg, victimCorp, victimAlliance, [attacker ship types], [attacker corps]]" };
     }), 200, 120);
   }
   return reply(request, { error: "not_found" }, 404);
 }
-const kwin = [];
 
 /* ---------- 0.16.0: count this collector's own D1 rows (D1 reports rows_read / rows_written per statement) ---------- */
 function metered(db, u) {

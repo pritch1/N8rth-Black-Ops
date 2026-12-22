@@ -56,14 +56,14 @@ def csp(html):
     ])
 
 
-def report_csp(html):
+def report_csp(html, login=False):
     """0.17.5: the separate report page. Its one script is pinned by SHA-256; it may read our two servers, EVE (names, killmails) and EVE's image server."""
     runs = [m.group(1) for m in re.finditer(r"<script>(.*?)</script>", html, re.S)]
     assert len(runs) == 1, "report.html: expected exactly one executable <script>"
     digest = base64.b64encode(hashlib.sha256(runs[0].encode("utf-8")).digest()).decode()
     cfg = json.load(open(os.path.join(ROOT, "data", "config.json"), encoding="utf-8"))
     own = sorted({"%s://%s" % (urlparse(cfg[k]).scheme, urlparse(cfg[k]).netloc) for k in ("relayUrl", "intelUrl") if cfg.get(k)})
-    connect = ["'self'", "https://esi.evetech.net", "https://zkillboard.com"] + own
+    connect = ["'self'", "https://esi.evetech.net", "https://zkillboard.com"] + (["https://login.eveonline.com"] if login else []) + own  # 0.17.67: build.html renews the map's login
     return "; ".join(["default-src 'none'", "script-src 'sha256-%s'" % digest, "style-src 'unsafe-inline'", "img-src data: https://images.evetech.net", "font-src data:",
                       "connect-src " + " ".join(dict.fromkeys(connect)), "base-uri 'none'", "form-action 'none'", "object-src 'none'"])
 
@@ -72,7 +72,7 @@ def build_report(version):
     font = base64.b64encode(open(os.path.join(ROOT, "src", "fonts", "GermaniaOne-subset.woff2"), "rb").read()).decode()
     for page in ("report.html", "build.html"):  # 0.17.42: build.html, the page that builds a report, is made the same way
         html = read("src", page).replace("__FONT__", font).replace("__VERSION__", version)
-        html = html.replace("__CSP__", report_csp(html), 1)
+        html = html.replace("__CSP__", report_csp(html, page == "build.html"), 1)
         for d in (os.path.join(ROOT, "dist"), ROOT):
             os.makedirs(d, exist_ok=True)
             with open(os.path.join(d, page), "w", encoding="utf-8") as f:

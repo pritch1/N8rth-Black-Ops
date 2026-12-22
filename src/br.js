@@ -15,7 +15,7 @@ async function brLoad(force) {
   const u = inUrl(); if (!u) { BR.err = 'No intel server is set on this copy of the page.'; renderBr(); return; }
   BR.busy = true; BR.err = ''; renderBr();
   try {
-    const r = await fetch(u + '/api/v1/ours?days=' + BR.days, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+    const r = await fetch(u + '/api/v1/ours?days=' + BR.days, { headers: await intelHead(), cache: 'no-store' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json(); if (!Array.isArray(j.kills)) throw new Error('bad answer');
     BR.alliance = +j.alliance || 0; BR.list = brGroup(j.kills); BR.at = Date.now();

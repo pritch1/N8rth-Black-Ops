@@ -414,11 +414,11 @@ async function dragMap(page, dx, dy) {
   await page.click('#acctBtn');
   m = await me(page);
   check('0.17.9: the REPORT link next to PULSE is not shown to an ordinary pilot', !(await page.isVisible('#reportLink')));
-  check('0.17.42: the BUILD A BR link is not shown to a pilot who is not in our alliance', !(await page.isVisible('#buildLink')));
-  await page.evaluate(() => window.__nbo.ownAlliance(12345));
-  check('0.17.44: a pilot of another alliance still does not see BUILD A BR', !(await page.isVisible('#buildLink')));
-  await page.evaluate((id) => window.__nbo.ownAlliance(id), 99010468);
-  check('0.17.44: a logged-in pilot of our alliance (99010468) sees BUILD A BR, no admin needed', (await page.isVisible('#buildLink')) && (await me(page)).admin === false);
+  check('0.17.42: the BUILD A BR link is not shown to a pilot who is not in our corporation', !(await page.isVisible('#buildLink')));
+  await page.evaluate(() => window.__nbo.ownOrg(12345, 99010468));
+  check('0.17.67: a pilot of our alliance in another corporation does not see BUILD A BR', !(await page.isVisible('#buildLink')));
+  await page.evaluate((id) => window.__nbo.ownOrg(id), 98335809);
+  check('0.17.67: a logged-in pilot of The Northerners (98335809) sees BUILD A BR, no admin needed', (await page.isVisible('#buildLink')) && (await me(page)).admin === false);
   check('...no Advanced and no admin badge for them', !(await page.isVisible('#adv')) && !(await page.isVisible('#whoRole')) && m.admin === false && m.verified === true);
   await c.ctx.close();
 

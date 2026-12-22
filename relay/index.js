@@ -18,7 +18,7 @@
      (kept only here, never sent back to any page) and FC/Admin pages can ask the room to post short alerts to it (rate-limited,
      no @mentions, no links).
    - 0.17.2: one alliance-wide store (not a room): Ansiblex bridges and pinned structures set by the page Admin (SHARED_ADMINS: character
-     names or IDs), readable by any logged-in pilot of SHARED_ALLIANCES (or a corporation in CREATORS). No locations of pilots.
+     names or IDs), readable by any logged-in pilot of the alliance (0.17.18: of MEMBER_CORPS only). No locations of pilots.
    - 0.17.3: "Fleet up / Stand down" (FC/Admin). While a fleet is up (at most 12 h) the room records, with the room settings, the
      names of the pilots who report, the ship types they fly and the systems the fleet passed through (a list of systems, not who
      was where). 0.17.6: the FC's page also sends EVE's fleet member list (fleet boss only) as {id, ship} pairs ("ships"), which
@@ -81,10 +81,16 @@
      sends a reader to report.html?r=<card id> (16 characters), so it no longer shows the long link either. Limits: 40 new links per
      10 minutes and 100 a day per address (kept only as a hash, in memory), 2000 a day in all, 20000 kept (oldest dropped first).
      The dev test address may use the report parts (/link, /card, /rep) only: never rooms, logins or the alliance store.
-   - 0.17.10: the alliance room "n8rth" (HOME_ROOM). No key: every pilot of SHARED_ALLIANCES is in it (allow rules = those alliances),
+   - 0.17.18 (22 Dec 2026, O-11): CORPORATION ONLY. Rooms (N8RTH included), bridges and structures answer pilots of MEMBER_CORPS only
+     (falls back to CREATORS); anyone else, alliance pilots and pilots an FC would let in included, gets 403 "not_corp". The corporation
+     comes from EVE's affiliation list and is asked again every 30 minutes and whenever the pilot's login is renewed (about every 20
+     minutes); EVE itself can take up to an hour to show a change. If EVE does not answer, the last answer counts for at most 2 hours.
+     A refused pilot is taken off the room's roster at once and their fleet key is deleted; fleet keys are checked every 30 minutes too.
+     Reports, report links and Discord cards stay open to anyone with the link, and feedback stays open.
+   - 0.17.10: the home room "n8rth" (HOME_ROOM). No key: every pilot of MEMBER_CORPS is in it (allow rules = those corporations),
      the page Admin (SHARED_ADMINS) is its Admin, it is created on first use, and by default each pilot sees only their own pin
      (FC and Admin always see everyone). FC and the other roles are given there once and follow the pilot. Other rooms work as before. */
-const VERSION = "0.17.17";
+const VERSION = "0.17.18";
 const ORIGINS = ["https://pritch1.github.io"];
 const DEV_ORIGIN = "https://north-black-ops-dev.northblackops.workers.dev", DEV_PATHS = /^\/(link|card|rep)(\/|$)/; /* 0.17.17: the dev page may use the report parts only */
 const JWKS_URL = "https://login.eveonline.com/oauth/jwks";
@@ -108,6 +114,7 @@ const FB_KEEP_MS = 90 * 86400000, FB_TOTAL = 300, FB_DAY_ALL = 100, FB_IP_10 = 3
 const CARD_KEEP_MS = 90 * 86400000, CARD_TOTAL = 5000, CARD_IP_10 = 20, CARD_IP_DAY = 50, CARD_DAY_ALL = 3000; /* 0.17.12 */
 const CARD_IMG_MAX = 350000, CARD_IMG_TOTAL = 1500, CARD_IMG_DAY_ALL = 300, CARD_IMG_IP_DAY = 5; /* 0.17.16 (S1 option B): 5 new pictures a day per address */ /* 0.17.12: card pictures (JPEG 1200x630 drawn by the report page) */
 const LINK_KEEP_MS = 90 * 86400000, LINK_TOTAL = 20000, LINK_IP_10 = 40, LINK_IP_DAY = 100, LINK_DAY_ALL = 2000, DAY_MS = 86400000; /* 0.17.17 */
+const CORP_MS = 30 * 60000, CORP_GRACE_MS = 2 * 3600000, CORP_RETRY_MS = 15000; /* 0.17.18: corporation re-check, longest use of an old answer while EVE is down, pause after a failed look-up */
 const REPORT_PAGE = "https://pritch1.github.io/N8rth-Black-Ops/report.html";
 const REP_KEEP_MS = 90 * 86400000, REP_DAY_MAX = 20, REP_KILLS = 600, REP_MAX_BYTES = 120000, REP_TOTAL = 5000; /* 0.17.4 */
 const HOOK_RE = /^https:\/\/(discord\.com|discordapp\.com|ptb\.discord\.com|canary\.discord\.com)\/api\/webhooks\/\d{5,25}\/[\w-]{20,100}$/;
@@ -166,19 +173,32 @@ async function verifyToken(token, env, fetcher) {
   const allowed = String(env.CLIENT_IDS || "").split(",").map((s) => s.trim()).filter(Boolean);
   if (allowed.length && !aud.some((a) => allowed.includes(a))) return null;
   const m = /^CHARACTER:EVE:(\d+)$/.exec(String(body.sub || "")); if (!m) return null;
-  const who = { id: +m[1], name: String(body.name || "Pilot").slice(0, 40) };
+  const who = { id: +m[1], name: String(body.name || "Pilot").slice(0, 40), iat: (+body.iat || 0) * 1000 }; /* iat: when EVE issued this login (0.17.18) */
   idCache.set(h, { who, exp: Math.min(+body.exp * 1000, Date.now() + 600000) });
   if (idCache.size > 500) idCache.delete(idCache.keys().next().value);
   return who;
 }
-async function charInfo(id, fetcher) { /* public: corporation and alliance, cached 30 min */
-  const c = charCache.get(id); if (c && Date.now() - c.at < 1800000) return c.v;
-  const r = await fetcher(ESI + "/characters/" + id + "/", { headers: { Accept: "application/json", "User-Agent": UA } });
-  if (!r.ok) throw new Error("esi " + r.status);
-  const j = await r.json(), v = { corp: +j.corporation_id || 0, alliance: +j.alliance_id || 0 };
-  charCache.set(id, { at: Date.now(), v }); if (charCache.size > 2000) charCache.delete(charCache.keys().next().value);
-  return v;
+let corpFailAt = 0;
+async function charInfo(id, fetcher, since = 0) { /* public: corporation and alliance. 0.17.18: asked again every 30 min and for a login issued after the last answer */
+  const c = charCache.get(id), now = Date.now();
+  if (c && now - c.at < CORP_MS && c.at >= since) return c.v;
+  try {
+    if (now - corpFailAt < CORP_RETRY_MS) throw new Error("esi paused");
+    let row = null;
+    try {
+      const r = await fetcher(ESI + "/characters/affiliation/", { method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json", "User-Agent": UA }, body: JSON.stringify([id]) });
+      if (!r.ok) throw new Error("esi " + r.status);
+      row = (await r.json()).find((x) => +x.character_id === id);
+      if (!row || !(+row.corporation_id > 0)) throw new Error("esi: no corporation");
+    } catch (e) { corpFailAt = now; throw e; }
+    const v = { corp: +row.corporation_id, alliance: +row.alliance_id || 0 };
+    charCache.delete(id); charCache.set(id, { at: now, v }); if (charCache.size > 2000) charCache.delete(charCache.keys().next().value);
+    return v;
+  } catch (e) { if (c && now - c.at < CORP_GRACE_MS) return c.v; throw e; }
 }
+/* 0.17.18: the lock. Only these corporations use the tool */
+const memberCorps = (env) => list(env.MEMBER_CORPS || env.CREATORS).map(Number).filter((x) => x > 0);
+const isMember = (info, env) => info.corp > 0 && memberCorps(env).includes(info.corp);
 
 /* ---------- Worker: checks the login, then hands the request to the room ---------- */
 async function handle(request, env, fetcher = fetch) {
@@ -206,14 +226,18 @@ async function handle(request, env, fetcher = fetch) {
   const auth = request.headers.get("Authorization") || "", tok = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   const who = tok ? await verifyToken(tok, env, fetcher) : null;
   if (!who) return nothing(request);
-  let info; try { info = await charInfo(who.id, fetcher); } catch (_) { return json(request, { error: "eve_unreachable" }, 503); }
+  let info; try { info = await charInfo(who.id, fetcher, who.iat); } catch (_) { return json(request, { error: "eve_unreachable" }, 503); }
+  if (!isMember(info, env)) { /* 0.17.18: off the roster at once, and no fleet key is kept */
+    try { await env.ROOMS.get(env.ROOMS.idFromName(m[1])).fetch(new Request("https://room/gone", { method: "POST", headers: { "X-NBO-Who": JSON.stringify({ id: who.id, name: who.name }) } })); } catch (_) { /* the refusal stands anyway */ }
+    return json(request, { error: "not_corp" }, 403);
+  }
   const raw = request.headers.get("X-Room-Key") || "", key = raw.length >= 8 && raw.length <= 100 ? raw : ""; /* 0.16.0: same rule as the page */
   const maxBody = m[2] === "rep" ? REP_MAX_BYTES : m[2] === "fleet" ? 32000 : 4000; /* 0.17.8: fleet list of up to 300 */ /* 0.17.4: a saved report may be larger */
   if (+(request.headers.get("Content-Length") || 0) > maxBody) return json(request, { error: "too_big" }, 413);
   const stub = env.ROOMS.get(env.ROOMS.idFromName(m[1]));
   const body = request.method === "POST" ? await request.text() : "";
   if (body.length > maxBody) return json(request, { error: "too_big" }, 413);
-  const inner = new Request("https://room/" + m[2] + url.search, { method: request.method, headers: { "Content-Type": "application/json", "X-NBO-Who": JSON.stringify({ ...who, ...info }), "X-NBO-KeyHash": key ? await sha256("nbo-room:" + m[1] + ":" + key) : "", "X-NBO-Creators": String(env.CREATORS || ""), "X-NBO-Room": m[1], ...(m[1] === HOME_ROOM ? { "X-NBO-Home": "1", "X-NBO-Alliances": String(env.SHARED_ALLIANCES || ""), "X-NBO-Admins": String(env.SHARED_ADMINS || "") } : {}) }, body: request.method === "POST" ? body : undefined });
+  const inner = new Request("https://room/" + m[2] + url.search, { method: request.method, headers: { "Content-Type": "application/json", "X-NBO-Who": JSON.stringify({ ...who, ...info }), "X-NBO-KeyHash": key ? await sha256("nbo-room:" + m[1] + ":" + key) : "", "X-NBO-Creators": String(env.CREATORS || ""), "X-NBO-Room": m[1], ...(m[1] === HOME_ROOM ? { "X-NBO-Home": "1", "X-NBO-Corps": memberCorps(env).join(","), "X-NBO-Admins": String(env.SHARED_ADMINS || "") } : {}) }, body: request.method === "POST" ? body : undefined });
   const r = await stub.fetch(inner);
   return new Response(r.body, { status: r.status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors(request) } });
 }
@@ -226,9 +250,8 @@ async function shared(request, env, fetcher) {
   const auth = request.headers.get("Authorization") || "", tok = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   const who = tok ? await verifyToken(tok, env, fetcher) : null;
   if (!who) return nothing(request);
-  let info; try { info = await charInfo(who.id, fetcher); } catch (_) { return json(request, { error: "eve_unreachable" }, 503); }
-  const allis = list(env.SHARED_ALLIANCES).map(Number), corps = list(env.CREATORS).map(Number);
-  if (!((info.alliance && allis.includes(info.alliance)) || corps.includes(info.corp))) return nothing(request);
+  let info; try { info = await charInfo(who.id, fetcher, who.iat); } catch (_) { return json(request, { error: "eve_unreachable" }, 503); }
+  if (!isMember(info, env)) return json(request, { error: "not_corp" }, 403); /* 0.17.18 */
   const admin = listed(env.SHARED_ADMINS, who);
   if (+(request.headers.get("Content-Length") || 0) > 20000) return json(request, { error: "too_big" }, 413);
   const body = request.method === "POST" ? await request.text() : "";
@@ -527,6 +550,11 @@ export class Room {
     mem.set(id, { at: j.access_token, exp: Date.now() + Math.max(60, (+j.expires_in || 1200) - 90) * 1000 });
     return j.access_token;
   }
+  async dropKey(who, why) { /* 0.17.18 */
+    const keys = (await this.state.storage.get("fk")) || {}; if (!keys[who.id]) return;
+    delete keys[who.id]; await this.state.storage.put("fk", keys); (this.fkTok || new Map()).delete(who.id);
+    this.audit(who, why); await this.save();
+  }
   async fleetPull(f, now) { /* one read: the first key whose pilot is fleet boss places the fleet. 0.17.14: f = null means "watching":
        when a key holder is boss of an EVE fleet, the fleet record starts by itself. Returns { boss: { id, name, fid } | null, definite } */
     const keys = (await this.state.storage.get("fk")) || {}, st = (this.srvFleet = this.srvFleet || {});
@@ -535,6 +563,12 @@ export class Room {
     for (const sid of ids) {
       const id = +sid, k = keys[sid];
       if (now - (k.used || k.set || 0) > FK_KEEP_MS) { delete keys[sid]; dirty = true; continue; }
+      if (now - (k.corpAt || 0) > CORP_MS) { /* 0.17.18: is the key holder still in the corporation? (EVE down: asked again next time) */
+        try {
+          if (!isMember(await charInfo(id, fetch), this.env)) { delete keys[sid]; (this.fkTok || new Map()).delete(id); dirty = removed = true; this.audit({ id, name: k.name }, "fleet key removed (not in the corporation)"); why.push(k.name + ": not in the corporation, key removed"); continue; }
+          k.corpAt = now; dirty = true;
+        } catch (_) { /* next read */ }
+      }
       if (done) continue;
       const h = { Accept: "application/json", "User-Agent": UA };
       try {
@@ -694,11 +728,16 @@ export class Room {
         await this.state.storage.put("shared", next);
         return this.out({ ok: true, admin, ...next });
       }
-      return this.out({ ok: true, admin, ...cur });
+      return this.out({ ok: true, member: true, admin, ...cur }); /* 0.17.18: only a pilot of the corporation gets this far */
     }
     const keyHash = request.headers.get("X-NBO-KeyHash") || "";
     let body = {}; if (request.method === "POST") { try { body = JSON.parse(await request.text() || "{}"); } catch (_) { body = {}; } }
     await this.load();
+    if (path === "gone") { /* 0.17.18: sent by the relay when a pilot is not (or no longer) in the corporation */
+      this.roster.delete(who.id); this.viewers.delete(who.id);
+      if (this.cfg) await this.dropKey(who, "fleet key removed (not in the corporation)");
+      return this.out({ ok: true });
+    }
     if (this.cfg && !this.watchChecked && this.state.storage.getAlarm) { this.watchChecked = true; try { if (!(await this.state.storage.getAlarm()) && Object.keys((await this.state.storage.get("fk")) || {}).length) await this.state.storage.setAlarm(Date.now() + 2000); } catch (_) { /* next request */ } } /* 0.17.14 */
     if (path === "create") {
       if (this.cfg || request.headers.get("X-NBO-Home") === "1") return this.out({ error: "not_found" }, 404); /* 0.17.10: N8RTH makes itself */
@@ -713,11 +752,12 @@ export class Room {
     }
     const home = request.headers.get("X-NBO-Home") === "1"; /* 0.17.10: the alliance room, no key */
     if (home) {
-      const allis = list(request.headers.get("X-NBO-Alliances")).map(Number).filter((x) => x > 0), adm = request.headers.get("X-NBO-Admins") || "";
+      const corps = list(request.headers.get("X-NBO-Corps")).map(Number).filter((x) => x > 0), adm = request.headers.get("X-NBO-Admins") || "";
       let ch = false;
-      if (!this.cfg) { this.cfg = { created: Date.now(), home: true, keyHash: "", admins: [], fcs: [], names: {}, rules: [], nextRule: 1, settings: { fcSeeAll: true, matrix: JSON.parse(JSON.stringify(HOME_MATRIX)) }, audit: [] }; this.audit(who, "the alliance room N8RTH was created (first use)"); ch = true; }
+      if (!this.cfg) { this.cfg = { created: Date.now(), home: true, keyHash: "", admins: [], fcs: [], names: {}, rules: [], nextRule: 1, settings: { fcSeeAll: true, matrix: JSON.parse(JSON.stringify(HOME_MATRIX)) }, audit: [] }; this.audit(who, "the room N8RTH was created (first use)"); ch = true; }
       if (!this.cfg.home) { this.cfg.home = true; this.cfg.settings.matrix = JSON.parse(JSON.stringify(HOME_MATRIX)); ch = true; }
-      for (const a of allis) if (!this.cfg.rules.some((r) => r.kind === "alliance" && r.value === a)) { this.cfg.rules.push({ id: this.cfg.nextRule++, kind: "alliance", value: a, name: "the alliance", on: true }); ch = true; }
+      if (this.cfg.rules.some((r) => r.kind === "alliance")) { this.cfg.rules = this.cfg.rules.filter((r) => r.kind !== "alliance"); this.audit(who, "N8RTH is now for the corporation only (alliance rule removed)"); ch = true; } /* 0.17.18 */
+      for (const a of corps) if (!this.cfg.rules.some((r) => r.kind === "corp" && r.value === a)) { this.cfg.rules.push({ id: this.cfg.nextRule++, kind: "corp", value: a, name: "the corporation", on: true }); ch = true; }
       if (listed(adm, who) && !this.cfg.admins.includes(who.id)) { this.cfg.admins.push(who.id); this.cfg.names[who.id] = who.name; this.audit(who, "is Admin of N8RTH (page Admin)"); ch = true; }
       if (!this.cfg.settings.fcSeeAll) { this.cfg.settings.fcSeeAll = true; ch = true; }
       if (ch) await this.save();

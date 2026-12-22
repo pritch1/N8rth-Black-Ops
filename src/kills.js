@@ -51,7 +51,7 @@ async function kbTick() {
   KB.busy = true;
   try {
     const u = inUrl(); if (!u) throw new Error('no server');
-    const r = await fetch(u + '/api/v1/summary', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+    const r = await fetch(u + '/api/v1/summary', { headers: await intelHead(), cache: 'no-store' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
     if (!j || !Array.isArray(j.killmails)) throw new Error('no killmails');
@@ -317,7 +317,7 @@ async function loadHistory() {
   KB.histTried = now;
   try {
     const u = inUrl(); if (!u) throw new Error('no server');
-    const r = await fetch(u + '/api/v1/history', { headers: { Accept: 'application/json' } });
+    const r = await fetch(u + '/api/v1/history', { headers: await intelHead() });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json(); if (!j || !Array.isArray(j.history)) throw new Error('bad');
     KB.hist = j.history; KB.histAt = Date.now(); KB.histErr = false;
