@@ -56,10 +56,10 @@ Each extra permission must be ticked on the EVE app first. Then tick it in the l
 
 ### Rooms (Admins)
 
-- **Create room:** type a new name (3–40 letters, digits or `-`) and a key (8–100 characters). Only allowed corporations can create one; the creator becomes Admin.
+- **Create room:** type a new name (3–40 letters, digits or `-`) and a key (8–100 characters). Only allowed corporations can create one; your FCs and Admins run it, as in every room.
 - **Corporation only:** the relay and the intel server answer pilots of `MEMBER_CORPS` only, whatever a room's allow rules say. The corporation is checked again every 30 minutes and at each login renewal (EVE itself can lag up to an hour). Battle report links stay open to anyone. In `worker/index.js` the same corporation is `TRACK_CORP` (or set the `MEMBER_CORPS` variable) and `CLIENT_IDS` is your EVE app.
 - **Allow rules:** by pilot, corporation or alliance, among those pilots. Share the key privately.
-- **Grant roles:** Hunter, Trouble maker, FC, Admin.
+- **Roles:** **Settings › Users and roles** (FC and above). One set of roles for the whole site. FCs give **Hunter** and **Approved to see hunters**; Admins also give **Admin** and **FC**. Nobody can choose Hunter, and each extra character needs its own. The page Admin (`SHARED_ADMINS`) is the owner and cannot be changed by others.
 - **Rotate key** if it leaks: everyone must use the new one.
 - 10 wrong keys from one pilot in 15 minutes lock that pilot out for 15 minutes.
 - **Shared op (FC/Admin):** set a target in Route, then **BLOPS › Ops › Share my target and route**.
@@ -129,7 +129,7 @@ The full text is in the page (**Privacy** at the bottom). In short:
 
 - Without a login, nothing about you is sent.
 - Your location is shared only inside a HUNTERS room you joined, and is **ON** there until you switch it **OFF**.
-- **FC and Admin** see everyone sharing (a room setting).
+- **FC and Admin** see everyone sharing, in every room.
 - Your blue-timer end goes to the room only if you gave the Jump fatigue permission.
 - Discord alerts are seen by everyone in that Discord channel.
 - **HIDDEN** hides you from members and FCs. A room Admin can still see you; that is written to the audit trail, and you are not told on screen.
