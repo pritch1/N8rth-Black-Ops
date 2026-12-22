@@ -1,8 +1,10 @@
-# M16: run every test on each push to main (and by hand from the Actions tab). The page is built, then each milestone test runs
+# M16: run every test on each push and pull request to main (and by hand from the Actions tab). The page is built, then each milestone test runs
 # in headless Chromium (Playwright); the intel worker and the relay have their own Node tests. Nothing is deployed from here.
 name: tests
 on:
   push:
+    branches: [main]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 permissions:

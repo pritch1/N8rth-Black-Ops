@@ -1,5 +1,5 @@
 /* main: boot + test hook (M1) */
-function showFatal(text) { const f = $('fatal'); f.textContent = text; f.hidden = false; }
+function showFatal(text) { const f = $('fatal'); f.textContent = text; f.hidden = false; $('land').hidden = true; /* 0.17.68: the landing page is up from the first paint; do not hide the message behind it */ }
 try {
   bindUi();
   bindFuel();
