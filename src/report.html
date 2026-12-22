@@ -967,21 +967,23 @@ async function cardPicture() {
   return '';
 }
 let cardP = null, picP = null;
-function cardLink() { /* the card link, or the plain page link if the relay cannot make one */
+const LONG_LINK = 150; /* 0.17.65: a longer page link (many systems, sides or pilots) looks like spam in Discord, so it is never copied as the fallback */
+function cardLink() { /* the card link, or the plain page link if the relay cannot make one and it is short; null = no link to give */
   const relay = ((CFG && CFG.relayUrl) || '').replace(/\/$/, ''), src = cardSrcNow();
   if (D.demo || !relay || !src || !D.sysIds || !D.sysIds.length) return Promise.resolve(pageUrl());
   if (!picP) picP = cardPicture();
   if (!cardP) { cardP = picP.then((img) => fetch(relay + '/card', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...cardBody(src), img }), cache: 'no-store' }))
     .then((r) => (r.ok ? r.json() : null)).then((j) => (j && /^https:\/\/[^\s"<>]+\/b\/[A-Za-z0-9_-]{16}$/.test(j.url) ? j.url : null)).catch(() => null)
-    .then((u) => { if (!u) cardP = null; return u || pageUrl(); }); }
+    .then((u) => { if (!u) cardP = null; return u || (pageUrl().length <= LONG_LINK ? pageUrl() : null); }); }
   return cardP;
 }
 async function copyLater(p, ok) { /* iPhone Safari only copies inside the tap, so the text is handed over as a promise where it can be */
+  p = p.then((t) => { if (!t) throw new Error('no_link'); return t; }); /* 0.17.65: cardLink gave no link: copy nothing */
   try {
     if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) await navigator.clipboard.write([new ClipboardItem({ 'text/plain': p.then((t) => new Blob([t], { type: 'text/plain' })) })]);
     else await navigator.clipboard.writeText(await p);
     toast(ok(await p));
-  } catch (_) { const t = await p, ta = $('txt'); ta.value = t; ta.focus(); ta.select(); toast('Copy did not work here: the text is selected below, copy it from there.'); }
+  } catch (_) { const t = await p.catch(() => null), ta = $('txt'); if (!t) { toast('The short link could not be made right now. Try again in a few minutes.'); return; } ta.value = t; ta.focus(); ta.select(); toast('Copy did not work here: the text is selected below, copy it from there.'); }
 }
 const cardToast = (t) => (/\/b\/[A-Za-z0-9_-]{16}$/.test(t.trim().split('\n').pop()) ? 'Copied. Discord will show it as a card.' : 'Copied.');
 let toastT = 0; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2200); }
@@ -1190,9 +1192,9 @@ async function start() {
   document.querySelectorAll('[data-sp]').forEach((b) => b.addEventListener('click', () => { S.speed = +b.dataset.sp; document.querySelectorAll('[data-sp]').forEach((x) => x.classList.toggle('on', x === b)); }));
   $('zin').addEventListener('click', () => zoom(0.5)); $('zout').addEventListener('click', () => zoom(2)); $('zreset').addEventListener('click', () => { fitView(); redrawViews(); }); $('zall').addEventListener('click', () => { S.a = 0; S.b = D.end; redrawViews(); });
   $('pl').addEventListener('click', () => pan(-0.4)); $('pr').addEventListener('click', () => pan(0.4));
-  const storyCopy = () => { if (!D.cm) D.cm = buildCm(); const st = buildStory(); const t = st ? st.brief : ''; return copyLater(cardLink().then((l) => t + '\n' + l), cardToast); };
+  const storyCopy = () => { if (!D.cm) D.cm = buildCm(); const st = buildStory(); const t = st ? st.brief : ''; return copyLater(cardLink().then((l) => l && t + '\n' + l), cardToast); };
   $('cpStory').addEventListener('click', storyCopy); $('cpStory2').addEventListener('click', storyCopy);
-  $('cpLink').addEventListener('click', () => copyLater(cardLink(), cardToast)); $('cpText').addEventListener('click', () => copy($('txt').value, $('txt'))); $('cpDisc').addEventListener('click', () => copyLater(cardLink().then(discordText), cardToast));
+  $('cpLink').addEventListener('click', () => copyLater(cardLink(), cardToast)); $('cpText').addEventListener('click', () => copy($('txt').value, $('txt'))); $('cpDisc').addEventListener('click', () => copyLater(cardLink().then((l) => l && discordText(l)), cardToast));
   let rz = 0; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (D) redrawViews(); }, 120); });
   const links = [...document.querySelectorAll('#mini a')], secs = links.map((a) => document.querySelector(a.getAttribute('href')));
   if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) links.forEach((a, i) => a.classList.toggle('on', secs[i] === e.target)); }), { rootMargin: '-45% 0px -50% 0px' }); secs.forEach((s) => io.observe(s)); }
