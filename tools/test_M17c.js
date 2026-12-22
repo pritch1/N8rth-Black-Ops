@@ -119,6 +119,11 @@ const handle = async (route, rq) => {
   check('?br= reads the window from the intel server and builds the report', S.intel.length >= 1 && /Kill window|Battle report/.test(await txt(page, '#subline')) && /Moros/i.test(await txt(page, '#kotn')));
   check('without a fleet record the presence section is hidden and the scorecard says what it needs', !(await page.isVisible('#pres')) && /fleet record/.test(await txt(page, '#bcards')));
   check('"Replay on map" opens the main page with the same kill window', /^index\.html\?map=1&br=/.test(await page.getAttribute('#onmap', 'href')));
+  { S.cardDown = true; const sides = Array.from({ length: 20 }, (_, i) => (98000100 + i) + ':B').join(','); /* 0.17.65: a long link is never the fallback */
+    await page.goto(base + '?br=' + (T0 - 60) + '-' + (T0 + 1000) + '-' + SYS1 + '.' + SYS2 + '&s=' + sides, { waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000);
+    await page.evaluate(() => navigator.clipboard.writeText('before')).catch(() => {});
+    await page.click('#cpLink'); await sleep(500); const t4 = await page.evaluate(() => navigator.clipboard.readText()).catch(() => ''), msg = await txt(page, '#toast'); S.cardDown = false;
+    check('0.17.65 relay cannot make a card for a long link: nothing is copied and the page says so', t4 === 'before' && /could not be made/.test(msg), t4.slice(0, 80) + ' | ' + msg); }
 
   console.log('zKillboard related link (?zk=)');
   const zt = new Date((T0 - 600) * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 12), zurl = base + '?zk=' + SYS1 + '-' + zt;
