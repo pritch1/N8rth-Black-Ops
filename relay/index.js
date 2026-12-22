@@ -89,8 +89,16 @@
      Reports, report links and Discord cards stay open to anyone with the link, and feedback stays open.
    - 0.17.10: the home room "n8rth" (HOME_ROOM). No key: every pilot of MEMBER_CORPS is in it (allow rules = those corporations),
      the page Admin (SHARED_ADMINS) is its Admin, it is created on first use, and by default each pilot sees only their own pin
-     (FC and Admin always see everyone). FC and the other roles are given there once and follow the pilot. Other rooms work as before. */
-const VERSION = "0.17.18";
+     (FC and Admin always see everyone). FC and the other roles are given there once and follow the pilot.
+   - 0.17.19 (22 Dec 2026, O-20): ONE SET OF ROLES for the whole site. N8RTH's settings hold them (Admin, FC, Hunter, "approved"); every other
+     room asks N8RTH (at most every ROLES_MS) and no longer has roles of its own. GET/POST /roles = the "Users and roles" page.
+     The page Admin (SHARED_ADMINS) is the owner: always Admin and FC, and nobody can change that. Admins give Admin and FC; FC and above
+     give Hunter and "approved". HUNTER IS NEVER CHOSEN: a report may only say trouble or fleet; a pilot who was given Hunter shows as hunter.
+     Hunters are protected. Below FC a pilot gets only their own entry, plus: a hunter gets APPROVED trouble makers; an approved trouble
+     maker gets hunters; an approved hunter gets other approved hunters. FC and Admin get everyone (HIDDEN as before). Giving or taking
+     Hunter clears "approved", so an approval never changes its meaning by itself. The old "Who sees what" switches are gone.
+     The check-in (/shared?ping=1) may say trouble or fleet, so the page can show it; kept 7 days with the name, no location. */
+const VERSION = "0.17.19";
 const ORIGINS = ["https://pritch1.github.io"];
 const DEV_ORIGIN = "https://north-black-ops-dev.northblackops.workers.dev", DEV_PATHS = /^\/(link|card|rep)(\/|$)/; /* 0.17.17: the dev page may use the report parts only */
 const JWKS_URL = "https://login.eveonline.com/oauth/jwks";
@@ -101,7 +109,9 @@ const BAD_KEY_MAX = 10, BAD_KEY_MS = 15 * 60000; /* 0.16.0: wrong-key lock */
 const KEEP_MS = 90000;             /* 0.15.2: keep the room awake this long after the last request (memory-only roster) */
 const STALE_MS = 75000;            /* a pilot who has not reported for 75 s is shown greyed as "not reporting" (never removed) */
 const VIEWER_MS = 40000;           /* someone who polled the roster in the last 40 s counts as "can see me now" */
-const ROLES = ["hunter", "trouble", "fleet"]; /* 0.17.5: fleet = line pilot, seen only by FC/Admin */
+const chosen = (x) => (x === "trouble" ? "trouble" : "fleet"); /* 0.17.19: what a pilot may choose; Hunter is only ever given */
+const ROLES_MS = 5000, ROLES_GRACE_MS = 300000, ROLE_MAX = 1000; /* 0.17.19: how often a room asks N8RTH for the roles; longest use of an old answer if that fails; longest role list */
+const LEAD_OPS = ["grantHunter", "revokeHunter", "approve", "unapprove"], ADMIN_OPS = ["grantFC", "revokeFC", "revokeAllFC", "grantAdmin", "revokeAdmin"];
 const WAIT_MS = 24 * 3600000, WAIT_MAX = 60, DENY_MS = 24 * 3600000; /* 0.17.5: join requests */
 const SEEN_KEEP_MS = 7 * 86400000, SEEN_WRITE_MS = 5 * 60000, SEEN_MAX = 2000; /* 0.17.5: pilots using the tool */
 const OP_MS = 24 * 3600000;        /* 0.17.0: a shared op is forgotten after 24 h */
@@ -123,8 +133,8 @@ const ALERT_SAME_MS = 15 * 60000, ALERT_HOUR_MAX = 12; /* the same alert once pe
 function alertText(t) { /* no control characters, no links, no mentions, short */
   return String(t || "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\b(https?:\/\/|www\.)\S*/gi, "").replace(/@/g, "@\u200b").replace(/\s+/g, " ").trim().slice(0, 280);
 }
-const HOME_ROOM = "n8rth", HOME_MATRIX = { hunter: { hunters: false, trouble: false }, trouble: { hunters: false, trouble: false } }; /* 0.17.10 */
-const DEFAULT_MATRIX = { hunter: { hunters: false, trouble: true }, trouble: { hunters: false, trouble: false } }; /* 0.12.2 (user): only FC and Admin see everyone; hunters see trouble makers */
+const HOME_ROOM = "n8rth"; /* 0.17.10 */
+const OLD_SETTINGS = { fcSeeAll: true, matrix: { hunter: { hunters: false, trouble: false }, trouble: { hunters: false, trouble: false } } }; /* 0.17.19: only so that a page from before v0.17.69 can still draw its Room admin panel */
 
 const originAllowed = (o, request) => ORIGINS.includes(o) || (o === DEV_ORIGIN && DEV_PATHS.test(new URL(request.url).pathname));
 function cors(request) {
@@ -214,6 +224,7 @@ async function handle(request, env, fetcher = fetch) {
   if (url.pathname === "/link") return linkMake(request, env); /* 0.17.17 */
   const lp = /^\/link\/([A-Za-z0-9]{10}|[A-Za-z0-9_-]{16})$/.exec(url.pathname); if (lp) return linkRead(request, env, lp[1]);
   if (url.pathname === "/shared") return shared(request, env, fetcher);
+  if (url.pathname === "/roles") return roles(request, env, fetcher); /* 0.17.19 */
   if (url.pathname === "/feedback") return feedback(request, env, fetcher);
   const rp = /^\/rep\/([A-Za-z0-9_-]{16})$/.exec(url.pathname); /* 0.17.4: a saved battle report, readable by anyone with the link */
   if (rp) {
@@ -257,9 +268,30 @@ async function shared(request, env, fetcher) {
   const body = request.method === "POST" ? await request.text() : "";
   if (body.length > 20000) return json(request, { error: "too_big" }, 413);
   const stub = env.ROOMS.get(env.ROOMS.idFromName("__shared"));
-  const q = new URL(request.url).searchParams, mode = q.get("seen") === "1" ? "?seen=1" : q.get("ping") === "1" ? "?ping=1" : ""; /* 0.17.5 */
+  const q = new URL(request.url).searchParams, mode = q.get("seen") === "1" ? "?seen=1" : q.get("ping") === "1" ? "?ping=1" + (q.has("role") ? "&role=" + chosen(q.get("role")) : "") : ""; /* 0.17.5 */
   const r = await stub.fetch(new Request("https://room/shared" + mode, { method: request.method, headers: { "Content-Type": "application/json", "X-NBO-Who": JSON.stringify({ ...who, ...info }), "X-NBO-Shared-Admin": admin ? "1" : "" }, body: request.method === "POST" ? body : undefined }));
   return new Response(r.body, { status: r.status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors(request) } });
+}
+/* ---------- 0.17.19: Users and roles (FC and above) ---------- */
+async function roles(request, env, fetcher) { /* GET: every pilot seen in 7 days and every role holder. POST { op, id, name }: change one role, answers with the new list */
+  if (request.method !== "GET" && request.method !== "POST") return nothing(request);
+  const auth = request.headers.get("Authorization") || "", tok = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  const who = tok ? await verifyToken(tok, env, fetcher) : null;
+  if (!who) return nothing(request);
+  let info; try { info = await charInfo(who.id, fetcher, who.iat); } catch (_) { return json(request, { error: "eve_unreachable" }, 503); }
+  if (!isMember(info, env)) return json(request, { error: "not_corp" }, 403);
+  if (+(request.headers.get("Content-Length") || 0) > 1000) return json(request, { error: "too_big" }, 413);
+  const body = request.method === "POST" ? await request.text() : "";
+  if (body.length > 1000) return json(request, { error: "too_big" }, 413);
+  const h = { "Content-Type": "application/json", "X-NBO-Who": JSON.stringify({ ...who, ...info }) }, at = (name) => env.ROOMS.get(env.ROOMS.idFromName(name));
+  const r = await at(HOME_ROOM).fetch(new Request("https://room/roles", { method: request.method, headers: { ...h, "X-NBO-Room": HOME_ROOM, "X-NBO-Home": "1", "X-NBO-Corps": memberCorps(env).join(","), "X-NBO-Admins": String(env.SHARED_ADMINS || "") }, body: request.method === "POST" ? body : undefined }));
+  const R = await r.json(); if (r.status !== 200) return json(request, R, r.status);
+  const s = await (await at("__shared").fetch(new Request("https://room/shared?seen=1", { headers: { ...h, "X-NBO-Shared-Admin": "1" } }))).json(); /* only reached by an FC or Admin: the room above said yes */
+  if (!s.ok) return json(request, { error: "slow_down" }, 429);
+  const P = new Map(s.pilots.map((p) => [p.id, { id: p.id, name: p.name, corp: p.corp, last: p.last, role: chosen(p.role) }]));
+  for (const id of [...R.owners, ...R.admins, ...R.fcs, ...R.hunters, ...R.approved]) if (!P.has(id)) P.set(id, { id, name: R.names[id] || "#" + id, corp: 0, last: 0, role: "fleet" });
+  for (const [id, p] of P) { p.owner = R.owners.includes(id); p.admin = p.owner || R.admins.includes(id); p.fc = p.owner || R.fcs.includes(id); p.hunter = R.hunters.includes(id); p.approved = R.approved.includes(id); }
+  return json(request, { ok: true, me: R.me, now: s.now, today: s.today, week: s.week, pilots: [...P.values()] });
 }
 function cleanShared(b, old) {
   const out = { ansi: old.ansi || "", harb: old.harb || [] };
@@ -488,6 +520,7 @@ export class Room {
   async load() {
     if (this.cfg) return this.cfg;
     this.cfg = (await this.state.storage.get("cfg")) || null;
+    if (this.cfg && this.cfg.home && !this.cfg.hunters) { this.cfg.hunters = Object.entries(this.cfg.roleLock || {}).filter(([, v]) => v === "hunter").map(([id]) => +id); this.cfg.approved = []; } /* 0.17.19: Hunters an Admin had assigned stay Hunters */
     return this.cfg;
   }
   async save() { await this.state.storage.put("cfg", this.cfg); }
@@ -497,8 +530,48 @@ export class Room {
     const now = Date.now(), l = (this.rate.get(id) || []).filter((t) => now - t < 10000); l.push(now); this.rate.set(id, l);
     return l.length > 40;
   }
-  isAdmin(who) { return this.cfg.admins.includes(who.id); }
-  isFc(who) { return this.cfg.fcs.includes(who.id); }
+  /* ---------- 0.17.19: roles, the same in every room ---------- */
+  roles() { const c = this.cfg && this.cfg.home ? this.cfg : this.site || {}; return { admins: c.admins || [], fcs: c.fcs || [], hunters: c.hunters || [], approved: c.approved || [] }; }
+  async syncRoles(now) { /* a room other than N8RTH: ask N8RTH. false = no answer and nothing recent, so nobody is let in */
+    if (this.site && now - this.siteAt < ROLES_MS) return true;
+    try {
+      const r = await this.env.ROOMS.get(this.env.ROOMS.idFromName(HOME_ROOM)).fetch(new Request("https://room/role-snap"));
+      if (r.status !== 200) throw new Error("roles " + r.status);
+      this.site = await r.json(); this.siteAt = now; return true;
+    } catch (_) { return !!this.site && now - this.siteAt < ROLES_GRACE_MS; }
+  }
+  isOwner(who) { /* the page Admin; an old list with names is matched at that pilot's own request and then known by ID */
+    if (listed(this.env.SHARED_ADMINS, who)) { (this.owners = this.owners || new Set()).add(who.id); return true; }
+    return !!this.owners && this.owners.has(who.id);
+  }
+  isAdmin(who) { return this.isOwner(who) || this.roles().admins.includes(who.id); }
+  isFc(who) { return this.isOwner(who) || this.roles().fcs.includes(who.id); }
+  isLead(who) { return this.isAdmin(who) || this.isFc(who); }
+  roleOf(e) { return !e.eve && this.roles().hunters.includes(e.id) ? "hunter" : chosen(e.role); }
+  sees(id, role, e) { /* may pilot id (showing as role) get this other pilot's entry? The one rule for hunters, trouble makers and fleet */
+    if (this.isLead({ id })) return true;
+    const ok = this.roles().approved, R = this.roleOf(e);
+    if (R === "trouble") return role === "hunter" && ok.includes(e.id);
+    if (R === "hunter") return ok.includes(id) && (role === "trouble" || (role === "hunter" && ok.includes(e.id)));
+    return false;
+  }
+  roleOp(who, op, id, name) { /* N8RTH only. Returns an error word, or "" when done */
+    const lead = LEAD_OPS.includes(op), adm = ADMIN_OPS.includes(op), c = this.cfg;
+    if (!lead && !adm) return "bad_op";
+    if (!(lead ? this.isLead(who) : this.isAdmin(who))) return "not_allowed";
+    if (op === "revokeAllFC") { this.audit(who, "revoked ALL FC (" + c.fcs.length + ")"); c.fcs = []; return ""; }
+    if (!okInt(id, 1, 2147483647)) return "bad_id";
+    if (this.isOwner({ id }) && !(who.id === id && (op === "grantHunter" || op === "revokeHunter"))) return "owner"; /* the owner alone may show as a hunter or not */
+    if (op === "revokeAdmin" && c.admins.length <= 1 && c.admins.includes(id)) return "last_admin";
+    const key = { grantHunter: "hunters", revokeHunter: "hunters", approve: "approved", unapprove: "approved", grantFC: "fcs", revokeFC: "fcs", grantAdmin: "admins", revokeAdmin: "admins" }[op], give = op === "approve" || op.startsWith("grant");
+    if (give && !c[key].includes(id) && c[key].length >= ROLE_MAX) return "too_many";
+    if (c[key].includes(id) === give) return ""; /* already so */
+    c[key] = c[key].filter((x) => x !== id); if (give) c[key].push(id);
+    if (key === "hunters") c.approved = c.approved.filter((x) => x !== id); /* an approval is for the role it was given for */
+    if (give && !c.names[id] && name) c.names[id] = plain(name, 40);
+    this.audit(who, { grantHunter: "made hunter: ", revokeHunter: "no longer hunter: ", approve: "approved to see hunters: ", unapprove: "no longer approved to see hunters: ", grantFC: "granted FC to ", revokeFC: "revoked FC from ", grantAdmin: "made admin: ", revokeAdmin: "removed admin: " }[op] + (c.names[id] || "#" + id));
+    return "";
+  }
   opNow() { const o = this.cfg.op; return o && Date.now() - o.at < OP_MS ? o : null; }
   /* ---------- 0.17.3: fleet record ---------- */
   fleetEnd(f) { return f.t1 || (Date.now() - f.t0 >= FLEET_MAX_MS ? f.t0 + FLEET_MAX_MS : 0); } /* 0 = still up */
@@ -697,12 +770,9 @@ export class Room {
     if (this.isAdmin(who) || this.isFc(who)) return true;
     return this.cfg.rules.some((r) => r.on && ((r.kind === "char" && r.value === who.id) || (r.kind === "corp" && r.value === who.corp) || (r.kind === "alliance" && who.alliance && r.value === who.alliance)));
   }
-  /* what a caller may see: { hunters: bool, trouble: 'all' | 'own' | 'none', all: bool } */
-  view(who, myRole) {
-    const fc = this.isFc(who), admin = this.isAdmin(who);
-    if ((fc || admin) && this.cfg.settings.fcSeeAll) return { hunters: true, trouble: "all", all: true };
-    const row = this.cfg.settings.matrix[myRole === "trouble" ? "trouble" : "hunter"] || DEFAULT_MATRIX.hunter; /* 0.17.5: FLEET pilots see what hunters see */
-    return { hunters: !!row.hunters, trouble: row.trouble ? "all" : "own", all: false };
+  view(who, role) { /* the same rule in words, for the page's texts; what is sent is decided by sees() */
+    const all = this.isLead(who);
+    return { hunters: all || (role !== "fleet" && this.roles().approved.includes(who.id)), trouble: all || role === "hunter" ? "all" : "own", all };
   }
   async fetch(request) {
     const path = new URL(request.url).pathname.slice(1);
@@ -710,6 +780,7 @@ export class Room {
     if (path === "fb-add" || path === "fb-list" || path === "fb-del") return this.feedback(request, path); /* 0.17.7: only in "__feedback" */
     if (path === "card-put" || path === "card-get" || path === "card-img" || path === "card-list" || path === "card-del") return this.cards(request, path); /* 0.17.12: only in "__cards" */
     if (path === "link-put" || path === "link-get") return this.links(request, path); /* 0.17.17: only in "__links" */
+    if (path === "role-snap") { await this.load(); return this.out(this.roles()); } /* 0.17.19: only asked by other rooms (syncRoles), never from outside */
     this.keepAwake();
     let who; try { who = JSON.parse(request.headers.get("X-NBO-Who") || "null"); } catch (_) { who = null; }
     if (!who || !who.id) return this.out({ error: "not_found" }, 404);
@@ -717,7 +788,7 @@ export class Room {
     if (this.limited(who.id)) return this.out({ error: "slow_down" }, 429);
     if (path === "shared") { /* 0.17.2: the alliance-wide store lives in its own object ("__shared"; rooms cannot have that name) */
       const admin = request.headers.get("X-NBO-Shared-Admin") === "1", sq = new URL(request.url).searchParams;
-      await this.noteSeen(who);
+      await this.noteSeen(who, sq.get("role"));
       if (sq.get("ping") === "1") return this.out({ ok: true });
       if (sq.get("seen") === "1") return admin ? this.out({ ok: true, ...(await this.seenList()) }) : this.out({ error: "not_found" }, 404);
       const cur = (await this.state.storage.get("shared")) || { ansi: "", harb: [], at: 0, byName: "" };
@@ -743,9 +814,9 @@ export class Room {
       if (this.cfg || request.headers.get("X-NBO-Home") === "1") return this.out({ error: "not_found" }, 404); /* 0.17.10: N8RTH makes itself */
       const creators = String(request.headers.get("X-NBO-Creators") || "").split(",").map((s) => +s.trim()).filter(Boolean);
       if (!keyHash || !creators.length || !(creators.includes(who.corp) || creators.includes(who.alliance) || creators.includes(who.id))) return this.out({ error: "not_found" }, 404);
-      this.cfg = { created: Date.now(), keyHash, admins: [who.id], fcs: [], names: { [who.id]: who.name },
+      this.cfg = { created: Date.now(), keyHash, names: { [who.id]: who.name },
         rules: [{ id: 1, kind: "corp", value: who.corp, name: "your corporation", on: true }], nextRule: 2,
-        settings: { fcSeeAll: true, matrix: JSON.parse(JSON.stringify(DEFAULT_MATRIX)) }, audit: [] };
+        settings: {}, audit: [] };
       this.audit(who, "created the room; allow rule: corporation " + who.corp);
       await this.save();
       return this.out({ ok: true, created: true });
@@ -754,12 +825,10 @@ export class Room {
     if (home) {
       const corps = list(request.headers.get("X-NBO-Corps")).map(Number).filter((x) => x > 0), adm = request.headers.get("X-NBO-Admins") || "";
       let ch = false;
-      if (!this.cfg) { this.cfg = { created: Date.now(), home: true, keyHash: "", admins: [], fcs: [], names: {}, rules: [], nextRule: 1, settings: { fcSeeAll: true, matrix: JSON.parse(JSON.stringify(HOME_MATRIX)) }, audit: [] }; this.audit(who, "the room N8RTH was created (first use)"); ch = true; }
-      if (!this.cfg.home) { this.cfg.home = true; this.cfg.settings.matrix = JSON.parse(JSON.stringify(HOME_MATRIX)); ch = true; }
+      if (!this.cfg) { this.cfg = { created: Date.now(), home: true, keyHash: "", admins: [], fcs: [], hunters: [], approved: [], names: {}, rules: [], nextRule: 1, settings: {}, audit: [] }; this.audit(who, "the room N8RTH was created (first use)"); ch = true; }
       if (this.cfg.rules.some((r) => r.kind === "alliance")) { this.cfg.rules = this.cfg.rules.filter((r) => r.kind !== "alliance"); this.audit(who, "N8RTH is now for the corporation only (alliance rule removed)"); ch = true; } /* 0.17.18 */
       for (const a of corps) if (!this.cfg.rules.some((r) => r.kind === "corp" && r.value === a)) { this.cfg.rules.push({ id: this.cfg.nextRule++, kind: "corp", value: a, name: "the corporation", on: true }); ch = true; }
       if (listed(adm, who) && !this.cfg.admins.includes(who.id)) { this.cfg.admins.push(who.id); this.cfg.names[who.id] = who.name; this.audit(who, "is Admin of N8RTH (page Admin)"); ch = true; }
-      if (!this.cfg.settings.fcSeeAll) { this.cfg.settings.fcSeeAll = true; ch = true; }
       if (ch) await this.save();
     }
     if (!this.cfg) return this.out({ error: "not_found" }, 404);
@@ -771,11 +840,23 @@ export class Room {
       return this.out({ error: "not_found" }, 404);
     }
     const now = Date.now();
+    if (!home && !(await this.syncRoles(now))) return this.out({ error: "try_again" }, 503); /* 0.17.19 */
+    if (path === "roles") { /* 0.17.19: N8RTH only; see roles() above for the list the page gets */
+      if (!home || !this.isLead(who)) return this.out({ error: "not_found" }, 404);
+      if (request.method === "POST") {
+        const err = this.roleOp(who, String(body.op || ""), +body.id || 0, body.name);
+        if (err) return this.out({ error: err }, err === "not_allowed" || err === "owner" ? 403 : 400);
+        await this.save();
+      }
+      const R = this.roles(), owners = [...new Set([...list(this.env.SHARED_ADMINS).filter((x) => /^\d+$/.test(x)).map(Number), ...(this.owners || [])])], names = {};
+      for (const id of [...owners, ...R.admins, ...R.fcs, ...R.hunters, ...R.approved]) if (this.cfg.names[id]) names[id] = this.cfg.names[id];
+      return this.out({ ok: true, me: { id: who.id, owner: this.isOwner(who), admin: this.isAdmin(who), fc: this.isFc(who) }, owners, ...R, names });
+    }
     if (!this.allowed(who)) { /* 0.17.5: right key, not on the allow list: wait for an FC or Admin */
       this.cfg.waiting = this.cfg.waiting || {}; this.cfg.denied = this.cfg.denied || {};
       if ((this.cfg.denied[who.id] || 0) > now) return this.out({ error: "denied" }, 403);
       if (path === "leave") { if (this.cfg.waiting[who.id]) { delete this.cfg.waiting[who.id]; await this.save(); } return this.out({ ok: true }); }
-      const w = this.cfg.waiting[who.id], wantRole = ROLES.includes(body.role) ? body.role : ROLES.includes((body.report || {}).role) ? body.report.role : (w && w.role) || "hunter";
+      const w = this.cfg.waiting[who.id], wantRole = chosen(body.role || (body.report || {}).role || (w && w.role));
       if (!w || w.role !== wantRole || now - w.at > 3600000) {
         for (const [id, x] of Object.entries(this.cfg.waiting)) if (now - x.at > WAIT_MS) delete this.cfg.waiting[id];
         if (!w && Object.keys(this.cfg.waiting).length >= WAIT_MAX) return this.out({ error: "waiting_full" }, 403);
@@ -790,40 +871,36 @@ export class Room {
     /* 0.13.1 "sync" = report (if body.report) + roster in ONE request: halves the Cloudflare free-plan request use */
     if (path === "report" || (path === "sync" && body.report && typeof body.report === "object")) {
       if (path === "sync") body = body.report;
-      const role = ROLES.includes(body.role) ? body.role : "hunter", sys = Number.isSafeInteger(+body.system) && +body.system > 0 ? +body.system : 0;
-      const lock = (this.cfg.roleLock || {})[who.id];
-      const entry = { id: who.id, name: who.name, role: lock || role, locked: !!lock, hidden: body.hidden === true, blue: Number.isSafeInteger(+body.blue) && body.blue !== null ? Math.min(Math.max(+body.blue, 0), now + 6 * 3600000) : null, sys, ship: Number.isSafeInteger(+body.ship) && +body.ship > 0 ? +body.ship : 0, note: String(body.note || "").slice(0, 80), at: now };
+      const sys = Number.isSafeInteger(+body.system) && +body.system > 0 ? +body.system : 0;
+      const entry = { id: who.id, name: who.name, role: chosen(body.role), hidden: body.hidden === true, blue: Number.isSafeInteger(+body.blue) && body.blue !== null ? Math.min(Math.max(+body.blue, 0), now + 6 * 3600000) : null, sys, ship: Number.isSafeInteger(+body.ship) && +body.ship > 0 ? +body.ship : 0, note: String(body.note || "").slice(0, 80), at: now };
       this.roster.set(who.id, entry);
       if (this.cfg.fleet && !this.fleetEnd(this.cfg.fleet) && (this.fleetNote(entry, now, entry.hidden ? 0 : body.jump) || now - (this.fleetSaved || 0) > FLEET_SAVE_MS)) { this.fleetSaved = now; await this.save(); } /* 0.17.3 */
-      if (path === "report") return this.out({ ok: true });
+      if (path === "report") return this.out({ ok: true, role: this.roleOf(entry) }); /* 0.17.19: an extra character's page learns whether it is a hunter */
     }
     if (path === "roster" || path === "me" || path === "sync") {
-      const mine = this.roster.get(who.id), myRole = mine ? mine.role : (ROLES.includes(new URL(request.url).searchParams.get("role")) ? new URL(request.url).searchParams.get("role") : "hunter");
+      const mine = this.roster.get(who.id), myRole = this.roleOf({ id: who.id, role: mine && !mine.eve ? mine.role : new URL(request.url).searchParams.get("role") });
       const v = this.view(who, myRole), force = this.isAdmin(who) && new URL(request.url).searchParams.get("force") === "1";
       if (force && (!this.forceAt || now - (this.forceAt.get(who.id) || 0) > 600000)) { (this.forceAt = this.forceAt || new Map()).set(who.id, now); this.audit(who, "used \"see hidden pilots\""); await this.save(); }
-      this.viewers.set(who.id, { at: now, role: myRole, fc: this.isFc(who), admin: this.isAdmin(who) });
+      this.viewers.set(who.id, { at: now, role: myRole });
       const list = [];
       for (const e of this.roster.values()) {
         if (e.eve && now - e.at > EVE_DROP_MS) continue; /* 0.17.8: the fleet boss stopped reading the EVE fleet */
         const stl = now - e.at > (e.eve ? EVE_STALE_MS : STALE_MS);
-        if (e.id === who.id) { list.push({ ...e, stale: stl, me: true }); continue; }
+        if (e.id === who.id) { list.push({ ...e, role: this.roleOf(e), stale: stl, me: true }); continue; }
         if (e.hidden && !force) continue;
-        if (e.role === "hunter" && !v.hunters) continue;
-        if (e.role === "trouble" && v.trouble !== "all") continue;
-        if (e.role === "fleet" && !v.all) continue; /* 0.17.5: line pilots only for FC/Admin */
-        list.push({ ...e, stale: stl });
+        if (!this.sees(who.id, myRole, e)) continue; /* 0.17.19 */
+        list.push({ ...e, role: this.roleOf(e), stale: stl });
       }
       /* who can see me: everyone polling now whose view includes my role */
       let canSee = 0; const kinds = new Set();
       if (mine && !mine.hidden) for (const [id, x] of this.viewers) {
         if (id === who.id || now - x.at > VIEWER_MS) continue;
-        const xv = this.view({ id, corp: 0, alliance: 0 }, x.role);
-        if ((mine.role === "hunter" && xv.hunters) || (mine.role === "trouble" && xv.trouble === "all") || (mine.role === "fleet" && xv.all)) { canSee++; kinds.add(x.admin ? "Admin" : x.fc ? "FC" : x.role === "trouble" ? "Trouble maker" : "Hunter"); }
+        if (this.sees(id, this.roleOf({ id, role: x.role }), mine)) { canSee++; kinds.add(this.isAdmin({ id }) ? "Admin" : this.isFc({ id }) ? "FC" : x.role === "trouble" ? "Trouble maker" : "Hunter"); }
       }
       const lead = this.isFc(who) || this.isAdmin(who);
       let fk; if (lead) { const keys = (await this.state.storage.get("fk")) || {}; fk = { mine: !!keys[who.id], names: Object.values(keys).map((k) => k.name).slice(0, FK_MAX), srv: this.srvFleet || null, auto: (this.cfg.autoReps || []).slice(0, 3) }; } /* 0.17.9 */
-      return this.out({ ok: true, now, fk, op: this.opNow(), fleet: this.fleetBrief(), waiting: lead ? this.waitList(now) : undefined, me: { id: who.id, name: who.name, admin: this.isAdmin(who), fc: this.isFc(who), sharing: !!mine, hidden: !!(mine && mine.hidden), role: myRole, roleLock: (this.cfg.roleLock || {})[who.id] || null, view: v, force },
-        whoSees: { count: canSee, kinds: [...kinds], fcView: this.cfg.settings.fcSeeAll, hidden: !!(mine && mine.hidden) }, roster: list });
+      return this.out({ ok: true, now, fk, op: this.opNow(), fleet: this.fleetBrief(), waiting: lead ? this.waitList(now) : undefined, me: { id: who.id, name: who.name, admin: this.isAdmin(who), fc: this.isFc(who), sharing: !!mine, hidden: !!(mine && mine.hidden), role: myRole, roleLock: myRole === "hunter" ? "hunter" : null, approved: this.roles().approved.includes(who.id), view: v, force },
+        whoSees: { count: canSee, kinds: [...kinds], fcView: true, hidden: !!(mine && mine.hidden) }, roster: list });
     }
     if (path === "op") { /* 0.17.0: FC/Admin set or clear the shared op (target + planned jump route; system IDs only) */
       if (!this.isFc(who) && !this.isAdmin(who)) return this.out({ error: "not_found" }, 404);
@@ -902,7 +979,6 @@ export class Room {
         if (body.op === "approve") {
           this.cfg.rules.push({ id: this.cfg.nextRule++, kind: "char", value: id, name: w.name, on: true });
           this.cfg.names[id] = w.name;
-          if (body.lock === true && ROLES.includes(w.role)) { this.cfg.roleLock = this.cfg.roleLock || {}; this.cfg.roleLock[id] = w.role; }
           this.audit(who, "let in " + w.name + " (allow rule for the character)");
         } else if (body.op === "deny") {
           this.cfg.denied = this.cfg.denied || {}; this.cfg.denied[id] = now + DENY_MS;
@@ -926,8 +1002,7 @@ export class Room {
     }
     if (path === "admin") {
       if (!this.isAdmin(who)) return this.out({ error: "not_found" }, 404);
-      if (request.method === "GET") return this.out({ ok: true, rules: this.cfg.rules, admins: this.cfg.admins.map((id) => ({ id, name: this.cfg.names[id] || "#" + id })), fcs: this.cfg.fcs.map((id) => ({ id, name: this.cfg.names[id] || "#" + id })),
-        members: Object.entries(this.cfg.names).map(([id, name]) => ({ id: +id, name, role: (this.cfg.roleLock || {})[id] || null })), settings: this.cfg.settings, hook: !!this.cfg.hook, audit: this.cfg.audit.slice(0, 50) }); /* never locations; never the webhook address */
+      if (request.method === "GET") return this.out({ ok: true, rules: this.cfg.rules, admins: [], fcs: [], members: [], settings: { ...this.cfg.settings, ...OLD_SETTINGS }, hook: !!this.cfg.hook, audit: this.cfg.audit.slice(0, 50) }); /* never locations; never the webhook address */
       const op = String(body.op || ""), id = +body.id || 0, nm = (x) => this.cfg.names[x] || "#" + x;
       if (op === "addRule") {
         const kind = ["char", "corp", "alliance"].includes(body.kind) ? body.kind : null, value = Number.isSafeInteger(+body.value) && +body.value > 0 ? +body.value : 0;
@@ -937,25 +1012,6 @@ export class Room {
         const r = this.cfg.rules.find((x) => x.id === id); if (!r) return this.out({ error: "no_rule" }, 400);
         if (op === "delRule") this.cfg.rules = this.cfg.rules.filter((x) => x.id !== id); else r.on = !r.on;
         this.audit(who, (op === "delRule" ? "removed" : r.on ? "switched on" : "switched off") + " allow rule " + r.kind + " " + r.value);
-      } else if (op === "grantFC" || op === "revokeFC") {
-        if (!id) return this.out({ error: "bad_id" }, 400);
-        this.cfg.fcs = this.cfg.fcs.filter((x) => x !== id); if (op === "grantFC") this.cfg.fcs.push(id);
-        if (op === "grantFC" && !this.cfg.names[id] && body.name) this.cfg.names[id] = plain(body.name, 40); /* 0.17.5: from "Pilots using the tool" */
-        this.audit(who, (op === "grantFC" ? "granted FC to " : "revoked FC from ") + nm(id));
-      } else if (op === "setRole") {
-        if (!id) return this.out({ error: "bad_id" }, 400);
-        this.cfg.roleLock = this.cfg.roleLock || {};
-        if (ROLES.includes(body.role)) this.cfg.roleLock[id] = body.role; else delete this.cfg.roleLock[id];
-        const e = this.roster.get(id); if (e) { e.role = this.cfg.roleLock[id] || e.role; e.locked = !!this.cfg.roleLock[id]; }
-        this.audit(who, (ROLES.includes(body.role) ? "assigned role " + body.role.toUpperCase() + " to " : "let choose their own role: ") + nm(id));
-      } else if (op === "revokeAllFC") { this.audit(who, "revoked ALL FC (" + this.cfg.fcs.length + ")"); this.cfg.fcs = []; }
-      else if (op === "grantAdmin" || op === "revokeAdmin") {
-        if (!id || (op === "revokeAdmin" && this.cfg.admins.length <= 1 && this.cfg.admins.includes(id))) return this.out({ error: "last_admin" }, 400);
-        this.cfg.admins = this.cfg.admins.filter((x) => x !== id); if (op === "grantAdmin") this.cfg.admins.push(id);
-        this.audit(who, (op === "grantAdmin" ? "made admin: " : "removed admin: ") + nm(id));
-      } else if (op === "setting") {
-        if (typeof body.fcSeeAll === "boolean") { this.cfg.settings.fcSeeAll = body.fcSeeAll; this.audit(who, "FC/Admin see everything: " + (body.fcSeeAll ? "ON" : "OFF")); }
-        if (body.matrix && typeof body.matrix === "object") for (const r of ["hunter", "trouble"]) for (const k of ["hunters", "trouble"]) if (body.matrix[r] && typeof body.matrix[r][k] === "boolean" && this.cfg.settings.matrix[r][k] !== body.matrix[r][k]) { this.cfg.settings.matrix[r][k] = body.matrix[r][k]; this.audit(who, r + " sees " + k + ": " + (body.matrix[r][k] ? "yes" : "no")); }
       } else if (op === "setHook") { /* 0.17.0 */
         const u = String(body.url || "").trim(); if (!HOOK_RE.test(u)) return this.out({ error: "bad_webhook" }, 400);
         this.cfg.hook = u; this.audit(who, "set the Discord webhook");
@@ -972,7 +1028,7 @@ export class Room {
         this.cfg.keyHash = await sha256("nbo-room:" + (request.headers.get("X-NBO-Room") || "") + ":" + key); this.roster.clear(); this.viewers.clear(); this.audit(who, "rotated the room key (everyone must use the new key)");
       } else return this.out({ error: "bad_op" }, 400);
       /* anyone no longer allowed is removed from the roster at once */
-      for (const [cid] of this.roster) if (!this.cfg.admins.includes(cid) && !this.cfg.fcs.includes(cid) && !this.stillAllowed(cid)) this.roster.delete(cid);
+      for (const [cid] of this.roster) if (!this.stillAllowed(cid)) this.roster.delete(cid);
       await this.save();
       return this.out({ ok: true });
     }
@@ -1119,11 +1175,11 @@ export class Room {
     return this.out({ ok: true });
   }
   waitList(now) { return Object.entries(this.cfg.waiting || {}).filter(([id, w]) => now - w.at <= WAIT_MS && !this.allowed({ id: +id, corp: w.corp, alliance: w.alliance })).map(([id, w]) => ({ id: +id, name: w.name, corp: w.corp, alliance: w.alliance, role: w.role, at: w.at })).sort((a, b) => a.at - b.at); }
-  async noteSeen(who) { /* 0.17.5: "__shared" only; one storage key per pilot, written at most every 5 minutes */
+  async noteSeen(who, role) { /* 0.17.5: "__shared" only; one storage key per pilot, written at most every 5 minutes */
     const now = Date.now(), m = (this.seenMem = this.seenMem || new Map()), had = m.get(who.id);
-    if (had && now - had.wrote < SEEN_WRITE_MS && had.corp === (who.corp || 0)) { had.last = now; return; }
+    if (had && now - had.wrote < SEEN_WRITE_MS && had.corp === (who.corp || 0) && (!role || had.role === chosen(role))) { had.last = now; return; }
     const old = had || (await this.state.storage.get("seen:" + who.id)) || { first: now };
-    const v = { name: who.name, corp: who.corp || 0, alliance: who.alliance || 0, first: old.first || now, last: now };
+    const v = { name: who.name, corp: who.corp || 0, alliance: who.alliance || 0, first: old.first || now, last: now, role: role ? chosen(role) : chosen(old.role) }; /* 0.17.19: trouble or fleet, for "Users and roles" */
     await this.state.storage.put("seen:" + who.id, v);
     m.set(who.id, { ...v, wrote: now }); if (m.size > SEEN_MAX) m.delete(m.keys().next().value);
   }
@@ -1132,7 +1188,7 @@ export class Room {
     for (const [k, v] of all) {
       const id = +k.slice(5), mem = this.seenMem && this.seenMem.get(id), last = Math.max(v.last, mem ? mem.last : 0);
       if (now - last > SEEN_KEEP_MS) { gone.push(k); continue; }
-      pilots.push({ id, name: v.name, corp: v.corp, alliance: v.alliance, first: v.first, last });
+      pilots.push({ id, name: v.name, corp: v.corp, alliance: v.alliance, first: v.first, last, role: chosen(v.role) });
     }
     for (const k of gone) await this.state.storage.delete(k);
     pilots.sort((a, b) => b.last - a.last);

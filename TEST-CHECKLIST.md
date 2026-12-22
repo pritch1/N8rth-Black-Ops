@@ -43,7 +43,7 @@ Write `ok`, `FAIL` or `skip` after each line.
 29. FC: **Save report**, then open the copied link on a phone without logging in. The same report shows:
 30. FC: **HUNTERS › Copy fleet link**, open it on a second device, log in. It joins as FLEET (or waits, then **Approve**). The FC sees it under **Fleet** with jumps:
 31. Login box: no tick boxes; EVE's page lists all permissions:
-32. Admin: **Settings › Show pilots** lists who opened the page; **Make FC** works:
+32. Admin: **Settings › Open users and roles** lists who opened the page; giving and taking **FC** works. FC: gives **Hunter** to a pilot; that pilot's HUNTERS tab says so, and a pilot who is not approved does not see them:
 33. Two Black Ops (main + extra character, different regions): **Range › Range from** switches the range, route and ship class to the other one, and it follows it after a jump:
 34. **Timers** shows a blue timer for each of your characters; as FC also the fleet's:
 35. The sharing chip under your portrait cycles ON → HIDDEN → OFF; a standard pilot does not see Settings › Server status:
