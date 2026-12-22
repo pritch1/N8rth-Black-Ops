@@ -97,8 +97,17 @@
      Hunters are protected. Below FC a pilot gets only their own entry, plus: a hunter gets APPROVED trouble makers; an approved trouble
      maker gets hunters; an approved hunter gets other approved hunters. FC and Admin get everyone (HIDDEN as before). Giving or taking
      Hunter clears "approved", so an approval never changes its meaning by itself. The old "Who sees what" switches are gone.
-     The check-in (/shared?ping=1) may say trouble or fleet, so the page can show it; kept 7 days with the name, no location. */
-const VERSION = "0.17.19";
+     The check-in (/shared?ping=1) may say trouble or fleet, so the page can show it; kept 7 days with the name, no location.
+   - 0.17.20 (22 Dec 2026, O-19): LOCATOR. A role only the owner gives (to a pilot's main). Holders share one list of target pilots; anyone
+     else gets the usual 404 and nothing in any answer says the list exists. Everything lives in one store ("__locator"):
+     the targets, where and in what each was last seen, 90 days of sightings, and the locator keys. A holder links a locator character by
+     logging in to EVE with it (one permission: esi-characters.read_notifications.v1). Both logins are checked together; the character may
+     be outside the corporation and gets no access of its own. Its key is kept like a fleet key (AES-GCM, tied to the character ID, never
+     sent back) and used every LOC_EVERY_MS to read its EVE notifications: only locate results for listed targets are kept, the rest is
+     dropped unread. A key is deleted on Remove, when EVE revokes it, or when its main loses the role or leaves the corporation.
+     Our intel server asks this store which pilots are listed (loc-ids) and sends their killmails (loc-hits) through a private Cloudflare
+     binding to this class; neither path can be reached from outside. */
+const VERSION = "0.17.20";
 const ORIGINS = ["https://pritch1.github.io"];
 const DEV_ORIGIN = "https://north-black-ops-dev.northblackops.workers.dev", DEV_PATHS = /^\/(link|card|rep)(\/|$)/; /* 0.17.17: the dev page may use the report parts only */
 const JWKS_URL = "https://login.eveonline.com/oauth/jwks";
@@ -111,7 +120,9 @@ const STALE_MS = 75000;            /* a pilot who has not reported for 75 s is s
 const VIEWER_MS = 40000;           /* someone who polled the roster in the last 40 s counts as "can see me now" */
 const chosen = (x) => (x === "trouble" ? "trouble" : "fleet"); /* 0.17.19: what a pilot may choose; Hunter is only ever given */
 const ROLES_MS = 5000, ROLES_GRACE_MS = 300000, ROLE_MAX = 1000; /* 0.17.19: how often a room asks N8RTH for the roles; longest use of an old answer if that fails; longest role list */
-const LEAD_OPS = ["grantHunter", "revokeHunter", "approve", "unapprove"], ADMIN_OPS = ["grantFC", "revokeFC", "revokeAllFC", "grantAdmin", "revokeAdmin"];
+const LEAD_OPS = ["grantHunter", "revokeHunter", "approve", "unapprove"], ADMIN_OPS = ["grantFC", "revokeFC", "revokeAllFC", "grantAdmin", "revokeAdmin"], OWNER_OPS = ["grantLocator", "revokeLocator"];
+const LOC_ROOM = "__locator", LOC_SCOPE = "esi-characters.read_notifications.v1", LOC_EVERY_MS = 600000, LOC_KEEP_MS = 90 * 86400000, LOC_TARGETS = 100, LOC_KEYS = 40, LOC_KEYS_EACH = 5, LOC_HIST = 300; /* 0.17.20 */
+const PODS = [670, 33328]; /* a capsule says where a pilot is, not what they fly */
 const WAIT_MS = 24 * 3600000, WAIT_MAX = 60, DENY_MS = 24 * 3600000; /* 0.17.5: join requests */
 const SEEN_KEEP_MS = 7 * 86400000, SEEN_WRITE_MS = 5 * 60000, SEEN_MAX = 2000; /* 0.17.5: pilots using the tool */
 const OP_MS = 24 * 3600000;        /* 0.17.0: a shared op is forgotten after 24 h */
@@ -225,6 +236,7 @@ async function handle(request, env, fetcher = fetch) {
   const lp = /^\/link\/([A-Za-z0-9]{10}|[A-Za-z0-9_-]{16})$/.exec(url.pathname); if (lp) return linkRead(request, env, lp[1]);
   if (url.pathname === "/shared") return shared(request, env, fetcher);
   if (url.pathname === "/roles") return roles(request, env, fetcher); /* 0.17.19 */
+  if (url.pathname === "/loc") return locator(request, env, fetcher); /* 0.17.20 */
   if (url.pathname === "/feedback") return feedback(request, env, fetcher);
   const rp = /^\/rep\/([A-Za-z0-9_-]{16})$/.exec(url.pathname); /* 0.17.4: a saved battle report, readable by anyone with the link */
   if (rp) {
@@ -288,10 +300,35 @@ async function roles(request, env, fetcher) { /* GET: every pilot seen in 7 days
   const R = await r.json(); if (r.status !== 200) return json(request, R, r.status);
   const s = await (await at("__shared").fetch(new Request("https://room/shared?seen=1", { headers: { ...h, "X-NBO-Shared-Admin": "1" } }))).json(); /* only reached by an FC or Admin: the room above said yes */
   if (!s.ok) return json(request, { error: "slow_down" }, 429);
+  const loc = (path) => at(LOC_ROOM).fetch(new Request("https://room/" + path)).then((x) => x.json()).catch(() => ({})); /* 0.17.20 */
+  if (request.method === "POST" && /revokeLocator/.test(body)) await loc("loc-check"); /* that pilot's locator keys go at once */
+  const alts = R.me.owner ? (await loc("loc-keys")).alts || {} : {};
   const P = new Map(s.pilots.map((p) => [p.id, { id: p.id, name: p.name, corp: p.corp, last: p.last, role: chosen(p.role) }]));
-  for (const id of [...R.owners, ...R.admins, ...R.fcs, ...R.hunters, ...R.approved]) if (!P.has(id)) P.set(id, { id, name: R.names[id] || "#" + id, corp: 0, last: 0, role: "fleet" });
-  for (const [id, p] of P) { p.owner = R.owners.includes(id); p.admin = p.owner || R.admins.includes(id); p.fc = p.owner || R.fcs.includes(id); p.hunter = R.hunters.includes(id); p.approved = R.approved.includes(id); }
+  for (const id of [...R.owners, ...R.admins, ...R.fcs, ...R.hunters, ...R.approved, ...R.locators]) if (!P.has(id)) P.set(id, { id, name: R.names[id] || "#" + id, corp: 0, last: 0, role: "fleet" });
+  for (const [id, p] of P) { p.owner = R.owners.includes(id); p.admin = p.owner || R.admins.includes(id); p.fc = p.owner || R.fcs.includes(id); p.hunter = R.hunters.includes(id); p.approved = R.approved.includes(id); p.locator = p.owner || R.locators.includes(id); if (alts[id]) p.alts = alts[id]; }
   return json(request, { ok: true, me: R.me, now: s.now, today: s.today, week: s.week, pilots: [...P.values()] });
+}
+/* ---------- 0.17.20: locator (holders of the role only) ---------- */
+async function locator(request, env, fetcher) { /* GET: targets and my locator characters; GET ?h=<id>: one target's sightings; POST { op, ... } */
+  if (request.method !== "GET" && request.method !== "POST") return nothing(request);
+  const auth = request.headers.get("Authorization") || "", tok = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  const who = tok ? await verifyToken(tok, env, fetcher) : null;
+  if (!who) return nothing(request);
+  let info; try { info = await charInfo(who.id, fetcher, who.iat); } catch (_) { return json(request, { error: "eve_unreachable" }, 503); }
+  if (!isMember(info, env)) return json(request, { error: "not_corp" }, 403);
+  if (+(request.headers.get("Content-Length") || 0) > 10000) return json(request, { error: "too_big" }, 413);
+  const body = request.method === "POST" ? await request.text() : "";
+  if (body.length > 10000) return json(request, { error: "too_big" }, 413);
+  let alt = null; if (body) { try { const b = JSON.parse(body); if (b.op === "key" && jwtScopes(b.at).includes(LOC_SCOPE)) alt = await verifyToken(b.at, env, fetcher); } catch (_) { alt = null; } } /* the second login: proves the same person holds both */
+  const r = await env.ROOMS.get(env.ROOMS.idFromName(LOC_ROOM)).fetch(new Request("https://room/loc" + new URL(request.url).search, { method: request.method, headers: { "Content-Type": "application/json", "X-NBO-Who": JSON.stringify({ ...who, ...info }), "X-NBO-Alt": alt ? JSON.stringify({ id: alt.id, name: alt.name }) : "" }, body: request.method === "POST" ? body : undefined }));
+  return new Response(r.body, { status: r.status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors(request) } });
+}
+/* EVE's locate result is YAML: characterID and a targetLocation block whose keys are numbers (3 region, 4 constellation, 5 system, 15 station).
+   Read loosely (quoted or bare keys, block or one-line form). null = it does not look like that. */
+function readLocate(text) {
+  const t = String(text || ""), c = /(?:^|\n)\s*characterID:\s*(\d+)/.exec(t), m = /(?:^|\n)targetLocation:([^\n]*(?:\n[ \t]+[^\n]*)*)/.exec(t);
+  const num = (k) => { const x = m && new RegExp("(?:^|[\\s{,])['\"]?" + k + "['\"]?:\\s*(\\d+)").exec(m[1]); return x ? +x[1] : 0; };
+  return c && okSys(num(5)) ? { id: +c[1], sys: num(5), st: num(15) > 0 } : null;
 }
 function cleanShared(b, old) {
   const out = { ansi: old.ansi || "", harb: old.harb || [] };
@@ -531,7 +568,7 @@ export class Room {
     return l.length > 40;
   }
   /* ---------- 0.17.19: roles, the same in every room ---------- */
-  roles() { const c = this.cfg && this.cfg.home ? this.cfg : this.site || {}; return { admins: c.admins || [], fcs: c.fcs || [], hunters: c.hunters || [], approved: c.approved || [] }; }
+  roles() { const c = this.cfg && this.cfg.home ? this.cfg : this.site || {}; return { admins: c.admins || [], fcs: c.fcs || [], hunters: c.hunters || [], approved: c.approved || [], locators: c.locators || [] }; }
   async syncRoles(now) { /* a room other than N8RTH: ask N8RTH. false = no answer and nothing recent, so nobody is let in */
     if (this.site && now - this.siteAt < ROLES_MS) return true;
     try {
@@ -546,6 +583,7 @@ export class Room {
   }
   isAdmin(who) { return this.isOwner(who) || this.roles().admins.includes(who.id); }
   isFc(who) { return this.isOwner(who) || this.roles().fcs.includes(who.id); }
+  isLocator(who) { return this.isOwner(who) || this.roles().locators.includes(who.id); } /* 0.17.20 */
   isLead(who) { return this.isAdmin(who) || this.isFc(who); }
   roleOf(e) { return !e.eve && this.roles().hunters.includes(e.id) ? "hunter" : chosen(e.role); }
   sees(id, role, e) { /* may pilot id (showing as role) get this other pilot's entry? The one rule for hunters, trouble makers and fleet */
@@ -556,20 +594,21 @@ export class Room {
     return false;
   }
   roleOp(who, op, id, name) { /* N8RTH only. Returns an error word, or "" when done */
-    const lead = LEAD_OPS.includes(op), adm = ADMIN_OPS.includes(op), c = this.cfg;
-    if (!lead && !adm) return "bad_op";
-    if (!(lead ? this.isLead(who) : this.isAdmin(who))) return "not_allowed";
+    const lead = LEAD_OPS.includes(op), adm = ADMIN_OPS.includes(op), own = OWNER_OPS.includes(op), c = this.cfg;
+    if (!lead && !adm && !own) return "bad_op";
+    if (!(lead ? this.isLead(who) : adm ? this.isAdmin(who) : this.isOwner(who))) return "not_allowed";
     if (op === "revokeAllFC") { this.audit(who, "revoked ALL FC (" + c.fcs.length + ")"); c.fcs = []; return ""; }
     if (!okInt(id, 1, 2147483647)) return "bad_id";
     if (this.isOwner({ id }) && !(who.id === id && (op === "grantHunter" || op === "revokeHunter"))) return "owner"; /* the owner alone may show as a hunter or not */
     if (op === "revokeAdmin" && c.admins.length <= 1 && c.admins.includes(id)) return "last_admin";
-    const key = { grantHunter: "hunters", revokeHunter: "hunters", approve: "approved", unapprove: "approved", grantFC: "fcs", revokeFC: "fcs", grantAdmin: "admins", revokeAdmin: "admins" }[op], give = op === "approve" || op.startsWith("grant");
+    const key = { grantHunter: "hunters", revokeHunter: "hunters", approve: "approved", unapprove: "approved", grantFC: "fcs", revokeFC: "fcs", grantAdmin: "admins", revokeAdmin: "admins", grantLocator: "locators", revokeLocator: "locators" }[op], give = op === "approve" || op.startsWith("grant");
+    c[key] = c[key] || [];
     if (give && !c[key].includes(id) && c[key].length >= ROLE_MAX) return "too_many";
     if (c[key].includes(id) === give) return ""; /* already so */
     c[key] = c[key].filter((x) => x !== id); if (give) c[key].push(id);
     if (key === "hunters") c.approved = c.approved.filter((x) => x !== id); /* an approval is for the role it was given for */
     if (give && !c.names[id] && name) c.names[id] = plain(name, 40);
-    this.audit(who, { grantHunter: "made hunter: ", revokeHunter: "no longer hunter: ", approve: "approved to see hunters: ", unapprove: "no longer approved to see hunters: ", grantFC: "granted FC to ", revokeFC: "revoked FC from ", grantAdmin: "made admin: ", revokeAdmin: "removed admin: " }[op] + (c.names[id] || "#" + id));
+    this.audit(who, { grantHunter: "made hunter: ", revokeHunter: "no longer hunter: ", approve: "approved to see hunters: ", unapprove: "no longer approved to see hunters: ", grantFC: "granted FC to ", revokeFC: "revoked FC from ", grantAdmin: "made admin: ", revokeAdmin: "removed admin: ", grantLocator: "gave Locator to ", revokeLocator: "took Locator from " }[op] + (c.names[id] || "#" + id));
     return "";
   }
   opNow() { const o = this.cfg.op; return o && Date.now() - o.at < OP_MS ? o : null; }
@@ -609,7 +648,7 @@ export class Room {
     return { matched, added, placed, ch };
   }
   /* ---------- 0.17.9: the server reads the EVE fleet itself ---------- */
-  async fkAccess(id, k) { /* a fresh access token from the stored refresh token; keeps the new refresh token if EVE rotates it */
+  async fkAccess(id, k, scope = FK_SCOPE) { /* a fresh access token from the stored refresh token; keeps the new refresh token if EVE rotates it */
     const mem = (this.fkTok = this.fkTok || new Map()), hit = mem.get(id);
     if (hit && hit.exp > Date.now()) return hit.at;
     const rt = await fkOpen(this.env, id, k);
@@ -618,7 +657,7 @@ export class Room {
     if (!r.ok || !j || !j.access_token) throw Object.assign(new Error(j && j.error === "invalid_grant" ? "revoked" : "login " + r.status), { kind: j && j.error === "invalid_grant" ? "revoked" : "net" });
     const who = await verifyToken(j.access_token, this.env, fetch);
     if (!who || who.id !== id) throw Object.assign(new Error("wrong_character"), { kind: "revoked" });
-    if (!jwtScopes(j.access_token).includes(FK_SCOPE)) throw Object.assign(new Error("no_fleet_scope"), { kind: "revoked" });
+    if (!jwtScopes(j.access_token).includes(scope)) throw Object.assign(new Error(scope === FK_SCOPE ? "no_fleet_scope" : "no_permission"), { kind: "revoked" });
     if (j.refresh_token && j.refresh_token !== rt) { const box = await fkSeal(this.env, id, String(j.refresh_token)); k.c = box.c; k.iv = box.iv; k.rot = true; }
     mem.set(id, { at: j.access_token, exp: Date.now() + Math.max(60, (+j.expires_in || 1200) - 90) * 1000 });
     return j.access_token;
@@ -717,6 +756,7 @@ export class Room {
     await this.save();
   }
   async alarm() { /* 0.17.9: every minute while a fleet is up. 0.17.14: every 2 minutes while the room holds a fleet key, to start fleets by themselves */
+    if (await this.state.storage.get("lk")) return this.locAlarm(Date.now()); /* 0.17.20: the locator store */
     await this.load(); if (!this.cfg) return;
     const now = Date.now(), f0 = this.cfg.fleet, up = !!(f0 && !this.fleetEnd(f0));
     const haveKeys = Object.keys((await this.state.storage.get("fk")) || {}).length > 0;
@@ -780,6 +820,7 @@ export class Room {
     if (path === "fb-add" || path === "fb-list" || path === "fb-del") return this.feedback(request, path); /* 0.17.7: only in "__feedback" */
     if (path === "card-put" || path === "card-get" || path === "card-img" || path === "card-list" || path === "card-del") return this.cards(request, path); /* 0.17.12: only in "__cards" */
     if (path === "link-put" || path === "link-get") return this.links(request, path); /* 0.17.17: only in "__links" */
+    if (path === "loc" || path.startsWith("loc-")) return this.locatorStore(request, path); /* 0.17.20: only in "__locator" */
     if (path === "role-snap") { await this.load(); return this.out(this.roles()); } /* 0.17.19: only asked by other rooms (syncRoles), never from outside */
     this.keepAwake();
     let who; try { who = JSON.parse(request.headers.get("X-NBO-Who") || "null"); } catch (_) { who = null; }
@@ -849,7 +890,7 @@ export class Room {
         await this.save();
       }
       const R = this.roles(), owners = [...new Set([...list(this.env.SHARED_ADMINS).filter((x) => /^\d+$/.test(x)).map(Number), ...(this.owners || [])])], names = {};
-      for (const id of [...owners, ...R.admins, ...R.fcs, ...R.hunters, ...R.approved]) if (this.cfg.names[id]) names[id] = this.cfg.names[id];
+      for (const id of [...owners, ...R.admins, ...R.fcs, ...R.hunters, ...R.approved, ...R.locators]) if (this.cfg.names[id]) names[id] = this.cfg.names[id];
       return this.out({ ok: true, me: { id: who.id, owner: this.isOwner(who), admin: this.isAdmin(who), fc: this.isFc(who) }, owners, ...R, names });
     }
     if (!this.allowed(who)) { /* 0.17.5: right key, not on the allow list: wait for an FC or Admin */
@@ -899,7 +940,7 @@ export class Room {
       }
       const lead = this.isFc(who) || this.isAdmin(who);
       let fk; if (lead) { const keys = (await this.state.storage.get("fk")) || {}; fk = { mine: !!keys[who.id], names: Object.values(keys).map((k) => k.name).slice(0, FK_MAX), srv: this.srvFleet || null, auto: (this.cfg.autoReps || []).slice(0, 3) }; } /* 0.17.9 */
-      return this.out({ ok: true, now, fk, op: this.opNow(), fleet: this.fleetBrief(), waiting: lead ? this.waitList(now) : undefined, me: { id: who.id, name: who.name, admin: this.isAdmin(who), fc: this.isFc(who), sharing: !!mine, hidden: !!(mine && mine.hidden), role: myRole, roleLock: myRole === "hunter" ? "hunter" : null, approved: this.roles().approved.includes(who.id), view: v, force },
+      return this.out({ ok: true, now, fk, op: this.opNow(), fleet: this.fleetBrief(), waiting: lead ? this.waitList(now) : undefined, me: { id: who.id, name: who.name, admin: this.isAdmin(who), fc: this.isFc(who), sharing: !!mine, hidden: !!(mine && mine.hidden), role: myRole, roleLock: myRole === "hunter" ? "hunter" : null, approved: this.roles().approved.includes(who.id), locator: this.isLocator(who) || undefined, view: v, force },
         whoSees: { count: canSee, kinds: [...kinds], fcView: true, hidden: !!(mine && mine.hidden) }, roster: list });
     }
     if (path === "op") { /* 0.17.0: FC/Admin set or clear the shared op (target + planned jump route; system IDs only) */
@@ -1173,6 +1214,127 @@ export class Room {
     idx.push(anon ? [id, now, 1] : [id, now]);
     await this.state.storage.put("fb:" + id, note); await this.state.storage.put("fbidx", idx);
     return this.out({ ok: true });
+  }
+  /* ---------- 0.17.20: the "__locator" store ---------- */
+  async locLoad() { if (!this.loc) { this.loc = (await this.state.storage.get("loc")) || { t: {} }; this.lk = (await this.state.storage.get("lk")) || {}; } }
+  async locSave() { await this.state.storage.put("loc", this.loc); }
+  async lkSave() { await this.state.storage.put("lk", this.lk); }
+  async locSeen(id, x, now) { /* one sighting { t (ms), sys, how: locate | kill | loss, ship, st } of a listed target. true = something new */
+    const T = this.loc.t[id]; if (!T || !okSys(x.sys) || !(x.t > now - LOC_KEEP_MS && x.t < now + 600000)) return false;
+    const h = ((await this.state.storage.get("h:" + id)) || []).filter((e) => e[0] > now - LOC_KEEP_MS);
+    if (h.some((e) => e[0] === x.t && e[1] === x.sys)) return false;
+    const ship = okInt(x.ship, 1, 2147483647) && !PODS.includes(+x.ship) ? +x.ship : 0;
+    h.push([x.t, +x.sys, x.how, ship, x.st ? 1 : 0]); h.sort((a, b) => b[0] - a[0]); h.length = Math.min(h.length, LOC_HIST);
+    await this.state.storage.put("h:" + id, h);
+    if (x.t > (T.at || 0)) { T.at = x.t; T.sys = +x.sys; T.how = x.how; T.st = x.st ? 1 : 0; }
+    if (ship && x.t > (T.shipAt || 0)) { T.ship = ship; T.shipAt = x.t; T.shipHow = x.how; }
+    if (ship && ship === T.want) { if (x.how === "loss" && x.t > (T.dead || 0)) T.dead = x.t; else if (x.how !== "loss" && T.dead && x.t > T.dead) T.dead = 0; } /* seen in a new one: hunt on */
+    return true;
+  }
+  async locFind(b) { /* { id } or { name } -> { id, name } at EVE; null = no such pilot */
+    const post = async (p, d) => { const r = await fetch(ESI + p, { method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json", "User-Agent": UA }, body: JSON.stringify(d) }); if (r.status === 404) return null; if (!r.ok) throw new Error("esi " + r.status); return r.json(); };
+    if (okInt(b.id, 1, 2147483647)) { const j = await post("/universe/names/", [+b.id]), x = (j || []).find((e) => +e.id === +b.id && e.category === "character"); return x ? { id: +x.id, name: plain(x.name, 40) } : null; }
+    const name = plain(b.name, 40); if (name.length < 3) return null;
+    const j = await post("/universe/ids/", [name]), x = ((j && j.characters) || [])[0]; return x ? { id: +x.id, name: plain(x.name, 40) } : null;
+  }
+  async locPast(id, now) { /* a new target: the newest public killmails, so there is something to show at once. Not essential: any failure is ignored */
+    try {
+      const o = () => ({ headers: { Accept: "application/json", "User-Agent": UA }, signal: AbortSignal.timeout(6000) }), r = await fetch("https://zkillboard.com/api/characterID/" + id + "/", o()); if (!r.ok) return;
+      for (const z of (await r.json()).slice(0, 5)) {
+        const kid = +z.killmail_id, hash = String((z.zkb || {}).hash || ""); if (!okInt(kid, 1, 1e13) || !/^[0-9a-f]{40}$/i.test(hash)) continue;
+        const q = await fetch(ESI + "/killmails/" + kid + "/" + hash + "/", o()); if (!q.ok) continue;
+        const k = await q.json(), v = k.victim || {}, a = (k.attackers || []).find((y) => +y.character_id === id), lost = +v.character_id === id;
+        if (lost || a) await this.locSeen(id, { t: Date.parse(k.killmail_time), sys: +k.solar_system_id, how: lost ? "loss" : "kill", ship: +(lost ? v : a).ship_type_id || 0 }, now);
+      }
+    } catch (_) { /* the live feed fills it in */ }
+  }
+  async locKeysCheck(now) { /* keys whose main lost the role or left the corporation go. Roles unreadable or EVE down: nothing is deleted, asked again next time */
+    const ok = await this.syncRoles(now); let ch = false;
+    for (const [sid, k] of Object.entries(this.lk)) {
+      let out = ok && !this.isLocator({ id: k.main });
+      if (!out && now - (k.corpAt || 0) > CORP_MS) { try { out = !isMember(await charInfo(k.main, fetch), this.env); k.corpAt = now; ch = true; } catch (_) { /* next time */ } }
+      if (out) { delete this.lk[sid]; (this.fkTok || new Map()).delete(+sid); ch = true; }
+    }
+    if (ch) await this.lkSave();
+  }
+  async locAlarm(now) { /* every 10 minutes while there is a key (EVE renews this list no faster) */
+    await this.locLoad(); await this.locKeysCheck(now);
+    for (const sid of Object.keys(this.lk)) {
+      const id = +sid, k = this.lk[sid]; if (!k || k.gone) continue;
+      try {
+        const tok = await this.fkAccess(id, k, LOC_SCOPE); delete k.rot;
+        const r = await fetch(ESI + "/characters/" + id + "/notifications/", { headers: { Accept: "application/json", "User-Agent": UA, Authorization: "Bearer " + tok } });
+        if (!r.ok) throw new Error("EVE answered " + r.status);
+        const L = await r.json(); let last = k.last || 0, odd = 0;
+        for (const n of Array.isArray(L) ? L : []) {
+          const nid = +n.notification_id || 0; if (nid > last) last = nid;
+          if (n.type !== "LocateCharMsg") continue;
+          const x = readLocate(n.text); if (!x) { odd++; continue; } /* counted, so the pilot hears that EVE's layout is not what we expect */
+          if (nid > (k.last || 0) && this.loc.t[x.id]) await this.locSeen(x.id, { t: Date.parse(n.timestamp), sys: x.sys, how: "locate", ship: 0, st: x.st }, now);
+        }
+        k.last = last; k.odd = odd; k.ok = now; k.err = "";
+      } catch (e) {
+        if (e && e.kind === "revoked") this.lk[sid] = { name: k.name, main: k.main, corpAt: k.corpAt, gone: true }; /* the key itself is deleted; the pilot is told to add the character again */
+        else k.err = String(e && e.message || e).slice(0, 60);
+      }
+    }
+    await this.locSave(); await this.lkSave(); await this.locWake(now);
+  }
+  async locWake(now, soon) { if (this.state.storage.setAlarm && Object.values(this.lk).some((k) => !k.gone)) await this.state.storage.setAlarm(now + (soon ? 3000 : LOC_EVERY_MS)); }
+  async locatorStore(request, path) {
+    const now = Date.now(); await this.locLoad(); const T = this.loc.t;
+    if (path === "loc-ids") return this.out({ ids: Object.keys(T).map(Number) }); /* our intel server, once a minute */
+    if (path === "loc-hits") { /* our intel server: killmails with a listed pilot on them */
+      let b = null; try { b = await request.json(); } catch (_) { b = null; } let n = 0;
+      for (const x of Array.isArray(b && b.hits) ? b.hits.slice(0, 500) : []) if (x && await this.locSeen(+x.c, { t: +x.t * 1000, sys: +x.s, how: x.lost ? "loss" : "kill", ship: +x.ship || 0 }, now)) n++;
+      if (n) await this.locSave(); return this.out({ ok: true, n });
+    }
+    if (path === "loc-keys") { const alts = {}; for (const k of Object.values(this.lk)) (alts[k.main] = alts[k.main] || []).push(k.name); return this.out({ alts }); } /* for the owner's Users and roles */
+    if (path === "loc-check") { this.siteAt = 0; await this.locKeysCheck(now); return this.out({ ok: true }); }
+    let who; try { who = JSON.parse(request.headers.get("X-NBO-Who") || "null"); } catch (_) { who = null; }
+    if (path !== "loc" || !who || !who.id) return this.out({ error: "not_found" }, 404);
+    if (this.limited(who.id)) return this.out({ error: "slow_down" }, 429);
+    if (!(await this.syncRoles(now))) return this.out({ error: "try_again" }, 503);
+    if (!this.isLocator(who)) { this.siteAt = 0; if (!(await this.syncRoles(now)) || !this.isLocator(who)) return this.out({ error: "not_found" }, 404); } /* given a moment ago: ask N8RTH once more before saying no */
+    if (request.method === "GET") {
+      const h = new URL(request.url).searchParams.get("h");
+      if (h !== null) return Object.prototype.hasOwnProperty.call(T, h) ? this.out({ ok: true, id: +h, h: ((await this.state.storage.get("h:" + +h)) || []).filter((e) => e[0] > now - LOC_KEEP_MS).slice(0, 50) }) : this.out({ error: "not_found" }, 404);
+      return this.out(this.locList(who, now));
+    }
+    let b = {}; try { b = JSON.parse(await request.text() || "{}"); } catch (_) { b = {}; }
+    const op = String(b.op || ""), id = okInt(b.id, 1, 2147483647) ? +b.id : 0, t = Object.prototype.hasOwnProperty.call(T, id) ? T[id] : null;
+    if (op === "add") {
+      if (Object.keys(T).length >= LOC_TARGETS) return this.out({ error: "too_many" }, 400);
+      let p; try { p = await this.locFind(b); } catch (_) { return this.out({ error: "eve_unreachable" }, 503); }
+      if (!p) return this.out({ error: "no_pilot" }, 400);
+      if (T[p.id]) return this.out({ error: "listed" }, 400);
+      T[p.id] = { id: p.id, name: p.name, by: who.name, added: now, want: 0 };
+      for (const k of Object.values(this.lk)) k.last = 0; /* locates already in the characters' notifications count for the new target too */
+      await this.locPast(p.id, now); await this.locSave(); await this.lkSave();
+    } else if (op === "key") {
+      let alt = null; try { alt = JSON.parse(request.headers.get("X-NBO-Alt") || "null"); } catch (_) { alt = null; }
+      const rt = String(b.rt || ""), cid = String(b.cid || "");
+      if (!alt || !alt.id || rt.length < 8 || rt.length > 3000 || !list(this.env.CLIENT_IDS).includes(cid.toLowerCase())) return this.out({ error: "bad_key" }, 400);
+      const K = Object.entries(this.lk).filter(([sid]) => +sid !== alt.id);
+      if (K.length >= LOC_KEYS || K.filter(([, k]) => k.main === who.id).length >= LOC_KEYS_EACH) return this.out({ error: "too_many_keys" }, 400);
+      let k; try { k = { name: alt.name, main: who.id, cid, ...(await fkSeal(this.env, alt.id, rt)), set: now, corpAt: now, last: 0 }; } catch (_) { return this.out({ error: "not_set_up" }, 503); }
+      (this.fkTok || new Map()).delete(alt.id);
+      try { await this.fkAccess(alt.id, k, LOC_SCOPE); } catch (e) { return this.out({ error: e && e.kind === "revoked" ? "bad_key" : "eve_unreachable" }, e && e.kind === "revoked" ? 400 : 503); }
+      delete k.rot; this.lk[alt.id] = k; await this.lkSave(); await this.locWake(now, true);
+    } else if (op === "keydel") {
+      const k = this.lk[id]; if (!k || (k.main !== who.id && !this.isOwner(who))) return this.out({ error: "not_found" }, 404);
+      delete this.lk[id]; (this.fkTok || new Map()).delete(id); await this.lkSave();
+    } else if (!t) return this.out({ error: ["remove", "want", "ship"].includes(op) ? "not_listed" : "bad_op" }, 400);
+    else if (op === "remove") { delete T[id]; await this.state.storage.delete("h:" + id); await this.locSave(); }
+    else if (op === "want" || op === "ship") {
+      const ship = +b.ship === 0 && op === "want" ? 0 : okInt(b.ship, 1, 2147483647) ? +b.ship : -1; if (ship < 0) return this.out({ error: "bad_ship" }, 400);
+      if (op === "want") { if (t.want !== ship) { t.want = ship; t.dead = 0; } } else { t.ship = ship; t.shipAt = now; t.shipHow = "hand"; t.shipBy = who.name; if (ship === t.want) t.dead = 0; }
+      await this.locSave();
+    } else return this.out({ error: "bad_op" }, 400);
+    return this.out(this.locList(who, now));
+  }
+  locList(who, now) {
+    return { ok: true, now, targets: Object.values(this.loc.t), mine: Object.entries(this.lk).filter(([, k]) => k.main === who.id).map(([sid, k]) => ({ id: +sid, name: k.name, ok: k.ok || 0, err: k.err || "", gone: !!k.gone, odd: k.odd || 0 })) }; /* never a key */
   }
   waitList(now) { return Object.entries(this.cfg.waiting || {}).filter(([id, w]) => now - w.at <= WAIT_MS && !this.allowed({ id: +id, corp: w.corp, alliance: w.alliance })).map(([id, w]) => ({ id: +id, name: w.name, corp: w.corp, alliance: w.alliance, role: w.role, at: w.at })).sort((a, b) => a.at - b.at); }
   async noteSeen(who, role) { /* 0.17.5: "__shared" only; one storage key per pilot, written at most every 5 minutes */

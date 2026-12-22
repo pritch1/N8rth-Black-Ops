@@ -11,9 +11,10 @@
    /api/v1/reports (its own token) and /api/v1/ours/full, which battle report links use: those stay open to anyone with the link and
    show public killmails only. 401 login = no valid login, 403 not_corp = another corporation. The login is checked here with CCP's
    keys and is never stored. The corporation is asked again every 30 minutes and for every renewed login.
+   0.17.7: watches the feed for pilots the relay lists (private binding ROOMS to its class Room); see watchIds(). Nothing about them is kept here.
    0.17.6 (O-2, S11): windows not in memory are limited per address (20 in 10 min), per server copy (30 in 10 min, 90 an hour) and by
    the rows they really read (150,000 an hour), so nobody can use up the day's database allowance. */
-const VERSION = "0.17.6";
+const VERSION = "0.17.7";
 const SCHEMA = "3";
 const TRACK_CORP = 98335809;       /* The Northerners; "ours" = its alliance (WOMP). Override with the TRACK_CORP variable. */
 const OURS_DAYS = 90, OURS_ATT = 500; /* keep our kills 90 days; at most 500 attackers stored per kill */
@@ -101,20 +102,35 @@ function compact(doc) {
     Math.round((+z.totalValue || 0) / 1e4) / 100, att.length, chars, [...sides].slice(0, 8), prim ? prim[0] : 0,
     +v.corporation_id || 0, +v.alliance_id || 0, [...ships], [...corps]];
 }
-async function collect(db, minute) {
+/* 0.17.7: a private binding (env.ROOMS) to the relay's store. It says which pilots to look out for; killmails with one of them on it are sent there.
+   The list is asked for each minute and never written to this database. No binding, or the relay not answering: the feed runs on without it. */
+async function watchIds(env) {
+  try { const r = await env.ROOMS.get(env.ROOMS.idFromName("__locator")).fetch("https://room/loc-ids"); return new Set((await r.json()).ids || []); } catch (_) { return new Set(); }
+}
+function watchHits(doc, ids) {
+  const k = doc && (doc.killmail || doc.esi || doc); if (!ids.size || !k || !k.killmail_time) return [];
+  const v = k.victim || {}, o = (x, lost) => ({ t: Math.floor(Date.parse(k.killmail_time) / 1000), s: +k.solar_system_id, c: +x.character_id, ship: +x.ship_type_id || 0, lost });
+  return [...(ids.has(+v.character_id) ? [o(v, 1)] : []), ...(Array.isArray(k.attackers) ? k.attackers : []).filter((a) => ids.has(+a.character_id)).map((a) => o(a, 0))];
+}
+async function watchSend(env, hits) { /* two tries */
+  for (let i = 0; i < 2 && hits.length; i++) { try { const r = await env.ROOMS.get(env.ROOMS.idFromName("__locator")).fetch("https://room/loc-hits", { method: "POST", body: JSON.stringify({ hits }) }); if (r.ok) return true; } catch (_) { /* once more */ } }
+  return !hits.length;
+}
+async function collect(db, minute, env) {
   let seq = Number(await stateGet(db, "r2z2_sequence"));
   if (!seq) {
     const p = await r2z2("https://r2z2.zkillboard.com/ephemeral/sequence.json");
     if (!p || !Number.isSafeInteger(+p.sequence)) throw new Error("R2Z2 sequence pointer unavailable");
     seq = +p.sequence - 5;
   }
-  const kills = [], ours = [], ally = await trackAlliance(db);
+  const kills = [], ours = [], hits = [], ally = await trackAlliance(db), ids = env && env.ROOMS ? await watchIds(env) : new Set();
   let read = 0;
   for (let i = 0; i < MAX_PACKETS; i++) {
     const doc = await r2z2("https://r2z2.zkillboard.com/ephemeral/" + (seq + 1) + ".json");
     if (!doc) break;
     seq++; read++;
     const c = compact(doc); if (c) kills.push(c);
+    hits.push(...watchHits(doc, ids));
     if (c && ally) { const f = fullKill(doc); if (f && (f.v[2] === ally || f.a.some((x) => x[2] === ally))) ours.push(f); } /* 0.17.1 */
   }
   const stmts = [stateStmt(db, "r2z2_sequence", seq)];
@@ -122,6 +138,7 @@ async function collect(db, minute) {
   if (kills.length) stmts.push(db.prepare("INSERT INTO kill_min(minute,n,data) VALUES(?,?,?) ON CONFLICT(minute) DO UPDATE SET n=excluded.n,data=excluded.data").bind(minute, kills.length, JSON.stringify(kills)));
   if (minute % 15 === 0) stmts.push(stateStmt(db, "r2z2_status", JSON.stringify({ at: Date.now(), read, stored: kills.length, sequence: seq })));
   await db.batch(stmts);
+  if (hits.length) await watchSend(env, hits);
   return { read, stored: kills.length, ours: ours.length, sequence: seq };
 }
 
@@ -395,7 +412,7 @@ async function cron0(db, cronText, minute, env) {
     if (!(await trackAlliance(db)) && minute % 10 === 0) { try { await refreshTrack(db, env); } catch (_) { /* later */ } } /* 0.17.1: first start */
     const slow = Number(await stateGet(db, "r2z2_pause_until") || 0);
     if (Date.now() >= slow) {
-      try { await collect(db, minute); }
+      try { await collect(db, minute, env); }
       catch (e) { if (e.slow) await stateSet(db, "r2z2_pause_until", Date.now() + 10 * 60000); throw e; }
     }
     if (minute % 5 === 0) await refreshIntel(db, minute);

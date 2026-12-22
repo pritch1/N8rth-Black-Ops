@@ -75,7 +75,7 @@ function renderAcct() {
   meEl.fab.classList.toggle('nofix', LG.loc.sys < 0);
   meEl.followRow.hidden = !inn; meEl.follow.checked = LG.follow;
   renderPerms(); renderShipFollow();
-  if (meEl.lastState !== LG.state + LG.verified) { meEl.lastState = LG.state + LG.verified; renderHunters(); renderIntel(); huLoginChanged(); if (LG.state === 'in') shLoad(); else if (SH.loaded || SH.gen !== -1) { SH.loaded = false; SH.gen = -1; SH.admin = false; shApply(); } renderStatus(); } /* 0.17.16: Admin parts of Settings follow the login */ /* v0.15.1: HUNTERS showed "log in first" (fields locked) after you had logged in */
+  if (meEl.lastState !== LG.state + LG.verified) { meEl.lastState = LG.state + LG.verified; renderHunters(); renderIntel(); huLoginChanged(); if (LG.state !== 'in') lcOff(); if (LG.state === 'in') shLoad(); else if (SH.loaded || SH.gen !== -1) { SH.loaded = false; SH.gen = -1; SH.admin = false; shApply(); } renderStatus(); } /* 0.17.16: Admin parts of Settings follow the login */ /* v0.15.1: HUNTERS showed "log in first" (fields locked) after you had logged in */
   if (!inn) { meHide(); meEl.fab.classList.remove('pulse'); LG.off = false; }
   landSync(); renderShell();
   invalidateFx();

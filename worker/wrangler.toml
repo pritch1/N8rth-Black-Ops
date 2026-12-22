@@ -12,4 +12,10 @@ binding = "DB"
 database_name = "nbo-intelligence"
 database_id = "ff342295-adb7-4dd3-af32-e501e676874d"
 
+# 0.17.7: private binding to a class of the relay (its store "__locator" only)
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+script_name = "north-black-ops-relay"
+
 # Secret (set in the dashboard, never in git): INTEL_REPORT_TOKEN
