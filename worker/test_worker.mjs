@@ -84,7 +84,9 @@ const call = async (p, init = {}) => { const res = await W.default.fetch(new Req
 let a = await call('/api/v1/summary', { headers: { Origin: 'https://pritch1.github.io' } });
 check('summary is served from the cache row, CORS for the site', a.s === 200 && a.j.killsLastHour === 12 && a.j.killmails.length === 12 && a.h.get('access-control-allow-origin') === 'https://pritch1.github.io');
 { const d = await call('/api/v1/summary', { headers: { Origin: 'https://north-black-ops-dev.northblackops.workers.dev' } }), e = await call('/api/v1/summary', { headers: { Origin: 'https://evil.example' } });
-  check('0.17.4: the dev address may read; any other site still gets the main address back', d.h.get('access-control-allow-origin') === 'https://north-black-ops-dev.northblackops.workers.dev' && e.h.get('access-control-allow-origin') === 'https://pritch1.github.io'); }
+  check('0.17.4: the dev address may read; any other site still gets the main address back', d.h.get('access-control-allow-origin') === 'https://north-black-ops-dev.northblackops.workers.dev' && e.h.get('access-control-allow-origin') === 'https://pritch1.github.io');
+  const l = await call('/api/v1/summary', { headers: { Origin: 'http://localhost:8080' } });
+  check('0.17.5: a localhost page is not told it may read (same as the relay, S9)', l.h.get('access-control-allow-origin') === 'https://pritch1.github.io'); }
 const s0 = stmts; await call('/api/v1/summary'); await call('/api/v1/intelligence'); await call('/api/v1/intelligence');
 check('repeat API calls within 30 s hit memory, not D1 (at most 1 query for the new intel route)', stmts - s0 <= 1, 'queries=' + (stmts - s0));
 await W.collectEsi(DB);
