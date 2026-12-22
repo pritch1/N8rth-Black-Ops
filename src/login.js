@@ -150,8 +150,9 @@ function ensureToken(force) {
   if (!force && LG.at && Date.now() < LG.atExp) return Promise.resolve(LG.at);
   if (!LG.rt) { const x = new Error('no refresh token'); x.kind = 'expired'; return Promise.reject(x); }
   if (!refreshing) {
+    const gen = LG.gen; /* 0.17.68: an answer that arrives after a log out must not log you back in */
     refreshing = tokenCall({ grant_type: 'refresh_token', refresh_token: newestRt(), client_id: LG.clientId })
-      .then((j) => { applyTokens(j, LG.clientId); saveAuth(); renderAcct(); return LG.at; })
+      .then((j) => { if (gen !== LG.gen) throw new Error('logged out'); applyTokens(j, LG.clientId); saveAuth(); renderAcct(); return LG.at; })
       .catch((e) => { if (e.kind === 'http' && (e.code === 'invalid_grant' || e.status === 400 || e.status === 401 || e.status === 403)) e.kind = 'expired'; throw e; })
       .finally(() => { refreshing = null; });
   }
@@ -262,6 +263,17 @@ function logout(reason) {
   renderAcct(); invalidateFx();
   huLoggedOut(keep.tok, keep.rt, keep.cid); /* v0.16.2: leave the HUNTERS room (every character on this browser) and stop reporting */
 }
+
+/* 0.17.68: log out in one tab or window and every other one goes back to the landing page too. The page is reloaded, so nothing
+   the old login put on screen or in memory stays behind, and a login made since is picked up (and checked) afresh. */
+window.addEventListener('storage', (e) => {
+  if (LG.state !== 'in' || (e.key !== null && e.key !== 'nbo.auth')) return;
+  let o = null;
+  try { o = JSON.parse(store.get('nbo.auth') || 'null'); } catch (_) { o = null; }
+  if (o && +o.id === LG.id) return; /* the same login, renewed */
+  LG.gen++; clearTimeout(LG.timer); LG.state = 'out'; landSync();
+  location.reload();
+});
 
 /* ---------- location polling ---------- */
 function locUrls(id) {
