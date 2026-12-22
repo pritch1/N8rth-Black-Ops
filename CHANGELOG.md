@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.66 | 2026-12-22 | Private report links: a report's address is now a random code (report.html?r=…) instead of the start time, end time and system numbers. Copy link, Copy for Discord, the report text, Replay on map and the Discord card all use it. Old links still open. If a code cannot be made, nothing is copied. Needs relay 0.17.17.
 0.17.65 | 2026-12-22 | Report page: when the relay cannot make a short card link, a long report link (many systems, sides or pilots) is no longer copied in its place, because it looks like spam in Discord. The page says to try again in a few minutes. Short links (such as saved reports) are still copied as before.
 0.17.60 | 2026-12-19 | Report page fixes: the short Discord story now starts with the fight's title (it began with just the date), names with an apostrophe no longer show as &#39;, and "1 seconds" reads "1 second".
 0.17.59 | 2026-12-19 | Took "Read it to me" back out of the live page (it moved to the dev branch for more testing). The short Discord story and its copy buttons stay.
