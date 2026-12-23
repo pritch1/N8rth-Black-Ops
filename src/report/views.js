@@ -11,7 +11,7 @@ function showFight() { /* the demo has no sides, so only the timeline */
 function fightView(v) { /* both views share one clock: the replay carries on where it was */
   if (v === FV.view) return;
   FV.view = v; try { localStorage.setItem('nbo.fight', v); } catch (_) { /* no storage */ }
-  if (v === 'line') { const on = V.playing; S.P = V.on ? V.T : D.end; V.playing = false; syncSlider(); setPlaying(on); }
+  if (v === 'line') { const on = V.playing; S.P = V.on ? V.T : D.end; V.playing = V.on = false; /* the roam map goes back to the whole way */ syncSlider(); setPlaying(on); }
   else { const on = S.playing; V.on = on || (S.P > S.a && S.P < D.end); V.T = S.P; V.playing = on; V.last = performance.now(); setPlaying(false); }
   showFight();
 }
@@ -23,8 +23,8 @@ function theirShips() {
   const ids = new Set(); for (const g of D.G || []) if (g.side === 'B') for (const id of g.pil.keys()) ids.add(id);
   const lost = new Set(), seen = new Map(), out = [];
   for (const k of D.K) {
-    if (k.v === 'B' && k.sid !== 670) { lost.add(k.vid); out.push({ ship: k.ship, cls: k.cls, sid: k.sid, d: k.t }); }
-    for (const x of k.at || []) if (x.id && x.sid && x.sid !== 670 && ids.has(x.id)) { const m = seen.get(x.id) || new Map(), e = m.get(x.sid) || { ship: x.ship, cls: x.cls, sid: x.sid, d: null, n: 0 }; e.n++; m.set(x.sid, e); seen.set(x.id, m); }
+    if (k.v === 'B' && !isPod(k.sid)) { lost.add(k.vid); out.push({ ship: k.ship, cls: k.cls, sid: k.sid, d: k.t }); }
+    for (const x of k.at || []) if (x.id && x.sid && !isPod(x.sid) && ids.has(x.id)) { const m = seen.get(x.id) || new Map(), e = m.get(x.sid) || { ship: x.ship, cls: x.cls, sid: x.sid, d: null, n: 0 }; e.n++; m.set(x.sid, e); seen.set(x.id, m); }
   }
   for (const [id, m] of seen) if (!lost.has(id)) out.push([...m.values()].sort((a, b) => b.n - a.n)[0]);
   return out;

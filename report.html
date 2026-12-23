@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="nbo-report-version" content="0.17.80">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-IWlWkDPkL9+QpXTLDIA6NW8rGRUwUiWjJv+zPrC+H0M='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2+KL4iHKNFR8d7HHEmQzA9LfA02Wvq7GWpmkVBKbphw='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -477,7 +477,8 @@ const dayTxt = () => new Date(D.T0 * 1000).toISOString().slice(0, 10);
 const mmss = (m) => hm(m, true); /* 0.17.38: "at" times are the EVE clock (server time), not minutes into the fight */
 const dur = (m) => { const x = Math.round(m * 60), a = Math.floor(x / 60), b = x % 60; return a ? a + 'm' + (b ? ' ' + b + 's' : '') : b + 's'; };
 const iskS = (m) => (m >= 1000 ? (m / 1000).toFixed(2) + 'b' : Math.round(m) + 'm');
-const ships = (a) => { const p = a.filter((k) => k.sid === 670).length, n = a.length - p; return n + ' ship' + (n === 1 ? '' : 's') + (p ? ' + ' + p + ' pod' + (p === 1 ? '' : 's') : ''); }; /* 0.17.80: a pod is not a ship */
+const isPod = (sid) => sid === 670 || sid === 33328; /* the capsule and the golden one */
+const ships = (a) => { const p = a.filter((k) => isPod(k.sid)).length, n = a.length - p; return n + ' ship' + (n === 1 ? '' : 's') + (p ? ' + ' + p + ' pod' + (p === 1 ? '' : 's') : ''); }; /* 0.17.80: a pod is not a ship */
 const isk = (m) => iskS(m) + ' ISK';
 const hue = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const init2 = (s) => (String(s).replace(/[^A-Za-z0-9 ]/g, '').split(' ').filter(Boolean).map((x) => x[0]).join('').slice(0, 2).toUpperCase() || '?');
@@ -964,10 +965,11 @@ function renderShips() { /* 0.17.27: one row per role, one chip per hull; capsul
   const STRUCT = /^(Astrahus|Fortizar|Keepstar|Raitaru|Athanor|Tatara|Azbel|Sotiyo|Metenox|Ansiblex|Pharolux|Tenebrex)\b/;
   const kind = (p) => p.cls || (!p.sid ? '' : STRUCT.test(p.ship || '') ? 'Structures' : /\s(I|II|III)$/.test(p.ship || '') ? 'Fighters' : 'Other'); /* 0.17.50: fighters and structures are not ships.json hulls */
   const chip = (name, cls, h) => { const extra = mark(cls) + tagOf(h.sid); return '<div class="hull">' + ico(name, cls, false, 'sm', h.sid) + '<div><b>' + h.n + '× ' + E(name) + '</b>' + (extra ? '<div class="cl">' + extra + '</div>' : '') + '<span class="st ' + (h.lost ? 'lost">lost ' + h.lost : 'ok">all got out') + '</span></div></div>'; };
-  const draw = (P, none) => { const g = new Map(); for (const p of P) { if (p.cls === 'Capsule') continue; const kc = kind(p), e = g.get(kc) || { cls: kc, n: 0, lost: 0, ships: new Map() }, h = e.ships.get(p.ship) || { n: 0, lost: 0, sid: p.sid }; e.n++; h.n++; if (p.d !== null) { e.lost++; h.lost++; } e.ships.set(p.ship, h); g.set(kc, e); }
+  const draw = (P, none) => { const g = new Map(); for (const p of P) { if (p.cls === 'Capsule' || isPod(p.sid)) continue; const kc = kind(p), e = g.get(kc) || { cls: kc, n: 0, lost: 0, ships: new Map() }, h = e.ships.get(p.ship) || { n: 0, lost: 0, sid: p.sid }; e.n++; h.n++; if (p.d !== null) { e.lost++; h.lost++; } e.ships.set(p.ship, h); g.set(kc, e); }
   const list = [...g.values()].sort((a, b) => (ROLE_RANK[a.cls] ?? 9) - (ROLE_RANK[b.cls] ?? 9) || b.n - a.n);
   return list.length ? list.map((e) => '<div class="role"><div><h3>' + e.n + '× ' + E(roleLab(e.cls) || 'No ship type') + '</h3><div>' + (e.lost ? 'lost ' + e.lost : 'all got out') + '</div></div><div class="hulls">' + [...e.ships].sort((a, b) => b[1].n - a[1].n).map(([n, h]) => chip(n, e.cls, h)).join('') + '</div></div>').join('') : '<div class="sub">' + none + '</div>'; };
-  const first = new Set(), again = D.demo ? [] : D.K.filter((k) => k.v === 'A' && k.sid && k.sid !== 670 && (!first.has(k.vid) ? (first.add(k.vid), false) : true)).map((k) => ({ ship: k.ship, cls: k.cls, sid: k.sid, d: k.t })); /* a pilot who lost a second ship flew two */
+  /* D.P has one ship for each pilot. Every ship of ours that died and is not the one listed there is added: a second loss, a ship after a pod, a structure (no pilot) */
+  const had = new Set(D.demo ? [] : D.P.filter((p) => p.d !== null).map((p) => p.id + ':' + p.sid + ':' + p.d)), again = D.demo ? [] : D.K.filter((k) => k.v === 'A' && k.sid && !isPod(k.sid) && !(k.vid && had.has(k.vid + ':' + k.sid + ':' + k.t))).map((k) => ({ ship: k.ship, cls: k.cls, sid: k.sid, d: k.t }));
   const two = !!(D.G && D.G.length);
   $('shipsOurs').innerHTML = draw(D.P.concat(again), 'No ships of ours were seen.'); $('shipsTheirs').innerHTML = two ? draw(theirShips(), 'No ships of theirs were seen.') : '';
   $('shSeg').hidden = !two; $('shCols').classList.toggle('one', !two); document.querySelector('.shcol.b').hidden = !two; if (!two) $('shCols').dataset.show = 'A';
@@ -1292,7 +1294,7 @@ function showFight() { /* the demo has no sides, so only the timeline */
 function fightView(v) { /* both views share one clock: the replay carries on where it was */
   if (v === FV.view) return;
   FV.view = v; try { localStorage.setItem('nbo.fight', v); } catch (_) { /* no storage */ }
-  if (v === 'line') { const on = V.playing; S.P = V.on ? V.T : D.end; V.playing = false; syncSlider(); setPlaying(on); }
+  if (v === 'line') { const on = V.playing; S.P = V.on ? V.T : D.end; V.playing = V.on = false; /* the roam map goes back to the whole way */ syncSlider(); setPlaying(on); }
   else { const on = S.playing; V.on = on || (S.P > S.a && S.P < D.end); V.T = S.P; V.playing = on; V.last = performance.now(); setPlaying(false); }
   showFight();
 }
@@ -1304,8 +1306,8 @@ function theirShips() {
   const ids = new Set(); for (const g of D.G || []) if (g.side === 'B') for (const id of g.pil.keys()) ids.add(id);
   const lost = new Set(), seen = new Map(), out = [];
   for (const k of D.K) {
-    if (k.v === 'B' && k.sid !== 670) { lost.add(k.vid); out.push({ ship: k.ship, cls: k.cls, sid: k.sid, d: k.t }); }
-    for (const x of k.at || []) if (x.id && x.sid && x.sid !== 670 && ids.has(x.id)) { const m = seen.get(x.id) || new Map(), e = m.get(x.sid) || { ship: x.ship, cls: x.cls, sid: x.sid, d: null, n: 0 }; e.n++; m.set(x.sid, e); seen.set(x.id, m); }
+    if (k.v === 'B' && !isPod(k.sid)) { lost.add(k.vid); out.push({ ship: k.ship, cls: k.cls, sid: k.sid, d: k.t }); }
+    for (const x of k.at || []) if (x.id && x.sid && !isPod(x.sid) && ids.has(x.id)) { const m = seen.get(x.id) || new Map(), e = m.get(x.sid) || { ship: x.ship, cls: x.cls, sid: x.sid, d: null, n: 0 }; e.n++; m.set(x.sid, e); seen.set(x.id, m); }
   }
   for (const [id, m] of seen) if (!lost.has(id)) out.push([...m.values()].sort((a, b) => b.n - a.n)[0]);
   return out;
@@ -1331,14 +1333,15 @@ function showData() {
   document.title = 'NØRTH-BLACK-OPS battle report · ' + mainSys() + (D.demo ? ' (demo)' : '');
   $('onmap').href = D.link || 'index.html'; $('onmapNote').textContent = D.demo ? '"Replay on map" opens the main page with the fight loaded (in this demo it opens the main page).' : '"Replay on map" opens the main page with this fight loaded. No map is loaded on this page.';
   $('bridgeSub').textContent = 'What the jump bought.'; $('pstrip').textContent = D.demo || D.fleet ? 'Where it happened: the route' : 'Where it happened: the systems';
-  renderHero(); if (!$('story').hidden) renderStory(); /* 0.17.60: the short story needs the title */ renderTrophies(); renderBridge(); renderShips(); renderCampaign(); for (const a of document.querySelectorAll('#mini a')) if (a.id !== 'navRoam') a.hidden = document.querySelector(a.getAttribute('href')).hidden; $('txt').value = reportText(); redrawViews();
+  renderHero(); if (!$('story').hidden) renderStory(); /* 0.17.60: the short story needs the title */ renderTrophies(); renderBridge(); renderShips(); renderCampaign(); menuFor(); $('txt').value = reportText(); redrawViews();
   picP = null; cardP = null; if (!D.demo && !D.lite) setTimeout(() => { if (!picP) picP = cardPicture(); }, 1500); /* 0.17.35: the Discord card picture, ready before Copy link */
   $('zall').hidden = S.a === 0 && S.b === D.end;
   if (D.notes && D.notes.length) { $('notes').hidden = false; $('notes').textContent = 'Note: ' + D.notes.join('; ') + '.'; } else $('notes').hidden = true;
   if (D.meta && D.meta.until) { $('keep').hidden = false; $('keep').textContent = 'Saved report: kept until ' + new Date(D.meta.until).toISOString().slice(0, 10) + '.'; } else $('keep').hidden = true;
 }
+function menuFor() { let n = 0; for (const a of document.querySelectorAll('#mini a')) { a.hidden = document.querySelector(a.getAttribute('href')).hidden; if (!a.hidden) n++; } document.querySelector('nav.mini').hidden = !n; } /* the menu lists what is there */
 function showError(msg) {
-  for (const id of ['hero', 'sides', 'trophies', 'roam', 'fight', 'bridge', 'ships', 'camp', 'share']) $(id).hidden = true; $('ksheet').hidden = true; $('banner').hidden = true; $('chipMode').hidden = true;
+  for (const id of ['hero', 'sides', 'trophies', 'roam', 'fight', 'bridge', 'ships', 'camp', 'share']) $(id).hidden = true; $('ksheet').hidden = true; menuFor(); $('banner').hidden = true; $('chipMode').hidden = true;
   $('err').hidden = false; $('zkbox').hidden = false; $('errtxt').textContent = 'This report could not be opened: ' + msg + '.';
   $('again').hidden = !/could not be read|the relay answered/.test(msg); $('again').onclick = () => location.reload();
 }

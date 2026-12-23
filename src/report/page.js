@@ -12,14 +12,15 @@ function showData() {
   document.title = 'NØRTH-BLACK-OPS battle report · ' + mainSys() + (D.demo ? ' (demo)' : '');
   $('onmap').href = D.link || 'index.html'; $('onmapNote').textContent = D.demo ? '"Replay on map" opens the main page with the fight loaded (in this demo it opens the main page).' : '"Replay on map" opens the main page with this fight loaded. No map is loaded on this page.';
   $('bridgeSub').textContent = 'What the jump bought.'; $('pstrip').textContent = D.demo || D.fleet ? 'Where it happened: the route' : 'Where it happened: the systems';
-  renderHero(); if (!$('story').hidden) renderStory(); /* 0.17.60: the short story needs the title */ renderTrophies(); renderBridge(); renderShips(); renderCampaign(); for (const a of document.querySelectorAll('#mini a')) if (a.id !== 'navRoam') a.hidden = document.querySelector(a.getAttribute('href')).hidden; $('txt').value = reportText(); redrawViews();
+  renderHero(); if (!$('story').hidden) renderStory(); /* 0.17.60: the short story needs the title */ renderTrophies(); renderBridge(); renderShips(); renderCampaign(); menuFor(); $('txt').value = reportText(); redrawViews();
   picP = null; cardP = null; if (!D.demo && !D.lite) setTimeout(() => { if (!picP) picP = cardPicture(); }, 1500); /* 0.17.35: the Discord card picture, ready before Copy link */
   $('zall').hidden = S.a === 0 && S.b === D.end;
   if (D.notes && D.notes.length) { $('notes').hidden = false; $('notes').textContent = 'Note: ' + D.notes.join('; ') + '.'; } else $('notes').hidden = true;
   if (D.meta && D.meta.until) { $('keep').hidden = false; $('keep').textContent = 'Saved report: kept until ' + new Date(D.meta.until).toISOString().slice(0, 10) + '.'; } else $('keep').hidden = true;
 }
+function menuFor() { let n = 0; for (const a of document.querySelectorAll('#mini a')) { a.hidden = document.querySelector(a.getAttribute('href')).hidden; if (!a.hidden) n++; } document.querySelector('nav.mini').hidden = !n; } /* the menu lists what is there */
 function showError(msg) {
-  for (const id of ['hero', 'sides', 'trophies', 'roam', 'fight', 'bridge', 'ships', 'camp', 'share']) $(id).hidden = true; $('ksheet').hidden = true; $('banner').hidden = true; $('chipMode').hidden = true;
+  for (const id of ['hero', 'sides', 'trophies', 'roam', 'fight', 'bridge', 'ships', 'camp', 'share']) $(id).hidden = true; $('ksheet').hidden = true; menuFor(); $('banner').hidden = true; $('chipMode').hidden = true;
   $('err').hidden = false; $('zkbox').hidden = false; $('errtxt').textContent = 'This report could not be opened: ' + msg + '.';
   $('again').hidden = !/could not be read|the relay answered/.test(msg); $('again').onclick = () => location.reload();
 }

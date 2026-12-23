@@ -60,7 +60,13 @@ const nf = (n) => n.toLocaleString('en-GB');
   { /* 23 Dec, the owner: "went into the millions with a few Lokis and other blops". It charged 57,000 for each Black Ops and left the Lokis out */
     await paste(page, '4 x Loki\n2 x Redeemer\nSin\nWidow'); const t = await out(page), lo = Math.ceil(4 * w('Loki', 8) - 1e-9);
     check('Lokis count (Covert Reconfiguration), 4 Black Ops cost 2,800 each', t.includes('4 ships can be bridged. Fuel: ' + nf(lo) + ' Helium') && /with Covert Reconfiguration/.test(t) && t.includes('4 Black Ops jump themselves: 11,200 Helium'), t.slice(0, 330));
-    check('bridge and conduit side by side, the cheaper one marked, and the total of the cheapest way', /Conduit: 4 ships need 1 conduit \(30 each\)\. Fuel: 8,000 Helium[^]*?cheapest/.test(t) && t.includes('Cheapest total: 19,200 Helium Isotopes'), t.slice(0, 330)); }
+    check('bridge and conduit side by side, the cheaper one marked, and the total of the cheapest way', /Conduit: 8 ships need 1 conduit \(30 each\)\. Fuel: 8,000 Helium[^B]*cheapest/.test(t) && t.includes('Bridge and own jumps together: ' + nf(lo + 11200) + ' Helium') && (t.match(/cheapest/g) || []).length === 1, t.slice(0, 330));
+    /* other Black Ops ride along in a conduit (CCP, June 2021); the one that opens it goes with it */
+    const calc = (list, id) => page.evaluate(([l, i]) => { const r = __nbo.fleet.parse(l); const c = __nbo.fleet.calc(r.rows, { bobridge: { id: 'bobridge', ship: 0, bit: 2, factor: 1.35e-7, flat: 0 }, boconduit: { id: 'boconduit', ship: 0, bit: 4, factor: 0, flat: 1000 } }[i], 8); return [c.ok, c.conduits, c.units, c.selfUnits]; }, [list, id]);
+    check('5 Sins and 3 Lokis: one conduit, 8,000', (await calc('5 x Sin\n3 x Loki', 'boconduit')).join() === '8,1,8000,0');
+    check('31 ships with one Black Ops fit one conduit, 32 need two; 31 passengers without a Black Ops in the list need two', (await calc('Sin\n30 x Hound', 'boconduit'))[1] === 1 && (await calc('Sin\n31 x Hound', 'boconduit'))[1] === 2 && (await calc('31 x Hound', 'boconduit'))[1] === 2);
+    await paste(page, 'Sin'); check('a Black Ops alone: its own jump is the cheapest', /1 Black Ops jumps itself: 2,800 Helium[^B]*cheapest/.test(await out(page)), await out(page));
+    await mode(page, 'carconduit'); await paste(page, '2 x Megathron'); check('another way chosen earlier is named', /^Carrier · /.test(await out(page)), (await out(page)).slice(0, 60)); await mode(page, 'bobridge'); await paste(page, 'Manticore'); }
 
   console.log('Titan bridge');
   await mode(page, 'titan'); await paste(page, '4 x Megathron\nManticore\nArchon\nAvatar');

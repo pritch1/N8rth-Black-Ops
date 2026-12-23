@@ -9,19 +9,20 @@ const realErrors = (log) => log.errors.filter((e) => !/^console: Failed to load 
 const J = { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const SC = ['esi-location.read_location.v1', 'esi-characters.read_fatigue.v1', 'esi-location.read_ship_type.v1', 'esi-fleets.read_fleet.v1'];
 const jwt = () => b64({ alg: 'RS256' }) + '.' + b64({ scp: SC, sub: 'CHARACTER:EVE:90000001', name: 'Test Pilot', aud: [CFG.clientId, 'EVE Online'], iss: 'https://login.eveonline.com', exp: Math.floor(Date.now() / 1000) + 1199 }) + '.x';
-const R = { admin: true, bodies: [] };
+const JUMP = new Date(Date.now() - 36e5).toISOString().slice(0, 19) + 'Z'; /* one old jump: a new one would open the timers window */
+const R = { admin: true, bodies: [], down: false };
 const ro = (id, name, role, sys, me) => ({ id, name, role, sys, at: Date.now(), since: Date.now() - 6e5, hidden: false, ship: 22428, blue: Date.now() + 9e5, me });
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200) => route.fulfill({ status: s, headers: J, body: JSON.stringify(b) });
   if (/relay[^/]*\/shared/.test(u)) { await f({ ok: true, member: true, admin: R.admin, ansi: '', harb: [], at: 0 }); return true; }
   const m = /relay[^/]*\/r\/([^/]+)\/(\w+)/.exec(u);
-  if (m) { R.bodies.push([m[2], rq.postData()]);
+  if (m) { if (R.down) { await route.abort(); return true; } R.bodies.push([m[2], rq.postData()]);
     if (m[2] === 'admin') await f({ ok: true, users: [], fcs: [], approved: [], hunters: [], admins: [90000001], corps: [], alliances: [], settings: { discord: {} }, hook: false });
     else await f({ ok: true, now: Date.now(), me: { id: 90000001, name: 'Test Pilot', admin: R.admin, fc: R.admin, view: {} }, whoSees: { count: 0, kinds: [] }, op: null, fleet: null, fk: { names: ['Test Pilot'], mine: true, auto: [{ id: 'ABCDEFGHIJKLMNOP', t0: Date.now() - 9e6, t1: Date.now() - 6e6, byName: 'Test Pilot', kills: 12 }] }, roster: [ro(90000001, 'Test Pilot', 'fleet', 30003978, true), ro(90000002, 'Hunter One', 'hunter', 30003953), ro(90000003, 'Trouble Two', 'trouble', 30003954)] }); return true; }
   if (/oauth\/token/.test(u)) { await f({ access_token: jwt(), refresh_token: 'rt-2', expires_in: 1199 }); return true; }
   if (/characters\/90000001\/location/.test(u)) { await f({ solar_system_id: 30003978 }); return true; }
   if (/characters\/90000001\/ship/.test(u)) { await f({ ship_type_id: 22428, ship_name: 'x', ship_item_id: 1 }); return true; }
-  if (/characters\/90000001\/fatigue/.test(u)) { await f({ jump_fatigue_expire_date: new Date(Date.now() + 9e5).toISOString(), last_jump_date: new Date().toISOString(), last_update_date: new Date().toISOString() }); return true; }
+  if (/characters\/90000001\/fatigue/.test(u)) { await f({ jump_fatigue_expire_date: new Date(Date.now() + 9e5).toISOString(), last_jump_date: JUMP, last_update_date: JUMP }); return true; }
   if (/characters\/90000001(\?|$|\/\?)/.test(u)) { await f({ name: 'Test Pilot', corporation_id: 98335809, alliance_id: 99010468 }); return true; }
   if (/alliances\/99010468/.test(u)) { await f({ name: 'Our Alliance', ticker: 'OURS' }); return true; }
   if (/images\.evetech\.net/.test(u)) { await route.fulfill({ status: 200, headers: { 'content-type': 'image/png' }, body: PIC }); return true; }
@@ -60,7 +61,16 @@ const messy = (p, root) => p.evaluate((sel) => {
   check('off: red with a cross', /rgb\(255, 93, 93\) ✕ .*Sharing OFF/.test(await ring()), await ring());
   await p.evaluate(() => __nbo.hunters.poll()); await sleep(300);
   check('...and really nothing is reported', R.bodies.length > 0 && !R.bodies.some((b) => /"report"/.test(b[1] || '')));
-  await p.click('[data-share="on"]'); await sleep(200); await p.click('#acctBtn');
+  await p.click('[data-share="on"]'); await sleep(200);
+  R.down = true; await p.evaluate(() => __nbo.hunters.poll()); await sleep(300);
+  check('server not reachable: grey with a question mark, never a green tick', /rgb\(138, 160, 180\) \? .*unknown, no connection/.test(await ring()) && /may still see your last place/.test(await p.textContent('#shareTxt')), await ring());
+  await p.click('[data-share="off"]'); await sleep(300);
+  check('switched off while it is away: not shown as off, and it says why', /\? /.test(await ring()) && /has not been told yet/.test(await p.textContent('#shareTxt')) && !/taken off the map at once/.test(await p.textContent('#msg')), await p.textContent('#shareTxt'));
+  await p.reload({ waitUntil: 'load' }); await until(() => p.evaluate(() => __nbo.me().state === 'in')); R.bodies.length = 0; R.down = false; await p.evaluate(() => __nbo.hunters.join()); await until(async () => R.bodies.some((b) => b[0] === 'leave'));
+  check('the server is told as soon as it answers, even after a reload; then red', R.bodies.filter((b) => b[0] === 'leave').length === 1 && !R.bodies.some((b) => /"report"/.test(b[1] || '')) && await until(async () => /rgb\(255, 93, 93\) ✕/.test(await ring())), await ring());
+  await p.evaluate(() => { __nbo.hunters.HU.alts.push({ id: 90000009, name: 'Second Pilot', share: 'on', role: 'fleet', rt: 'x', cid: 'x', sys: -1, busy: true }); if (document.getElementById('acct').hidden) document.getElementById('acctBtn').click(); }); await p.click('[data-share="off"]'); await sleep(200);
+  check('off with another character still on: the text says so instead of "Nothing is sent"', /Off for Test Pilot\..*still share: Second Pilot/.test(await p.textContent('#shareTxt')), await p.textContent('#shareTxt'));
+  await p.evaluate(() => { __nbo.hunters.HU.alts.pop(); }); await p.click('[data-share="on"]'); await sleep(200); await p.click('#acctBtn');
 
   console.log('The panel');
   await p.evaluate(() => document.querySelector('[data-tab=blops]').click());
@@ -86,6 +96,7 @@ const messy = (p, root) => p.evaluate((sel) => {
   check('one window at a time on a phone', !(await p.isVisible('#win-layers')) && await p.isVisible('#win-settings'));
   check('blues and Discord are here for an Admin, not in Intel', await p.isVisible('#blWrap') && await p.isVisible('#opDiscord') && await p.evaluate(() => !document.querySelector('[data-page="intel"] #inBlues')));
   await p.evaluate(() => document.querySelectorAll('#win-settings details').forEach((d) => { d.open = true; })); await sleep(200);
+  await p.fill('#opHookUrl', 'https://discord.com/api/webhooks/1/half'); await p.evaluate(() => __nbo.hunters.poll()); await sleep(400); check('the Discord address stays while you type', (await p.inputValue('#opHookUrl')) === 'https://discord.com/api/webhooks/1/half'); await p.evaluate(() => document.activeElement.blur());
   { const m = await messy(p, '#win-settings'); check('Settings: no text over a button, no squashed box', m.length === 0, m.slice(0, 5).join(' | ')); }
   check('the version is here on a phone', /^Version 0\.\d+\.\d+$/.test(await p.textContent('#stVer')));
   check('no page errors', realErrors(c.log).length === 0, realErrors(c.log).join(' | ')); await c.ctx.close();
@@ -105,6 +116,8 @@ const messy = (p, root) => p.evaluate((sel) => {
   check('if the browser wants to be asked again: a message, and nothing is read yet', /click anywhere/.test(await q.textContent('#msg')) && !/Scout/.test(await q.textContent('#chList')) && /Carry on with my folder/.test(await q.textContent('#chDir')), await q.textContent('#msg'));
   await q.click('[data-sub="route"]');
   check('...the first click anywhere asks, and it carries on', await until(async () => /Scout/.test(await q.textContent('#chList'))) && await q.evaluate(() => window.__asks === 1 && !window.__picks));
+  await q.evaluate(() => localStorage.setItem('t.perm', 'prompt')); await load(); await q.evaluate(() => document.getElementById('logoutBtn').click()); await until(() => q.isVisible('#land')); await q.mouse.click(5, 300); await sleep(300);
+  check('logged out before that click: it does not ask', await q.evaluate(() => !window.__asks)); await q.evaluate(([cid]) => { localStorage.setItem('nbo.landed', '1'); localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'rt-1', id: 90000001, name: 'Test Pilot', cid })); }, [CFG.clientId]);
   await q.evaluate(() => { localStorage.setItem('t.perm', 'prompt'); localStorage.setItem('t.answer', 'denied'); }); await load(); await q.click('[data-sub="route"]'); await sleep(300); await q.click('[data-sub="intel"]'); await sleep(200);
   check('refused: it says so and does not ask on every click', /did not allow/.test(await q.textContent('#chStat')) && await q.evaluate(() => window.__asks === 1));
   await q.click('#chStop'); await q.evaluate(() => { localStorage.removeItem('t.perm'); localStorage.removeItem('t.answer'); }); await load(); await sleep(400);

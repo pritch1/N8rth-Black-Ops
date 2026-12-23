@@ -352,8 +352,8 @@ function renderOps() {
   }
   /* Discord (Admin) */
   const D = $('opDiscord'), DB = $('opDiscordBody'), isAd = !!(HU.me && HU.me.admin);
-  D.hidden = !(opInRoom() && opLead()); DB.textContent = '';
-  if (!D.hidden) {
+  D.hidden = !(opInRoom() && opLead()); if (!(document.activeElement && document.activeElement.id === 'opHookUrl')) DB.textContent = '';
+  if (document.activeElement && document.activeElement.id === 'opHookUrl') { /* somebody is typing the address: leave this box alone */ } else if (!D.hidden) {
     const l = opMk('label', 'chk sm'), c = opMk('input'); c.type = 'checkbox'; c.id = 'opDiscordOn'; c.checked = OP.cfg.discord; c.addEventListener('change', () => { OP.cfg.discord = c.checked; saveOps(); });
     l.append(c, document.createTextNode(' Send Discord alerts from this browser (FC/Admin)')); DB.append(l);
     if (isAd) {

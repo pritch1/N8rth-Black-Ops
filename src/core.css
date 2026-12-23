@@ -562,7 +562,7 @@ h3.sh{margin:8px 0 2px;font:600 11.5px var(--mono);letter-spacing:.06em;text-tra
 #win-layers .chk{gap:8px;min-height:30px}
 /* sharing, on your portrait */
 .acct.sh-on{border-color:#2fbf71;box-shadow:0 0 0 1px #2fbf71,0 0 12px #2fbf7199}.acct.sh-hidden{border-color:#ffb454;box-shadow:0 0 0 1px #ffb454,0 0 12px #ffb45480}.acct.sh-off{border-color:#ff5d5d;box-shadow:0 0 0 1px #ff5d5d,0 0 12px #ff5d5d80}
-.shb{position:absolute;right:-6px;bottom:-6px;width:17px;height:17px;border-radius:50%;border:2px solid #080d15;display:flex;align-items:center;justify-content:center;font:700 11px/1 system-ui,sans-serif;color:#06121a;background:#2fbf71}.sh-hidden .shb{background:#ffb454}.sh-off .shb{background:#ff5d5d}
+.acct.sh-lost{border-color:#8aa0b4;box-shadow:0 0 0 1px #8aa0b4}.shb{position:absolute;right:-6px;bottom:-6px;width:17px;height:17px;border-radius:50%;border:2px solid #080d15;display:flex;align-items:center;justify-content:center;font:700 11px/1 system-ui,sans-serif;color:#06121a;background:#2fbf71}.sh-lost .shb{background:#8aa0b4}.sh-hidden .shb{background:#ffb454}.sh-off .shb{background:#ff5d5d}
 .shseg button{flex:1}.shseg button[data-share=on][aria-pressed=true]{background:#0f2a1c;color:#7dffb0}.shseg button[data-share=hidden][aria-pressed=true]{background:#2a1f0c;color:#ffc97d}.shseg button[data-share=off][aria-pressed=true]{background:#2a1215;color:#ff9d9d}
 #shareRow{display:flex;flex-direction:column;gap:6px;margin:4px 0}
 @media (max-width:700px){

@@ -55,7 +55,9 @@ function fleetCalc(rows, m, ly) {
     out.rows.push({ s: r.s, n: r.n, ok, each, sub: each * r.n, flag: ok ? (blops && isT3(r.s) ? 'with Covert Reconfiguration' : '') : m.flat ? 'Cannot use this conduit' : alt ? 'Needs a conduit' : 'Cannot be bridged' });
     if (ok) { out.ok += r.n; out.fuel += each * r.n; } else out.bad += r.n;
   }
-  if (m.flat) { out.conduits = out.ok ? Math.ceil(out.ok / FL.cap) : 0; out.fuel = out.conduits * ly * flatOf(m); }
+  if (m.flat) { /* a Black Ops that opens a conduit goes with it, and the other Black Ops can ride along like any passenger (CCP, June 2021): c conduits move c openers + c x 30. Without enough Black Ops in the list, others open them */
+    const all = out.ok + out.self; while (Math.min(out.conduits, out.self) + out.conduits * FL.cap < all) out.conduits++;
+    if (out.self) { for (const r of out.rows) if (r.self) { r.each = r.sub = 0; r.flag = 'opens or rides a conduit'; } out.ok = all; out.self = out.selfUnits = 0; } out.fuel = out.conduits * ly * flatOf(m); }
   out.units = Math.ceil(out.fuel - 1e-9);
   return out;
 }
@@ -74,14 +76,16 @@ function renderFleet() {
   const d = fleetDist(m);
   if (!m.flat && !FL.portal) add('sub', 'Fuel check only: this is what the bridger would burn. Tick "I am the bridger" if you are opening the bridge.');
   const c = fleetCalc(FL.rows, m, d.ly), price = isoPrice(), cost = (u) => u.toLocaleString('en-GB') + ' ' + ISOTOPES[FU.iso].name + (price ? ' ≈ ' + fmtIsk(u * price) + ' ISK' : ''), many = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
-  add('sub', d.ly.toFixed(2) + ' ly (' + d.src + ') · Jump Fuel Conservation ' + JDC_ROMAN[FU.jfc] + (price ? '' : ' · no isotope price yet'));
+  add('sub', SHIPS[m.ship].name + ' · ' + d.ly.toFixed(2) + ' ly (' + d.src + ') · Jump Fuel Conservation ' + JDC_ROMAN[FU.jfc] + (price ? '' : ' · no isotope price yet'));
   const line = (label, u, best) => { const t = add('tot' + (best ? ' best' : '')); t.append(el('b', '', label), document.createTextNode(cost(u))); if (best) t.append(el('span', 'bst', 'cheapest')); };
   const conduits = (x) => many(x.ok, 'ship') + (x.ok === 1 ? ' needs ' : ' need ') + many(x.conduits, 'conduit') + ' (' + FL.cap + ' each). Fuel: ';
   if (m.id === 'bobridge' || m.id === 'boconduit') { /* both ways side by side, so nobody has to switch to compare */
     const br = m.flat ? fleetCalc(FL.rows, FMODES[0], d.ly) : c, co = m.flat ? c : fleetCalc(FL.rows, FMODES[2], d.ly);
-    if (c.ok) { line('Conduit: ' + conduits(co), co.units, co.units <= br.units); line('Bridge: ' + many(br.ok, 'ship') + ' can be bridged. Fuel: ', br.units, br.units < co.units); }
-    if (c.self) line(many(c.self, 'Black Ops').replace(/Black Opss/, 'Black Ops') + (c.self === 1 ? ' jumps itself: ' : ' jump themselves: '), c.selfUnits);
-    if (c.ok && c.self) line('Cheapest total: ', c.selfUnits + Math.min(br.units, co.units));
+    const alone = br.units + br.selfUnits, conduitBest = co.units <= alone;
+    if (co.ok) line('Conduit: ' + conduits(co), co.units, conduitBest); else add('warn', 'None of these ships can take a Black Ops bridge or conduit.');
+    if (br.ok) line('Bridge: ' + many(br.ok, 'ship') + ' can be bridged. Fuel: ', br.units, !conduitBest && !br.self);
+    if (br.self) line(br.self + ' Black Ops ' + (br.self === 1 ? 'jumps itself: ' : 'jump themselves: '), br.selfUnits, !conduitBest && !br.ok);
+    if (br.ok && br.self) line('Bridge and own jumps together: ', alone, !conduitBest);
   } else line(m.flat ? conduits(c) : many(c.ok, 'ship') + ' can be bridged. Fuel: ', c.units);
   const t = el('table'), hr = el('tr');
   for (const h of ['Ship', 'No.', m.flat ? 'Mass' : 'Each', m.flat ? '' : 'Total']) hr.append(el('th', '', h));
@@ -89,7 +93,7 @@ function renderFleet() {
   for (const r of c.rows) {
     const tr = el('tr'), nm = el('td', '', r.s[1]);
     if (r.flag) nm.append(el('span', 'flag' + (r.ok ? ' okf' : ''), r.flag));
-    const fuel = !m.flat || r.self;
+    const fuel = !m.flat;
     tr.append(nm, el('td', '', String(r.n)), el('td', '', !fuel ? (r.s[2] / 1e6).toFixed(2) + 'M kg' : r.ok ? f2(r.each) : '—'), el('td', '', !fuel || !r.ok ? '' : f2(r.sub)));
     t.append(tr);
   }
