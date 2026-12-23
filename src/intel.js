@@ -114,7 +114,7 @@ async function bluesReturn(code, rec) {
     const eve = good.map((x) => ({ id: +x.contact_id, kind: x.contact_type, name: nm.get(+x.contact_id) || '#' + x.contact_id, eve: true }));
     if (!eve.length) { bad('EVE shows no contacts with good standing for this alliance. Your list stays as it was.'); return; }
     setStatus('', '');
-    if (await blueOp({ eve: eve.map((b) => [b.id, b.kind === 'corporation' ? 'c' : 'a', b.name]), at: Date.now() }, '')) { const kept = IN.cfg.blues.filter((b) => b.eve).length; bluesSay(kept + ' blues read from EVE and saved for every pilot.' + (kept < eve.length ? ' The list is full: ' + (eve.length - kept) + ' did not fit.' : '')); }
+    if (await blueOp({ eve: eve.slice(0, 1000).map((b) => [b.id, b.kind === 'corporation' ? 'c' : 'a', b.name]), at: Date.now() }, '')) { const kept = IN.cfg.blues.filter((b) => b.eve).length; bluesSay(kept + ' blues read from EVE and saved for every pilot.' + (kept < eve.length ? ' The list is full: ' + (eve.length - kept) + ' did not fit.' : '')); }
   } catch (e) { bad(String(e && e.message || e)); }
   finally { if (rt) revokeLogin(rt, rec.cid); }
 }

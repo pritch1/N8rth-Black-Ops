@@ -37,10 +37,11 @@ async function shLoad() {
     const j = await r.json();
     SH.ansi = String(j.ansi || ''); SH.harb = Array.isArray(j.harb) ? j.harb : []; SH.at = +j.at || 0; SH.byName = j.byName || ''; SH.admin = !!j.admin; SH.loaded = true; SH.err = ''; SH.canBlues = 'blues' in j; /* a server from before 0.17.28 does not know blues */ SH.member = j.member === true ? LG.id : 0; gateOpen(true); showBuildLink(); shPing(); shPingNow(); urShow(); fbRender(); /* 0.17.5 */
     SH.canFoe = 'foe' in j;
-    const mine = SH.admin && SH.canBlues && !IN.cfg.blUp ? bluesOut().filter((x) => !(j.blues || []).some((y) => +y[0] === x[0])) : []; /* what the Admin had in this browser from before there was one list: added to it once */
+    const old = readJson('nbo.bluesold'); if (!SH.admin && SH.canBlues && !IN.cfg.blUp && !old && Array.isArray(j.blues)) store.set('nbo.bluesold', JSON.stringify(bluesOut())); /* another pilot on the Admin's old browser: keep what was here for the Admin's next login */
+    const mine = SH.admin && SH.canBlues && !IN.cfg.blUp ? (Array.isArray(old) ? old : bluesOut()).filter((x) => Array.isArray(x) && !(j.blues || []).some((y) => +y[0] === x[0])) : []; /* what the Admin had in this browser from before there was one list: added to it once */
     shTake(j);
     if (mine.length && await shOp({ blue: { add: mine } })) setBlues([...IN.cfg.blues, ...bluesFrom(mine)], 0); /* not saved: kept here, tried again next time */
-    else if (SH.canBlues && (SH.admin || Array.isArray(j.blues))) { IN.cfg.blUp = true; saveIntel(); }
+    else if (SH.canBlues && SH.admin) { IN.cfg.blUp = true; saveIntel(); store.del('nbo.bluesold'); }
     if (SH.admin) { /* the Admin's browser and the alliance list become one: merge both, then save if anything was only here */
       const lines = new Set(String(PU.cfg.ansi || '').split(/\n+/).map((s) => s.trim()).filter(Boolean));
       for (const l of SH.ansi.split(/\n+/)) if (l.trim()) lines.add(l.trim());
@@ -54,7 +55,7 @@ async function shLoad() {
 }
 /* the part of the server's answer that is the same list for everyone */
 function shTake(j) {
-  if (Array.isArray(j.foe)) { SH.foe = j.foe; foeSync(); }
+  if (Array.isArray(j.foe)) { SH.foe = j.foe; foeSync(); parseAnsi(); } /* a bridge marked as enemy leaves our own list at once, on every open page */
   if (Array.isArray(j.blues)) setBlues(bluesFrom(j.blues), +j.bluesAt || 0);
 }
 async function shCall(body) {
@@ -95,12 +96,12 @@ async function shPush() {
   try {
     const r = await fetch(shUrl(), { method: 'POST', headers: { Authorization: 'Bearer ' + await ensureToken(false), Accept: 'application/json', 'Content-Type': 'application/json' }, body: text, cache: 'no-store' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    const j = await r.json(); SH.ansi = j.ansi; SH.harb = j.harb; SH.at = j.at; SH.byName = j.byName; SH.sent = text; SH.err = '';
+    const j = await r.json(); SH.ansi = j.ansi; SH.harb = j.harb; SH.at = j.at; SH.byName = j.byName; SH.sent = text; SH.err = ''; shTake(j);
   } catch (e) { SH.err = 'could not save for the corporation (' + (e && e.message || e) + ')'; }
   shApply(false);
 }
 function shApply(reparse) {
-  if (reparse !== false) { parseAnsi(); intelChanged(); }
+  if (reparse !== false) { foeSync(); parseAnsi(); intelChanged(); }
   const n = SH.harb.length, b = SH.ansi.split(/\n+/).filter((l) => ansiSplitLine(l.trim())).length;
   const txt = LG.state !== 'in' ? 'Corp list: log in to load the bridges and structures saved for everyone.'
     : SH.err === 'not in the corporation' ? 'Corp list: your character is not in the corporation, so only this browser\'s list is used.'

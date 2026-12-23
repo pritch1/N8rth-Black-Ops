@@ -75,11 +75,11 @@ export const SharedStore = (Base) => class extends Base {
     await this.noteSeen(who, sq.get("role"));
     if (sq.get("ping") === "1") return this.out({ ok: true, at: ((await this.state.storage.get("shared")) || {}).at || 0 }); /* 0.17.28: when the list last changed, so an open page knows to fetch it */
     if (sq.get("seen") === "1") return admin ? this.out({ ok: true, ...(await this.seenList()) }) : this.out({ error: "not_found" }, 404);
-    const cur = (await this.state.storage.get("shared")) || { ansi: "", harb: [], at: 0, byName: "" };
+    if (request.method === "POST" && !admin) return this.out({ error: "not_found" }, 404);
+    let b = {}; if (request.method === "POST") try { b = JSON.parse(await request.text() || "{}") || {}; } catch (_) { return this.out({ error: "bad_body" }, 400); }
+    const cur = (await this.state.storage.get("shared")) || { ansi: "", harb: [], at: 0, byName: "" }; /* read last: nothing may wait between this and the put, or a second save slips in and one is lost */
     if (request.method === "POST") {
-      if (!admin) return this.out({ error: "not_found" }, 404);
-      let b = {}; try { b = JSON.parse(await request.text() || "{}"); } catch (_) { return this.out({ error: "bad_body" }, 400); }
-      const next = { ...cleanShared(b, cur), at: Date.now(), byName: who.name };
+      const next = { ...cleanShared(b, cur), at: Math.max(Date.now(), (cur.at || 0) + 1), byName: who.name };
       await this.state.storage.put("shared", next);
       return this.out({ ok: true, admin, ...next });
     }

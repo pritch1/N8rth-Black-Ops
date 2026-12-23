@@ -5,7 +5,7 @@
      red_after  = min(30,  max(1 + L, blue_before / 10))             minutes
    Blue can be read from EVE (scope esi-characters.read_fatigue.v1, opt-in tick box in the login box).
    EVE does NOT report the red timer. 0.17.81: it is worked out from the blue one (redFrom below), or set by hand. */
-const TM = { blueEnd: 0, redEnd: 0, blueTot: 0, redTot: 0, src: '', srcAt: 0, lastJump: 0, redFor: 0, redMost: false, eveEnd: 0, eveAt: 0, eveJump: 0, handAt: 0, alertOn: true, sound: true, notify: false, pos: null, open: false, armed: false,
+const TM = { blueEnd: 0, redEnd: 0, blueTot: 0, redTot: 0, src: '', srcAt: 0, lastJump: 0, redFor: 0, redMost: false, eveEnd: 0, eveAt: 0, eveJump: 0, handAt: 0, hops: 0, alertOn: true, sound: true, notify: false, pos: null, open: false, armed: false,
   skew: 0, alerts: 0, delay: 5000, err: '', fatAt: 0, fatBusy: false, fatStop: 0, fatTimers: [] };
 const tmEl = {};
 const nowT = () => Date.now() + TM.skew;
@@ -91,7 +91,7 @@ function tmRender() {
   setGauge($('gBlue'), tmEl.tBlue, $('gBlueR'), b * MIN, TM.blueTot); setGauge($('gRed'), tmEl.tRed, $('gRedR'), r * MIN, TM.redTot);
   $('gBlue').classList.toggle('low', b > 0 && b < 10);
   { const [a, z] = nextJump(); $('twNext').textContent = 'Jump now: reactivation ' + (z - a < 0.01 ? fmtDur(a) : fmtDur(a) + ' to ' + fmtDur(z)) + ' (' + SHIPS[RG.ship].name + ').'; }
-  $('gRedE').textContent = r > 0 && TM.redFor && TM.redFor === TM.eveJump ? (TM.redMost ? 'at most' : 'estimate') : '';
+  $('gRedE').textContent = r > 0 && TM.redFor && TM.redFor === TM.eveJump && !(TM.handAt > TM.eveJump) ? (TM.redMost ? 'at most' : 'estimate') : '';
   tmEl.notify.hidden = !window.Notification || Notification.permission === 'granted';
   tmEl.src.textContent = srcLine();
   renderTwStack(); /* 0.17.7 */
@@ -162,12 +162,13 @@ async function fatigueRead(why) { /* why: poll | manual | jump */
         /* blue before the jump = what EVE's answer before this one said (it still told the older jump, however late EVE sent it). If that is from long before the jump, there may have been a jump in between that nobody saw */
         if (TM.handAt > lj) TM.redFor = lj; /* set by hand or cleared after this jump: that stays */
         else {
-          const knew = TM.eveAt > 0 && TM.eveJump !== lj && TM.eveAt > lj - 6 * MIN, x = redFrom((end - lj) / MIN, knew ? Math.max(0, TM.eveEnd - lj) / MIN : undefined, 1 + RG.range * (1 - plHull()));
+          const knew = TM.eveAt > 0 && TM.eveJump !== lj && TM.eveAt > lj - 6 * MIN && !(TM.hops > 1), x = redFrom((end - lj) / MIN, knew ? Math.max(0, TM.eveEnd - lj) / MIN : undefined, 1 + RG.range * (1 - plHull()));
           TM.redEnd = lj + x.red * MIN; TM.redTot = x.red * MIN; TM.redFor = lj; TM.redMost = x.most;
         }
       }
       TM.blueEnd = left > 0 ? nowT() + left : 0; TM.blueTot = left > 0 ? Math.max(left, lj ? end - lj : 0) : 0; /* the ring is full at the jump, not at each reading */
       if (lj) TM.lastJump = lj;
+      if (lj !== TM.eveJump) TM.hops = 0;
       TM.eveEnd = end; TM.eveJump = lj; TM.eveAt = nowT();
       TM.src = 'From EVE'; TM.srcAt = nowT(); TM.armed = left >= BLUE_WARN;
       saveTimers(); if (pop) openTimers(true); tmRender();
@@ -183,7 +184,9 @@ async function fatigueRead(why) { /* why: poll | manual | jump */
     TM.err = 'EVE could not be reached. Trying again later.'; tmRender();
   } finally { TM.fatBusy = false; }
 }
-function onJumpDetected() { /* called by login.js when your system changes */
+function onJumpDetected(to, from) { /* called by login.js when your system changes */
+  if (!ADJ.s) buildAdj();
+  { let gate = false; for (let e = ADJ.s[from]; e < ADJ.s[from + 1]; e++) if (ADJ.l[e] === to) gate = true; if (!gate) TM.hops++; } /* two jumps (not next-door systems) before EVE told of the first: the fatigue in between is not known */
   TM.fatTimers.forEach(clearTimeout); TM.fatTimers = [];
   if (LG.state !== 'in' || !LG.hasFat) return;
   [TM.delay, TM.delay + 60000].forEach((ms) => TM.fatTimers.push(setTimeout(() => fatigueRead('jump'), ms))); /* EVE needs a few seconds to update, so read twice */

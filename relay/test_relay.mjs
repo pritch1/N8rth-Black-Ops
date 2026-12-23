@@ -448,6 +448,9 @@ console.log('Alliance bridges and structures (0.17.2)');
   check('enemy bridges: saved once whichever way round; the same system twice, wormholes and rubbish dropped', JSON.stringify(x.j.foe) === '[[30000142,30004759]]', JSON.stringify(x.j.foe));
   x = await S(T.hunt); check('...every pilot reads them, apart from ours', x.j.foe.length === 1 && !/T5ZI-S.*30000142/.test(x.j.ansi));
   x = await S(T.admin, { foe: { del: [[30004759, 30000142]] } }); check('...and off again', x.j.foe.length === 0 && x.j.blues.length === 0 && x.j.harb.length === 2);
+  await Promise.all(Array.from({ length: 15 }, (_, k) => S(T.admin, { blue: { add: [[500 + k, 'a', 'B' + k, 'h']] } }))); x = await S(T.hunt);
+  check('fifteen saves at the same moment: all fifteen are kept', x.j.blues.length === 15, String(x.j.blues.length));
+  { const a0 = x.j.at; x = await S(T.admin, { blue: { del: 500 } }); const a1 = x.j.at; x = await S(T.admin, { blue: { del: 501 } }); check('...and every save has a later time than the one before', a1 > a0 && x.j.at > a1); }
   x = await S(T.out); check('...a pilot outside the corporation still gets nothing', x.s === 403 && !('blues' in x.j) && !('foe' in x.j));
   check('stored apart from every room', !!stores.get('__shared') && !JSON.stringify(stores.get('n8rth').get('cfg')).includes('30004759'));
   for (const r of rooms.values()) clearTimeout(r.keep);

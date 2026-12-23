@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-m7PvQA9nn+1koZ88imrf4hrXGAXnO6e0/WCmj6bOcZk='; style-src 'unsafe-inline'; img-src 'self' data: blob: https://images.evetech.net https://north-black-ops-relay.northblackops.workers.dev; font-src data:; connect-src 'self' https://esi.evetech.net https://login.eveonline.com https://zkillboard.com https://r2z2.zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6QHGnW3HRqN1rxFV1B3pRCZzIL56uD2CMw/KufhB7IY='; style-src 'unsafe-inline'; img-src 'self' data: blob: https://images.evetech.net https://north-black-ops-relay.northblackops.workers.dev; font-src data:; connect-src 'self' https://esi.evetech.net https://login.eveonline.com https://zkillboard.com https://r2z2.zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#05080d">
@@ -3354,7 +3354,7 @@ const { TM, fatigueAfter, redFrom, fmtDur, blueMin, redMin, fleetText, setEnds, 
      red_after  = min(30,  max(1 + L, blue_before / 10))             minutes
    Blue can be read from EVE (scope esi-characters.read_fatigue.v1, opt-in tick box in the login box).
    EVE does NOT report the red timer. 0.17.81: it is worked out from the blue one (redFrom below), or set by hand. */
-const TM = { blueEnd: 0, redEnd: 0, blueTot: 0, redTot: 0, src: '', srcAt: 0, lastJump: 0, redFor: 0, redMost: false, eveEnd: 0, eveAt: 0, eveJump: 0, handAt: 0, alertOn: true, sound: true, notify: false, pos: null, open: false, armed: false,
+const TM = { blueEnd: 0, redEnd: 0, blueTot: 0, redTot: 0, src: '', srcAt: 0, lastJump: 0, redFor: 0, redMost: false, eveEnd: 0, eveAt: 0, eveJump: 0, handAt: 0, hops: 0, alertOn: true, sound: true, notify: false, pos: null, open: false, armed: false,
   skew: 0, alerts: 0, delay: 5000, err: '', fatAt: 0, fatBusy: false, fatStop: 0, fatTimers: [] };
 const tmEl = {};
 const nowT = () => Date.now() + TM.skew;
@@ -3440,7 +3440,7 @@ function tmRender() {
   setGauge($('gBlue'), tmEl.tBlue, $('gBlueR'), b * MIN, TM.blueTot); setGauge($('gRed'), tmEl.tRed, $('gRedR'), r * MIN, TM.redTot);
   $('gBlue').classList.toggle('low', b > 0 && b < 10);
   { const [a, z] = nextJump(); $('twNext').textContent = 'Jump now: reactivation ' + (z - a < 0.01 ? fmtDur(a) : fmtDur(a) + ' to ' + fmtDur(z)) + ' (' + SHIPS[RG.ship].name + ').'; }
-  $('gRedE').textContent = r > 0 && TM.redFor && TM.redFor === TM.eveJump ? (TM.redMost ? 'at most' : 'estimate') : '';
+  $('gRedE').textContent = r > 0 && TM.redFor && TM.redFor === TM.eveJump && !(TM.handAt > TM.eveJump) ? (TM.redMost ? 'at most' : 'estimate') : '';
   tmEl.notify.hidden = !window.Notification || Notification.permission === 'granted';
   tmEl.src.textContent = srcLine();
   renderTwStack(); /* 0.17.7 */
@@ -3511,12 +3511,13 @@ async function fatigueRead(why) { /* why: poll | manual | jump */
         /* blue before the jump = what EVE's answer before this one said (it still told the older jump, however late EVE sent it). If that is from long before the jump, there may have been a jump in between that nobody saw */
         if (TM.handAt > lj) TM.redFor = lj; /* set by hand or cleared after this jump: that stays */
         else {
-          const knew = TM.eveAt > 0 && TM.eveJump !== lj && TM.eveAt > lj - 6 * MIN, x = redFrom((end - lj) / MIN, knew ? Math.max(0, TM.eveEnd - lj) / MIN : undefined, 1 + RG.range * (1 - plHull()));
+          const knew = TM.eveAt > 0 && TM.eveJump !== lj && TM.eveAt > lj - 6 * MIN && !(TM.hops > 1), x = redFrom((end - lj) / MIN, knew ? Math.max(0, TM.eveEnd - lj) / MIN : undefined, 1 + RG.range * (1 - plHull()));
           TM.redEnd = lj + x.red * MIN; TM.redTot = x.red * MIN; TM.redFor = lj; TM.redMost = x.most;
         }
       }
       TM.blueEnd = left > 0 ? nowT() + left : 0; TM.blueTot = left > 0 ? Math.max(left, lj ? end - lj : 0) : 0; /* the ring is full at the jump, not at each reading */
       if (lj) TM.lastJump = lj;
+      if (lj !== TM.eveJump) TM.hops = 0;
       TM.eveEnd = end; TM.eveJump = lj; TM.eveAt = nowT();
       TM.src = 'From EVE'; TM.srcAt = nowT(); TM.armed = left >= BLUE_WARN;
       saveTimers(); if (pop) openTimers(true); tmRender();
@@ -3532,7 +3533,9 @@ async function fatigueRead(why) { /* why: poll | manual | jump */
     TM.err = 'EVE could not be reached. Trying again later.'; tmRender();
   } finally { TM.fatBusy = false; }
 }
-function onJumpDetected() { /* called by login.js when your system changes */
+function onJumpDetected(to, from) { /* called by login.js when your system changes */
+  if (!ADJ.s) buildAdj();
+  { let gate = false; for (let e = ADJ.s[from]; e < ADJ.s[from + 1]; e++) if (ADJ.l[e] === to) gate = true; if (!gate) TM.hops++; } /* two jumps (not next-door systems) before EVE told of the first: the fatigue in between is not known */
   TM.fatTimers.forEach(clearTimeout); TM.fatTimers = [];
   if (LG.state !== 'in' || !LG.hasFat) return;
   [TM.delay, TM.delay + 60000].forEach((ms) => TM.fatTimers.push(setTimeout(() => fatigueRead('jump'), ms))); /* EVE needs a few seconds to update, so read twice */
@@ -3728,7 +3731,7 @@ async function bluesReturn(code, rec) {
     const eve = good.map((x) => ({ id: +x.contact_id, kind: x.contact_type, name: nm.get(+x.contact_id) || '#' + x.contact_id, eve: true }));
     if (!eve.length) { bad('EVE shows no contacts with good standing for this alliance. Your list stays as it was.'); return; }
     setStatus('', '');
-    if (await blueOp({ eve: eve.map((b) => [b.id, b.kind === 'corporation' ? 'c' : 'a', b.name]), at: Date.now() }, '')) { const kept = IN.cfg.blues.filter((b) => b.eve).length; bluesSay(kept + ' blues read from EVE and saved for every pilot.' + (kept < eve.length ? ' The list is full: ' + (eve.length - kept) + ' did not fit.' : '')); }
+    if (await blueOp({ eve: eve.slice(0, 1000).map((b) => [b.id, b.kind === 'corporation' ? 'c' : 'a', b.name]), at: Date.now() }, '')) { const kept = IN.cfg.blues.filter((b) => b.eve).length; bluesSay(kept + ' blues read from EVE and saved for every pilot.' + (kept < eve.length ? ' The list is full: ' + (eve.length - kept) + ' did not fit.' : '')); }
   } catch (e) { bad(String(e && e.message || e)); }
   finally { if (rt) revokeLogin(rt, rec.cid); }
 }
@@ -4599,7 +4602,7 @@ async function ansiImport() {
     let own = 0; try { own = await ansiOwnAlliance(); } catch (_) { own = 0; }
     if (!own) { say('Could not find your alliance (EVE did not answer, or your character is not in one), so nothing was imported.'); return; }
     const have = new Set(PU.ansi.map(([a, b]) => (a < b ? a + ':' + b : b + ':' + a))), lines = [], foreign = new Set();
-    let seen = 0, denied = 0, stop = false, other = 0, unknown = 0;
+    let seen = 0, enemy = 0, denied = 0, stop = false, other = 0, unknown = 0;
     for (let k = 0; k < ids.length && !stop; k += 5) {
       const part = await Promise.all(ids.slice(k, k + 5).map((id) => esiAuth('/universe/structures/' + id).catch(() => ({ status: 0, json: null }))));
       for (const r of part) {
@@ -4612,6 +4615,7 @@ async function ansiImport() {
         if (al < 0) { unknown++; continue; }
         if (al !== own) { other++; foreign.add(key); continue; }
         seen++;
+        if (foeHas(a, b)) { enemy++; continue; }
         if (!have.has(key)) { have.add(key); lines.push(sName[a] + ' » ' + sName[b]); }
       }
       say('Reading structures… ' + Math.min(ids.length, k + 5) + ' of ' + ids.length);
@@ -4624,6 +4628,7 @@ async function ansiImport() {
     }
     say('Found ' + seen + ' Ansiblex bridge' + (seen === 1 ? '' : 's') + ' of your alliance (' + lines.length + ' new, added to the list)' +
       (other ? '; ' + other + ' of other alliances skipped' + (removed ? ' (' + removed + ' removed from the list)' : '') : '') +
+      (enemy ? '; ' + enemy + ' marked as enemy left out' : '') +
       (unknown ? '; ' + unknown + ' with an unknown owner skipped' : '') +
       (denied ? '; ' + denied + ' structure' + (denied === 1 ? '' : 's') + ' could not be read' + (stop ? ' (stopped early to stay inside ESI\'s error allowance)' : '') : '') + '. Experimental: check the list.');
   } catch (e) { say('Could not reach EVE (ESI): ' + (e && e.message || e) + '.'); }
@@ -7088,7 +7093,7 @@ function foeSay(t) { $('foeMsg').textContent = t; flash(t); }
 async function foeAdd(list) {
   list = list.filter(([a, b]) => !foeHas(a, b)); if (!list.length) { foeSay('Already on the list.'); return; }
   const n = list.length + ' enemy bridge' + (list.length === 1 ? '' : 's');
-  if (foeForAll()) { const bad = await shOp({ foe: { add: list.map(([a, b]) => [sysId(a), sysId(b)]) } }); foeSay(bad ? 'Not saved: ' + bad + '.' : n + ' saved for every pilot.'); if (bad) return; }
+  if (foeForAll()) { const bad = await shOp({ foe: { add: list.map(([a, b]) => [sysId(a), sysId(b)]) } }); const lost = bad ? 0 : list.filter(([a, b]) => !foeHas(a, b)).length; foeSay(bad ? 'Not saved: ' + bad + '.' : lost ? 'The list is full: ' + lost + ' did not fit.' : n + ' saved for every pilot.'); if (bad) return; }
   else { FOE.own.push(...list); foeSave(); foeSay(n + ' saved in this browser.'); }
   foeSync(); parseAnsi(); invalidateFx();
 }
@@ -7179,10 +7184,11 @@ async function shLoad() {
     const j = await r.json();
     SH.ansi = String(j.ansi || ''); SH.harb = Array.isArray(j.harb) ? j.harb : []; SH.at = +j.at || 0; SH.byName = j.byName || ''; SH.admin = !!j.admin; SH.loaded = true; SH.err = ''; SH.canBlues = 'blues' in j; /* a server from before 0.17.28 does not know blues */ SH.member = j.member === true ? LG.id : 0; gateOpen(true); showBuildLink(); shPing(); shPingNow(); urShow(); fbRender(); /* 0.17.5 */
     SH.canFoe = 'foe' in j;
-    const mine = SH.admin && SH.canBlues && !IN.cfg.blUp ? bluesOut().filter((x) => !(j.blues || []).some((y) => +y[0] === x[0])) : []; /* what the Admin had in this browser from before there was one list: added to it once */
+    const old = readJson('nbo.bluesold'); if (!SH.admin && SH.canBlues && !IN.cfg.blUp && !old && Array.isArray(j.blues)) store.set('nbo.bluesold', JSON.stringify(bluesOut())); /* another pilot on the Admin's old browser: keep what was here for the Admin's next login */
+    const mine = SH.admin && SH.canBlues && !IN.cfg.blUp ? (Array.isArray(old) ? old : bluesOut()).filter((x) => Array.isArray(x) && !(j.blues || []).some((y) => +y[0] === x[0])) : []; /* what the Admin had in this browser from before there was one list: added to it once */
     shTake(j);
     if (mine.length && await shOp({ blue: { add: mine } })) setBlues([...IN.cfg.blues, ...bluesFrom(mine)], 0); /* not saved: kept here, tried again next time */
-    else if (SH.canBlues && (SH.admin || Array.isArray(j.blues))) { IN.cfg.blUp = true; saveIntel(); }
+    else if (SH.canBlues && SH.admin) { IN.cfg.blUp = true; saveIntel(); store.del('nbo.bluesold'); }
     if (SH.admin) { /* the Admin's browser and the alliance list become one: merge both, then save if anything was only here */
       const lines = new Set(String(PU.cfg.ansi || '').split(/\n+/).map((s) => s.trim()).filter(Boolean));
       for (const l of SH.ansi.split(/\n+/)) if (l.trim()) lines.add(l.trim());
@@ -7196,7 +7202,7 @@ async function shLoad() {
 }
 /* the part of the server's answer that is the same list for everyone */
 function shTake(j) {
-  if (Array.isArray(j.foe)) { SH.foe = j.foe; foeSync(); }
+  if (Array.isArray(j.foe)) { SH.foe = j.foe; foeSync(); parseAnsi(); } /* a bridge marked as enemy leaves our own list at once, on every open page */
   if (Array.isArray(j.blues)) setBlues(bluesFrom(j.blues), +j.bluesAt || 0);
 }
 async function shCall(body) {
@@ -7237,12 +7243,12 @@ async function shPush() {
   try {
     const r = await fetch(shUrl(), { method: 'POST', headers: { Authorization: 'Bearer ' + await ensureToken(false), Accept: 'application/json', 'Content-Type': 'application/json' }, body: text, cache: 'no-store' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    const j = await r.json(); SH.ansi = j.ansi; SH.harb = j.harb; SH.at = j.at; SH.byName = j.byName; SH.sent = text; SH.err = '';
+    const j = await r.json(); SH.ansi = j.ansi; SH.harb = j.harb; SH.at = j.at; SH.byName = j.byName; SH.sent = text; SH.err = ''; shTake(j);
   } catch (e) { SH.err = 'could not save for the corporation (' + (e && e.message || e) + ')'; }
   shApply(false);
 }
 function shApply(reparse) {
-  if (reparse !== false) { parseAnsi(); intelChanged(); }
+  if (reparse !== false) { foeSync(); parseAnsi(); intelChanged(); }
   const n = SH.harb.length, b = SH.ansi.split(/\n+/).filter((l) => ansiSplitLine(l.trim())).length;
   const txt = LG.state !== 'in' ? 'Corp list: log in to load the bridges and structures saved for everyone.'
     : SH.err === 'not in the corporation' ? 'Corp list: your character is not in the corporation, so only this browser\'s list is used.'
@@ -7901,7 +7907,7 @@ try {
     statusRender: renderStatus, hunters: { HU, join: huJoin, poll: huPoll, invite: huInvite, altTick, RF, share: setShare, role: setRole, path: gatePath, dashes: () => { let n = 0; const o = CanvasRenderingContext2D.prototype.setLineDash; CanvasRenderingContext2D.prototype.setLineDash = function (d) { if (d && d[0] === 7 && this.canvas.id === 'cFx') n++; return o.call(this, d); }; try { drawHunters(); } finally { CanvasRenderingContext2D.prototype.setLineDash = o; } return n; }, lines: () => HU.lines.map((l) => ({ jumps: l.jumps, ly: l.ly, from: sName[l.path[0]], to: sName[l.path[l.path.length - 1]] })), anim: huAnim },
     kills: { KB, put: (d) => kbPut(kbFromDoc(d)), fromSummary: kbFromSummary, tiles: () => kbTiles(kbArea()), area: kbArea, tick: kbTick, stats: openStats, me: loadMe, render: renderKills },
     plan: { PL, compute: computePlan, res: () => PL.res, cls: (n) => plClass(sName.indexOf(n), plContext()), timing: plTiming, set: (mode, extra) => { if (mode) PL.mode = mode; if (extra !== undefined) PL.extra = extra; plEl.mode.value = PL.mode; plEl.extra.value = PL.extra; replan(); }, names: () => PL.res ? PL.res.path.map((i) => sName[i]) : [] },
-    timers: { TM, calc: fatigueAfter, red: redFrom, setEnds: (b, r) => setEnds(b, r, 'test'), tick: tmTick, fetch: fatigueRead, fmt: fmtDur, text: fleetText },
+    timers: { TM, calc: fatigueAfter, red: redFrom, setEnds: (b, r) => setEnds(b, r, 'test'), tick: tmTick, fetch: fatigueRead, jumped: onJumpDetected, fmt: fmtDur, text: fleetText },
     fleet: { parse: parseScan, calc: fleetCalc, FL, SDB },
     gates: { GT, compute: computeGates, res: () => GT.res, render: renderGates, ansiOk, ansiAdj, setAnsi: (text) => { PU.cfg.ansi = text; $('puAnsi').value = text; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg)); parseAnsi(); }, shipRead, shipClass: shipClassOf, fleetRead, ansiImport, nameSplit: ansiNameSplit }, /* M15 */
     shell: { UI, LY, pins: () => PINS.map((i) => sName[i]), hud: () => hudSys(), ctx: openCtx, ACT },

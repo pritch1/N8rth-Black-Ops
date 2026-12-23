@@ -173,7 +173,12 @@ const near = (a, b, t = 0.01) => Math.abs(a - b) <= t;
     check('a reading from long before the jump: perhaps another jump in between, so the longest it can be, marked "at most"', near(r[0], 14.6, 0.1) && (await page.textContent('#gRedE')) === 'at most', r.join() + ' ' + await page.textContent('#gRedE'));
     await page.evaluate(() => { document.getElementById('twManBox').open = true; }); await page.fill('#twBlueIn', '100'); await page.fill('#twRedIn', '4'); const lj = Date.now() - 1000; await page.click('#twSet'); r = await rd(lj, m(120));
     check('set by hand after a jump: the next reading leaves the reactivation timer alone', await page.evaluate(() => Math.abs(__nbo.timers.TM.redEnd - Date.now() - 240000) < 3000), r.join());
-    await page.evaluate(() => { document.getElementById('twManBox').open = false; });
+    check('...and does not call it an estimate', (await page.textContent('#gRedE')) === '');
+    await page.evaluate(() => { document.getElementById('twManBox').open = false; __nbo.timers.TM.delay = 1e8; }); await rd(m(1), m(31)); const hop = (a, b) => page.evaluate(([x, y]) => __nbo.timers.jumped(__nbo.idx(y), __nbo.idx(x)), [a, b]);
+    await hop('Amamake', 'Jita'); await rd(S.lj, S.exp); await hop('Jita', '1DQ1-A'); r = await rd(m(2), m(2) + 110 * 60000);
+    check('two jumps before EVE told of the first: the longest it can be, "at most"', near(r[0], 11, 0.1) && r[1] === 'most', r.join());
+    r = await rd(m(3), m(3) + 218 * 60000); check('...the next single jump is an estimate again', r[1] === 'est' && near(r[0], 10.9, 0.3), r.join());
+    await page.evaluate(() => { __nbo.timers.TM.delay = 100; });
   }
   S.status = 403; await page.click('#twRead'); await sleep(300);
   check('403 from ESI: plain message about the missing permission, page keeps working', /did not allow reading your jump fatigue/.test(await page.textContent('#twSrc')) && !realErrors(c.log).length, realErrors(c.log).join(' | '));

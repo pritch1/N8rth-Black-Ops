@@ -17,7 +17,7 @@ function foeSay(t) { $('foeMsg').textContent = t; flash(t); }
 async function foeAdd(list) {
   list = list.filter(([a, b]) => !foeHas(a, b)); if (!list.length) { foeSay('Already on the list.'); return; }
   const n = list.length + ' enemy bridge' + (list.length === 1 ? '' : 's');
-  if (foeForAll()) { const bad = await shOp({ foe: { add: list.map(([a, b]) => [sysId(a), sysId(b)]) } }); foeSay(bad ? 'Not saved: ' + bad + '.' : n + ' saved for every pilot.'); if (bad) return; }
+  if (foeForAll()) { const bad = await shOp({ foe: { add: list.map(([a, b]) => [sysId(a), sysId(b)]) } }); const lost = bad ? 0 : list.filter(([a, b]) => !foeHas(a, b)).length; foeSay(bad ? 'Not saved: ' + bad + '.' : lost ? 'The list is full: ' + lost + ' did not fit.' : n + ' saved for every pilot.'); if (bad) return; }
   else { FOE.own.push(...list); foeSave(); foeSay(n + ' saved in this browser.'); }
   foeSync(); parseAnsi(); invalidateFx();
 }

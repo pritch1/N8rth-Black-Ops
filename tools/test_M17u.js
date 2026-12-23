@@ -90,6 +90,13 @@ const handle = async (route, rq) => {
   check('drawn in red on the map, with a switch of its own', on > 40 && off < on / 2, on + ' -> ' + off); await p.check('[data-layer="foe"]'); await p.click('#win-layers .wx');
   await p.evaluate(() => __nbo.shell.ctx(__nbo.idx('Amamake'), 300, 300)); await p.click('#ctx button:text-is("Enemy Ansiblex from here")'); await p.evaluate(() => __nbo.shell.ctx(__nbo.idx('Osoggur'), 300, 300)); await p.click('#ctx button:text-is("Enemy Ansiblex: Amamake » here")');
   check('or two right-clicks on the map', await until(async () => S.foe.length === 2 && JSON.stringify(await p.evaluate(() => __nbo.foe.of('Osoggur'))) === '["Amamake"]'));
+  { /* found by the reviewer: a second Admin page that hears of it by its own save, not by the check-in */
+    const n0 = await p.evaluate(() => __nbo.pulse.PU.ansi.length); await p.evaluate(() => __nbo.gates.setAnsi('1DQ1-A » T5ZI-S\nMJ-5F9 » JP4-AA')); await until(async () => /MJ-5F9/.test(S.ansi)); const one = await p.evaluate(() => __nbo.pulse.PU.ansi.length);
+    S.foe = [...S.foe, [ID['MJ-5F9'], ID['JP4-AA']].sort((a, b) => a - b)]; S.blues = [...S.blues, [1003, 'a', 'Charlie Friends', 'h']]; S.at += 5;
+    await p.evaluate(() => __nbo.gates.setAnsi('1DQ1-A » T5ZI-S\nMJ-5F9 » JP4-AA\nAmamake » Tama')); await until(async () => /Tama/.test(S.ansi)); await sleep(400);
+    check('a bridge marked as enemy on another computer leaves the routes here with the next save, and its blue arrives too', n0 === 0 && one === 1 && JSON.stringify(await p.evaluate(() => __nbo.pulse.PU.ansi.map((x) => x.map((i) => __nbo.name(i)).join()))) === '["Amamake,Tama"]' && /Charlie/.test(await blues(p)), await p.evaluate(() => JSON.stringify(__nbo.pulse.PU.ansi)) + ' ' + await blues(p));
+    S.foe = S.foe.filter((x) => x[0] !== ID['MJ-5F9'] && x[1] !== ID['MJ-5F9']); S.blues = S.blues.filter((x) => x[0] !== 1003); S.at += 5; await p.evaluate(() => __nbo.shared.pingMs(200)); await until(async () => !/Charlie/.test(await blues(p))); await p.evaluate(() => __nbo.shared.pingMs(300000)); await p.evaluate(() => __nbo.gates.setAnsi('1DQ1-A » T5ZI-S')); await sleep(1800); S.posts.length = 0;
+  }
   await p.click('#foeList .foer:has-text("1DQ1-A") .x'); check('taken off again for everyone; ours counts again', await until(async () => S.foe.length === 1) && await until(async () => (await p.evaluate(() => __nbo.pulse.PU.ansi.length)) === 1));
   await p.click('[data-tool="settings"] .tb'); await p.evaluate(() => { document.getElementById('blWrap').open = true; });
 
