@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-report-version" content="0.17.77">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PTTdSQpbiXnkE9tdE+snajBxDPYSMe9EMVkTSJnrlOE='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-report-version" content="0.17.78">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CGwRj+8ZBMDn+lyjWS59vX2vHNPYuB45ryOB3coPCKI='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -240,7 +240,7 @@ input,textarea,select,button{letter-spacing:inherit}
 <body>
 <header class="top"><div class="wrap">
   <div class="brand"><a class="home" href="index.html" title="Back to the map" aria-label="Back to the map"><img alt="" width="36" height="36" decoding="async" referrerpolicy="no-referrer" src="https://images.evetech.net/corporations/98335809/logo?size=64" srcset="https://images.evetech.net/corporations/98335809/logo?size=64 1x, https://images.evetech.net/corporations/98335809/logo?size=128 2x"></a><div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div></div>
-  <div><a class="chip back" href="index.html">← Back to map</a> <a class="chip back" id="toBuild" href="build.html">← Build a report</a> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.77</span></div>
+  <div><a class="chip back" href="index.html">← Back to map</a> <a class="chip back" id="toBuild" href="build.html">← Build a report</a> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.78</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
   <a href="#hero">Result</a><a href="#trophies">Trophies</a><a href="#roam" id="navRoam" hidden>Roam</a><a href="#sides">Sides</a><a href="#vt">Timeline</a><a href="#story">Story</a><a href="#tl">Replay</a><a href="#bridge">Bridge</a><a href="#ships">Ships</a><a href="#camp">Campaign</a><a href="#share">Share</a>
@@ -370,7 +370,7 @@ input,textarea,select,button{letter-spacing:inherit}
   <div class="sub warn" style="margin-top:6px">Pilots seen = in the fleet record or on a public killmail. A pilot who was OFF or HIDDEN shows only if a killmail names them.</div>
 </section>
 
-<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.77 · ship and pilot pictures © CCP Games.</footer>
+<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.78 · ship and pilot pictures © CCP Games.</footer>
 </main>
 <div class="toast" id="toast" role="status"></div>
 
@@ -381,7 +381,7 @@ input,textarea,select,button{letter-spacing:inherit}
 const COL = { A: '#4fd1e8', B: '#ff5d5d', C: '#ffb454' };
 const ROLE_RANK = { 'Black Ops': 0, 'Force Recon Ship': 1 };
 /* 0.17.22: banter. Comms-style ribbing about the play, never about the person. bant() is deterministic per report so a link reads the same every time. */
-const bant = (arr, seed) => arr[hue(String(seed)) * 7 % arr.length];
+const bant = (arr, seed) => arr[hue(String(seed)) * (arr.length % 7 ? 7 : 1) % arr.length]; /* 0.17.78: times 7 always gave the first line of a list of 7 */
 const PUN = { win: (m, bo) => ['We took ' + m, m + ' got the Northern treatment', 'Dark night at ' + m + ' (ours)'].concat(bo ? [m + ': came, saw, bridged', 'Bridge over troubled ' + m, 'Black Ops at ' + m + ', no returns'] : []), big: (m) => ['A massacre at ' + m, m + ' will be needing a new paint job', 'Closed for repairs: ' + m, 'Nothing but wrecks at ' + m], brawl: (m) => ['A brawl at ' + m, 'Handbags at dawn in ' + m, m + ': it got spicy'], bad: (m) => ['Rough night at ' + m, m + ' did not go to plan', 'We do not talk about ' + m, 'Lessons were learned at ' + m], quiet: (m) => ['Quiet at ' + m, 'Nothing to see at ' + m + ' (that is the point)'] };
 const ROAST_SPOON = ['was mostly there for moral support', 'brought the guns but forgot the ammo', 'tickled the target, nothing more', 'was admiring the scenery', 'did the damage of a sneeze', 'was on a very long reload', 'has been told that the guns go pew pew'];
 const ROAST_OUCH = ['did not fly what they could afford to lose', 'can someone ask if they can have the stuff?', 'was last seen as a very expensive firework', 'gave the other side an early Christmas', 'paid the tax on a very bold line', 'is now a conversation piece at the bottom of the killboard', 'went out with a very loud bang'];
@@ -497,7 +497,7 @@ let Q = location.search, CODE = '';
 const relayUrl = () => ((CFG && CFG.relayUrl) || '').replace(/\/$/, ''), bareRep = (src) => /^rep=[A-Za-z0-9_-]{16}$/.test(src);
 async function codeFor(src) { /* the code of a link part ("br=..."), or '' if the relay cannot give one */
   if (!relayUrl() || !src) return '';
-  try { const r = await fetch(relayUrl() + '/link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ src }), cache: 'no-store' }), j = r.ok ? await r.json() : null; return j && /^[A-Za-z0-9]{10}$/.test(j.id) ? j.id : ''; } catch (_) { return ''; }
+  try { const j = await timed(relayUrl() + '/link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ src }), cache: 'no-store' }, (r) => (r.ok ? r.json() : null)); return j && /^[A-Za-z0-9]{10}$/.test(j.id) ? j.id : ''; } catch (_) { return ''; }
 }
 async function openCode(code) { /* ?r=<code>: ask the relay what to show */
   if (!/^([A-Za-z0-9]{10}|[A-Za-z0-9_-]{16})$/.test(code)) throw new Error('that is not a valid report link');
@@ -521,16 +521,22 @@ async function mapLink() { /* "Replay on map" without the fight in its address *
   const want = D, src = decodeURIComponent(m[1]), c = CODE && cardSrcNow().split('&')[0] === src ? CODE : await codeFor(src); if (c && D === want) $('onmap').href = 'index.html?map=1&r=' + c;
 }
 async function go(src) { const c = bareRep(src) ? '' : await codeFor(src); location.search = c ? '?r=' + c : '?' + src; }
-async function jget(url, opts) { const r = await fetch(url, Object.assign({ headers: { Accept: 'application/json' }, cache: url.startsWith(ESI + '/killmails/') ? 'force-cache' : 'no-store' }, opts || {})); /* 0.17.71: a killmail never changes, so the browser may keep it */ if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return r.json(); }
+/* 0.17.78: every read has a time limit, the answer's text included. Without one, a silent zKillboard left the page on "Reading what dropped" for ever */
+const LIMIT_MS = 20000;
+async function timed(url, opts, use, ms = LIMIT_MS) {
+  const c = new AbortController(); let late = false; const t = setTimeout(() => { late = true; c.abort(); }, ms);
+  try { return await use(await fetch(url, Object.assign({}, opts, { signal: c.signal }))); } catch (e) { if (late) throw new Error('no answer in ' + Math.round(ms / 1000) + ' seconds'); throw e; } finally { clearTimeout(t); }
+}
+function jget(url, opts, ms) { return timed(url, Object.assign({ headers: { Accept: 'application/json' }, cache: url.startsWith(ESI + '/killmails/') ? 'force-cache' : 'no-store' }, opts || {}), /* 0.17.71: a killmail never changes, so the browser may keep it */ (r) => { if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return r.json(); }, ms); }
 const gOf = (corp, alli) => alli || (corp >= 2000000 ? corp : 0); /* NPC corporations are not a side */
 const shipOf = (id) => SH.byId.get(+id) || null;
 const shipName = (id, names) => { const s = shipOf(id); return s ? s.name : (names && names.get(+id)) || 'Ship ' + id; };
 const shipCls = (id) => { const s = shipOf(id); return s ? s.group : ''; };
 async function serverWindow(from, to) { /* our kills between from and to (seconds); the server gives at most 12 hours at a time */
   const u = (CFG.intelUrl || '').replace(/\/$/, ''); if (!u) throw new Error('no intel server is set');
-  from = Math.max(from, to - 12 * 3600);
-  const j = await jget(u + '/api/v1/ours/full?from=' + from + '&to=' + to);
-  return { alliance: +j.alliance || 0, kills: Array.isArray(j.kills) ? j.kills : [] };
+  const read = async (a, b) => { const j = await jget(u + '/api/v1/ours/full?from=' + a + '&to=' + b); return { alliance: +j.alliance || 0, kills: Array.isArray(j.kills) ? j.kills : [] }; }, cut = to - 12 * 3600;
+  const w = await read(Math.max(from, cut), to); if (from >= cut) return w;
+  const seen = new Set(w.kills.map((k) => +k.id)); w.kills = (await read(from, cut)).kills.filter((k) => !seen.has(+k.id)).concat(w.kills); return w; /* 0.17.78: a full 12 hours plus its minute on either side */
 }
 function droppedItems(items, out) { for (const x of Array.isArray(items) ? items : []) { if (+x.quantity_dropped > 0 && x.singleton !== 2) out.set(+x.item_type_id, (out.get(+x.item_type_id) || 0) + +x.quantity_dropped); droppedItems(x.items, out); } return out; }
 /* 0.17.29: what was fitted (slots 11-34, rigs 92-99, subsystems 125-132), dropped or not, for the Modules tile */
@@ -543,7 +549,7 @@ async function esiKills(list) { const out = [];
   for (let k = 0; k < list.length; k += 5) { const part = await Promise.all(list.slice(k, k + 5).map(([id, h, v, dr, ft]) => (h ? jget(ESI + '/killmails/' + (+id) + '/' + encodeURIComponent(h) + '/').then((d) => fromEsi(d, h, v, dr, ft)).catch(() => null) : null))); for (const x of part) if (x && x.id && x.t) out.push(x); }
   return out; }
 async function esiNames(ids) { const out = new Map(); ids = [...new Set(ids.map(Number))].filter((x) => x > 0).slice(0, 3000);
-  const go = async (arr, depth) => { if (!arr.length) return; try { const r = await fetch(ESI + '/universe/names/', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(arr) }); if (r.ok) { for (const x of await r.json()) out.set(+x.id, x.name); return; } } catch (_) { return; }
+  const go = async (arr, depth) => { if (!arr.length) return; try { const l = await timed(ESI + '/universe/names/', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(arr) }, (r) => (r.ok ? r.json() : r.status === 404 || r.status === 400 ? null : [])); if (l) { for (const x of l) out.set(+x.id, x.name); return; } } catch (_) { return; } /* only "one of these does not exist" is worth halving the list; EVE counts every failed request */
     if (arr.length > 1 && depth < 6) { const m = arr.length >> 1; await go(arr.slice(0, m), depth + 1); await go(arr.slice(m), depth + 1); } };
   for (let i = 0; i < ids.length; i += 1000) await go(ids.slice(i, i + 1000), 0);
   return out; }
@@ -556,6 +562,8 @@ function sidesOf(kills, ours) { /* who is "us", "enemy", "third party": from who
   for (const g of all) if (!side.has(g)) side.set(g, (fB.get(g) || 0) > 0 ? 'B' : 'C');
   return side; }
 
+/* 0.17.78: when was kill i of the list? One that EVE cannot give right now is judged by the next ones, so the search does not skip past the fight */
+const timeFinder = (list) => { const cache = new Map(); return async (i) => { for (let j = i; j < list.length && j < i + 4; j++) { if (!cache.has(j)) cache.set(j, (await esiKills([list[j]]))[0] || null); if (cache.get(j)) return cache.get(j); } return null; }; };
 const parseZk = (str) => { str = String(str || ''); const k = /zkillboard\.com\/kill\/(\d{3,12})/.exec(str) || /^k(\d{3,12})$/.exec(str); if (k) return { kill: +k[1] }; const m = /(\d{8})\D+(\d{12})\b/.exec(str); if (!m) return null; const d = m[2], t = Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8), +d.slice(8, 10), +d.slice(10, 12)) / 1000; return t > 0 ? { sys: +m[1], t } : null; };
 /* 0.17.42 (Build a report page, "also kills without us"): kills in these systems between t0 and t1 that we do not have yet, from
    zKillboard's system lists and EVE's killmails. `known` = ids already in hand. At most 400 added. */
@@ -577,7 +585,7 @@ async function zkWindowKills(sysList, t0, t1, known) {
       if (j.length < 200) break; const lowest = Math.min(...j.map((x) => +x.killmail_id)), e0 = allRef.has(lowest) ? (await esiKills([allRef.get(lowest)]))[0] : null; if (e0 && e0.t < t0) break;
     }
     const list = [...refMap.values()].sort((a, b) => a[0] - b[0]); if (!list.length) continue;
-    let lo = 0, hi = list.length; const cache = new Map(), tOf = async (i) => { if (!cache.has(i)) cache.set(i, (await esiKills([list[i]]))[0] || null); return cache.get(i); };
+    let lo = 0, hi = list.length; const tOf = timeFinder(list);
     while (lo < hi) { const m = (lo + hi) >> 1, e = await tOf(m); if (!e || e.t < t0) lo = m + 1; else hi = m; } /* kill ids rise with time: halve to the first kill in the window */
     let past = 0, got = 0;
     for (let i = lo; i < list.length && got < 200 && past < 3; i += 5) { const part = await esiKills(list.slice(i, i + 5)); for (const k of part) { if (k.t > t1) past++; else if (k.t >= t0) { out.push(k); got++; known.add(k.id); } } }
@@ -649,7 +657,7 @@ async function loadReal(kind, arg) {
     const list = [...refMap.values()].sort((a, b) => a[0] - b[0]);
     if (!list.length) throw new Error('zKillboard has no kills for that system and time');
     /* kill ids rise with time: find the first kill inside the window by halving, then read forward until past it */
-    let lo = 0, hi = list.length, cache = new Map(); const tOf = async (i) => { if (!cache.has(i)) { const e = (await esiKills([list[i]]))[0]; cache.set(i, e || null); } return cache.get(i); };
+    let lo = 0, hi = list.length; const tOf = timeFinder(list);
     while (lo < hi) { const m = (lo + hi) >> 1, e = await tOf(m); if (!e || e.t < t0) lo = m + 1; else hi = m; }
     const got = []; let past = 0;
     for (let i = lo; i < list.length && got.length < 200 && past < 3; i += 5) { const part = await esiKills(list.slice(i, i + 5)); for (const k of part) { if (k.t > t1) past++; else if (k.t >= t0) got.push(k); } }
@@ -675,7 +683,7 @@ async function loadReal(kind, arg) {
   }
   if (!ours && fleet) { const ids = new Set(fleet.pilots.map((p) => p.id)), c = new Map(); for (const k of raw) for (const x of [k.v, ...k.a]) if (ids.has(x[0]) && x[2]) c.set(x[2], (c.get(x[2]) || 0) + 1); ours = [...c.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0])[0] || 0; }
   let price = new Map(); /* EVE's average market price, for hulls and for dropped items */
-  if (raw.some((k) => k.fit > 0 || (k.it && k.it.length) || (k.fi && k.fi.length))) { try { const want = new Set(raw.flatMap((k) => [k.v[3], ...(k.it || []).map((x) => x[0]), ...(k.fi || []).map((x) => x[0]), ...(k.imp || []).map((x) => x[0])])); price = new Map((await jget(ESI + '/markets/prices/')).filter((x) => want.has(x.type_id)).map((x) => [x.type_id, +x.average_price || 0])); } catch (_) {} }
+  if (raw.some((k) => k.fit > 0 || (k.it && k.it.length) || (k.fi && k.fi.length))) { prog('Reading prices…'); try { const want = new Set(raw.flatMap((k) => [k.v[3], ...(k.it || []).map((x) => x[0]), ...(k.fi || []).map((x) => x[0]), ...(k.imp || []).map((x) => x[0])])); price = new Map((await jget(ESI + '/markets/prices/', null, 45000)).filter((x) => want.has(x.type_id)).map((x) => [x.type_id, +x.average_price || 0])); } catch (_) {} }
   /* 0.17.31: rare items (officer and the like) can have no EVE average price; ask zKillboard for those. Abyssal modules have no market price anywhere */
   if (price.size) { const none = [...new Set(raw.flatMap((k) => [...(k.it || []), ...(k.fi || [])].map((x) => x[0])))].filter((id) => !(price.get(id) > 0));
     if (none.length) { const nn = await esiNames(none.slice(0, 200)).catch(() => new Map());
@@ -687,11 +695,14 @@ async function loadReal(kind, arg) {
   /* 0.17.29: where zKillboard's own split was not to hand, work it out from the items; ask zKillboard only if that fails */
   let calc = false; const has = (v) => typeof v === 'number', worth = (list) => list.reduce((t, [id, q]) => t + (price.get(id) || 0) * q, 0);
   for (const k of raw) { if (has(k.drop) || !k.it || !price.size) continue; const hull = price.get(k.v[3]) || 0; k.drop = Math.round(Math.min(worth(k.it), Math.max(0, k.isk - hull))); if (!k.fit && hull) k.fit = hull + worth(k.fi || []); calc = true; }
-  for (const k of raw.filter((x) => !has(x.drop)).slice(0, 20)) {
+  const ask = raw.filter((x) => !has(x.drop)).slice(0, 20);
+  for (const [n, k] of ask.entries()) {
+    prog('Asking zKillboard what dropped: ' + (n + 1) + ' of ' + ask.length + ' kills…');
     try { const j = await jget('https://zkillboard.com/api/killID/' + (+k.id) + '/'), z = j && j[0] && j[0].zkb; if (z && Number.isFinite(z.droppedValue)) { k.drop = z.droppedValue; if (!k.fit) k.fit = +z.fittedValue || 0; } } catch (_) { break; }
     await new Promise((r) => setTimeout(r, 1100));
   }
   GOT = { kind, arg, roamIds, neutral, brArg, raw, t0, t1, fleet, sysIds, ours, meta, notes, price, calc };
+  prog('Reading names…');
   return build(GOT);
 }
 /* 0.17.71: everything that depends on which side a group is on. Nothing is read again except names not yet known. */
@@ -1278,12 +1289,13 @@ async function start() {
       if (rep && !/^[A-Za-z0-9_-]{16}$/.test(rep)) throw new Error('that is not a valid saved-report link');
       if (zk && !parseZk(zk)) throw new Error('that is not a zKillboard link');
       D = await loadReal(rep ? 'rep' : br ? 'br' : roam ? 'roam' : 'zk', rep || br || roam || zk);
-    } catch (e) { D = mkDemo(); derive(); showError(e && e.message ? e.message : String(e)); return; }
+    } catch (e) { D = mkDemo(); derive(); showError(e && e.message ? e.message : String(e)); notBusy(); return; }
   } else { D = mkDemo(); }
   showData();
   if (!D.demo) hideLink().then(mapLink);
-  try { sessionStorage.removeItem('nbo.rpt.busy'); } catch (_) {}
+  notBusy();
 }
+function notBusy() { try { sessionStorage.removeItem('nbo.rpt.busy'); } catch (_) { /* no storage */ } } /* left behind only when the browser itself restarted the page: the next try is then lighter. An error message is not that (0.17.78) */
 start();
 </script>
 </body>

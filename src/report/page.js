@@ -62,10 +62,11 @@ async function start() {
       if (rep && !/^[A-Za-z0-9_-]{16}$/.test(rep)) throw new Error('that is not a valid saved-report link');
       if (zk && !parseZk(zk)) throw new Error('that is not a zKillboard link');
       D = await loadReal(rep ? 'rep' : br ? 'br' : roam ? 'roam' : 'zk', rep || br || roam || zk);
-    } catch (e) { D = mkDemo(); derive(); showError(e && e.message ? e.message : String(e)); return; }
+    } catch (e) { D = mkDemo(); derive(); showError(e && e.message ? e.message : String(e)); notBusy(); return; }
   } else { D = mkDemo(); }
   showData();
   if (!D.demo) hideLink().then(mapLink);
-  try { sessionStorage.removeItem('nbo.rpt.busy'); } catch (_) {}
+  notBusy();
 }
+function notBusy() { try { sessionStorage.removeItem('nbo.rpt.busy'); } catch (_) { /* no storage */ } } /* left behind only when the browser itself restarted the page: the next try is then lighter. An error message is not that (0.17.78) */
 start();

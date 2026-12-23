@@ -1,0 +1,48 @@
+/* 0.17.78 test: the report page when a server is silent or fails. zKillboard here takes the question and never answers. */
+const { chromium, serve, open, check, summary, LOGO_MOCK } = require('./harness');
+const fs = require('fs'), path = require('path');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (fn, ms = 8000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn().catch(() => false)) return true; await sleep(100); } return false; };
+const realErrors = (log) => log.errors.filter((e) => !/^console: Failed to load resource/.test(e));
+const J = { 'access-control-allow-origin': '*', 'content-type': 'application/json' };
+const T1 = 1797000000, T0 = T1 - 12 * 3600, SYS = 30000142;
+const kill = (id, t) => ({ id, t, s: SYS, isk: 5e8, h: 'a'.repeat(39) + (id % 10), v: [90000100 + id % 100, 98335809, 99010468, 22430, 1000], a: [[90000200, 98000002, 99000002, 11993, 900, 1], [90000201, 98000002, 99000002, 11993, 100, 0]] });
+const ALL = [kill(1001, T0 - 20), kill(1002, T0 + 30), kill(1003, T1 - 600), kill(1004, T1 + 20)];
+const R = { silent: true, zk: 0, win: [], winFail: false, names: 0, namesFail: false };
+const handle = async (route, rq) => {
+  const u = rq.url(), f = (b, s = 200) => route.fulfill({ status: s, headers: J, body: JSON.stringify(b) }).catch(() => {});
+  if (/zkillboard\.com\/api/.test(u)) { R.zk++; if (R.silent) return true; await f([{ killmail_id: 1, zkb: { droppedValue: 1e6, fittedValue: 2e6 } }]); return true; } /* true without an answer = silence */
+  if (/ours\/full/.test(u)) {
+    const q = new URL(u).searchParams, a = +q.get('from'), b = +q.get('to'); R.win.push([a, b]);
+    if (R.winFail) { await f({ error: 'internal_error' }, 500); return true; }
+    if (b - a > 12 * 3600) { await f({ error: 'bad_window' }, 400); return true; } /* the real server's rule */
+    await f({ from: a, to: b, alliance: 99010468, kills: ALL.filter((k) => k.t >= a && k.t <= b) }); return true;
+  }
+  if (/relay[^/]*\/link/.test(u)) { await f({ id: 'abcdefghij' }); return true; }
+  if (/\/killmails\/2002\//.test(u)) { await f({ killmail_id: 2002, killmail_time: new Date(T0 * 1000).toISOString(), solar_system_id: SYS, victim: {}, attackers: [] }); return true; }
+  if (/\/killmails\//.test(u)) { await f({ error: 'x' }, 502); return true; }
+  if (/markets\/prices/.test(u)) { await f([]); return true; }
+  if (/universe\/names/.test(u)) { R.names++; if (R.namesFail) await f({ error: 'x' }, 502); else await f(JSON.parse(rq.postData()).map((id) => ({ id, name: 'N' + id, category: 'character' }))); return true; }
+  if (/images\.evetech\.net/.test(u)) { await route.fulfill({ status: 200, headers: { 'content-type': 'image/png' }, body: fs.readFileSync(path.join(__dirname, 'mock_logo.png')) }); return true; }
+  return false;
+};
+(async () => {
+  const { srv, url } = await serve(), browser = await chromium.launch(), LINK = url + 'report.html?br=' + T0 + '-' + T1 + '-' + SYS;
+  const c = await open(browser, { mocks: [LOGO_MOCK], handle }), p = c.page, shown = () => p.evaluate(() => !!D && !D.demo && document.getElementById('banner').hidden);
+  console.log('zKillboard never answers');
+  const t = Date.now(); await p.goto(LINK, { waitUntil: 'load' });
+  check('it says what it waits for', await until(async () => /Asking zKillboard what dropped: 1 of 4 kills/.test(await p.textContent('#banner'))));
+  check('the report opens without that answer, after the time limit', await until(shown, 32000) && Date.now() - t > 15000, Math.round((Date.now() - t) / 1000) + ' s');
+  check('...and zKillboard was asked once, not once per kill', R.zk === 1, String(R.zk));
+  check('a full 12-hour window keeps the kills in its first and last minute', (await p.evaluate(() => D.K.map((k) => k.id).sort().join())) === '1001,1002,1003,1004' && R.win.every(([a, b]) => b - a <= 43200), JSON.stringify(R.win));
+  console.log('An error, then Try again');
+  R.silent = false; R.winFail = true; await p.goto(LINK + '&x=1', { waitUntil: 'load' }); await until(async () => /could not be read/.test(await p.textContent('body')));
+  R.winFail = false; await p.reload({ waitUntil: 'load' }); check('the next try is the full report, not lite mode', await until(shown, 20000) && !(await p.evaluate(() => LITE)) && !/lite mode/.test(await p.evaluate(() => document.body.innerText)));
+  console.log('EVE fails');
+  R.namesFail = true; R.names = 0; await p.goto(LINK + '&x=2', { waitUntil: 'load' }); await until(shown, 20000);
+  check('names: a failing EVE is asked once, not with ever smaller lists', await shown() && R.names <= 2, String(R.names));
+  check('a kill EVE cannot give is judged by the next one', (await p.evaluate(async () => { const e = await timeFinder([[2001, 'b'], [2002, 'b'], [2003, 'b']])(0); return e && e.id; })) === 2002);
+  check('the lines of a list of seven are all used', (await p.evaluate(() => new Set(Array.from({ length: 200 }, (_, i) => bant(ROAST_SPOON, 'seed' + i))).size)) === 7);
+  check('no page errors', realErrors(c.log).length === 0, realErrors(c.log).join(' | ').slice(0, 300));
+  await browser.close(); srv.close(); process.exit(summary() ? 0 : 1);
+})().catch((e) => { console.error(e); process.exit(1); });
