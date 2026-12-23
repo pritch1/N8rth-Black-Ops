@@ -117,7 +117,8 @@
     <section id="timerWin" class="tw" aria-label="Jump timers" hidden>
       <div id="twHead" class="wh"><h2>Jump timers</h2><button id="twX" type="button" class="wx" aria-label="Close timers">✕</button></div>
       <div class="wb">
-        <div class="twt"><div id="gBlue" class="tgg"><span>Blue <small>fatigue</small></span><b id="gBlueT">—</b><div class="tb2"><i id="gBlueB"></i></div></div><div id="gRed" class="tgg red"><span>Red <small id="gRedE">activation</small></span><b id="gRedT">—</b><div class="tb2"><i id="gRedB"></i></div></div></div>
+        <div class="twt"><div id="gBlue" class="tgg"><span>Blue<small>fatigue</small></span><svg id="gBlueR" class="tring" viewBox="0 0 48 48" aria-hidden="true"><circle class="trk" cx="24" cy="24" r="18"/><g class="trn"><circle class="arc" cx="24" cy="24" r="18" pathLength="100"/><path class="hand" d="M24 1.5v8.500"/></g><path class="mk" d="M18.500 16h11M18.500 32h11M20 16c0 4.500 8 5.500 8 8s-8 3.500-8 8M28 16c0 4.500-8 5.500-8 8s8 3.500 8 8"/></svg><b id="gBlueT">—</b></div><div id="gRed" class="tgg red"><span>Orange<small id="gRedE">activation</small></span><svg id="gRedR" class="tring" viewBox="0 0 48 48" aria-hidden="true"><circle class="trk" cx="24" cy="24" r="18"/><g class="trn"><circle class="arc" cx="24" cy="24" r="18" pathLength="100"/><path class="hand" d="M24 1.5v8.500"/></g><path class="mk" d="M16.500 27.500c0-9 15-9 15 0M24 33V21M20 24.500l4-4 4 4"/></svg><b id="gRedT">—</b></div></div>
+        <div id="twNext" class="sub"></div>
         <div class="row twl"><span id="twSrc" class="sub" role="status"></span><button id="twRead" class="btn sm" type="button" title="Read from EVE now" aria-label="Read from EVE now" hidden>↻</button><button id="twClear" class="btn sm" type="button">Clear</button></div>
         <div id="twStack" aria-live="polite"></div>
         <button id="twCopy" class="btn sm" type="button">Copy for fleet chat</button><textarea id="twFleet" rows="2" readonly hidden aria-label="Text for fleet chat"></textarea>
@@ -126,7 +127,7 @@
         <details id="twManBox"><summary>Set by hand</summary>
           <div class="fb">
             <div class="row"><div class="fld grow"><label for="twBlueIn">Blue</label><input id="twBlueIn" type="text" autocomplete="off" spellcheck="false" placeholder="25 or 1:30"></div>
-              <div class="fld grow"><label for="twRedIn">Red</label><input id="twRedIn" type="text" autocomplete="off" spellcheck="false" placeholder="2.5 (min)"></div><button id="twSet" class="btn sm" type="button">Set</button></div>
+              <div class="fld grow"><label for="twRedIn">Orange</label><input id="twRedIn" type="text" autocomplete="off" spellcheck="false" placeholder="2.5 (min)"></div><button id="twSet" class="btn sm" type="button">Set</button></div>
             <div class="sub">Or work it out from a jump:</div>
             <div class="row"><div class="fld grow"><label for="twLy">Light years</label><input id="twLy" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="6"></div>
               <div class="fld grow"><label for="twHull">Ship</label><select id="twHull"><option value="0.75">Black Ops (−75%)</option><option value="0.9">Jump Freighter / Freighter (−90%)</option><option value="0">Other (no bonus)</option></select></div><button id="twJumped" class="btn sm" type="button">I just jumped</button></div>

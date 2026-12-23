@@ -1,4 +1,4 @@
-/* offers: PL, NPC, plEl, plShip, plAdj, plContext, plClass, plDijkstra, plTiming, computePlan, plShown, renderPlan, drawPlan, replan, bindPlan */
+/* offers: PL, NPC, plEl, plShip, plHull, plAdj, plContext, plClass, plDijkstra, plTiming, computePlan, plShown, renderPlan, drawPlan, replan, bindPlan */
 /* plan: safe jump route planner (M10, brief Part 7 + Part 11).
    Destination = the Target (Route tab). Every landing gets a tier and a penalty (lower is safer):
      Harbour 0 (blue sov or pinned citadel; supers/titans need a Keepstar), NPC station 3 (Black Ops only), Quiet 8, Unknown 14, Foreign sov 22.
@@ -212,17 +212,17 @@ function renderPlan() {
   if (res.over) st('tgs warn', 'This is ' + (n - res.fastJumps) + ' more than the fastest route, over the ' + PL.extra + ' extra you allow: no safer route fits. Raise the slider or accept the risk.');
   if (res.soft) st('tgs warn', 'No route avoids every camp, gang or hunter zone: ' + res.soft + ' landing' + (res.soft === 1 ? '' : 's') + ' below ' + (res.soft === 1 ? 'is' : 'are') + ' flagged.');
   if (ansiNote()) st('sub', ansiNote());
-  if (res.hops) st('sub', 'Ansiblex hops burn none of your fuel and give no fatigue (CCP, September 2026 update); they are assumed to work while red runs. Check in the game.');
+  if (res.hops) st('sub', 'Ansiblex hops burn none of your fuel and give no fatigue (CCP, September 2026 update); they are assumed to work while the orange timer runs. Check in the game.');
   if (res.high) st('tgs warn', 'High-sec target: land at ' + sName[res.goal] + ', then ' + gatesWord(res.gates) + ' to ' + sName[TG.t] + '.');
   if (tm) {
-    const pol = tm.T === Infinity ? 'jump as soon as red clears' : 'in safe stops, jump when blue is ' + fmtDur(tm.T) + ' or less';
+    const pol = tm.T === Infinity ? 'jump as soon as orange clears' : 'in safe stops, jump when blue is ' + fmtDur(tm.T) + ' or less';
     const safeN = res.safe.slice(1).filter(Boolean).length;
     st('tgf', (tm.aim === 'fast' ? 'Fastest arrival: ' : 'Low blue: ') + fmtDur(tm.arrive) + ' to arrive (' + fmtDur(tm.waits) + ' waiting; ' + pol + '). Blue on arrival ' + fmtDur(tm.blueEnd) + '.');
     const other = tm.aim === 'fast' ? tm.low : tm.quick;
     if (other && (Math.abs(other.arrive - tm.arrive) > 0.5 || Math.abs(other.blueEnd - tm.blueEnd) > 0.5)) st('sub', (tm.aim === 'fast' ? 'Low blue would arrive in ' : 'Fastest arrival would be ') + fmtDur(other.arrive) + ' with ' + fmtDur(other.blueEnd) + ' blue.');
-    if (tm.aim === 'low') st('sub', safeN ? 'Extra waits only at your start and in safe stops (' + safeN + ' on this route: harbours' + (plShip() === 'blops' ? ' and NPC stations' : '') + '); elsewhere you only wait for red.' : 'No harbour' + (plShip() === 'blops' ? ' or NPC station' : '') + ' on this route: extra waits happen at your start only.');
+    if (tm.aim === 'low') st('sub', safeN ? 'Extra waits only at your start and in safe stops (' + safeN + ' on this route: harbours' + (plShip() === 'blops' ? ' and NPC stations' : '') + '); elsewhere you only wait for orange.' : 'No harbour' + (plShip() === 'blops' ? ' or NPC station' : '') + ' on this route: extra waits happen at your start only.');
     const b0 = blueMin(), r0 = redMin();
-    st('sub', 'Starting timers from Timers: blue ' + (b0 > 0 ? fmtDur(b0) : 'clear') + ', red ' + (r0 > 0 ? fmtDur(r0) : 'clear') + (plHull() ? ' · hull bonus ' + plHull() * 100 + '%' : '') + '.');
+    st('sub', 'Starting timers from Timers: blue ' + (b0 > 0 ? fmtDur(b0) : 'clear') + ', orange ' + (r0 > 0 ? fmtDur(r0) : 'clear') + (plHull() ? ' · hull bonus ' + plHull() * 100 + '%' : '') + '.');
   }
   st('tgf', 'Fuel: ' + fuelTotalText(f));
   const ol = tgMk('ol', 'pll');
@@ -237,8 +237,8 @@ function renderPlan() {
     if (last) info.append(document.createTextNode(' destination'));
     if (c.why.length) info.append(document.createTextNode(' ' + c.why.join(', ')));
     b.append(info);
-    if (h && h.ansi) b.append(tgMk('span', 'fu', 'Ansiblex hop (no fuel, no fatigue) → blue ' + fmtDur(h.blue) + ', red ' + fmtDur(h.red)));
-    else if (h) b.append(tgMk('span', 'fu', (h.wait > 0.01 ? 'wait ' + fmtDur(h.wait) + (k === 0 ? ' at your start' : h.safe ? ' here (safe stop)' : ' (red only)') + ', then ' : '') + 'jump → blue ' + fmtDur(h.blue) + ', red ' + fmtDur(h.red)));
+    if (h && h.ansi) b.append(tgMk('span', 'fu', 'Ansiblex hop (no fuel, no fatigue) → blue ' + fmtDur(h.blue) + ', orange ' + fmtDur(h.red)));
+    else if (h) b.append(tgMk('span', 'fu', (h.wait > 0.01 ? 'wait ' + fmtDur(h.wait) + (k === 0 ? ' at your start' : h.safe ? ' here (safe stop)' : ' (orange only)') + ', then ' : '') + 'jump → blue ' + fmtDur(h.blue) + ', orange ' + fmtDur(h.red)));
     li.append(b); ol.append(li);
   });
   out.append(ol);
