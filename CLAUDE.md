@@ -25,6 +25,7 @@ An intel map and battle report tool for EVE Online, Black Ops first. Corporation
 | Relay (rooms, roles, fleet, cards, links, locator) | `relay/` | Cloudflare Worker `north-black-ops-relay`, one Durable Object class `Room` |
 | Intel server (kills, collector) | `worker/` | Cloudflare Worker `north-black-ops-intel`, D1 `nbo-intelligence` |
 | Phone app files | `pwa/` | copied to the site root by the build |
+| Test copy (own page address, servers, database, EVE app) | `testcopy/` | see `testcopy/README.md` |
 
 Map scripts are joined in the order of the `JS` list in `tools/build.py`. They share one scope: a name defined in one file is visible in all of them.
 `index.html`, `report.html`, `build.html`, `sw.js`, the icons and the manifest in the root are **built files**. Never edit them.

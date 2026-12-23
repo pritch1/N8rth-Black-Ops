@@ -80,7 +80,7 @@
      Kept 90 days from the last time the link was asked for. ANYONE with the code can open the report, as before. The Discord card page
      sends a reader to report.html?r=<card id> (16 characters), so it no longer shows the long link either. Limits: 40 new links per
      10 minutes and 100 a day per address (kept only as a hash, in memory), 2000 a day in all, 20000 kept (oldest dropped first).
-     The dev test address may use the report parts (/link, /card, /rep) only: never rooms, logins or the alliance store.
+     (0.17.22: the test copy has its own servers, so this relay answers our own page only.)
    - 0.17.18 (22 Dec 2026, O-11): CORPORATION ONLY. Rooms (N8RTH included), bridges and structures answer pilots of MEMBER_CORPS only
      (falls back to CREATORS); anyone else, alliance pilots and pilots an FC would let in included, gets 403 "not_corp". The corporation
      comes from EVE's affiliation list and is asked again every 30 minutes and whenever the pilot's login is renewed (about every 20
@@ -113,9 +113,12 @@
      make is the one Discord role the owner entered). Habits and company come from the target's public killmails of the last 90 days: the
      list from zKillboard once when a target is added, each killmail from EVE, a few a minute, then the live feed. Company = the other
      attackers on kills with at most 60 of them; kept as IDs for 90 days and deleted with the target. */
-const VERSION = "0.17.21";
-const ORIGINS = ["https://pritch1.github.io"];
-const DEV_ORIGIN = "https://north-black-ops-dev.northblackops.workers.dev", DEV_PATHS = /^\/(link|card|rep)(\/|$)/; /* 0.17.17: the dev page may use the report parts only */
+const VERSION = "0.17.22";
+/* 0.17.22: the page this relay serves and the intel server beside it. The live relay uses these defaults; the test copy sets PAGE_URL and INTEL_URL. */
+const SITE = { page: "https://pritch1.github.io/N8rth-Black-Ops/", intel: "https://north-black-ops-intel.northblackops.workers.dev" };
+const LIVE = { ...SITE };
+function useSite(env) { SITE.page = (env && env.PAGE_URL) || LIVE.page; SITE.intel = ((env && env.INTEL_URL) || LIVE.intel).replace(/\/$/, ""); }
+const siteOrigin = () => new URL(SITE.page).origin, reportPage = () => new URL("report.html", SITE.page).href;
 const JWKS_URL = "https://login.eveonline.com/oauth/jwks";
 const ISSUERS = ["login.eveonline.com", "https://login.eveonline.com"];
 const ESI = "https://esi.evetech.net/latest";
@@ -135,7 +138,7 @@ const SEEN_KEEP_MS = 7 * 86400000, SEEN_WRITE_MS = 5 * 60000, SEEN_MAX = 2000; /
 const OP_MS = 24 * 3600000;        /* 0.17.0: a shared op is forgotten after 24 h */
 const FLEET_MAX_MS = 12 * 3600000, FLEET_KEEP_MS = 24 * 3600000; /* 0.17.3: a fleet ends by itself after 12 h; its record goes 24 h after the end */
 const EVE_STALE_MS = 150000, EVE_DROP_MS = 600000; /* 0.17.8 */
-const FK_IDLE_MS = 120000, AUTO_MISS = 3, AUTO_TRIES = 10, INTEL = "https://north-black-ops-intel.northblackops.workers.dev"; /* 0.17.14: watching for a fleet; 3 reads without it = closed */
+const FK_IDLE_MS = 120000, AUTO_MISS = 3, AUTO_TRIES = 10; /* 0.17.14: watching for a fleet; 3 reads without it = closed */
 const FK_EVERY_MS = 60000, FK_KEEP_MS = 30 * 86400000, FK_MAX = 10, FK_SCOPE = "esi-fleets.read_fleet.v1", TOKEN_URL = "https://login.eveonline.com/v2/oauth/token"; /* 0.17.9 */
 const FLEET_PILOTS = 300, FLEET_SYS = 300, FLEET_SHIPS = 8, FLEET_SAVE_MS = 120000, FLEET_JUMPS = 12; /* 0.17.11 */
 const FB_KEEP_MS = 90 * 86400000, FB_TOTAL = 300, FB_DAY_ALL = 100, FB_IP_10 = 3, FB_IP_DAY = 20, FB_TEXT = 1000; /* 0.17.7 */
@@ -143,7 +146,6 @@ const CARD_KEEP_MS = 90 * 86400000, CARD_TOTAL = 5000, CARD_IP_10 = 20, CARD_IP_
 const CARD_IMG_MAX = 350000, CARD_IMG_TOTAL = 1500, CARD_IMG_DAY_ALL = 300, CARD_IMG_IP_DAY = 5; /* 0.17.16 (S1 option B): 5 new pictures a day per address */ /* 0.17.12: card pictures (JPEG 1200x630 drawn by the report page) */
 const LINK_KEEP_MS = 90 * 86400000, LINK_TOTAL = 20000, LINK_IP_10 = 40, LINK_IP_DAY = 100, LINK_DAY_ALL = 2000, DAY_MS = 86400000; /* 0.17.17 */
 const CORP_MS = 30 * 60000, CORP_GRACE_MS = 2 * 3600000, CORP_RETRY_MS = 15000; /* 0.17.18: corporation re-check, longest use of an old answer while EVE is down, pause after a failed look-up */
-const REPORT_PAGE = "https://pritch1.github.io/N8rth-Black-Ops/report.html";
 const REP_KEEP_MS = 90 * 86400000, REP_DAY_MAX = 20, REP_KILLS = 600, REP_MAX_BYTES = 120000, REP_TOTAL = 5000; /* 0.17.4 */
 const HOOK_RE = /^https:\/\/(discord\.com|discordapp\.com|ptb\.discord\.com|canary\.discord\.com)\/api\/webhooks\/\d{5,25}\/[\w-]{20,100}$/;
 const ALERT_KINDS = { trouble: "Trouble maker in range", camp: "Camp on the op route", ready: "Fleet ready", test: "Test" };
@@ -154,13 +156,11 @@ function alertText(t) { /* no control characters, no links, no mentions, short *
 const HOME_ROOM = "n8rth"; /* 0.17.10 */
 const OLD_SETTINGS = { fcSeeAll: true, matrix: { hunter: { hunters: false, trouble: false }, trouble: { hunters: false, trouble: false } } }; /* 0.17.19: only so that a page from before v0.17.69 can still draw its Room admin panel */
 
-const originAllowed = (o, request) => ORIGINS.includes(o) || (o === DEV_ORIGIN && DEV_PATHS.test(new URL(request.url).pathname));
 function cors(request) {
-  const o = request.headers.get("Origin") || "";
-  const ok = originAllowed(o, request); /* 0.17.16 (S9): test addresses no longer allowed */
-  return { "Access-Control-Allow-Origin": ok ? o : ORIGINS[0], "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Room-Key", "Access-Control-Max-Age": "86400", "Vary": "Origin" };
+  /* only our own page; 0.17.16 (S9): no test addresses */
+  return { "Access-Control-Allow-Origin": siteOrigin(), "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Room-Key", "Access-Control-Max-Age": "86400", "Vary": "Origin" };
 }
-const originOk = (request) => { const o = request.headers.get("Origin"); return !o || originAllowed(o, request); };
+const originOk = (request) => { const o = request.headers.get("Origin"); return !o || o === siteOrigin(); };
 function json(request, data, status = 200) { return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors(request) } }); }
 const nothing = (request) => json(request, { error: "not_found" }, 404);
 const b64uBytes = (s) => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; const b = atob(s); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
@@ -230,6 +230,7 @@ const isMember = (info, env) => info.corp > 0 && memberCorps(env).includes(info.
 
 /* ---------- Worker: checks the login, then hands the request to the room ---------- */
 async function handle(request, env, fetcher = fetch) {
+  useSite(env);
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(request) });
   const url = new URL(request.url);
   if (url.pathname === "/health") return json(request, { ok: true, service: "nbo-relay", version: VERSION });
@@ -463,7 +464,7 @@ function cardHtml(c, self, id) {
   const desc = ["Destroyed " + cardIsk(c.k) + " · Lost " + cardIsk(c.l) + " · " + eff + "% ISK win rate",
     c.best && c.shipN ? (c.loss ? "Lossmail of the night: " : "Kill of the night: ") + c.shipN + " (" + cardIsk(c.best.isk) + ")" : "",
     pl(c.nk, "kill") + ", " + c.nl + (c.nl === 1 ? " loss" : " losses") + " · " + c.sysN.join(" → ") + " · " + d.slice(0, 10) + " " + d.slice(11, 16) + " EVE"].filter(Boolean).join("\n");
-  const go = REPORT_PAGE + "?" + (/^rep=[A-Za-z0-9_-]{16}$/.test(c.src) ? c.src : "r=" + id), pic = !!c.img, img = pic ? self + ".jpg" : c.best ? "https://images.evetech.net/types/" + c.best.type + "/render?size=512" : "https://images.evetech.net/corporations/98335809/logo?size=256";
+  const go = reportPage() + "?" + (/^rep=[A-Za-z0-9_-]{16}$/.test(c.src) ? c.src : "r=" + id), pic = !!c.img, img = pic ? self + ".jpg" : c.best ? "https://images.evetech.net/types/" + c.best.type + "/render?size=512" : "https://images.evetech.net/corporations/98335809/logo?size=256";
   return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>' + esc(head) + ' · NØRTH-BLACK-OPS</title>' +
     '<meta property="og:site_name" content="NØRTH-BLACK-OPS battle report"><meta property="og:type" content="website">' +
     '<meta property="og:title" content="' + esc(head) + '">' + (pic ? '' : '<meta property="og:description" content="' + esc(desc) + '">') + /* with the picture, the numbers are in it */
@@ -484,7 +485,7 @@ async function cardPage(request, env, id) {
   if (request.method !== "GET" && request.method !== "HEAD") return new Response("", { status: 405 });
   const r = await env.ROOMS.get(env.ROOMS.idFromName("__cards")).fetch(new Request("https://room/card-get?id=" + id));
   const H = { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "default-src 'none'; img-src https:; style-src 'unsafe-inline'", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
-  if (r.status !== 200) return new Response('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Report link expired · NØRTH-BLACK-OPS</title></head><body><p>This battle report link has expired or does not exist. <a href="' + REPORT_PAGE + '">Open the report page</a></p></body></html>', { status: 404, headers: { ...H, "Cache-Control": "no-store" } });
+  if (r.status !== 200) return new Response('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Report link expired · NØRTH-BLACK-OPS</title></head><body><p>This battle report link has expired or does not exist. <a href="' + reportPage() + '">Open the report page</a></p></body></html>', { status: 404, headers: { ...H, "Cache-Control": "no-store" } });
   const c = await r.json(), self = new URL(request.url).origin + "/b/" + id;
   return new Response(request.method === "HEAD" ? null : cardHtml(c, self, id), { status: 200, headers: { ...H, "Cache-Control": "public, max-age=3600" } });
 }
@@ -550,7 +551,7 @@ const jwtScopes = (t) => { try { return [].concat(b64uJson(String(t).split(".")[
 /* ---------- Durable Object: one room ---------- */
 export class Room {
   constructor(state, env) {
-    this.state = state; this.env = env;
+    this.state = state; this.env = env; useSite(env);
     this.roster = new Map();   /* MEMORY ONLY: charId -> { id, name, role, sys, ship, note, at } */
     this.viewers = new Map();  /* charId -> { at, cls } who polled recently (for "who can see me") */
     this.rate = new Map();     /* charId -> [timestamps] */
@@ -742,7 +743,7 @@ export class Room {
     const who = { id: g.by, name: g.byName }, t0 = Math.floor(g.t0 / 1000), t1 = Math.max(t0, Math.ceil(this.fleetEnd(g) / 1000));
     const from = t0 - 60, to = Math.min(t1 + 60, from + 12 * 3600);
     let kills = null;
-    try { const r = await fetch(INTEL + "/api/v1/ours/full?from=" + from + "&to=" + to, { headers: { Accept: "application/json", "User-Agent": UA } }); if (r.ok) { const j = await r.json(); if (j && Array.isArray(j.kills)) kills = j.kills; } } catch (_) { /* next minute */ }
+    try { const r = await fetch(SITE.intel + "/api/v1/ours/full?from=" + from + "&to=" + to, { headers: { Accept: "application/json", "User-Agent": UA } }); if (r.ok) { const j = await r.json(); if (j && Array.isArray(j.kills)) kills = j.kills; } } catch (_) { /* next minute */ }
     if (!kills) {
       if (g.tries >= AUTO_TRIES) { g.saved = "not_saved"; this.audit(who, "automatic report not saved: the intel server could not be read (open Fleet report to save it by hand)"); }
       await this.save(); return;

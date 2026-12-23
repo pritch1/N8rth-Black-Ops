@@ -15,21 +15,21 @@
    0.17.8: also sends the killmail number and, for kills with at most 60 attackers, who else was on it.
    0.17.6 (O-2, S11): windows not in memory are limited per address (20 in 10 min), per server copy (30 in 10 min, 90 an hour) and by
    the rows they really read (150,000 an hour), so nobody can use up the day's database allowance. */
-const VERSION = "0.17.8";
+const VERSION = "0.17.9";
 const SCHEMA = "3";
 const TRACK_CORP = 98335809;       /* The Northerners; "ours" = its alliance (WOMP). Override with the TRACK_CORP variable. */
 const OURS_DAYS = 90, OURS_ATT = 500; /* keep our kills 90 days; at most 500 attackers stored per kill */
 const USER_AGENT = "NORTH-BLACK-OPS-collector/" + VERSION + " (+https://github.com/pritch1/N8rth-Black-Ops)";
-const ORIGINS = ["https://pritch1.github.io", "https://north-black-ops-dev.northblackops.workers.dev"]; /* 0.17.4: the dev test address may read too */
+const LIVE_PAGE = "https://pritch1.github.io/N8rth-Black-Ops/"; let siteOrigin = new URL(LIVE_PAGE).origin; /* 0.17.9: the one page that may read; the test copy sets PAGE_URL */
+function useSite(env) { siteOrigin = new URL((env && env.PAGE_URL) || LIVE_PAGE).origin; }
 const KEEP_MIN = 7 * 24 * 60;      /* keep 7 days of per-minute kill batches */
 const INTEL_WINDOW_MIN = 60;       /* camps / fights / gangs look at the last hour (brief: camp = last hour) */
 const MAX_PACKETS = 30;            /* R2Z2 packets per cron run */
 const MAX_ATT = 20;                /* attacker character ids kept per kill */
 
 function cors(request) {
-  const o = request.headers.get("Origin") || "";
-  const ok = ORIGINS.includes(o); /* 0.17.5: no localhost, the same rule as the relay (S9) */
-  return { "Access-Control-Allow-Origin": ok ? o : ORIGINS[0], "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type,Authorization", "Access-Control-Max-Age": "86400", "Vary": "Origin" };
+  return { "Access-Control-Allow-Origin": siteOrigin, /* 0.17.5: no localhost, the same rule as the relay (S9) */
+     "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type,Authorization", "Access-Control-Max-Age": "86400", "Vary": "Origin" };
 }
 function reply(request, data, status = 200, maxAge = 0) {
   return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": maxAge ? "public, max-age=" + maxAge : "no-store", ...cors(request) } });
@@ -322,6 +322,7 @@ async function reportsApi(request, env) {
   return { report: { id, type, systemId, systemName: String(b.systemName), createdAt: created, expiresAt: created + expiry * 60000 } };
 }
 async function route(request, env) { /* 0.17.6: the corporation lock in front of everything but the open paths */
+  useSite(env);
   const path = new URL(request.url).pathname;
   if (request.method === "OPTIONS" || path === "/api/v1/health" || path === "/api/v1/reports" || path === "/api/v1/ours/full") return route0(request, env);
   const no = await refused(request, env);

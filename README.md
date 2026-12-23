@@ -100,7 +100,7 @@ A double-clicked `index.html` shows the map, but EVE login needs an `https://` a
 
 Skip both and the page still works: the kill feed falls back to zKillboard and HUNTERS has Demo mode only. Clear `intelUrl` and `relayUrl` in `data/config.json` in that case.
 
-In both `relay/index.js` and `worker/index.js`, change `ORIGINS` to your page's origin (for example `https://yourname.github.io`).
+In both `wrangler.toml` files, add `PAGE_URL` under `[vars]` with your page's full address (for example `https://yourname.github.io/your-repo/`), and in the relay's also `INTEL_URL` (your intel server's address).
 
 ### HUNTERS relay (`relay/`)
 
