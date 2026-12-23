@@ -41,8 +41,7 @@ async function shLoad() {
     const mine = SH.admin && SH.canBlues && !IN.cfg.blUp ? (Array.isArray(old) ? old : bluesOut()).filter((x) => Array.isArray(x) && !(j.blues || []).some((y) => +y[0] === x[0])) : []; /* what the Admin had in this browser from before there was one list: added to it once */
     shTake(j);
     if (SH.admin) { /* the Admin's browser and the alliance list become one: merge both, then save if anything was only here */
-      const lines = new Set(String(PU.cfg.ansi || '').split(/\n+/).map((s) => s.trim()).filter(Boolean));
-      for (const l of SH.ansi.split(/\n+/)) if (l.trim()) lines.add(l.trim());
+      const lines = new Set([...shLines(SH.ansi), ...shLines(PU.cfg.ansi)]); /* the server's first: if the list is full, what was only in this browser is what does not fit */
       PU.cfg.ansi = ansiCut([...lines].join('\n')); $('puAnsi').value = PU.cfg.ansi; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg));
       for (const [id, k] of SH.harb) { const i = idById.get(+id); if (i !== undefined && !IN.cfg.harb.some((h) => h.i === i)) IN.cfg.harb.push({ i, kind: k }); }
       saveIntel();
@@ -90,7 +89,7 @@ function shPayload() { return { ansi: String(PU.cfg.ansi || ''), harb: IN.cfg.ha
 function shPayloadText() { return JSON.stringify(shPayload()); }
 function shChanged() { /* called after the bridges or structures change on this browser */
   if (!SH.loaded || !SH.admin || !SH.joined) return; /* before this browser's list and the server's are joined, sending would wipe the server's */
-  clearTimeout(SH.pushT); SH.pushT = setTimeout(() => { if (SH.joined && SH.admin && shPayloadText() !== SH.sent) shPush(); }, SH.err ? 60000 : 1500); /* after a failed save: once a minute, not without end */
+  clearTimeout(SH.pushT); SH.pushT = setTimeout(() => { if (!SH.joined || !SH.admin) return; if (shPayloadText() !== SH.sent) shPush(); else if (SH.err) { SH.err = ''; shApply(false); } /* taken back by hand: nothing left to save */ }, SH.err ? 60000 : 1500); /* after a failed save: once a minute, not without end */
 }
 /* 0.17.82: two pages of the Admin open at once. What changed here since the last answer is worked into the list the server has now, so neither page undoes the other */
 const shLines = (t) => String(t || '').split(/\n+/).map((l) => l.trim()).filter(Boolean);
@@ -102,9 +101,9 @@ function shDiff(base, mine, now, key) { /* now, less what was taken off here, pl
 }
 function shMerge(j) {
   const base = JSON.parse(SH.sent), mine = shPayload(), line = (l) => { const p = ansiSplitLine(l); return p ? [...p].sort((a, b) => a - b).join(':') : l; }, sys = (h) => +h[0], old = String(PU.cfg.ansi || ''), box = $('puAnsi');
-  const join = (text) => ansiCut(shDiff(shLines(base.ansi), shLines(text), shLines(j.ansi), line).join('\n'));
-  const typed = box.value !== old ? join(box.value) : null; /* half-typed lines stay in the box */
-  PU.cfg.ansi = join(old); { const next = typed === null ? PU.cfg.ansi : typed; if (shLines(next).join() !== shLines(box.value).join()) box.value = next; } /* a new, still empty line in the box is left alone */ store.set('nbo.pulsecfg', JSON.stringify(PU.cfg));
+  const join = (text) => shDiff(shLines(base.ansi), shLines(text), shLines(j.ansi), line).join('\n');
+  const typed = box.value !== old ? join(box.value) : null; /* half-typed lines stay in the box, and it is cut only when saved */
+  PU.cfg.ansi = ansiCut(join(old)); { const next = typed === null ? PU.cfg.ansi : typed; if (shLines(next).join() !== shLines(box.value).join()) box.value = next + (document.activeElement === box && /\n[ \t]*(\n|$)/.test(box.value) ? '\n' : ''); } /* a new, still empty line in the box is left alone */ store.set('nbo.pulsecfg', JSON.stringify(PU.cfg));
   IN.cfg.harb = shDiff(base.harb, mine.harb, Array.isArray(j.harb) ? j.harb : [], sys).map(([id, kind]) => ({ i: idById.get(+id), kind })).filter((h) => h.i !== undefined);
   SH.ansi = String(j.ansi || ''); SH.harb = Array.isArray(j.harb) ? j.harb : []; SH.at = +j.at || SH.at; SH.byName = j.byName || ''; SH.sent = JSON.stringify({ ansi: SH.ansi, harb: SH.harb });
 }

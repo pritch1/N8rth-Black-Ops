@@ -147,7 +147,7 @@ function ansiSplitLine(line) {
   return null;
 }
 const ANSI_MAX = 8000; /* letters; the server keeps as many */
-function ansiCut(t) { t = String(t); if (t.length <= ANSI_MAX) return t; const c = t.slice(0, ANSI_MAX + 1), k = c.lastIndexOf('\n'); return k > 0 ? c.slice(0, k) : ''; } /* whole lines only: half a line is another bridge, or none */
+function ansiCut(t) { t = String(t); if (t.length <= ANSI_MAX) return t; const out = []; let n = -1; for (const l of t.split(/\r?\n/)) if (n + 1 + l.length <= ANSI_MAX) { out.push(l); n += 1 + l.length; } return out.join('\n'); } /* whole lines only: half a line is another bridge, or none */
 function parseAnsi() {
   PU.ansi = []; const bad = [];
   const seen = new Set(); /* v0.17.2: this browser's bridges + the alliance list (shared.js) */
