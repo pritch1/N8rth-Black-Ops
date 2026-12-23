@@ -74,7 +74,7 @@ const login = async (page, url) => {
   await page.click('#tabs [data-tab="hunters"]'); await sleep(300);
   check('not logged in: nothing about pilots, asks to log in', /HUNTERS is private\. Log in with EVE first/.test(await txt(page)) && !/Hunter Two|Trouble Four/.test(await txt(page)));
   check('nothing is sent to the relay without a login', calls.length === 0, calls.join(' | '));
-  check('the share chip is hidden outside a room', await page.isHidden('#shareChip'));
+  check('no sharing sign on the portrait outside a room', await page.isHidden('#acctShare') && !/sh-/.test(await page.getAttribute('#acctBtn', 'class')));
   console.log('Join a room (logged in)');
   await page.evaluate(() => localStorage.setItem('nbo.hunters', JSON.stringify({ joined: false, share: 'on' }))); await page.evaluate((cid) => localStorage.setItem('nbo.alts', JSON.stringify([{ id: 90000002, name: 'Alt Pilot', rt: 'r2', cid, share: 'on', role: 'fleet' }])), CFG.clientId); /* 0.17.75 and older: a pilot who had left the room */
   await login(page, url); await page.click('#tabs [data-tab="hunters"]'); await until(async () => R.syncs > 0); await sleep(300);
@@ -112,7 +112,7 @@ const login = async (page, url) => {
   check('alert: a trouble maker within 5 jumps is announced once', /Trouble maker Trouble Four in/.test(t));
   await page.waitForTimeout(10600);
   check('...and not repeated on the next roster poll', ((await txt(page)).match(/Trouble maker Trouble Four in/g) || []).length === 1);
-  check('the share chip shows SHARING ON', /^SHARING ON$/.test(await page.textContent('#shareChip')));
+  check('the portrait shows sharing ON: green, a tick, and in words for a screen reader', /^on\|✓\|.*Sharing ON$/.test(await page.evaluate(() => { const b = document.getElementById('acctBtn'), m = document.getElementById('acctShare'); return [b.className.replace(/.*sh-(\w+).*/, '$1'), !m.hidden && m.textContent, b.getAttribute('aria-label')].join('|'); })));
   check('hunter rows say IN or OUT of jump range', /(IN jump range|OUT of jump range|high-sec: cannot jump in)/.test(await txt(page)));
   const stg = await page.evaluate((h) => { const n = __nbo, U = JSON.parse(document.getElementById('nbo-data').textContent).systems, from = n.idx(h);
     let mid = -1; for (let i = 0; i < n.N; i++) if (U[i][3] < 0.45 && i !== from && n.target.tdist(from, i) <= 7.5 && n.target.tdist(from, i) > 2) { mid = i; break; }
@@ -146,7 +146,7 @@ const login = async (page, url) => {
   let n0 = R.reports.length;
   await page.click('#huHide'); await until(async () => R.reports.length > n0 && R.reports.at(-1).hidden === true);
   check('HIDDEN: still reporting, flagged hidden', R.reports.at(-1).hidden === true);
-  check('HIDDEN: the pilot is told nobody sees them and Admins can override', /HIDDEN: your location is still sent/.test(await txt(page)) && /SHARING HIDDEN/.test(await page.textContent('#shareChip')));
+  check('HIDDEN: the pilot is told nobody sees them and Admins can override', /HIDDEN: your location is still sent/.test(await txt(page)) && /^hidden\|◐\|.*Sharing HIDDEN$/.test(await page.evaluate(() => { const b = document.getElementById('acctBtn'), m = document.getElementById('acctShare'); return [b.className.replace(/.*sh-(\w+).*/, '$1'), !m.hidden && m.textContent, b.getAttribute('aria-label')].join('|'); })));
   await page.click('#huHide'); await until(async () => R.reports.at(-1).hidden === false);
   check('stop hiding: back to ON', R.reports.at(-1).hidden === false);
   await page.evaluate((cid) => localStorage.setItem('nbo.alts', JSON.stringify([{ id: 90000002, name: 'Alt Pilot', rt: 'r2', cid, share: 'on', role: 'hunter' }])), CFG.clientId);

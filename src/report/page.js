@@ -25,9 +25,10 @@ function showError(msg) {
 }
 async function start() {
   $('slider').addEventListener('input', () => { setPlaying(false); S.P = +$('slider').value / 1000 * D.end; redrawViews(); });
-  /* the timeline is drawn again on every step while it plays, so the ship is noted when the finger goes down */
-  let down = null; $('tlbox').addEventListener('pointerdown', (e) => { const m = e.target.closest && e.target.closest('.mk'); down = m ? +m.dataset.i : null; });
-  $('tlbox').addEventListener('click', (e) => { const m = e.target.closest && e.target.closest('.mk'), i = down !== null ? down : m ? +m.dataset.i : null; down = null; if (i !== null) { pick(i); return; } const sv = $('tlsvg'); if (!sv) return; const r = sv.getBoundingClientRect(), px = (e.clientX - r.left) * (L.W / r.width); if (px >= L.ml) setP(clamp(S.a + (px - L.ml) / L.pw * (S.b - S.a), 0, D.end)); });
+  /* the timeline is drawn again on every step while it plays: the ship under the finger is gone before the finger is up, and the browser then sends no click. So: down on a ship and up near it */
+  let down = null; $('tlbox').addEventListener('pointerdown', (e) => { const m = e.target.closest && e.target.closest('.mk'); down = m && S.playing ? { i: +m.dataset.i, x: e.clientX, y: e.clientY } : null; });
+  document.addEventListener('pointercancel', () => { down = null; }); document.addEventListener('pointerup', (e) => { const d = down; down = null; if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 12) pick(d.i); });
+  $('tlbox').addEventListener('click', (e) => { const m = e.target.closest && e.target.closest('.mk'); if (m) { pick(+m.dataset.i); return; } const sv = $('tlsvg'); if (!sv) return; const r = sv.getBoundingClientRect(), px = (e.clientX - r.left) * (L.W / r.width); if (px >= L.ml) setP(clamp(S.a + (px - L.ml) / L.pw * (S.b - S.a), 0, D.end)); });
   $('play').addEventListener('click', toggle); document.querySelectorAll('.playbtn').forEach((b) => b.addEventListener('click', toggle));
   document.querySelectorAll('[data-sp]').forEach((b) => b.addEventListener('click', () => { S.speed = +b.dataset.sp; document.querySelectorAll('[data-sp]').forEach((x) => x.classList.toggle('on', x === b)); }));
   $('zin').addEventListener('click', () => zoom(0.5)); $('zout').addEventListener('click', () => zoom(2)); $('zreset').addEventListener('click', () => { fitView(); redrawViews(); }); $('zall').addEventListener('click', () => { S.a = 0; S.b = D.end; redrawViews(); });

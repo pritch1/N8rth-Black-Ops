@@ -14,7 +14,7 @@ function sideStats(sd) {
 }
 function renderSides() {
   const ok = !!(D.G && D.G.length && D.K.length); $('sides').hidden = !ok; $('story').hidden = true; V.on = false; V.playing = false; V.sig = ''; showFight(); if (!ok) return;
-  const A = sideStats('A'), B = sideStats('B'), card = (s, c) => '<div class="sd ' + c + '"><div class="nm">' + E(s.name) + '</div><div class="bg">' + iskS(s.isk) + '<small>ISK lost</small></div><div class="rw"><b>Pilots seen</b><span>' + s.pilots + '</span></div><div class="rw"><b>Lost</b><span>' + s.lost + '</span></div>' + s.cls.map((x) => '<div class="rw"><b>' + E(x[0]) + '</b><span>' + x[1] + '</span></div>').join('') + '</div>';
+  const A = sideStats('A'), B = sideStats('B'), card = (s, c) => '<div class="sd ' + c + '"><div class="nm">' + E(s.name) + '</div><div class="bg">' + iskS(s.isk) + '<small>ISK lost</small></div><div class="rw"><b>Pilots seen</b><span>' + s.pilots + '</span></div><div class="rw"><b>Lost</b><span>' + s.lost + '</span></div>' + (s.cls.length ? '<div class="mf">Most flown</div>' : '') + s.cls.map((x) => '<div class="rw"><b>' + E(x[0]) + '</b><span>' + x[1] + '</span></div>').join('') + '</div>';
   $('sdSub').textContent = D.sys.slice(0, 3).join(', ') + ' · ' + D.K.length + ' killmails · pilots seen = on a killmail';
   $('vs2').innerHTML = card(A, 'a') + card(B, 'b');
   const box = $('gcs'); box.textContent = '';

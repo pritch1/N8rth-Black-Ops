@@ -109,11 +109,12 @@ const txt = (page, sel) => page.textContent(sel);
   const fs2 = await txt(page, '#twStack');
   check('FC/Admin: the Timers window lists the fleet\'s blue timers, soonest first, and who has not shared', /Fleet · ready at \d\d:\d\d EVE/.test(fs2) && fs2.indexOf('Test Pilot (you)') < fs2.indexOf('Fleet Seven') && /Fleet Eight\s*not shared/.test(fs2), fs2.slice(0, 400));
 
-  console.log('Sharing chip');
-  await until(async () => page.isVisible('#shareChip'));
+  console.log('Sharing switch, on the portrait\'s menu');
+  await page.evaluate(() => { if (document.getElementById('acct').hidden) document.getElementById('acctBtn').click(); }); await until(async () => page.isVisible('#shareRow'));
   const cyc = [];
-  for (let k = 0; k < 3; k++) { await page.click('#shareChip'); await sleep(250); cyc.push(await page.evaluate(() => __nbo.hunters.HU.cfg.share)); }
-  check('the chip cycles ON → HIDDEN → OFF → ON', cyc.join() === 'hidden,off,on', cyc.join());
+  for (const k of ['hidden', 'off', 'on']) { await page.click('[data-share="' + k + '"]'); await sleep(250); cyc.push(await page.evaluate(() => __nbo.hunters.HU.cfg.share)); }
+  check('Hidden, Off and On each do what they say', cyc.join() === 'hidden,off,on', cyc.join());
+  await page.evaluate(() => { if (!document.getElementById('acct').hidden) document.getElementById('acctBtn').click(); });
 
   console.log('Settings › Server status');
   await page.evaluate(() => { document.getElementById('win-settings').hidden = false; });

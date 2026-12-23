@@ -5,6 +5,7 @@
 .seg button[aria-pressed=true]{background:#10283a;color:var(--accent)}
 .vtot .l b{color:var(--red)}.vtot .r b{color:var(--accent)}
 .k2,.gc,.btn{touch-action:manipulation}
+.sd .mf{margin-top:6px;font-size:12.5px;color:var(--muted)}
 .shh{margin:6px 0 0;font:400 15px var(--nord);letter-spacing:.05em;color:var(--accent)}.shcol.b .shh{color:var(--red)}
 .ksheet{position:fixed;z-index:40;left:0;right:0;bottom:0;max-height:62vh;overflow:auto;overscroll-behavior:contain;background:#0a1019;border-top:2px solid var(--accent);border-radius:16px 16px 0 0;padding:10px 10px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -12px 40px #000c}
 .ksheet .vc.k{border:0;padding:0;background:none}.ksx{position:sticky;top:0;float:right;z-index:3;width:44px;min-height:44px;padding:0;justify-content:center;margin:0 0 -44px 6px}

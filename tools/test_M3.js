@@ -413,7 +413,6 @@ async function dragMap(page, dx, dy) {
     !!(await until(page, () => window.__nbo.me().state === 'in' && window.__nbo.me().sys, null, 12000)) && S.auth[0] && S.auth[0].client_id === CID && S.auth[0].redirect_uri === baked.url);
   await page.click('#acctBtn');
   m = await me(page);
-  check('0.17.9: the REPORT link next to PULSE is not shown to an ordinary pilot', !(await page.isVisible('#reportLink')));
   check('0.17.42: the BUILD A BR link is not shown to a pilot who is not in our corporation', !(await page.isVisible('#buildLink')));
   await page.evaluate(() => window.__nbo.ownOrg(12345, 99010468));
   check('0.17.67: a pilot of our alliance in another corporation does not see BUILD A BR', !(await page.isVisible('#buildLink')));
@@ -432,8 +431,7 @@ async function dragMap(page, dx, dy) {
   await until(page, () => window.__nbo.me().state === 'in' && window.__nbo.me().sys, null, 12000);
   await page.click('#acctBtn'); await sleep(150);
   check('an admin (character on the list in data/config.json) sees Advanced and an Admin badge', (await page.isVisible('#adv')) && (await page.isVisible('#whoRole')) && (await me(page)).admin === true);
-  check('0.17.9: the page Admin sees the REPORT link next to PULSE, pointing at report.html', (await page.isVisible('#reportLink')) && (await page.getAttribute('#reportLink', 'href')) === 'report.html');
-  check('0.17.42: the page Admin also sees BUILD A BR, pointing at build.html', (await page.isVisible('#buildLink')) && (await page.getAttribute('#buildLink', 'href')) === 'build.html');
+  check('0.17.42: one REPORT tab next to PULSE, opening build.html on its own page', (await page.isVisible('#buildLink')) && (await page.getAttribute('#buildLink', 'href')) === 'build.html' && (await page.getAttribute('#buildLink', 'target')) === '_blank' && (await page.textContent('#buildLink')) === 'REPORT' && (await page.$$('#tabs a')).length === 1);
   await shot(page, 'NBO-M3-admin-box.jpg');
   await page.click('#logoutBtn'); await page.click('#acctBtn'); await sleep(100);
   check('after logging out the Advanced box is hidden again', !(await page.isVisible('#adv')));

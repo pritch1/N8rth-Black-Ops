@@ -150,7 +150,7 @@ const txt = (page, sel) => page.textContent(sel);
   await page.evaluate(() => __nbo.hunters.poll()); await until(async () => /Watching for a fleet/.test(await txt(page, '#opFleet')), 15000);
   const ot = await txt(page, '#opFleet');
   check('Ops says what the server is watching for, and shows the last automatic report with its link', /Watching for a fleet: when Manks Girl is fleet boss in EVE/.test(ot) && /Saved automatically: 12-17 22:21–23:22 EVE · Manks Girl · 68 kills and losses/.test(ot) && await page.$eval('#opFleet a[href*="report.html?rep=AutoRepAutoRep01"]', (e) => e.target === '_blank').catch(() => false), ot.replace(/\n/g, ' ').slice(0, 400));
-  check('...the key holder is told the fleet now starts and saves by itself', /starts by itself/.test(ot) && /saves the report/.test(ot));
+  check('...the key holder is told the fleet now starts and saves by itself', /starts by itself/.test(ot) && /Do it by hand/i.test(ot));
   R.autoFleet = { t0: Date.now() - 60000, t1: 0, byName: 'Manks Girl', n: 9, auto: true };
   await page.evaluate(() => __nbo.hunters.poll()); await until(async () => /started by itself/.test(await txt(page, '#opFleet')), 15000);
   check('...a fleet that started by itself says so, and the watching line goes while it is up', /Manks Girl \(started by itself\) · 9 pilots/.test(await txt(page, '#opFleet')) && !/Watching for a fleet/.test(await txt(page, '#opFleet')), (await txt(page, '#opFleet')).replace(/\n/g, ' ').slice(0, 300));

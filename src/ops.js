@@ -228,7 +228,7 @@ async function opWatchAdd() {
   const id = await huResolve(kind, name);
   if (!id) { flash('No ' + (kind === 'char' ? 'pilot' : kind === 'corp' ? 'corporation' : 'alliance') + ' called "' + name + '" (full name, not ticker).'); return; }
   if (OP.cfg.watch.some((w) => w.kind === kind && w.id === id)) { flash(name + ' is already on the watchlist.'); return; }
-  OP.cfg.watch.push({ kind, id, name }); saveOps(); $('opWName').value = ''; renderOps(); kbStart(); flash(name + ' added to the watchlist.');
+  OP.cfg.watch.push({ kind, id, name }); saveOps(); $('opWName').value = ''; renderOps(); kbStart(); flash(name + ' added to the watchlist.'); opsOnKills(); /* kills this page already has count too (0.17.80) */
 }
 function opWatchHit(r) { /* which watched names took part in this kill */
   const out = [];

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="nbo-report-version" content="0.17.80">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Xp4mHGuydcTTa7q32lvt2Txdn770NmI55Rm7a1fYufo='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-IWlWkDPkL9+QpXTLDIA6NW8rGRUwUiWjJv+zPrC+H0M='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -241,6 +241,7 @@ input,textarea,select,button{letter-spacing:inherit}
 .seg button[aria-pressed=true]{background:#10283a;color:var(--accent)}
 .vtot .l b{color:var(--red)}.vtot .r b{color:var(--accent)}
 .k2,.gc,.btn{touch-action:manipulation}
+.sd .mf{margin-top:6px;font-size:12.5px;color:var(--muted)}
 .shh{margin:6px 0 0;font:400 15px var(--nord);letter-spacing:.05em;color:var(--accent)}.shcol.b .shh{color:var(--red)}
 .ksheet{position:fixed;z-index:40;left:0;right:0;bottom:0;max-height:62vh;overflow:auto;overscroll-behavior:contain;background:#0a1019;border-top:2px solid var(--accent);border-radius:16px 16px 0 0;padding:10px 10px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -12px 40px #000c}
 .ksheet .vc.k{border:0;padding:0;background:none}.ksx{position:sticky;top:0;float:right;z-index:3;width:44px;min-height:44px;padding:0;justify-content:center;margin:0 0 -44px 6px}
@@ -1104,7 +1105,7 @@ function sideStats(sd) {
 }
 function renderSides() {
   const ok = !!(D.G && D.G.length && D.K.length); $('sides').hidden = !ok; $('story').hidden = true; V.on = false; V.playing = false; V.sig = ''; showFight(); if (!ok) return;
-  const A = sideStats('A'), B = sideStats('B'), card = (s, c) => '<div class="sd ' + c + '"><div class="nm">' + E(s.name) + '</div><div class="bg">' + iskS(s.isk) + '<small>ISK lost</small></div><div class="rw"><b>Pilots seen</b><span>' + s.pilots + '</span></div><div class="rw"><b>Lost</b><span>' + s.lost + '</span></div>' + s.cls.map((x) => '<div class="rw"><b>' + E(x[0]) + '</b><span>' + x[1] + '</span></div>').join('') + '</div>';
+  const A = sideStats('A'), B = sideStats('B'), card = (s, c) => '<div class="sd ' + c + '"><div class="nm">' + E(s.name) + '</div><div class="bg">' + iskS(s.isk) + '<small>ISK lost</small></div><div class="rw"><b>Pilots seen</b><span>' + s.pilots + '</span></div><div class="rw"><b>Lost</b><span>' + s.lost + '</span></div>' + (s.cls.length ? '<div class="mf">Most flown</div>' : '') + s.cls.map((x) => '<div class="rw"><b>' + E(x[0]) + '</b><span>' + x[1] + '</span></div>').join('') + '</div>';
   $('sdSub').textContent = D.sys.slice(0, 3).join(', ') + ' · ' + D.K.length + ' killmails · pilots seen = on a killmail';
   $('vs2').innerHTML = card(A, 'a') + card(B, 'b');
   const box = $('gcs'); box.textContent = '';
@@ -1343,9 +1344,10 @@ function showError(msg) {
 }
 async function start() {
   $('slider').addEventListener('input', () => { setPlaying(false); S.P = +$('slider').value / 1000 * D.end; redrawViews(); });
-  /* the timeline is drawn again on every step while it plays, so the ship is noted when the finger goes down */
-  let down = null; $('tlbox').addEventListener('pointerdown', (e) => { const m = e.target.closest && e.target.closest('.mk'); down = m ? +m.dataset.i : null; });
-  $('tlbox').addEventListener('click', (e) => { const m = e.target.closest && e.target.closest('.mk'), i = down !== null ? down : m ? +m.dataset.i : null; down = null; if (i !== null) { pick(i); return; } const sv = $('tlsvg'); if (!sv) return; const r = sv.getBoundingClientRect(), px = (e.clientX - r.left) * (L.W / r.width); if (px >= L.ml) setP(clamp(S.a + (px - L.ml) / L.pw * (S.b - S.a), 0, D.end)); });
+  /* the timeline is drawn again on every step while it plays: the ship under the finger is gone before the finger is up, and the browser then sends no click. So: down on a ship and up near it */
+  let down = null; $('tlbox').addEventListener('pointerdown', (e) => { const m = e.target.closest && e.target.closest('.mk'); down = m && S.playing ? { i: +m.dataset.i, x: e.clientX, y: e.clientY } : null; });
+  document.addEventListener('pointercancel', () => { down = null; }); document.addEventListener('pointerup', (e) => { const d = down; down = null; if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 12) pick(d.i); });
+  $('tlbox').addEventListener('click', (e) => { const m = e.target.closest && e.target.closest('.mk'); if (m) { pick(+m.dataset.i); return; } const sv = $('tlsvg'); if (!sv) return; const r = sv.getBoundingClientRect(), px = (e.clientX - r.left) * (L.W / r.width); if (px >= L.ml) setP(clamp(S.a + (px - L.ml) / L.pw * (S.b - S.a), 0, D.end)); });
   $('play').addEventListener('click', toggle); document.querySelectorAll('.playbtn').forEach((b) => b.addEventListener('click', toggle));
   document.querySelectorAll('[data-sp]').forEach((b) => b.addEventListener('click', () => { S.speed = +b.dataset.sp; document.querySelectorAll('[data-sp]').forEach((x) => x.classList.toggle('on', x === b)); }));
   $('zin').addEventListener('click', () => zoom(0.5)); $('zout').addEventListener('click', () => zoom(2)); $('zreset').addEventListener('click', () => { fitView(); redrawViews(); }); $('zall').addEventListener('click', () => { S.a = 0; S.b = D.end; redrawViews(); });

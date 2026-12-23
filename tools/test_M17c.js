@@ -90,7 +90,7 @@ const handle = async (route, rq) => {
   check('0.17.29 if the items cannot be read, zKillboard is asked for the split instead', S.zk.filter((u) => /killID\//.test(u)).length === 4 && /Destroyed[\s\S]*Dropped/i.test(await txt(page, '#kotn')), 'zk ' + S.zk.length);
   S.noItems = false;
   await page.goto(base + '?rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000);
-  check('the campaign says "Not recorded yet" and shows no invented nights', /Not recorded yet/.test(await txt(page, '#cnote')) && (await page.$$('.night')).length === 0);
+  check('no campaign section while no totals are recorded, and no invented nights', !(await page.isVisible('#camp')) && (await page.$$('.night')).length === 0);
   check('0.17.37 our pilots on the killmails but not in the fleet record (a dread) count in Ships we flew (Who was there removed in 0.17.39)', /Dreadnought/i.test(await txt(page, '#shipsOurs')) && /Revelation/.test(await txt(page, '#shipsOurs')) && !(await page.$('#pres')), (await txt(page, '#shipsOurs')).replace(/\n/g, ' ').slice(0, 200));
   check('the bridge scorecard is built from the fleet record', /Fleet up/.test(await txt(page, '#bcards')), await txt(page, '#bcards'));
   { S.card.length = 0; const clip = async () => { await sleep(500); return page.evaluate(() => navigator.clipboard.readText()).catch(() => ''); };
@@ -123,7 +123,7 @@ const handle = async (route, rq) => {
   S.intel.length = 0;
   await page.goto(base + '?br=' + (T0 - 60) + '-' + (T0 + 1000) + '-' + SYS1 + '.' + SYS2, { waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000);
   check('?br= reads the window from the intel server and builds the report', S.intel.length >= 1 && /Kill window|Battle report/.test(await txt(page, '#subline')) && /Moros/i.test(await txt(page, '#kotn')));
-  check('without a fleet record the presence section is hidden and the scorecard says what it needs', !(await page.isVisible('#pres')) && /fleet record/.test(await txt(page, '#bcards')));
+  check('without a fleet record the bridge scorecard is not shown', !(await page.isVisible('#bridge')));
   const BRS = 'br=' + (T0 - 60) + '-' + (T0 + 1000) + '-' + SYS1 + '.' + SYS2, clip = async () => page.evaluate(() => navigator.clipboard.readText()).catch(() => ''), openBr = async (u) => { await page.goto(u, { waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000); };
   await until(async () => /r=/.test(await page.getAttribute('#onmap', 'href')));
   { const at = page.url(), code = (/\?r=(\w{10})$/.exec(at) || [])[1], LEAK = new RegExp(SYS1 + '|' + SYS2 + '|' + (T0 - 60) + '|' + (T0 + 1000));

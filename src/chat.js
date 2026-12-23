@@ -165,7 +165,7 @@ async function chResume() { /* after a login */
   renderChat();
   if (p !== 'prompt') return;
   flash('Your intel folder: click anywhere, then choose "Allow on every visit".');
-  const go = (e) => { document.removeEventListener('click', go, true); if (!(e.target.closest && e.target.closest('#chDir,#chFile,#chStop'))) chAsk(); };
+  const go = (e) => { if (!e.isTrusted) return; /* a real click only: the browser asks for nothing else */ document.removeEventListener('click', go, true); if (!(e.target.closest && e.target.closest('#chDir,#chFile,#chStop'))) chAsk(); };
   document.addEventListener('click', go, true);
 }
 async function chWatchDir() {
