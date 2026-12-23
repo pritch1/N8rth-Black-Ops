@@ -1,7 +1,7 @@
 /* Local test: worker against an in-memory SQLite that mimics D1, with mocked R2Z2 and ESI. Counts rows read/written roughly via changes. */
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
-fs.writeFileSync('./.test_build.mjs', fs.readFileSync('./index.js', 'utf8') + '\nexport { compact, buildIntel, migrate, collect, refreshIntel, prune, collectEsi, route, cron, refreshTrack, trackMemo, corpCache, win };\n');
+fs.writeFileSync('./.test_build.mjs', fs.readFileSync('./index.js', 'utf8') + '\nexport { compact, buildIntel, migrate, collect, watchHits, refreshIntel, prune, collectEsi, route, cron, refreshTrack, trackMemo, corpCache, win };\n');
 const W = await import('./.test_build.mjs');
 const sq = new DatabaseSync(':memory:');
 sq.exec("CREATE TABLE collector_state(key TEXT PRIMARY KEY, value TEXT, updated_at INTEGER); CREATE TABLE killmails(killmail_id INTEGER PRIMARY KEY, raw_json TEXT); INSERT INTO killmails VALUES(1,'old');");
@@ -159,6 +159,8 @@ const bj = await bad.json(); check('a server error does not echo its message', b
   feed.set(at + 1, km(101, 30002540, [40, 41, 42], 55)); feed.set(at + 2, esiShape(km(102, 30002541, [40], 55))); feed.set(at + 3, esiShape(km(103, 30002542, [41], 55)));
   let x = await W.collect(DB, m0, E);
   check('killmails with a listed pilot are sent to the relay: as victim and as attacker, both packet shapes', x.read === 3 && got.length === 3 && got.some((h) => h.c === 9101 && h.lost === 1 && h.s === 30002540 && h.ship === 587) && got.filter((h) => h.c === 41 && h.lost === 0).map((h) => h.s).join() === '30002540,30002542' && got.every((h) => h.t > 1e9), JSON.stringify(got));
+  check('...with the killmail number and who else was on it (0.17.8)', got.filter((h) => h.c === 41 && h.s === 30002540).every((h) => h.k === 101 && JSON.stringify(h.m) === '[40,42]') && !got.find((h) => h.lost).m, JSON.stringify(got));
+  check('...a big blob is sent without the others', (() => { const r = W.watchHits(km(1, 2, Array.from({ length: 61 }, (_, i) => 200 + i), 1), new Set([200])); return r.length === 1 && !('m' in r[0]); })());
   check('...and nothing about the list is written to this database', !/watch|loc-|9101,41/.test(JSON.stringify(sq.prepare("SELECT key, value FROM collector_state WHERE key NOT LIKE '%cache'").all())));
   got.length = 0; R.fails = 1; feed.set(at + 4, km(104, 30002543, [41], 55)); x = await W.collect(DB, m0 + 1, E); check('...one failed try is repeated', got.length === 1);
   R.down = true; feed.set(at + 5, km(105, 30002544, [41], 55)); x = await W.collect(DB, m0 + 2, E); check('relay down, or no binding at all: the kill feed runs on', x.stored === 1);
