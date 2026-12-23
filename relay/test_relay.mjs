@@ -849,9 +849,11 @@ console.log('0.17.17: private report links');
   check('a body that is too big is refused', (await call('/link', { body: { src: 'br=' + '1'.repeat(4000) } })).s === 413);
   check('unknown codes, wrong lengths and the salt itself give a plain 404', (await call('/link/AAAAAAAAAA')).s === 404 && (await call('/link/salt')).s === 404 && (await call('/link/AAAAAAAAAAAAAAAA')).s === 404 && (await call('/link')).s === 404);
   check('another web site can neither make nor read codes', (await call('/link', { body: { src }, origin: 'https://evil.example' })).s === 403 && (await call('/link/' + id, { origin: 'https://evil.example' })).s === 403);
-  x = await call('/link', { body: { src }, origin: DEV }); check('the dev test page may use report links', x.s === 200 && x.h.get('access-control-allow-origin') === DEV);
+  x = await call('/link', { body: { src }, origin: DEV }); check('0.17.22: the test page may not use the live relay, report links included', x.s === 403 && x.h.get('access-control-allow-origin') !== DEV);
+  { env.PAGE_URL = DEV + '/'; const y = await call('/link', { body: { src }, origin: DEV }), z = await call('/link', { body: { src }, origin: ORIGIN }), w = await handle(new Request('https://relay.example/b/AAAAAAAAAAAAAAAA'), env); delete env.PAGE_URL;
+    check('...a relay set up for the test page serves that page and not the live one', y.s === 200 && y.h.get('access-control-allow-origin') === DEV && z.s === 403 && (await w.text()).includes(DEV + '/report.html'), y.s + ' ' + z.s); }
   x = await call('/shared', { tok: T.admin, origin: DEV }); const x2 = await call('/r/northerners/roster', { tok: T.admin, origin: DEV }), x3 = await call('/feedback', { tok: T.admin, origin: DEV });
-  check('...but not rooms, the alliance store or feedback', x.s === 403 && x2.s === 403 && x3.s === 403 && x.h.get('access-control-allow-origin') !== DEV);
+  check('...nor rooms, the alliance store or feedback', x.s === 403 && x2.s === 403 && x3.s === 403 && x.h.get('access-control-allow-origin') !== DEV);
   const st = stores.get('__links'), e = st.get('l:' + id);
   st.set('l:' + id, { ...e, at: Date.now() - 80 * 86400000 }); await call('/link', { body: { src } }); check('asking for a link again keeps it 90 more days', Date.now() - st.get('l:' + id).at < 5000);
   st.set('l:' + id, { ...e, at: Date.now() - 91 * 86400000 }); check('after 90 days the code is gone', (await call('/link/' + id)).s === 404);

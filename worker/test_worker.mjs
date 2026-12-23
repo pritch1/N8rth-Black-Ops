@@ -92,7 +92,9 @@ const call = async (p, init = {}) => { const q = new Request('https://x' + p, in
 let a = await call('/api/v1/summary', { headers: { Origin: 'https://pritch1.github.io' } });
 check('summary is served from the cache row, CORS for the site', a.s === 200 && a.j.killsLastHour === 12 && a.j.killmails.length === 12 && a.h.get('access-control-allow-origin') === 'https://pritch1.github.io');
 { const d = await call('/api/v1/summary', { headers: { Origin: 'https://north-black-ops-dev.northblackops.workers.dev' } }), e = await call('/api/v1/summary', { headers: { Origin: 'https://evil.example' } });
-  check('0.17.4: the dev address may read; any other site still gets the main address back', d.h.get('access-control-allow-origin') === 'https://north-black-ops-dev.northblackops.workers.dev' && e.h.get('access-control-allow-origin') === 'https://pritch1.github.io');
+  check('0.17.9: the test page and any other site get the main address back', d.h.get('access-control-allow-origin') === 'https://pritch1.github.io' && e.h.get('access-control-allow-origin') === 'https://pritch1.github.io');
+  env.PAGE_URL = 'https://north-black-ops-dev.northblackops.workers.dev/'; const t = await call('/api/v1/summary', { headers: {} }); delete env.PAGE_URL;
+  check('...a server set up for the test page answers that page', t.h.get('access-control-allow-origin') === 'https://north-black-ops-dev.northblackops.workers.dev');
   const l = await call('/api/v1/summary', { headers: { Origin: 'http://localhost:8080' } });
   check('0.17.5: a localhost page is not told it may read (same as the relay, S9)', l.h.get('access-control-allow-origin') === 'https://pritch1.github.io'); }
 const s0 = stmts; await call('/api/v1/summary'); await call('/api/v1/intelligence'); await call('/api/v1/intelligence');
