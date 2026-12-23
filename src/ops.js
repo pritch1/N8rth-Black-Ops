@@ -1,15 +1,15 @@
 /* offers: OP, opNow, opBlue, opShare, opFleetKeyReturn, opReadyList, opsAfterRoster, opsOnKills, opRead, renderOps, drawOps, bindOps */
-/* ops: BLOPS › Ops (M17). Everything that needs the room rides on the existing 10-second HUNTERS sync: no new polling loops.
+/* ops: the fleet record, ready check and shared op in BLOPS › Fleet, watchlist and Local reader in BLOPS › Intel, Discord in Settings (0.17.80; before: BLOPS › Ops, M17). Everything that needs the room rides on the existing 10-second HUNTERS sync: no new polling loops.
    - Shared op: FC/Admin share their target and planned jump route through the relay; every member sees it (map, Route, Ops).
    - Ready check: each pilot's blue-timer end goes with their report (only with the Jump fatigue permission); "fleet ready at".
    - Discord: the room Admin stores a webhook on the relay (never sent back); FC/Admin pages ask the relay to post alerts.
-   - Watchlist (this browser only), local / d-scan reader (names looked up at EVE).
-   - Phone app: install button / instructions (the service worker itself is sw.js, registered in main.js). */
+   - Watchlist (this browser only), local / d-scan reader (names looked up at EVE). */
 const OP = {
   cfg: { watch: [], watchN: 5, watchOn: true, readyMin: 10, discord: true },
-  seen: new Set(), hits: [], sent: new Map(), wasReady: false, local: null, busy: false, install: null,
+  seen: new Set(), hits: [], sent: new Map(), wasReady: false, local: null, busy: false, hand: false,
 };
 const OP_COL = '#7cf5c8';
+const opShown = () => UI.tab === 'blops' && (UI.sub === 'fleet' || UI.sub === 'intel') || UI.open.has('settings');
 function saveOps() { store.set('nbo.ops', JSON.stringify(OP.cfg)); }
 function loadOps() {
   const o = readJson('nbo.ops'); if (!o || typeof o !== 'object') return;
@@ -160,25 +160,21 @@ function renderOpFleet() {
   if (up) B.append(opMk('div', 'tgs ok', 'Fleet up since ' + opT(F.t0) + ' · ' + (F.byName || 'FC') + (F.auto ? ' (started by itself)' : '') + ' · ' + F.n + ' pilot' + (F.n === 1 ? '' : 's') + ' recorded'));
   else if (F) B.append(opMk('div', 'tgs', 'Last fleet ' + hm(F.t0) + '–' + hm(F.t1) + ' EVE · ' + (F.byName || 'FC') + ' · ' + F.n + ' pilot' + (F.n === 1 ? '' : 's')));
   else if (!lead) B.append(opMk('div', 'sub', 'No fleet is up.'));
-  if (lead) {
-    const r = opMk('div', 'row');
-    r.append(up ? opBtn('Stand down', () => opFleet('down'), 'warn', 'opFleetDown') : opBtn('Fleet up', () => opFleet('up'), 'pri', 'opFleetUp'));
-    if (F) r.append(opBtn('Fleet report', () => opFleet('read'), '', 'opFleetRep'));
-    if (F && !up) r.append(opBtn('Forget', () => opFleet('forget'), '', 'opFleetForget'));
-    if (OP.fleetBusy) r.querySelectorAll('button').forEach((b) => { b.disabled = true; });
-    B.append(r);
-    if (!F) B.append(opMk('div', 'sub', 'Fleet up records who reports, their ship types and the systems the fleet passes through. Stand down opens the fleet report: the fleet by ship type, and the kills its pilots were on, with ISK. An FC or Admin can save the report with its own link for 90 days.'));
+  if (lead) { /* 0.17.80: the record runs by itself once the server may read the fleet; the buttons for doing it by hand are then folded away */
+    const K = HU.fk || {}, auto = !!(K.mine || (K.names || []).length), row = (...b) => { const r = opMk('div', 'row'); r.append(...b.filter(Boolean)); if (OP.fleetBusy) r.querySelectorAll('button').forEach((x) => { x.disabled = true; }); return r; };
+    const upB = () => opBtn('Fleet up', () => opFleet('up'), auto ? '' : 'pri', 'opFleetUp'), rep = F && opBtn('Fleet report', () => opFleet('read'), up ? '' : 'pri', 'opFleetRep'), give = () => opBtn('Record my fleets by itself', () => startLogin('fleetkey'), 'pri', 'opFkGive');
+    if (up) B.append(row(opBtn('Stand down', () => opFleet('down'), 'warn', 'opFleetDown'), rep)); else if (rep) B.append(row(rep));
+    opAutoLines(B);
+    if (up && opFleetSrvLine()) B.append(opMk('div', 'sub', opFleetSrvLine()));
+    if (up && opFleetShipsLine()) B.append(opMk('div', 'sub', opFleetShipsLine()));
+    if (!K.mine) B.append(row(give(), !auto && !up && upB()), opMk('div', 'sub', 'One more EVE login, for reading your fleet only. After that the record starts when you are fleet boss in EVE, stops when the fleet closes, and saves the report.'));
+    if (auto) {
+      const d = opMk('details', 'fbox'), b = opMk('div', 'fb'); d.id = 'opHand'; d.open = OP.hand; d.append(opMk('summary', '', 'Do it by hand')); d.addEventListener('toggle', () => { OP.hand = d.open; });
+      b.append(row(!up && upB(), F && !up && opBtn('Forget the last record', () => opFleet('forget'), '', 'opFleetForget'), K.mine && opBtn('Stop recording by itself', opFleetKeyStop, '', 'opFkStop')), opMk('div', 'sub', 'Fleet up records who reports, their ships and the systems, until you press Stand down.'));
+      d.append(b); B.append(d);
+    } else if (F && !up) B.append(row(opBtn('Forget the last record', () => opFleet('forget'), '', 'opFleetForget')));
   }
-  if (lead && HU.me) { /* 0.17.9 */
-    const K = HU.fk || {}, r2 = opMk('div', 'row');
-    r2.append(K.mine ? opBtn('Stop server fleet read', opFleetKeyStop, '', 'opFkStop') : opBtn('Let the server read my fleet', () => startLogin('fleetkey'), '', 'opFkGive'));
-    B.append(r2);
-    B.append(opMk('div', 'sub', K.mine ? 'The server holds your fleet-only EVE key (encrypted). When you are fleet boss in EVE, the fleet record starts by itself and shows the whole fleet with nobody\'s page open; when the EVE fleet closes it stands down and saves the report (a fleet with no kills or losses is not kept).' : 'Fleet bosses: press this once (an EVE login that asks only for the fleet permission). Then every fleet you are boss of is recorded and its report saved by itself, even with your page closed.'));
-  }
-  if (up && lead && opFleetSrvLine()) B.append(opMk('div', 'sub', opFleetSrvLine()));
-  if (lead) opAutoLines(B);
-  if (up && lead && opFleetShipsLine()) B.append(opMk('div', 'sub', opFleetShipsLine()));
-  if (up && !lead) B.append(opMk('div', 'sub', 'While the fleet is up, your name and ship type are recorded for the FC\'s fleet report (kept 24 hours after it ends). HIDDEN and OFF are not recorded.'));
+  if (up && !lead) B.append(opMk('div', 'sub', 'Your name and ship type are recorded for the FC\'s fleet report (kept 24 hours after it ends). HIDDEN and OFF are not recorded.'));
 }
 
 /* ---------- ready check ---------- */
@@ -222,7 +218,7 @@ function opsAfterRoster() {
     if (o) for (const i of new Set([...o.route, o.t])) for (const f of IN.flags.get(i) || []) if (f.type === 'camp' || f.type === 'gang')
       opPost('camp', sysId(i) + ':' + f.type, FLAG_NAME[f.type] + ' in ' + sName[i] + ' on the op route (' + f.src + '): ' + f.text);
   }
-  if (UI.tab === 'blops' && UI.sub === 'ops') renderOps(); else renderOpNote();
+  if (opShown()) renderOps(); else renderOpNote();
 }
 
 /* ---------- watchlist ---------- */
@@ -260,7 +256,7 @@ function opsOnKills() {
     try { if (window.Notification && Notification.permission === 'granted' && document.hidden) new Notification('NØRTH-BLACK-OPS', { body: text }); } catch (_) { /* not available */ }
   }
   if (fresh) { if (OP.seen.size > 1500) OP.seen = new Set([...OP.seen].slice(-1000)); store.set('nbo.opsSeen', JSON.stringify([...OP.seen].slice(-1000))); }
-  if (UI.tab === 'blops' && UI.sub === 'ops') renderOps();
+  if (opShown()) renderOps();
 }
 
 /* ---------- local / d-scan reader ---------- */
@@ -337,7 +333,7 @@ function renderOps() {
   if (opInRoom() && opLead()) {
     const r = opMk('div', 'row');
     r.append(opBtn('Share my target and route', () => opShare(false), 'pri', 'opSet')); if (o) r.append(opBtn('Clear the op', () => opShare(true), '', 'opClear'));
-    B.append(r, opMk('div', 'sub', 'You are ' + (HU.me.admin ? 'Admin' : 'FC') + ': this shares your current target and jump route (Route tab) with every pilot.'));
+    B.append(r, opMk('div', 'sub', 'Every pilot sees your target and route from the Route tab.'));
   }
   renderOpFleet(); /* 0.17.3 */
   /* ready check */
@@ -406,12 +402,6 @@ function renderOps() {
     }
     L.append(opMk('div', 'sub', 'Threat is rough: kills these pilots made in the last 24 h that this page has seen. zKillboard stats are best-effort.'));
   }
-  /* phone app */
-  const P = $('opApp'); P.textContent = '';
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  if (standalone) P.append(opMk('div', 'tgs ok', 'Running as an installed app.'));
-  else if (OP.install) P.append(opBtn('Install app', async () => { const e = OP.install; OP.install = null; try { await e.prompt(); } catch (_) { /* dismissed */ } renderOps(); }, 'pri', 'opInstall'));
-  P.append(opMk('div', 'sub', standalone ? 'The map works offline; kills, HUNTERS and EVE need a connection.' : 'iPhone/iPad (Safari): Share › Add to Home Screen. Android (Chrome): ⋮ › Install app (or the button above). The map then opens offline; kills, HUNTERS and EVE need a connection.'));
 }
 
 /* ---------- map: the shared op (route and target), mint ---------- */
@@ -433,7 +423,6 @@ function bindOps() {
   $('opWOn').checked = OP.cfg.watchOn; $('opWOn').addEventListener('change', () => { OP.cfg.watchOn = $('opWOn').checked; saveOps(); });
   $('opRead').addEventListener('click', opRead);
   $('opPasteClear').addEventListener('click', () => { $('opPaste').value = ''; OP.local = null; renderOps(); });
-  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); OP.install = e; renderOps(); });
   if (OP.cfg.watch.length) kbStart();
   OP.bound = true; renderOps();
 }

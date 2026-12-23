@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-report-version" content="0.17.79">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-64ueLd8q+PmVEz7Ik5ucFBe87wEYgX+hTGYv2bgwdfY='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-report-version" content="0.17.80">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Xp4mHGuydcTTa7q32lvt2Txdn770NmI55Rm7a1fYufo='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -47,9 +47,9 @@ section>.sub{margin:0 0 10px}
 .headline{margin:4px 0 6px;font:400 31px/1.08 var(--nord);letter-spacing:.04em}
 .deck{margin:0 0 10px;font-size:16.5px;color:#c3d3e3}
 .bigs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.big{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 10px 8px;text-align:center}
-.big b{display:block;font:400 30px/1.05 var(--nord);letter-spacing:.03em}
-.big span{font-size:13.5px;color:var(--muted)}
+.bigs .big{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 10px 8px;text-align:center}
+.bigs .big b{display:block;font:400 30px/1.05 var(--nord);letter-spacing:.03em}
+.bigs .big span{font-size:13.5px;color:var(--muted)}
 .effbar{height:14px;border-radius:7px;overflow:hidden;display:flex;margin:10px 0 2px;background:#1c2b3c}
 .effbar i{display:block;height:100%}
 /* trophies */
@@ -198,7 +198,7 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center}
 @media (max-width:560px){
   h1{font-size:16px}
   .headline{font-size:25px}
-  .big b{font-size:24px}
+  .bigs .big b{font-size:24px}
   .vhead .vn{font-size:17px}.vhead .vval{font-size:18px}
   .role{grid-template-columns:1fr}.hulls{grid-template-columns:repeat(2,minmax(0,1fr))}.hull .ico{width:42px;height:42px}
   .arrow{flex:1 0 100%;min-width:0;display:flex;gap:8px;justify-content:center;align-items:center}
@@ -235,15 +235,52 @@ input,textarea,select,button{letter-spacing:inherit}
 .al.half{border-color:var(--red);background:#2a1114;color:#ffc4c4}.al.win{border-color:var(--green);background:#0c2218;color:#c4ffe0}.al.move{border-color:var(--accent);background:#0b2128;color:#bff3ff}.al.third{border-color:var(--amber);background:#2a1f0c;color:#ffe0b0}.al.cap{border-color:#b48cff;background:#1a1230;color:#e0d0ff}
 .stsh{margin:18px 0 2px;font:400 15px var(--nord);letter-spacing:.05em;color:var(--accent)}.stbr{white-space:pre-wrap;line-height:1.5;font-size:14px;border:1px solid var(--line,#2a3a4a);border-radius:8px;padding:10px;margin:6px 0 10px;overflow-wrap:anywhere}.stp{margin:10px 0}.stp h3{margin:0 0 3px;font:400 17px var(--nord);letter-spacing:.05em;color:var(--accent)}.stp p{margin:0;line-height:1.5;font-size:14.5px}.stp.sg{color:var(--muted);font-size:13.5px}
 .jn{text-align:center;margin:10px 0;position:relative}.jn span{position:relative;z-index:2;display:inline-block;padding:2px 12px;border-radius:999px;border:1px solid;font-size:13px;background:var(--panel)}.jn.A span{border-color:var(--accent);color:var(--accent)}.jn.B span{border-color:var(--red);color:var(--red)}.jn.C span{border-color:var(--amber);color:var(--amber)}
+.h2r{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}.h2r h2{margin:0;font:400 17px/1.2 var(--nord);letter-spacing:.08em;text-transform:uppercase}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:10px;overflow:hidden;background:#0a111b}
+.seg button{min-height:44px;padding:0 15px;border:0;background:none;cursor:pointer;font-size:14.5px;color:var(--muted)}.seg button+button{border-left:1px solid var(--line2)}
+.seg button[aria-pressed=true]{background:#10283a;color:var(--accent)}
+.vtot .l b{color:var(--red)}.vtot .r b{color:var(--accent)}
+.k2,.gc,.btn{touch-action:manipulation}
+.shh{margin:6px 0 0;font:400 15px var(--nord);letter-spacing:.05em;color:var(--accent)}.shcol.b .shh{color:var(--red)}
+.ksheet{position:fixed;z-index:40;left:0;right:0;bottom:0;max-height:62vh;overflow:auto;overscroll-behavior:contain;background:#0a1019;border-top:2px solid var(--accent);border-radius:16px 16px 0 0;padding:10px 10px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -12px 40px #000c}
+.ksheet .vc.k{border:0;padding:0;background:none}.ksx{position:sticky;top:0;float:right;z-index:3;width:44px;min-height:44px;padding:0;justify-content:center;margin:0 0 -44px 6px}
+.ksheet .kgrid,.ksheet .vhl{gap:8px}
+.ksheet .kgrid{grid-template-columns:84px 64px minmax(0,1fr);margin-bottom:8px}
+.ksheet .vc.k .ico.xl,.ksheet .vc.k .port.vp{width:100%;height:auto;aspect-ratio:1;font-size:22px;border-radius:12px}
+.ksheet .kship .cap{display:none}.ksheet .kship .sn{font-size:14px;margin-top:4px;letter-spacing:.03em}
+.ksheet .kwho{grid-column:auto;padding-right:46px}.ksheet .kwho .vn{font-size:20px}.ksheet .kisk{grid-column:1/-1;text-align:left}.ksheet .kisk .vval{font-size:26px;display:inline}.ksheet .kisk .vval+.sub{display:inline;margin-left:6px}
+.ksheet .org2{margin-top:4px;font-size:14px}.ksheet .org2 img{width:22px;height:22px}.ksheet .tagline{font-size:15px;margin-top:6px}
+.ksheet .hlpic,.ksheet .hlpic .ico.hx{width:64px}.ksheet .hlpic .ico.hx{height:64px;font-size:20px}.ksheet .hlpic .port{width:30px;height:30px;right:-5px;bottom:-5px;font-size:12px}.ksheet .hlpic .cap{display:none}.ksheet .hlpic .sn{font-size:12.5px;letter-spacing:0;margin-top:7px}
+.ksheet .hl .nm{font-size:15.5px}.ksheet .hld{font-size:18px;margin-top:2px}.ksheet .vhl{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+@media(min-width:760px){.ksheet{left:auto;right:18px;bottom:18px;width:480px;max-height:min(80vh,720px);border:1px solid var(--accent);border-radius:14px;padding:12px}}
+@media(min-width:760px){#shSeg{display:none}.shcols{display:grid;grid-template-columns:1fr 1fr;gap:18px}.shcol .role{grid-template-columns:1fr}.shcol .hulls{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}.shcols.one{grid-template-columns:1fr}.shcols.one .role{grid-template-columns:150px minmax(0,1fr)}}
+@media(max-width:759px){
+  .shcols[data-show=A] .shcol.b,.shcols[data-show=B] .shcol.a,.shcol .shh{display:none}
+  body{font-size:15px}.wrap{padding-left:8px;padding-right:8px}section{padding:10px;margin-top:10px;border-radius:10px}
+  header.top .wrap{flex-wrap:nowrap;padding-top:7px;padding-bottom:7px}header.top .brand{min-width:0}header.top h1,#chipVer{display:none}header.top .brand .sub{color:var(--text);line-height:1.2;font-size:14px}
+  header.top .wrap>div:last-child{display:flex;gap:6px;align-items:center;flex:none}a.chip.back{min-height:40px;display:inline-flex;align-items:center}
+  nav.mini a{min-height:40px;display:inline-flex;align-items:center;padding:0 13px}html{scroll-padding-top:62px}.vtot{top:55px}
+  .btn,.gc{min-height:44px}
+  .deck{font-size:15.5px;margin-bottom:8px}.bigs .big{padding:8px 4px 6px}.bigs .big span{font-size:13px}
+  .sd{padding:8px}.sd .nm{font-size:15.5px;min-height:36px}.sd .bg{font-size:23px}.sd .rw{font-size:13px}
+  /* the kill of the night and the trophies: same facts, about half the height */
+  #kotn .vc.k{padding:10px}#kotn .kgrid{grid-template-columns:104px 64px minmax(0,1fr);gap:8px;margin-bottom:8px}#kotn .kwho{grid-column:auto}#kotn .kisk{grid-column:1/-1}#kotn .vc.k .ico.xl{font-size:30px}#kotn .vc.k .port.vp{font-size:24px}#kotn .kship .cap{margin-top:5px;font-size:12.5px;min-height:0}#kotn .kship .sn{font-size:15px}
+  #kotn .kwho .vn{font-size:20px}#kotn .kwho .org2{margin-top:4px;font-size:14px}#kotn .org2 img{width:24px;height:24px}#kotn .tagline{font-size:16px;margin-top:6px}#kotn .kisk .vval{font-size:28px;display:inline}#kotn .kisk .vval+.sub{display:inline;margin-left:6px}#kotn .tiles{grid-template-columns:repeat(auto-fit,minmax(74px,1fr));margin-top:6px}#kotn .tile b{font-size:17px}
+  #kotn .hlpic,#kotn .hlpic .ico.hx{width:76px}#kotn .hlpic .ico.hx{height:76px;font-size:24px}#kotn .hlpic .port{width:32px;height:32px;right:-5px;bottom:-5px;font-size:12px}#kotn .hlpic .cap{display:none}#kotn .hlpic .sn{font-size:13px;letter-spacing:0;margin-top:7px}#kotn .hl .nm{font-size:16px}#kotn .hld{font-size:19px;margin-top:2px}
+  .trophies{gap:6px;grid-template-columns:1fr}.tro{padding:6px 8px;border-radius:10px}.tro .ico,.tro .ico.loot{width:44px;height:44px;font-size:15px}.tro .ts{font-size:13px;line-height:1.3}
+  .stat b{font-size:21px}.stat{padding:8px}.cards{grid-template-columns:1fr 1fr}
+  #zkbox{flex-wrap:nowrap}#zkbox input{min-height:44px}textarea{min-height:90px}
+  .k2 .t span{font-size:12.5px}
+}
 </style>
 </head>
 <body>
 <header class="top"><div class="wrap">
   <div class="brand"><a class="home" href="index.html" title="Back to the map" aria-label="Back to the map"><img alt="" width="36" height="36" decoding="async" referrerpolicy="no-referrer" src="https://images.evetech.net/corporations/98335809/logo?size=64" srcset="https://images.evetech.net/corporations/98335809/logo?size=64 1x, https://images.evetech.net/corporations/98335809/logo?size=128 2x"></a><div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div></div>
-  <div><a class="chip back" href="index.html">← Back to map</a> <a class="chip back" id="toBuild" href="build.html">← Build a report</a> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.79</span></div>
+  <div><a class="chip back" href="index.html">← Map</a> <a class="chip back" id="toBuild" href="build.html">＋ Build a report</a> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.80</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
-  <a href="#hero">Result</a><a href="#trophies">Trophies</a><a href="#roam" id="navRoam" hidden>Roam</a><a href="#sides">Sides</a><a href="#vt">Timeline</a><a href="#story">Story</a><a href="#tl">Replay</a><a href="#bridge">Bridge</a><a href="#ships">Ships</a><a href="#camp">Campaign</a><a href="#share">Share</a>
+  <a href="#hero">Result</a><a href="#sides">Sides</a><a href="#trophies">Trophies</a><a href="#roam" id="navRoam" hidden>Roam</a><a href="#fight">Fight</a><a href="#ships">Ships</a><a href="#bridge">Bridge</a><a href="#camp">Campaign</a><a href="#share">Share</a>
 </div></nav>
 
 <main class="wrap">
@@ -253,7 +290,7 @@ input,textarea,select,button{letter-spacing:inherit}
 
 <section id="err" hidden aria-live="polite"><h2>Report</h2><p id="errtxt"></p><div class="tools"><button type="button" class="btn pri" id="again" hidden>Try again</button> <a class="btn pri" href="index.html">Open the map</a></div></section>
 
-<section id="hero" aria-labelledby="heroH">
+<section id="hero" aria-labelledby="heroH" hidden>
   <div class="kick" id="kick"></div>
   <h2 class="headline" id="heroH"></h2>
   <p class="deck" id="deck"></p>
@@ -263,10 +300,18 @@ input,textarea,select,button{letter-spacing:inherit}
   <div class="sub warn" id="notes" hidden></div><div class="sub" id="keep" hidden></div>
 </section>
 
-<section id="trophies" aria-labelledby="trH">
+<section id="sides" aria-labelledby="sdH" hidden>
+  <h2 id="sdH">Two sides</h2>
+  <div class="sub" id="sdSub"></div>
+  <div class="vs2" id="vs2" style="margin-top:8px"></div>
+  <div class="lab2">Who is on which side · tap to move</div>
+  <div class="gcs" id="gcs"></div>
+  <div class="sub" id="sdNote"></div>
+</section>
+
+<section id="trophies" aria-labelledby="trH" hidden>
   <h2 id="trH">Trophies</h2>
-  <p class="sub">Tap any ship in the replay below to see its kill card too.</p>
-  <div id="kotn"></div>
+    <div id="kotn"></div>
   <div class="trophies" id="tro"></div>
   <div id="piece"></div>
   <div class="sub" style="margin-top:8px" id="dropnote"></div>
@@ -281,38 +326,18 @@ input,textarea,select,button{letter-spacing:inherit}
   <div class="sub" id="rmNote">Systems between kills are the shortest gate route: the fleet may have gone another way. Only killmails with our alliance on them are known.</div>
 </section>
 
-<section id="sides" aria-labelledby="sdH" hidden>
-  <h2 id="sdH">Two sides</h2>
-  <div class="sub" id="sdSub"></div>
-  <div class="vs2" id="vs2" style="margin-top:8px"></div>
-  <div class="effbar" id="vsbar" role="img" aria-label="ISK split between the two sides"></div><div class="sub" id="vsEff"></div>
-  <div class="lab2">Who is on which side · tap to move</div>
-  <div class="gcs" id="gcs"></div>
-  <div class="sub" id="sdNote"></div>
-</section>
-
+<div id="fight" hidden>
 <section id="vt" aria-labelledby="vtH" hidden>
-  <h2 id="vtH">The fight, minute by minute</h2>
+  <div class="h2r"><h2 id="vtH">The fight</h2><div class="seg fseg" role="group" aria-label="How to show the fight"><button type="button" data-fv="list">List</button><button type="button" data-fv="line">Timeline</button></div></div>
   <div class="tools"><button class="btn on" id="vAll" type="button">All kills</button><button class="btn" id="vPlay" type="button">▶ Replay</button><button class="btn" id="vSp" type="button" aria-label="Replay speed">1×</button><button class="btn" id="vMore" type="button" hidden></button><button class="btn on" id="vCom" type="button" aria-pressed="true">Commentary: on</button></div>
   <div class="vtot"><div class="l"><b id="vtL">0</b><small>we lost</small></div><div class="m" id="vtC"></div><div class="r"><b id="vtR">0</b><small>they lost</small></div></div>
   <div class="vhd"><span>◀ OUR LOSSES</span><span>THEIR LOSSES ▶</span></div>
   <div class="vl" id="vl"></div>
 </section>
 
-<section id="story" aria-labelledby="stH" hidden>
-  <h2 id="stH">The story</h2>
-  <p class="sub">The fight told in words, written from the kills. Every number is real; the jokes are not.</p>
-  <div class="tools"><button class="btn on" id="stTog" type="button" aria-pressed="true">Story: on</button></div>
-  <div id="stBox"></div>
-  <h3 class="stsh">Short version for Discord</h3>
-  <p class="sub">Under the 2000 character limit. The button adds the link, so Discord shows the card.</p>
-  <div id="stBrief" class="stbr"></div>
-  <div class="tools"><button class="btn pri" id="cpStory" type="button">Copy story + card for Discord</button></div>
-</section>
-
 <section id="tl" aria-labelledby="tlH">
-  <h2 id="tlH">The fight, replayed</h2>
-  <p class="sub">Press play: every ship that dies pops onto the timeline when it happens. Blue frame = ours, red frame = theirs. Tap one for its card.</p>
+  <div class="h2r"><h2 id="tlH">The fight</h2><div class="seg fseg" role="group" aria-label="How to show the fight"><button type="button" data-fv="list">List</button><button type="button" data-fv="line">Timeline</button></div></div>
+  <p class="sub">Press play: every ship that dies pops onto the timeline when it happens. Blue frame = ours, red frame = theirs. Tap one for its card, also while it plays.</p>
   <div class="tools">
     <button class="btn pri" id="play" type="button">▶ Replay</button>
     <button class="btn" data-sp="1" type="button">1×</button>
@@ -327,19 +352,12 @@ input,textarea,select,button{letter-spacing:inherit}
   <div id="tlbox"></div>
   <div class="legend"><span><u style="background:var(--accent)"></u>ISK we destroyed</span><span><u style="background:var(--red)"></u>ISK we lost</span><span><i style="background:#3a1518;border:1px solid var(--red)"></i>enemy ship died</span><span><i style="background:var(--amber)"></i>our ship died (colour = role)</span></div>
   <div class="live" id="live"></div>
-  <div id="kcard" style="margin-top:10px"></div>
 </section>
+</div>
 
-<section id="bridge" aria-labelledby="brH">
-  <h2 id="brH">Bridge scorecard</h2>
-  <p class="sub" id="bridgeSub">What the jump bought.</p>
-  <div class="cards" id="bcards"></div>
-</section>
-
-
-<section id="ships" aria-labelledby="shH">
-  <h2 id="shH">Ships we flew</h2>
-  <div id="shipsOurs"></div>
+<section id="ships" aria-labelledby="shH" hidden>
+  <div class="h2r"><h2 id="shH">Ships flown</h2><div class="seg" id="shSeg" role="group" aria-label="Whose ships" hidden><button type="button" data-sh="A" aria-pressed="true">We flew</button><button type="button" data-sh="B" aria-pressed="false">They flew</button></div></div>
+  <div class="shcols" id="shCols" data-show="A"><div class="shcol a"><h3 class="shh">We flew</h3><div id="shipsOurs"></div></div><div class="shcol b"><h3 class="shh">They flew</h3><div id="shipsTheirs"></div></div></div>
   <div class="sub" id="bridgeLine" style="margin-top:6px"></div>
   <details><summary id="pstrip" style="cursor:pointer;color:var(--accent);font-size:12.5px;padding:6px 0">Where it happened: the route</summary>
     <div class="tools"><button class="btn pri playbtn" type="button">▶ Replay</button><a class="btn" id="onmap" href="index.html">Replay on map ↗</a></div>
@@ -348,7 +366,13 @@ input,textarea,select,button{letter-spacing:inherit}
   </details>
 </section>
 
-<section id="camp" aria-labelledby="cpH">
+<section id="bridge" aria-labelledby="brH" hidden>
+  <h2 id="brH">Bridge scorecard</h2>
+  <p class="sub" id="bridgeSub">What the jump bought.</p>
+  <div class="cards" id="bcards"></div>
+</section>
+
+<section id="camp" aria-labelledby="cpH" hidden>
   <h2 id="cpH">Campaign</h2>
   <p class="sub">Every fleet adds its numbers to the running campaign total.</p>
   <div class="bigs" id="cbigs"></div>
@@ -357,21 +381,27 @@ input,textarea,select,button{letter-spacing:inherit}
   <div class="sub" style="margin-top:6px" id="cnote"></div>
 </section>
 
-<section id="share" aria-labelledby="shaH">
+<section id="share" aria-labelledby="shaH" hidden>
   <h2 id="shaH">Brag about it</h2>
   <p class="sub">Anyone with the link can open it. It shows pilot names and ships.</p>
   <div class="tools">
     <button class="btn pri" id="cpLink" type="button">Copy link</button>
     <button class="btn" id="cpDisc" type="button">Copy for Discord</button>
-    <button class="btn" id="cpStory2" type="button">Copy story + card</button>
     <button class="btn" id="cpText" type="button">Copy report text</button>
+  </div>
+  <div id="story" hidden>
+    <h3 class="stsh">Short version for Discord</h3>
+    <div id="stBrief" class="stbr"></div>
+    <div class="tools"><button class="btn pri" id="cpStory" type="button">Copy story + card</button><button class="btn" id="stTog" type="button" aria-pressed="false">Story: off</button></div>
+    <div id="stBox"></div>
   </div>
   <textarea id="txt" readonly aria-label="Report text"></textarea>
   <div class="sub warn" style="margin-top:6px">Pilots seen = in the fleet record or on a public killmail. A pilot who was OFF or HIDDEN shows only if a killmail names them.</div>
 </section>
 
-<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.79 · ship and pilot pictures © CCP Games.</footer>
+<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.80 · ship and pilot pictures © CCP Games.</footer>
 </main>
+<div class="ksheet" id="ksheet" role="dialog" aria-label="Kill card" hidden><button class="btn ksx" id="ksX" type="button" aria-label="Close the kill card">✕</button><div id="kcard"></div></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -446,6 +476,7 @@ const dayTxt = () => new Date(D.T0 * 1000).toISOString().slice(0, 10);
 const mmss = (m) => hm(m, true); /* 0.17.38: "at" times are the EVE clock (server time), not minutes into the fight */
 const dur = (m) => { const x = Math.round(m * 60), a = Math.floor(x / 60), b = x % 60; return a ? a + 'm' + (b ? ' ' + b + 's' : '') : b + 's'; };
 const iskS = (m) => (m >= 1000 ? (m / 1000).toFixed(2) + 'b' : Math.round(m) + 'm');
+const ships = (a) => { const p = a.filter((k) => k.sid === 670).length, n = a.length - p; return n + ' ship' + (n === 1 ? '' : 's') + (p ? ' + ' + p + ' pod' + (p === 1 ? '' : 's') : ''); }; /* 0.17.80: a pod is not a ship */
 const isk = (m) => iskS(m) + ' ISK';
 const hue = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const init2 = (s) => (String(s).replace(/[^A-Za-z0-9 ]/g, '').split(' ').filter(Boolean).map((x) => x[0]).join('').slice(0, 2).toUpperCase() || '?');
@@ -818,9 +849,9 @@ function renderHero() {
   let deck;
   if (!D.K.length) deck = 'No kills were recorded for this fleet.';
   else if (D.demo || D.arriveReal) deck = 'The first bridger landed, ' + dur(N.firstKill - N.arrive) + ' later the first enemy ship went up. ' + N.best.ship + ' (' + iskS(N.best.isk) + ') was the best kill; ' + (N.everBehind ? 'it was a swingy one.' : 'we never trailed on ISK.');
-  else deck = D.K.length + ' ship' + (D.K.length === 1 ? '' : 's') + ' died. ' + (N.best ? N.best.ship + ' (' + iskS(N.best.isk) + ') was our best kill; ' + (N.everBehind ? 'the ISK lead swung back and forth.' : 'we never trailed on ISK.') : 'None of them were enemy ships.');
+  else deck = ships(D.K) + ' died. ' + (N.best ? N.best.ship + ' (' + iskS(N.best.isk) + ') was our best kill; ' + (N.everBehind ? 'the ISK lead swung back and forth.' : 'we never trailed on ISK.') : 'None of them were enemy ships.');
   $('deck').textContent = deck;
-  $('bigs').innerHTML = '<div class="big"><b style="color:' + COL.A + '">' + iskS(N.iskK) + '</b><span>destroyed · ' + nW + ' ship' + (nW === 1 ? '' : 's') + '</span></div><div class="big"><b style="color:' + COL.B + '">' + iskS(N.iskL) + '</b><span>lost · ' + N.losses.length + ' ship' + (N.losses.length === 1 ? '' : 's') + '</span></div><div class="big"><b>' + e + '%</b><span>ISK win rate</span></div>';
+  $('bigs').innerHTML = '<div class="big"><b style="color:' + COL.A + '">' + iskS(N.iskK) + '</b><span>destroyed<br>' + ships(N.wins) + '</span></div><div class="big"><b style="color:' + COL.B + '">' + iskS(N.iskL) + '</b><span>lost<br>' + ships(N.losses) + '</span></div><div class="big"><b>' + e + '%</b><span>ISK win rate</span></div>';
   $('effbar').innerHTML = '<i style="width:' + e + '%;background:' + COL.A + '"></i><i style="width:' + (100 - e) + '%;background:' + COL.B + '"></i>';
 }
 
@@ -908,7 +939,7 @@ function drawTimeline() {
   s += '<line x1="' + x(S.P) + '" x2="' + x(S.P) + '" y1="' + mt + '" y2="' + (H - 4) + '" stroke="' + COL.C + '" stroke-width="1.6" stroke-dasharray="4 3"/></g></svg>';
   box.innerHTML = s;
 }
-function pick(i) { S.sel = i; const k = D.K[i]; S.P = clamp(k.t, 0, D.end); syncSlider(); $('kcard').innerHTML = vcard(k); redrawViews(); }
+function pick(i) { const k = D.K[i]; if (!k) return; S.sel = i; if (!S.playing && !V.playing) { S.P = clamp(k.t, 0, D.end); syncSlider(); } openKill(k); redrawViews(); } /* 0.17.80: while it plays, the replay carries on */
 function zoom(f) { const c = S.P, w = (S.b - S.a) * f; let a = c - w / 2, b = c + w / 2; if (a < 0) { b -= a; a = 0; } if (b > D.end) { a -= b - D.end; b = D.end; } S.a = Math.max(0, a); S.b = Math.min(D.end, b); if (S.b - S.a < 3) S.b = Math.min(D.end, S.a + 3); redrawViews(); }
 function pan(d) { const w = S.b - S.a, a = clamp(S.a + d * w, 0, D.end - w); S.a = a; S.b = a + w; redrawViews(); }
 function fitView() { if (D.K.length) { S.a = Math.max(0, N.t0 - 1); S.b = Math.min(D.end, Math.max(N.t1 + 1, S.a + 3)); } else { S.a = 0; S.b = D.end; } }
@@ -916,7 +947,7 @@ function fitView() { if (D.K.length) { S.a = Math.max(0, N.t0 - 1); S.b = Math.m
 /* ---------- bridge scorecard ---------- */
 function renderBridge() {
   const sec = $('bridge'), box = $('bcards');
-  if (!D.fleet) { sec.hidden = false; box.innerHTML = '<div class="stat" style="grid-column:1/-1"><span>The bridge scorecard needs a fleet record: open a report that an FC saved from <b>Fleet up / Stand down</b>.</span></div>'; $('bridgeSub').textContent = ''; return; }
+  if (!D.fleet) { sec.hidden = true; box.innerHTML = ''; return; } /* 0.17.80: no fleet record, no section */
   const c = N.cyno.filter((p) => p.d !== null), boLost = N.bo.filter((p) => p.d !== null), cards = [];
   if ((N.bo.length || D.arriveReal) && N.firstKill !== null && N.arrive !== null) cards.push(['hot', dur(Math.max(0, N.firstKill - N.arrive)), D.arriveReal || D.demo ? 'first ' + (D.arriveBy ? 'jump in (' + E(D.arriveBy) + ', ' : 'bridger on grid (') + mmss(N.arrive) + ') to first kill (' + mmss(N.firstKill) + ')' : 'Fleet up (' + mmss(N.arrive) + ') to our first kill (' + mmss(N.firstKill) + '). The landing time of a bridger is not recorded yet.']);
   if (N.bo.length) cards.push(['', iskS(N.iskK / N.bo.length), 'destroyed per Black Ops pilot (' + N.bo.length + ' flown)']);
@@ -929,13 +960,16 @@ function renderBridge() {
 
 /* ---------- ships ---------- */
 function renderShips() { /* 0.17.27: one row per role, one chip per hull; capsules are not ships we flew */
-  const g = new Map();
   const STRUCT = /^(Astrahus|Fortizar|Keepstar|Raitaru|Athanor|Tatara|Azbel|Sotiyo|Metenox|Ansiblex|Pharolux|Tenebrex)\b/;
   const kind = (p) => p.cls || (!p.sid ? '' : STRUCT.test(p.ship || '') ? 'Structures' : /\s(I|II|III)$/.test(p.ship || '') ? 'Fighters' : 'Other'); /* 0.17.50: fighters and structures are not ships.json hulls */
-  for (const p of D.P) { if (p.cls === 'Capsule') continue; const kc = kind(p), e = g.get(kc) || { cls: kc, n: 0, lost: 0, ships: new Map() }, h = e.ships.get(p.ship) || { n: 0, lost: 0, sid: p.sid }; e.n++; h.n++; if (p.d !== null) { e.lost++; h.lost++; } e.ships.set(p.ship, h); g.set(kc, e); }
-  const list = [...g.values()].sort((a, b) => (ROLE_RANK[a.cls] ?? 9) - (ROLE_RANK[b.cls] ?? 9) || b.n - a.n);
   const chip = (name, cls, h) => { const extra = mark(cls) + tagOf(h.sid); return '<div class="hull">' + ico(name, cls, false, 'sm', h.sid) + '<div><b>' + h.n + '× ' + E(name) + '</b>' + (extra ? '<div class="cl">' + extra + '</div>' : '') + '<span class="st ' + (h.lost ? 'lost">lost ' + h.lost : 'ok">all got out') + '</span></div></div>'; };
-  $('shipsOurs').innerHTML = list.length ? list.map((e) => '<div class="role"><div><h3>' + e.n + '× ' + E(roleLab(e.cls) || 'No ship type') + '</h3><div>' + (e.lost ? 'lost ' + e.lost : 'all got out') + '</div></div><div class="hulls">' + [...e.ships].sort((a, b) => b[1].n - a[1].n).map(([n, h]) => chip(n, e.cls, h)).join('') + '</div></div>').join('') : '<div class="sub">No ships of ours were seen.</div>';
+  const draw = (P, none) => { const g = new Map(); for (const p of P) { if (p.cls === 'Capsule') continue; const kc = kind(p), e = g.get(kc) || { cls: kc, n: 0, lost: 0, ships: new Map() }, h = e.ships.get(p.ship) || { n: 0, lost: 0, sid: p.sid }; e.n++; h.n++; if (p.d !== null) { e.lost++; h.lost++; } e.ships.set(p.ship, h); g.set(kc, e); }
+  const list = [...g.values()].sort((a, b) => (ROLE_RANK[a.cls] ?? 9) - (ROLE_RANK[b.cls] ?? 9) || b.n - a.n);
+  return list.length ? list.map((e) => '<div class="role"><div><h3>' + e.n + '× ' + E(roleLab(e.cls) || 'No ship type') + '</h3><div>' + (e.lost ? 'lost ' + e.lost : 'all got out') + '</div></div><div class="hulls">' + [...e.ships].sort((a, b) => b[1].n - a[1].n).map(([n, h]) => chip(n, e.cls, h)).join('') + '</div></div>').join('') : '<div class="sub">' + none + '</div>'; };
+  const first = new Set(), again = D.demo ? [] : D.K.filter((k) => k.v === 'A' && k.sid && k.sid !== 670 && (!first.has(k.vid) ? (first.add(k.vid), false) : true)).map((k) => ({ ship: k.ship, cls: k.cls, sid: k.sid, d: k.t })); /* a pilot who lost a second ship flew two */
+  const two = !!(D.G && D.G.length);
+  $('shipsOurs').innerHTML = draw(D.P.concat(again), 'No ships of ours were seen.'); $('shipsTheirs').innerHTML = two ? draw(theirShips(), 'No ships of theirs were seen.') : '';
+  $('shSeg').hidden = !two; $('shCols').classList.toggle('one', !two); document.querySelector('.shcol.b').hidden = !two; if (!two) $('shCols').dataset.show = 'A';
   const bridgeable = D.P.filter((p) => p.cls !== 'Black Ops' && p.sid && shipOf(p.sid) && shipOf(p.sid).flags & 2).length, cond = D.P.filter((p) => p.cls !== 'Black Ops' && p.sid && shipOf(p.sid) && !(shipOf(p.sid).flags & 2) && shipOf(p.sid).flags & 4).length;
   $('bridgeLine').textContent = D.demo ? 'Black Ops bridge: 4 can take it · 0 conduit only · 0 cannot be bridged (demo values). Black Ops jump themselves and are not counted.' : D.fleet ? 'Black Ops bridge: ' + bridgeable + ' can take it · ' + cond + ' conduit only. Black Ops jump themselves and are not counted.' : ''; $('bridgeLine').hidden = !$('bridgeLine').textContent;
 }
@@ -961,7 +995,7 @@ function drawLive() {
 
 /* ---------- campaign ---------- */
 function renderCampaign() {
-  if (!D.nights) { $('cbigs').innerHTML = ''; $('nights').innerHTML = ''; $('nights').hidden = true; $('nlegend').hidden = true; $('cnote').innerHTML = '<span class="nr">Not recorded yet.</span> Each fleet will add its totals here once the relay keeps campaign totals (a later update). Nothing is made up in the meantime.'; return; }
+  if (!D.nights) { $('camp').hidden = true; $('nights').innerHTML = ''; return; } /* campaign totals are not recorded yet: only the demo shows them */
   $('nights').hidden = false; $('nlegend').hidden = false; const nights = D.nights.concat([['15 Dec', N.iskK, N.iskL]]), K = nights.reduce((t, n) => t + n[1], 0), Lo = nights.reduce((t, n) => t + n[2], 0), mx = Math.max(...nights.map((n) => Math.max(n[1], n[2])));
   $('cbigs').innerHTML = '<div class="big"><b>' + nights.length + '</b><span>fleets run</span></div><div class="big"><b style="color:' + COL.A + '">' + iskS(K) + '</b><span>destroyed in total</span></div><div class="big"><b style="color:' + COL.B + '">' + iskS(Lo) + '</b><span>lost in total · ' + Math.round(100 * K / (K + Lo)) + '% win rate</span></div>';
   $('nights').innerHTML = nights.map((n, i) => '<div class="night' + (i === nights.length - 1 ? ' now' : '') + '"><div class="cols"><i style="height:' + Math.max(3, 96 * n[1] / mx) + 'px;background:' + COL.A + '" title="' + iskS(n[1]) + ' destroyed"></i><i style="height:' + Math.max(3, 96 * n[2] / mx) + 'px;background:' + COL.B + '" title="' + iskS(n[2]) + ' lost"></i></div><span>' + n[0] + (i === nights.length - 1 ? ' (this)' : '') + '</span></div>').join('');
@@ -1066,23 +1100,20 @@ function sideStats(sd) {
   const gs = D.G.filter((g) => g.side === sd), pil = new Map(); for (const g of gs) for (const [id, sid] of g.pil) if (!pil.has(id) || sid) pil.set(id, sid);
   const cls = new Map(); for (const sid of pil.values()) { const c = sid ? shipCls(sid) : ''; if (c && c !== 'Capsule') cls.set(c, (cls.get(c) || 0) + 1); }
   const lost = D.K.filter((k) => k.v === sd), name = gs.slice(0, 2).map((g) => g.name).join(' + ') + (gs.length > 2 ? ' +' + (gs.length - 2) : '');
-  return { gs, pilots: pil.size, cls: [...cls].sort((a, b) => b[1] - a[1]).slice(0, 3), lost: lost.length, isk: lost.reduce((t, k) => t + k.isk, 0), name: name || (sd === 'A' ? 'Us' : 'Them') };
+  return { gs, pilots: pil.size, cls: [...cls].sort((a, b) => b[1] - a[1]).slice(0, 3), lost: ships(lost), isk: lost.reduce((t, k) => t + k.isk, 0), name: name || (sd === 'A' ? 'Us' : 'Them') };
 }
 function renderSides() {
-  const ok = !!(D.G && D.G.length && D.K.length); $('sides').hidden = !ok; $('vt').hidden = !ok; $('story').hidden = true; if (!ok) return;
-  const A = sideStats('A'), B = sideStats('B'), card = (s, c, big, lab) => '<div class="sd ' + c + '"><div class="nm">' + E(s.name) + '</div><div class="bg">' + iskS(big) + '<small>' + lab + '</small></div><div class="rw"><b>Pilots seen</b><span>' + s.pilots + '</span></div><div class="rw"><b>Ships lost</b><span>' + s.lost + ' · ' + iskS(s.isk) + '</span></div>' + s.cls.map((x) => '<div class="rw"><b>' + E(x[0]) + '</b><span>' + x[1] + '</span></div>').join('') + '</div>';
+  const ok = !!(D.G && D.G.length && D.K.length); $('sides').hidden = !ok; $('story').hidden = true; V.on = false; V.playing = false; V.sig = ''; showFight(); if (!ok) return;
+  const A = sideStats('A'), B = sideStats('B'), card = (s, c) => '<div class="sd ' + c + '"><div class="nm">' + E(s.name) + '</div><div class="bg">' + iskS(s.isk) + '<small>ISK lost</small></div><div class="rw"><b>Pilots seen</b><span>' + s.pilots + '</span></div><div class="rw"><b>Lost</b><span>' + s.lost + '</span></div>' + s.cls.map((x) => '<div class="rw"><b>' + E(x[0]) + '</b><span>' + x[1] + '</span></div>').join('') + '</div>';
   $('sdSub').textContent = D.sys.slice(0, 3).join(', ') + ' · ' + D.K.length + ' killmails · pilots seen = on a killmail';
-  $('vs2').innerHTML = card(A, 'a', B.isk, 'ISK they lost') + card(B, 'b', A.isk, 'ISK we lost');
-  const tot = A.isk + B.isk, pct = tot > 0 ? Math.round(100 * B.isk / tot) : 0;
-  $('vsbar').innerHTML = '<i style="width:' + pct + '%;background:var(--green)"></i><i style="width:' + (100 - pct) + '%;background:var(--red)"></i>';
-  $('vsEff').textContent = 'We destroyed ' + pct + '% of the ISK lost by the two sides' + (D.K.some((k) => k.v === 'C') ? ' (third parties left out)' : '');
+  $('vs2').innerHTML = card(A, 'a') + card(B, 'b');
   const box = $('gcs'); box.textContent = '';
   for (const g of D.G.filter((x) => x.n >= 2).slice(0, 16)) { const b = document.createElement('button'); b.type = 'button'; b.className = 'gc ' + g.side; b.dataset.g = g.id;
     b.innerHTML = E(g.name) + ' <small>' + (g.side === 'A' ? 'us' : g.side === 'B' ? 'them' : 'third') + (g.first > 1.5 ? ' · joined ' + clk(g.first) : '') + '</small>'; b.addEventListener('click', () => moveGroup(g.id)); box.append(b); }
   const moved = D.G.filter((g) => g.side !== g.auto).length;
   $('sdNote').innerHTML = (moved ? 'You moved ' + moved + ' group' + (moved === 1 ? '' : 's') + ' (kept in the link). <a href="#" id="sdReset" style="color:var(--accent)">Back to automatic</a>. ' : '') + 'Third parties are amber and stay out of both totals. Tap a name to cycle Us, Them, Third. Sides are worked out from who shot whom; blue standings are not known here.';
   const r = $('sdReset'); if (r) r.addEventListener('click', (e) => { e.preventDefault(); showSides([]); });
-  V.on = false; V.playing = false; drawVt(); $('story').hidden = false; renderStory();
+  $('story').hidden = false; renderStory();
 }
 /* ---------- 0.17.48: roam map (Follow me) ---------- */
 const RM = { U: null, vis: [], legs: [], pts: null, busy: false };
@@ -1151,7 +1182,7 @@ async function showSides(parts) { /* 0.17.71: no reload. The kills already read 
 }
 const CAPC = new Set(['Dreadnought', 'Lancer Dreadnought', 'Carrier', 'Supercarrier', 'Titan', 'Force Auxiliary']), natk = (k) => k.n || (k.at ? k.at.length : 0);
 try { V.com = localStorage.getItem('nbo.vtcom') !== '0'; } catch (_) { V.com = true; }
-try { V.story = localStorage.getItem('nbo.story') !== '0'; } catch (_) { V.story = true; }
+try { V.story = localStorage.getItem('nbo.story') === '1'; } catch (_) { V.story = false; } /* 0.17.80: the long story is off until asked for */
 const burstTier = (sd, n, isk, half) => (sd === 'B' ? (isk >= 30000 || n >= 40 ? 'Annihilation' : isk >= 10000 || n >= 20 ? 'Massacre' : isk >= 3000 || n >= 10 ? 'Slaughter' : isk >= 1000 || n >= 6 ? 'Big swing' : 'Clean sweep')
   : half ? 'Half the fleet lost in a minute' : isk >= 30000 || n >= 40 ? 'Wiped out' : isk >= 10000 || n >= 20 ? 'Disaster' : isk >= 3000 || n >= 10 ? 'Bloodbath' : isk >= 1000 || n >= 6 ? 'Heavy loss' : 'Rough patch'); /* 0.17.56: sliding scale */
 const dsec = (m) => (m < 1.5 ? ((x) => x + (x === 1 ? ' second' : ' seconds'))(Math.max(1, Math.round(m * 60))) : Math.round(m) + ' minutes');
@@ -1214,7 +1245,7 @@ function buildStory() {
   return { short: false, brief, parts };
 }
 function renderStory() {
-  const box = $('stBox'), on = V.story; $('stTog').textContent = 'Story: ' + (on ? 'on' : 'off'); $('stTog').classList.toggle('on', on); $('stTog').setAttribute('aria-pressed', on ? 'true' : 'false');
+  const box = $('stBox'), on = V.story; $('stTog').textContent = 'Long story: ' + (on ? 'on' : 'off'); $('stTog').classList.toggle('on', on); $('stTog').setAttribute('aria-pressed', on ? 'true' : 'false');
   if (!D.cm) D.cm = buildCm(); const st = buildStory(); const bb = $('stBrief'); if (bb) bb.textContent = st ? st.brief.replace(/\*\*/g, '') : '';
   if (!on || !st) { box.textContent = ''; return; }
   box.innerHTML = st.parts.map((x) => '<div class="stp' + (x.sg ? ' sg' : '') + '">' + (x.h ? '<h3>' + x.h + '</h3>' : '') + '<p>' + x.p + '</p></div>').join('');
@@ -1227,14 +1258,20 @@ function drawVt() {
   if (com) for (const c of D.cm.out) if (c.t <= T) items.push({ t: c.t, c });
   if (D.roam && RM.vis.length > 1) RM.vis.forEach((v, n) => { if (n && v.t0 <= T) items.push({ t: v.t0 - 0.02, go: v }); });
   items.sort((a, b) => a.t - b.t);
-  const sig = items.map((x) => (x.k ? x.k.id : x.g ? 'g' + x.g.id : x.c ? 'c' + x.c.t : 'o' + x.go.sid)).join(',') + '|' + V.full + '|' + com; const same = sig === V.sig; V.sig = sig;
-  const box = $('vl'); if (!same) box.textContent = '';
-  for (const it of same ? [] : items) { const d = document.createElement('div');
-    if (it.go) { d.className = 'jn go'; d.innerHTML = '<span>→ ' + E(it.go.name) + ' · ' + clk(it.go.t0) + '</span>'; box.append(d); continue; }
-    if (it.c) { d.className = 'al ' + it.c.cls; d.innerHTML = it.c.h; box.append(d); continue; }
-    if (it.g) { d.className = 'jn ' + it.g.side; d.innerHTML = '<span>' + E(it.g.name) + ' joined · ' + clk(it.g.first) + (com ? ' · +' + it.g.pil.size + ' pilots' + (D.cm.both.has(it.g.id) ? ' · shooting both sides' : '') : '') + '</span>'; box.append(d); continue; }
+  /* 0.17.80: a line that is already there stays the same element while the replay runs, so a tap on it always lands */
+  const key = (x) => (x.k ? 'k' + x.k.i : x.g ? 'g' + x.g.id : x.c ? 'c' + x.c.t + x.c.cls : 'o' + x.go.sid + '.' + x.t), tail = '|' + com, sig = items.map(key).join(',') + '|' + V.full + tail;
+  const make = (it) => { const d = document.createElement('div');
+    if (it.go) { d.className = 'jn go'; d.innerHTML = '<span>→ ' + E(it.go.name) + ' · ' + clk(it.go.t0) + '</span>'; return d; }
+    if (it.c) { d.className = 'al ' + it.c.cls; d.innerHTML = it.c.h; return d; }
+    if (it.g) { d.className = 'jn ' + it.g.side; d.innerHTML = '<span>' + E(it.g.name) + ' joined · ' + clk(it.g.first) + (com ? ' · +' + it.g.pil.size + ' pilots' + (D.cm.both.has(it.g.id) ? ' · shooting both sides' : '') : '') + '</span>'; return d; }
     const k = it.k; d.className = 'ev2';
-    d.innerHTML = '<span class="tm">' + clk(k.t) + '</span><button type="button" class="k2 ' + k.v + (k.isk >= 1500 ? ' big' : '') + (com && CAPC.has(k.cls) ? ' cap' : '') + '" data-i="' + k.i + '">' + ico(k.ship, k.cls, k.v !== 'A', 'sm', k.sid).replace(' loading="lazy"', '') + '<div class="t"><b>' + E(k.ship) + '</b><span>' + E(k.vn) + '</span>' + (com && natk(k) ? '<em class="by">' + (CAPC.has(k.cls) ? 'CAPITAL · ' : '') + natk(k) + ' pilot' + (natk(k) === 1 ? '' : 's') + '</em>' : '') + '</div><div class="v">' + iskS(k.isk) + '</div></button>'; box.append(d); }
+    d.innerHTML = '<span class="tm">' + clk(k.t) + '</span><button type="button" class="k2 ' + k.v + (k.isk >= 1500 ? ' big' : '') + (com && CAPC.has(k.cls) ? ' cap' : '') + '" data-i="' + k.i + '">' + ico(k.ship, k.cls, k.v !== 'A', 'sm', k.sid).replace(' loading="lazy"', '') + '<div class="t"><b>' + E(k.ship) + '</b><span>' + E(k.vn) + '</span>' + (com && natk(k) ? '<em class="by">' + natk(k) + ' pilot' + (natk(k) === 1 ? '' : 's') + '</em>' : '') + '</div><div class="v">' + iskS(k.isk) + '</div></button>'; return d; };
+  if (sig !== V.sig) {
+    const box = $('vl'), old = new Map(); for (const n of box.children) old.set(n.dataset.key, n);
+    let at = box.firstChild; for (const it of items) { const id = key(it) + tail; let n = V.sig && old.get(id); if (n) old.delete(id); else { n = make(it); n.dataset.key = id; } if (n === at) at = at.nextSibling; else box.insertBefore(n, at); }
+    while (at) { const nx = at.nextSibling; at.remove(); at = nx; }
+    V.sig = sig;
+  }
   const L = vis.filter((k) => k.v === 'A').reduce((t, k) => t + k.isk, 0), R = vis.filter((k) => k.v === 'B').reduce((t, k) => t + k.isk, 0);
   $('vtL').textContent = iskS(L); $('vtR').textContent = iskS(R); $('vtC').textContent = clk(Math.min(V.on ? V.T : D.end, D.end));
   $('vAll').classList.toggle('on', !V.on); $('vPlay').classList.toggle('on', V.on); $('vPlay').textContent = V.playing ? '❚❚ Pause' : '▶ Replay';
@@ -1242,40 +1279,79 @@ function drawVt() {
   const m = $('vMore'); m.hidden = !(big || V.full) || vis.length <= 40; m.textContent = V.full ? 'Biggest 40 only' : 'Show all ' + vis.length + ' kills';
 }
 function vStep(now) { if (!V.playing) return; V.T = Math.min(D.end, V.T + (now - V.last) / 1000 * V.sp); V.last = now; if (V.T >= D.end) { V.playing = false; } drawVt(); }
+const FV = { view: 'list' };
+try { if (localStorage.getItem('nbo.fight') === 'line') FV.view = 'line'; } catch (_) { /* no storage */ }
+function showFight() { /* the demo has no sides, so only the timeline */
+  const list = !!(D.G && D.G.length && D.K.length), v = list ? FV.view : 'line';
+  $('vt').hidden = v !== 'list'; $('tl').hidden = v !== 'line';
+  for (const g of document.querySelectorAll('.fseg')) g.hidden = !list;
+  for (const b of document.querySelectorAll('[data-fv]')) b.setAttribute('aria-pressed', String(b.dataset.fv === v));
+  drawVt(); redrawViews();
+}
+function fightView(v) { /* both views share one clock: the replay carries on where it was */
+  if (v === FV.view) return;
+  FV.view = v; try { localStorage.setItem('nbo.fight', v); } catch (_) { /* no storage */ }
+  if (v === 'line') { const on = V.playing; S.P = V.on ? V.T : D.end; V.playing = false; syncSlider(); setPlaying(on); }
+  else { const on = S.playing; V.on = on || (S.P > S.a && S.P < D.end); V.T = S.P; V.playing = on; V.last = performance.now(); setPlaying(false); }
+  showFight();
+}
+/* the kill card: a sheet at the bottom on a phone, a box in the corner on a PC. The replay carries on behind it. */
+function openKill(k) { $('kcard').innerHTML = vcard(k); $('ksheet').hidden = false; $('ksheet').scrollTop = 0; }
+function closeKill() { $('ksheet').hidden = true; if (S.sel >= 0) { S.sel = -1; redrawViews(); } }
+/* the ships of the other side: every ship they lost, and the ship each pilot who lost none was seen in most */
+function theirShips() {
+  const ids = new Set(); for (const g of D.G || []) if (g.side === 'B') for (const id of g.pil.keys()) ids.add(id);
+  const lost = new Set(), seen = new Map(), out = [];
+  for (const k of D.K) {
+    if (k.v === 'B' && k.sid !== 670) { lost.add(k.vid); out.push({ ship: k.ship, cls: k.cls, sid: k.sid, d: k.t }); }
+    for (const x of k.at || []) if (x.id && x.sid && x.sid !== 670 && ids.has(x.id)) { const m = seen.get(x.id) || new Map(), e = m.get(x.sid) || { ship: x.ship, cls: x.cls, sid: x.sid, d: null, n: 0 }; e.n++; m.set(x.sid, e); seen.set(x.id, m); }
+  }
+  for (const [id, m] of seen) if (!lost.has(id)) out.push([...m.values()].sort((a, b) => b.n - a.n)[0]);
+  return out;
+}
+function bindViews() {
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-fv],[data-sh]'); if (!b) return;
+    if (b.dataset.fv) { fightView(b.dataset.fv); return; }
+    $('shCols').dataset.show = b.dataset.sh; for (const x of document.querySelectorAll('[data-sh]')) x.setAttribute('aria-pressed', String(x === b)); });
+  $('ksX').addEventListener('click', closeKill);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('ksheet').hidden) closeKill(); });
+}
+
 function setPlaying(on) { S.playing = on; S.last = performance.now(); const l = on ? '❚❚ Pause' : '▶ Replay'; $('play').textContent = l; document.querySelectorAll('.playbtn').forEach((b) => { b.textContent = l; }); }
 function toggle() { if (!S.playing && S.P >= D.end) S.P = S.a; else if (!S.playing && S.P < S.a) S.P = S.a; setPlaying(!S.playing); }
 function tick(now) { vStep(now); if (S.playing) { S.P = Math.min(D.end, S.P + (now - S.last) / 1000 * S.speed / 60); S.last = now; if (S.P >= Math.min(D.end, S.b)) setPlaying(false); syncSlider(); redrawViews(); } requestAnimationFrame(tick); }
 
 function showData() {
   derive(); fitView(); S.P = S.a; S.sel = -1;
-  $('err').hidden = true; for (const id of ['hero', 'trophies', 'tl', 'bridge', 'ships', 'camp', 'share']) $(id).hidden = false; renderSides(); renderRoam();
-  $('toBuild').hidden = !!D.demo; $('chipMode').hidden = !D.demo; $('chipMode').textContent = 'DEMO DATA';
+  $('err').hidden = true; for (const id of ['hero', 'trophies', 'fight', 'bridge', 'ships', 'camp', 'share']) $(id).hidden = false; closeKill(); renderSides(); renderRoam();
+  $('chipMode').hidden = !D.demo; $('zkbox').hidden = !D.demo; $('chipMode').textContent = 'DEMO DATA';
   $('banner').hidden = !(D.demo || D.neutral); $('banner').textContent = D.neutral ? 'Our alliance is not in this fight, so the biggest side' + (D.oursName ? ' (' + D.oursName + ')' : '') + ' is drawn blue as "us" and the other side red.' : 'DEMO: an invented fight with invented pilots, so you can see what a report looks like. Open a saved report link (?rep=…) or a kill-window link (?br=…) to see a real one.';
   $('subline').textContent = D.demo ? 'Battle report · demo' : D.kind === 'roam' ? 'Roam report · ' + D.roam.length + ' pilot' + (D.roam.length === 1 ? '' : 's') + ' followed' : D.kind === 'zk' ? 'Battle report · from zKillboard' : D.meta ? 'Saved battle report' + (D.meta.by ? ' · saved by ' + D.meta.by : '') : 'Battle report · kill window';
   document.title = 'NØRTH-BLACK-OPS battle report · ' + mainSys() + (D.demo ? ' (demo)' : '');
   $('onmap').href = D.link || 'index.html'; $('onmapNote').textContent = D.demo ? '"Replay on map" opens the main page with the fight loaded (in this demo it opens the main page).' : '"Replay on map" opens the main page with this fight loaded. No map is loaded on this page.';
   $('bridgeSub').textContent = 'What the jump bought.'; $('pstrip').textContent = D.demo || D.fleet ? 'Where it happened: the route' : 'Where it happened: the systems';
-  renderHero(); if (!$('story').hidden) renderStory(); /* 0.17.60: the short story needs the title */ renderTrophies(); renderBridge(); renderShips(); renderCampaign(); $('txt').value = reportText(); redrawViews();
+  renderHero(); if (!$('story').hidden) renderStory(); /* 0.17.60: the short story needs the title */ renderTrophies(); renderBridge(); renderShips(); renderCampaign(); for (const a of document.querySelectorAll('#mini a')) if (a.id !== 'navRoam') a.hidden = document.querySelector(a.getAttribute('href')).hidden; $('txt').value = reportText(); redrawViews();
   picP = null; cardP = null; if (!D.demo && !D.lite) setTimeout(() => { if (!picP) picP = cardPicture(); }, 1500); /* 0.17.35: the Discord card picture, ready before Copy link */
-  $('kcard').innerHTML = '<div class="vc empty">Tap a ship in the timeline to see its kill card.</div>';
   $('zall').hidden = S.a === 0 && S.b === D.end;
   if (D.notes && D.notes.length) { $('notes').hidden = false; $('notes').textContent = 'Note: ' + D.notes.join('; ') + '.'; } else $('notes').hidden = true;
   if (D.meta && D.meta.until) { $('keep').hidden = false; $('keep').textContent = 'Saved report: kept until ' + new Date(D.meta.until).toISOString().slice(0, 10) + '.'; } else $('keep').hidden = true;
 }
 function showError(msg) {
-  for (const id of ['hero', 'trophies', 'tl', 'bridge', 'ships', 'camp', 'share']) $(id).hidden = true; $('banner').hidden = true; $('chipMode').hidden = true;
-  $('err').hidden = false; $('errtxt').textContent = 'This report could not be opened: ' + msg + '.';
+  for (const id of ['hero', 'sides', 'trophies', 'roam', 'fight', 'bridge', 'ships', 'camp', 'share']) $(id).hidden = true; $('ksheet').hidden = true; $('banner').hidden = true; $('chipMode').hidden = true;
+  $('err').hidden = false; $('zkbox').hidden = false; $('errtxt').textContent = 'This report could not be opened: ' + msg + '.';
   $('again').hidden = !/could not be read|the relay answered/.test(msg); $('again').onclick = () => location.reload();
 }
 async function start() {
   $('slider').addEventListener('input', () => { setPlaying(false); S.P = +$('slider').value / 1000 * D.end; redrawViews(); });
-  $('tlbox').addEventListener('click', (e) => { const m = e.target.closest && e.target.closest('.mk'); if (m) { pick(+m.dataset.i); return; } const sv = $('tlsvg'); if (!sv) return; const r = sv.getBoundingClientRect(), px = (e.clientX - r.left) * (L.W / r.width); if (px >= L.ml) setP(clamp(S.a + (px - L.ml) / L.pw * (S.b - S.a), 0, D.end)); });
+  /* the timeline is drawn again on every step while it plays, so the ship is noted when the finger goes down */
+  let down = null; $('tlbox').addEventListener('pointerdown', (e) => { const m = e.target.closest && e.target.closest('.mk'); down = m ? +m.dataset.i : null; });
+  $('tlbox').addEventListener('click', (e) => { const m = e.target.closest && e.target.closest('.mk'), i = down !== null ? down : m ? +m.dataset.i : null; down = null; if (i !== null) { pick(i); return; } const sv = $('tlsvg'); if (!sv) return; const r = sv.getBoundingClientRect(), px = (e.clientX - r.left) * (L.W / r.width); if (px >= L.ml) setP(clamp(S.a + (px - L.ml) / L.pw * (S.b - S.a), 0, D.end)); });
   $('play').addEventListener('click', toggle); document.querySelectorAll('.playbtn').forEach((b) => b.addEventListener('click', toggle));
   document.querySelectorAll('[data-sp]').forEach((b) => b.addEventListener('click', () => { S.speed = +b.dataset.sp; document.querySelectorAll('[data-sp]').forEach((x) => x.classList.toggle('on', x === b)); }));
   $('zin').addEventListener('click', () => zoom(0.5)); $('zout').addEventListener('click', () => zoom(2)); $('zreset').addEventListener('click', () => { fitView(); redrawViews(); }); $('zall').addEventListener('click', () => { S.a = 0; S.b = D.end; redrawViews(); });
   $('pl').addEventListener('click', () => pan(-0.4)); $('pr').addEventListener('click', () => pan(0.4));
   const storyCopy = () => { if (!D.cm) D.cm = buildCm(); const st = buildStory(); const t = st ? st.brief : ''; return copyLater(cardLink().then((l) => l && t + '\n' + l), cardToast); };
-  $('cpStory').addEventListener('click', storyCopy); $('cpStory2').addEventListener('click', storyCopy);
+  $('cpStory').addEventListener('click', storyCopy);
   $('cpLink').addEventListener('click', () => copyLater(cardLink(), cardToast)); $('cpText').addEventListener('click', () => copy($('txt').value, $('txt'))); $('cpDisc').addEventListener('click', () => copyLater(cardLink().then((l) => l && discordText(l)), cardToast));
   let rz = 0; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (D) redrawViews(); }, 120); });
   const links = [...document.querySelectorAll('#mini a')], secs = links.map((a) => document.querySelector(a.getAttribute('href')));
@@ -1291,7 +1367,8 @@ async function start() {
   $('stTog').addEventListener('click', () => { V.story = !V.story; try { localStorage.setItem('nbo.story', V.story ? '1' : '0'); } catch (_) {} renderStory(); });
   $('vSp').addEventListener('click', () => { const l = [1, 3, 10, 30]; V.sp = l[(l.indexOf(V.sp) + 1) % l.length]; $('vSp').textContent = V.sp + '×'; });
   $('vMore').addEventListener('click', () => { V.full = !V.full; drawVt(); });
-  $('vl').addEventListener('click', (e) => { const b = e.target.closest('.k2'); if (!b) return; pick(+b.dataset.i); $('kcard').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+  $('vl').addEventListener('click', (e) => { const b = e.target.closest('.k2'); if (!b) return; pick(+b.dataset.i); });
+  bindViews();
   $('zkgo').addEventListener('click', () => { const z = parseZk($('zkin').value); if (!z) { toast('Paste a zKillboard link: a related link (zkillboard.com/related/30003978/202612132000/) or a single kill link (zkillboard.com/kill/140467806/)'); return; } location.href = location.pathname + '?zk=' + (z.kill ? 'k' + z.kill : z.sys + '-' + new Date(z.t * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 12)); });
   $('zkin').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('zkgo').click(); });
   const code = new URLSearchParams(location.search).get('r');

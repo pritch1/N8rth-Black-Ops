@@ -22,7 +22,7 @@ async function showSides(parts) { /* 0.17.71: no reload. The kills already read 
 }
 const CAPC = new Set(['Dreadnought', 'Lancer Dreadnought', 'Carrier', 'Supercarrier', 'Titan', 'Force Auxiliary']), natk = (k) => k.n || (k.at ? k.at.length : 0);
 try { V.com = localStorage.getItem('nbo.vtcom') !== '0'; } catch (_) { V.com = true; }
-try { V.story = localStorage.getItem('nbo.story') !== '0'; } catch (_) { V.story = true; }
+try { V.story = localStorage.getItem('nbo.story') === '1'; } catch (_) { V.story = false; } /* 0.17.80: the long story is off until asked for */
 const burstTier = (sd, n, isk, half) => (sd === 'B' ? (isk >= 30000 || n >= 40 ? 'Annihilation' : isk >= 10000 || n >= 20 ? 'Massacre' : isk >= 3000 || n >= 10 ? 'Slaughter' : isk >= 1000 || n >= 6 ? 'Big swing' : 'Clean sweep')
   : half ? 'Half the fleet lost in a minute' : isk >= 30000 || n >= 40 ? 'Wiped out' : isk >= 10000 || n >= 20 ? 'Disaster' : isk >= 3000 || n >= 10 ? 'Bloodbath' : isk >= 1000 || n >= 6 ? 'Heavy loss' : 'Rough patch'); /* 0.17.56: sliding scale */
 const dsec = (m) => (m < 1.5 ? ((x) => x + (x === 1 ? ' second' : ' seconds'))(Math.max(1, Math.round(m * 60))) : Math.round(m) + ' minutes');

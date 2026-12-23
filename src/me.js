@@ -59,7 +59,7 @@ function renderAcct() {
   const inn = LG.state === 'in', busy = LG.state === 'busy';
   meEl.btn.classList.toggle('in', inn);
   meEl.nm.textContent = inn ? LG.name : '';
-  meEl.btn.setAttribute('aria-label', inn ? 'Your EVE login: ' + LG.name : 'Log in with EVE');
+  if (!inn) { meEl.btn.setAttribute('aria-label', 'Log in with EVE'); meEl.btn.title = 'EVE login'; }
   meEl.out.hidden = inn; meEl.in_.hidden = !inn;
   meEl.login.disabled = busy;
   const m = LG.msg;
@@ -76,7 +76,7 @@ function renderAcct() {
   meEl.fab.classList.toggle('nofix', LG.loc.sys < 0);
   meEl.followRow.hidden = !inn; meEl.follow.checked = LG.follow;
   renderPerms(); renderShipFollow();
-  if (meEl.lastState !== LG.state + LG.verified) { meEl.lastState = LG.state + LG.verified; renderHunters(); renderIntel(); huLoginChanged(); if (LG.state !== 'in') lcOff(); if (LG.state === 'in') shLoad(); else if (SH.loaded || SH.gen !== -1) { SH.loaded = false; SH.gen = -1; SH.admin = false; shApply(); } renderStatus(); } /* 0.17.16: Admin parts of Settings follow the login */ /* v0.15.1: HUNTERS showed "log in first" (fields locked) after you had logged in */
+  if (meEl.lastState !== LG.state + LG.verified) { meEl.lastState = LG.state + LG.verified; renderHunters(); renderIntel(); huLoginChanged(); if (LG.state !== 'in') lcOff(); if (LG.state === 'in') { shLoad(); chResume(); } else if (SH.loaded || SH.gen !== -1) { SH.loaded = false; SH.gen = -1; SH.admin = false; shApply(); } renderStatus(); } /* 0.17.16: Admin parts of Settings follow the login */ /* v0.15.1: HUNTERS showed "log in first" (fields locked) after you had logged in */
   if (!inn) { meHide(); meEl.fab.classList.remove('pulse'); LG.off = false; }
   landSync(); renderShell();
   invalidateFx();
@@ -92,7 +92,6 @@ function renderPerms() {
     t.textContent = !inn ? '' : has ? '✓ in use' : want ? 'next login' : '';
   }
   const use = PERMS.filter((p) => LG['has' + p.key]).map((p) => p.name.toLowerCase());
-  $('reportLink').hidden = !isAdmin();
   showBuildLink();
 }
 

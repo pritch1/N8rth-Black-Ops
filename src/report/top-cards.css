@@ -38,9 +38,9 @@ section>.sub{margin:0 0 10px}
 .headline{margin:4px 0 6px;font:400 31px/1.08 var(--nord);letter-spacing:.04em}
 .deck{margin:0 0 10px;font-size:16.5px;color:#c3d3e3}
 .bigs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.big{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 10px 8px;text-align:center}
-.big b{display:block;font:400 30px/1.05 var(--nord);letter-spacing:.03em}
-.big span{font-size:13.5px;color:var(--muted)}
+.bigs .big{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 10px 8px;text-align:center}
+.bigs .big b{display:block;font:400 30px/1.05 var(--nord);letter-spacing:.03em}
+.bigs .big span{font-size:13.5px;color:var(--muted)}
 .effbar{height:14px;border-radius:7px;overflow:hidden;display:flex;margin:10px 0 2px;background:#1c2b3c}
 .effbar i{display:block;height:100%}
 /* trophies */

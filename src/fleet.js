@@ -1,8 +1,9 @@
 /* offers: SDB, FL, parseScan, fleetCalc, renderFleet, fleetRead, bindFleet */
 /* fleet: d-scan reader, bridge and conduit fuel (M7).
    Bridge (per passenger, by mass): fuel = massKg x massFactor x fuelPerLy x (1 - 0.1 x JFC) x ly. Black Ops factor 1.35e-7, Titan 1e-9.
-   Conduit (flat per jump, whatever the mass): ly x fuel per ly x (1 - 0.1 x JFC), one conduit per 30 passengers (editable).
-   Black Ops 1,000 per ly, Carrier/Supercarrier 3,000 per ly. JFC applying to conduits is an ASSUMPTION (brief Part 10). */
+   Conduit (flat per jump, whatever the mass or the skills): ly x fuel per ly, one conduit per 30 passengers (editable).
+   Black Ops 1,000 per ly, Carrier/Supercarrier 3,000 per ly (EVE University). Until 0.17.79 Jump Fuel Conservation was taken off it.
+   0.17.80: Black Ops in the list jump on their own drive (ly x 700 x JFC): they are never passengers of the bridge (that counted 56,000 each). */
 const SDB = (() => { const d = JSON.parse($('nbo-ships').textContent), by = new Map(), id = new Map(); for (const s of d.ships) { by.set(s[1].toLowerCase(), s); id.set(s[0], s); } return { groups: d.groups, by, id }; })();
 const FMODES = [
   { id: 'bobridge', name: 'Black Ops bridge (fuel by mass)', ship: 0, bit: 2, factor: 1.35e-7, flat: 0 },
@@ -43,16 +44,18 @@ function fleetDist(m) {
   if (FL.dist === 'route' && TG.res && TG.res.legs.length) { const k = TG.res.legs.findIndex((_, j) => !(TG.res.ans && TG.res.ans[j])); if (k >= 0) return { ly: TG.res.legs[k], src: 'first jump of your route' }; }
   return { ly: max, src: FL.dist === 'route' ? 'maximum range (no route yet)' : 'maximum range' };
 }
+const isBlops = (s) => SDB.groups[s[3]] === 'Black Ops', isT3 = (s) => SDB.groups[s[3]] === 'Strategic Cruiser';
 function fleetCalc(rows, m, ly) {
-  const jfc = 1 - 0.1 * FU.jfc, per = perLyOf(m.ship), out = { rows: [], ok: 0, bad: 0, fuel: 0, conduits: 0, units: 0 };
+  const jfc = 1 - 0.1 * FU.jfc, per = perLyOf(m.ship), blops = m.bit === 2 || m.bit === 4, out = { rows: [], ok: 0, bad: 0, self: 0, fuel: 0, conduits: 0, units: 0, selfUnits: 0 };
   for (const r of rows) {
+    if (blops && isBlops(r.s)) { const each = ly * per * jfc; out.rows.push({ s: r.s, n: r.n, ok: true, self: true, each, sub: each * r.n, flag: 'jumps itself' }); out.self += r.n; out.selfUnits += r.n * Math.ceil(each - 1e-9); continue; }
     const ok = (r.s[4] & m.bit) !== 0;
     const alt = (r.s[4] & 12) !== 0; /* can use some conduit */
     const each = ok && m.factor ? r.s[2] * m.factor * per * jfc * ly : 0;
-    out.rows.push({ s: r.s, n: r.n, ok, each, sub: each * r.n, flag: ok ? '' : m.flat ? 'Cannot use this conduit' : alt ? 'Needs a conduit' : 'Cannot be bridged' });
+    out.rows.push({ s: r.s, n: r.n, ok, each, sub: each * r.n, flag: ok ? (blops && isT3(r.s) ? 'with Covert Reconfiguration' : '') : m.flat ? 'Cannot use this conduit' : alt ? 'Needs a conduit' : 'Cannot be bridged' });
     if (ok) { out.ok += r.n; out.fuel += each * r.n; } else out.bad += r.n;
   }
-  if (m.flat) { out.conduits = out.ok ? Math.ceil(out.ok / FL.cap) : 0; out.fuel = out.conduits * ly * flatOf(m) * jfc; }
+  if (m.flat) { out.conduits = out.ok ? Math.ceil(out.ok / FL.cap) : 0; out.fuel = out.conduits * ly * flatOf(m); }
   out.units = Math.ceil(out.fuel - 1e-9);
   return out;
 }
@@ -63,34 +66,37 @@ function renderFleet() {
   const m = fmode(), o = flEl.out;
   o.textContent = '';
   flEl.mode.value = m.id; flEl.portal.checked = FL.portal; flEl.dist.value = FL.dist; flEl.cap.value = String(FL.cap);
-  flEl.flat.value = String(flatOf(m)); flEl.cap.disabled = !m.flat; flEl.flatL.textContent = m.flat ? 'Conduit fuel per ly' : 'Fuel per ly (bridging ship)';
+  flEl.flat.value = String(flatOf(m)); flEl.cap.disabled = m.id === 'titan'; flEl.flatL.textContent = m.flat ? 'Conduit fuel per ly' : 'Fuel per ly (bridging ship)';
   if (!m.flat) flEl.flat.value = String(perLyOf(m.ship));
   const add = (cls, text) => { const d = el('div', cls, text); o.append(d); return d; };
   if (!FL.rows) { add('sub', 'Paste a d-scan or a list and press "Read it".'); return; }
   if (!FL.rows.length) { add('warn', 'No ships found in that text' + (FL.lines ? ' (' + FL.lines + ' line' + (FL.lines === 1 ? '' : 's') + ' read).' : '.')); return; }
   const d = fleetDist(m);
   if (!m.flat && !FL.portal) add('sub', 'Fuel check only: this is what the bridger would burn. Tick "I am the bridger" if you are opening the bridge.');
-  const c = fleetCalc(FL.rows, m, d.ly), price = isoPrice();
-  add('sub', SHIPS[m.ship].name + ' · ' + d.ly.toFixed(2) + ' ly (' + d.src + ') · Jump Fuel Conservation ' + JDC_ROMAN[FU.jfc]);
+  const c = fleetCalc(FL.rows, m, d.ly), price = isoPrice(), cost = (u) => u.toLocaleString('en-GB') + ' ' + ISOTOPES[FU.iso].name + (price ? ' ≈ ' + fmtIsk(u * price) + ' ISK' : ''), many = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  add('sub', d.ly.toFixed(2) + ' ly (' + d.src + ') · Jump Fuel Conservation ' + JDC_ROMAN[FU.jfc] + (price ? '' : ' · no isotope price yet'));
+  const line = (label, u, best) => { const t = add('tot' + (best ? ' best' : '')); t.append(el('b', '', label), document.createTextNode(cost(u))); if (best) t.append(el('span', 'bst', 'cheapest')); };
+  const conduits = (x) => many(x.ok, 'ship') + (x.ok === 1 ? ' needs ' : ' need ') + many(x.conduits, 'conduit') + ' (' + FL.cap + ' each). Fuel: ';
+  if (m.id === 'bobridge' || m.id === 'boconduit') { /* both ways side by side, so nobody has to switch to compare */
+    const br = m.flat ? fleetCalc(FL.rows, FMODES[0], d.ly) : c, co = m.flat ? c : fleetCalc(FL.rows, FMODES[2], d.ly);
+    if (c.ok) { line('Conduit: ' + conduits(co), co.units, co.units <= br.units); line('Bridge: ' + many(br.ok, 'ship') + ' can be bridged. Fuel: ', br.units, br.units < co.units); }
+    if (c.self) line(many(c.self, 'Black Ops').replace(/Black Opss/, 'Black Ops') + (c.self === 1 ? ' jumps itself: ' : ' jump themselves: '), c.selfUnits);
+    if (c.ok && c.self) line('Cheapest total: ', c.selfUnits + Math.min(br.units, co.units));
+  } else line(m.flat ? conduits(c) : many(c.ok, 'ship') + ' can be bridged. Fuel: ', c.units);
   const t = el('table'), hr = el('tr');
   for (const h of ['Ship', 'No.', m.flat ? 'Mass' : 'Each', m.flat ? '' : 'Total']) hr.append(el('th', '', h));
   t.append(hr);
   for (const r of c.rows) {
     const tr = el('tr'), nm = el('td', '', r.s[1]);
-    if (r.flag) nm.append(el('span', 'flag', r.flag));
-    tr.append(nm, el('td', '', String(r.n)), el('td', '', m.flat ? (r.s[2] / 1e6).toFixed(2) + 'M kg' : r.ok ? f2(r.each) : '—'), el('td', '', m.flat || !r.ok ? '' : f2(r.sub)));
+    if (r.flag) nm.append(el('span', 'flag' + (r.ok ? ' okf' : ''), r.flag));
+    const fuel = !m.flat || r.self;
+    tr.append(nm, el('td', '', String(r.n)), el('td', '', !fuel ? (r.s[2] / 1e6).toFixed(2) + 'M kg' : r.ok ? f2(r.each) : '—'), el('td', '', !fuel || !r.ok ? '' : f2(r.sub)));
     t.append(tr);
   }
   o.append(t);
-  const tot = add('tot');
-  if (m.flat && c.ok) tot.append(document.createTextNode(c.ok + ' ship' + (c.ok === 1 ? '' : 's') + ' need ' + c.conduits + ' conduit' + (c.conduits === 1 ? '' : 's') + ' (' + FL.cap + ' each). Fuel: '));
-  else tot.append(document.createTextNode(c.ok + ' ship' + (c.ok === 1 ? '' : 's') + ' can be bridged. Fuel: '));
-  const b = el('b', '', c.units.toLocaleString('en-GB') + ' ' + ISOTOPES[FU.iso].name); tot.append(b);
-  if (price) tot.append(document.createTextNode(' ≈ ' + fmtIsk(c.units * price) + ' ISK')); else tot.append(document.createTextNode(' · no price yet (set it in Range, Fuel and ISK)'));
   if (c.bad) add('warn', c.bad + ' ship' + (c.bad === 1 ? '' : 's') + ' cannot go this way (marked above) and ' + (c.bad === 1 ? 'is' : 'are') + ' not in the fuel total.');
   if (FL.ignored) add('sub', FL.ignored + ' line' + (FL.ignored === 1 ? '' : 's') + ' were not ships and ' + (FL.ignored === 1 ? 'was' : 'were') + ' ignored.');
   if (m.id === 'titan') add('sub', 'Titan fuel per ly (3,000) is an assumption. Strontium for the portal is not included.');
-  if (m.flat) add('sub', 'Jump Fuel Conservation on conduits is an assumption; check in the game.');
 }
 /* ---------- M15: fleet composition from EVE (Fleet permission). EVE gives the member list to the fleet boss only. ---------- */
 const FLE = { busy: false };

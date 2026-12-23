@@ -83,7 +83,7 @@ const txt = (page, sel) => page.textContent(sel);
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await sleep(300);
 
   console.log('Without a room');
-  await page.click('#subtabs [data-sub="ops"]'); await sleep(200);
+  await page.click('#subtabs [data-sub="fleet"]'); await sleep(200);
   check('Ops has a Fleet part that needs a login; no Fleet up button and nothing sent', /Not connected yet/.test(await txt(page, '#opFleet')) && !(await page.$('#opFleetUp')) && !c.log.requests.some((r) => /\/fleet/.test(r.url)));
 
   console.log('Admin: Fleet up');
@@ -91,7 +91,7 @@ const txt = (page, sel) => page.textContent(sel);
   await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
   await until(async () => page.evaluate(() => __nbo.me().state === 'in'));
   await page.click('#tabs [data-tab="hunters"]'); await sleep(300);
-  await page.click('#tabs [data-tab="blops"]'); await page.click('#subtabs [data-sub="ops"]');
+  await page.click('#tabs [data-tab="blops"]'); await page.click('#subtabs [data-sub="fleet"]');
   check('an Admin sees one "Fleet up" button and what it records', await until(async () => page.isVisible('#opFleetUp')) && /records who reports/.test(await txt(page, '#opFleet')));
   await page.click('#opFleetUp');
   await until(async () => /Fleet up since/.test(await txt(page, '#opFleet')));

@@ -125,7 +125,7 @@ function bindUi() {
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-about]'); if (b) openAbout(b); }, true);
   $('aboutX').addEventListener('click', closeAbout);
   $('about').addEventListener('click', (e) => { if (e.target === $('about')) closeAbout(); });
-  $('verBtn').addEventListener('click', openHistory);
+  $('verBtn').addEventListener('click', openHistory); $('stVer').addEventListener('click', openHistory);
   $('histX').addEventListener('click', closeHistory);
   $('hist').addEventListener('click', (e) => { if (e.target === $('hist')) closeHistory(); });
   document.addEventListener('keydown', (e) => {

@@ -416,9 +416,6 @@ function bindBr() {
   $('brRefresh').addEventListener('click', () => brLoad(true));
   $('brBox').addEventListener('toggle', () => { if ($('brBox').open) brLoad(false); });
   $('win-br').querySelector('.wx').addEventListener('click', brClose);
-  const toFights = () => { showSub('ops'); setPanelOpen(true); const d = $('brBox'); d.open = true; brLoad(false); d.scrollIntoView({ block: 'nearest' }); };
-  $('lkFights').addEventListener('click', toFights); /* v0.17.2: Links window */
-  $('lkBr').addEventListener('click', async () => { await brLoad(false); const f = BR.list && BR.list.find((x) => x.n >= 2); if (f) brOpen(f); else { flash(BR.err || 'No fight with 2 or more kills recorded yet.'); toFights(); } });
   { /* 0.17.22: old and new share / saved links open the report page; "Replay on map" adds map=1 to stay here */
     const q = new URLSearchParams(location.search);
     if ((q.get('br') || q.get('rep') || q.get('r')) && !q.has('map')) { location.replace(location.origin + location.pathname.replace(/[^/]*$/, '') + 'report.html' + location.search); return; }

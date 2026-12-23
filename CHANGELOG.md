@@ -1,3 +1,4 @@
+0.17.80 | 2026-12-23 | PENDING
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
 0.17.79 | 2026-12-23 | Tidy inside: the map's scripts are closed off from each other. Nothing changes on screen.

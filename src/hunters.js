@@ -167,7 +167,6 @@ async function setShare(state) {
   renderHunters(); renderToolsChip(); huPoll();
 }
 const nextShare = (s) => (s === 'on' ? 'off' : 'on');
-const cycleShare = (s) => (s === 'on' ? 'hidden' : s === 'hidden' ? 'off' : 'on'); /* 0.17.7: the chip under your portrait: ON -> HIDDEN -> OFF -> ON */
 async function setRole(role) {
   if (HU.me && HU.me.admin) { /* Hunter is kept on the server's list; an Admin may put themselves on it and take themselves off */
     if ((role === 'hunter') !== huIsHunter() && !(await urCall({ op: role === 'hunter' ? 'grantHunter' : 'revokeHunter', id: HU.me.id, name: HU.me.name }))) { flash(UR.err || 'That did not work. Try again.'); return; }
@@ -368,14 +367,14 @@ function altSection(box) {
 /* ---------- panel ---------- */
 function huMk(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 function huBtn(label, fn, cls) { const b = huMk('button', 'btn sm' + (cls ? ' ' + cls : ''), label); b.type = 'button'; b.addEventListener('click', fn); return b; }
-function renderToolsChip() {
-  const c = $('shareChip'); if (!c) return;
-  const active = HU.st === 'in';
-  c.hidden = !active;
-  const sh = HU.cfg.share, on = sh === 'on';
-  c.textContent = 'SHARING ' + SHARE_TXT[sh];
-  c.classList.toggle('on', on); c.classList.toggle('hid', sh === 'hidden'); c.setAttribute('aria-pressed', String(on));
-  c.title = on ? 'Your location is shared with your room as ' + HU_ROLE[huMyRole()] + '. Click for HIDDEN.' : sh === 'hidden' ? 'Hidden: reported but not shown. Click to switch OFF.' : 'Not sharing. Click to share your location with your room (ON).';
+function renderToolsChip() { /* 0.17.80: your portrait at the top right shows it: green ring and tick = shared, amber and half = hidden, red and cross = off. Its menu has the switch */
+  const b = $('acctBtn'), m = $('acctShare'), active = HU.st === 'in', sh = active ? HU.cfg.share : '';
+  for (const k of ['on', 'hidden', 'off']) b.classList.toggle('sh-' + k, sh === k);
+  m.hidden = !active; m.textContent = sh === 'on' ? '✓' : sh === 'hidden' ? '◐' : '✕';
+  $('shareRow').hidden = !active;
+  for (const x of document.querySelectorAll('[data-share]')) x.setAttribute('aria-pressed', String(x.dataset.share === sh));
+  $('shareTxt').textContent = sh === 'on' ? 'Shared as ' + HU_ROLE[huMyRole()] + '.' : sh === 'hidden' ? 'Sent to the server, shown to nobody.' : 'Nothing is sent.';
+  if (LG.state === 'in') { const t = 'Your EVE login: ' + LG.name + (active ? '. Sharing ' + SHARE_TXT[sh] : ''); b.setAttribute('aria-label', t); b.title = t; }
 }
 function huBoxes() {
   const body = $('huBody'); if (!body) return null;
@@ -596,8 +595,7 @@ function bindHunters() {
     const b = e.target.closest('[data-i]'); if (b) focusSystem(+b.dataset.i);
   });
   $('inviteYes').addEventListener('click', () => huAnswerInvite(true)); $('inviteNo').addEventListener('click', () => huAnswerInvite(false));
-  const chip = document.createElement('button'); chip.type = 'button'; chip.id = 'shareChip'; chip.className = 'schip'; chip.hidden = true;
-  chip.addEventListener('click', () => setShare(cycleShare(HU.cfg.share))); $('tools').append(chip);
+  for (const x of document.querySelectorAll('[data-share]')) x.addEventListener('click', () => setShare(x.dataset.share));
   $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab="hunters"]'); if (b && HU.st !== 'in' && HU.st !== 'joining' && !HU.pollT && !HU.polling) huJoin(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && HU.st === 'in') { huPoll(); altTick(); } });
   { let n = 0; const tryJoin = () => { if (HU.st === 'in' || HU.st === 'joining' || HU.polling) return; if (LG.state === 'in') huJoin(); else if (++n < 15) setTimeout(tryJoin, 2000); }; setTimeout(tryJoin, 500); } /* connect as soon as the login is there */

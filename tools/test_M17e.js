@@ -91,7 +91,7 @@ const txt = (page, sel) => page.textContent(sel);
 
   console.log('Timers window');
   await page.evaluate(() => __nbo.timers && __nbo.timers.open ? __nbo.timers.open() : document.getElementById('tmOpen') && document.getElementById('tmOpen').click());
-  if (!(await page.isVisible('#twStack'))) { await page.evaluate(() => { const b = document.querySelector('[data-sub="timers"]'); if (b) b.click(); }); await page.click('#tmOpen'); }
+  if (!(await page.isVisible('#twStack'))) { await page.evaluate(() => { const b = document.querySelector('[data-sub="fleet"]'); if (b) b.click(); }); await page.click('#tmOpen'); }
   await until(async () => /My characters/.test(await txt(page, '#twStack')));
   const ts = await txt(page, '#twStack');
   check('stacked blue timers: main, each extra character, and a hint for the one without permission', /My characters \(blue\)/.test(ts) && /Test Pilot \(main\)\s*\d:\d\d/.test(ts) && /Alt Pilot\s*4\d:\d\d/.test(ts) && /Old Alt\s*no fatigue permission/.test(ts), ts.slice(0, 300));
@@ -104,7 +104,7 @@ const txt = (page, sel) => page.textContent(sel);
   await until(() => E.syncs.length > 0 && E.reports.some((r) => r.ship === BLOPS), 12000);
   const rep = E.reports.find((r) => r.ship === BLOPS);
   check('in a room, an extra character reports its ship and blue timer too', rep && rep.ship === BLOPS && rep.blue > Date.now() + 40 * 60000, JSON.stringify(rep));
-  await page.evaluate(() => { const b = document.querySelector('[data-sub="timers"]'); if (b) b.click(); }); await page.click('#tmOpen').catch(() => {});
+  await page.evaluate(() => { const b = document.querySelector('[data-sub="fleet"]'); if (b) b.click(); }); await page.click('#tmOpen').catch(() => {});
   await until(async () => /Fleet ·/.test(await txt(page, '#twStack')));
   const fs2 = await txt(page, '#twStack');
   check('FC/Admin: the Timers window lists the fleet\'s blue timers, soonest first, and who has not shared', /Fleet · ready at \d\d:\d\d EVE/.test(fs2) && fs2.indexOf('Test Pilot (you)') < fs2.indexOf('Fleet Seven') && /Fleet Eight\s*not shared/.test(fs2), fs2.slice(0, 400));

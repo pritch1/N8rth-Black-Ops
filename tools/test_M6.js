@@ -40,7 +40,7 @@ const inkCount = (page) => page.evaluate(() => { const c = document.getElementBy
   check('starts on Range with the range controls', await page.isVisible('#origin') && !(await page.isVisible('#target')));
   await page.click('[data-sub="route"]'); check('Route holds target and staging', await page.isVisible('#target') && !(await page.isVisible('#origin')) && /No origin/.test(await page.textContent('#routeFrom')));
   await page.click('#routeEdit'); check('"Change in Range" goes back to Range', await page.isVisible('#origin'));
-  await page.click('[data-sub="timers"]'); /* Fleet (M7), Timers (M8), Intel (M9) are built; opening Intel would start network intel, see test_M9 */
+  await page.click('[data-sub="fleet"]'); /* Fleet (M7), Timers (M8), Intel (M9) are built; opening Intel would start network intel, see test_M9 */
   for (const s of []) { await page.click('[data-sub="' + s + '"]'); check(s + ' is a labelled placeholder', /not built yet/.test(await page.textContent('[data-page="' + s + '"]')) && await page.isVisible('[data-page="' + s + '"]')); }
   await page.click('[data-tab="hunters"]'); check('HUNTERS (built in M12) is private before login, sub-tabs hidden', /HUNTERS is private/.test(await page.textContent('[data-page="hunters"]')) && !(await page.isVisible('#subtabs')));
   await page.click('[data-tab="pulse"]'); check('PULSE (built in M13) opens with its own page, sub-tabs hidden', await page.isVisible('#puArea') && !(await page.isVisible('#subtabs')));

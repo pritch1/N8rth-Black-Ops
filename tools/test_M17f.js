@@ -91,7 +91,7 @@ const txt = (page, sel) => page.textContent(sel);
   await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
   await until(async () => page.evaluate(() => __nbo.me().state === 'in'));
   await page.click('#tabs [data-tab="hunters"]'); await sleep(300);
-  await page.click('#tabs [data-tab="blops"]'); await page.click('#subtabs [data-sub="ops"]');
+  await page.click('#tabs [data-tab="blops"]'); await page.click('#subtabs [data-sub="fleet"]');
   await until(async () => page.isVisible('#opFleetUp'));
   check('before Fleet up nothing is read from the EVE fleet', !R.esiFleet && R.ships.length === 0);
 
@@ -117,7 +117,7 @@ const txt = (page, sel) => page.textContent(sel);
   await page.evaluate(() => __nbo.hunters && __nbo.hunters.poll ? __nbo.hunters.poll() : null); await page.click('#tabs [data-tab="hunters"]');
   await until(async () => /Line Pilot/.test(await txt(page, '#huFleetBox, #hunters, body')), 15000);
   check('a fleet member placed from EVE shows in the FC\'s fleet list, marked "from EVE fleet"', /Line Pilot[\s\S]{0,120}from EVE fleet/.test(await txt(page, 'body')), (await txt(page, 'body')).match(/Line Pilot.{0,120}/s)?.[0]);
-  await page.click('#tabs [data-tab="blops"]'); await page.click('#subtabs [data-sub="ops"]');
+  await page.click('#tabs [data-tab="blops"]'); await page.click('#subtabs [data-sub="fleet"]');
   console.log('Not the fleet boss');
   R.boss = false; await page.evaluate(() => { __nbo.ops.OP.fleetShips.at = 0; __nbo.ops.afterRoster(); });
   await until(async () => /fleet boss only/.test(await txt(page, '#opFleet')));
@@ -135,7 +135,7 @@ const txt = (page, sel) => page.textContent(sel);
 
   console.log('Server fleet read (0.17.9)');
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await until(async () => page.evaluate(() => __nbo.me().state === 'in'));
-  await page.click('#tabs [data-tab="blops"]'); await page.click('#subtabs [data-sub="ops"]');
+  await page.click('#tabs [data-tab="blops"]'); await page.click('#subtabs [data-sub="fleet"]');
   await until(async () => page.isVisible('#opFkGive'));
   check('Ops shows "Let the server read my fleet" to an FC/Admin', await page.isVisible('#opFkGive'));
   const pk = await (async () => { await page.click('#opFkGive'); await until(async () => !!R.authUrl, 8000); return null; })();
