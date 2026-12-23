@@ -1,3 +1,4 @@
+/* offers: $, VERSION, DATA, CHANGELOG, CONFIG, clamp, lerp, ease, SEC_COLORS, secText, secClass, N, REGIONS, R, sName, sReg, sSec, sBand, P2x, P2y, P3x, P3y, tX, tY, tZ, sHigh, nameIdx, G, gA, gB, gCross, sortedNames, bandLists, labelOrder, regCount, regionOrder, findSystem, SHIPS, GROUPS, JDC_ROMAN, rangeOf, RG */
 /* core: embedded data, colours, helpers (M1) */
 const $ = (id) => document.getElementById(id);
 const VERSION = document.querySelector('meta[name="nbo-version"]').content;

@@ -1,3 +1,4 @@
+/* offers: meEl, portraitUrl, portraitSet, acctOpen, openAcct, closeAcct, openAdvanced, whereText, showBuildLink, renderAcct, locateMe, setFollow, drawMe, bindMe */
 /* me: "you are here" portrait marker, Back to my location, edge arrow, login box (M3) */
 const meEl = {
   btn: $('acctBtn'), img: $('acctImg'), nm: $('acctNm'), dot: $('acctDot'), pop: $('acct'), out: $('acctOut'), in_: $('acctIn'),

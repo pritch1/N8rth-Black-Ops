@@ -1,3 +1,4 @@
+/* offers: stage, ctx, fxc, M, LABEL_MIN, FONT, LY, curX, curY, setBlend, buildGrid, toScreenX, toScreenY, widthCache, draw, pulses, mePulses, ring, mapSettled, invalidate, invalidateFx, animateTo, finishAnims, setMode, fitView, focusSystem, clearMarker, resize, bindInput */
 /* map: camera, rendering (3 canvas layers), pan / zoom / pinch, hover (M1) */
 const stage = $('stage');
 const cMain = $('cMain'), cFx = $('cFx'); /* M14: no background canvas; the dark backdrop is plain CSS in the same colours */
@@ -290,6 +291,7 @@ function drawFx(now) {
 }
 
 /* ---------- frame scheduling ---------- */
+const mapSettled = () => !cam && !modeAnim; /* no camera move or 2D/3D change under way */
 let raf = 0, dirty = true, fxDirty = true, lastFx = 0, cam = null, modeAnim = null;
 function kick() { if (!raf) raf = requestAnimationFrame(frame); }
 function invalidate() { dirty = true; fxDirty = true; kick(); }
@@ -347,7 +349,7 @@ function zoomAt(px, py, factor) {
   M.scale = s2; M.cx = wx - (px - M.W / 2) / s2; M.cy = wy + (py - M.H / 2) / s2; M.fitted = false; clampCam(); invalidate();
 }
 function focusSystem(i) {
-  if (tipSticky) hideTip();
+  if (tipOpen()) hideTip();
   select(i); finishAnims(); M.fitted = false; M.marker = i; pulses.length = 0; if (!REDUCED) pulses.push(performance.now());
   animateTo({ cx: curX[i], cy: curY[i], scale: clamp(Math.max(M.scale, 80), 80, 200) }, 650);
   invalidateFx();
@@ -372,7 +374,7 @@ function hitTest(p, e) {
   return nearest(toWorldX(p.x), toWorldY(p.y), hitRadius(e) / M.scale); /* greyed-out systems stay clickable */
 }
 function setHover(i, p) {
-  if (tipSticky) { /* a system card is open: the hover ring still follows the mouse, the card stays put */
+  if (tipOpen()) { /* a system card is open: the hover ring still follows the mouse, the card stays put */
     if (i !== M.hover) { M.hover = i; stage.classList.toggle('over', i >= 0); invalidateFx(); }
     return;
   }

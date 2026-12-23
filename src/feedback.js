@@ -1,3 +1,4 @@
+/* offers: fbRender, bindFeedback */
 /* feedback (v0.17.12): any pilot sends a short note from Settings to our relay (EVE login optional; with it, the character name goes
    with the note). The page Admin (the relay's SHARED_ADMINS) reads, copies and deletes them in Settings. Nothing else is sent. */
 const FB = { sending: false, notes: null };

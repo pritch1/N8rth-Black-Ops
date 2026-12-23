@@ -1,3 +1,4 @@
+/* offers: BR, brLoad, brGroup, brBuild, brOpenFleet, brOpen, brShareUrl, brText, brPlay, brAnim, drawBr, renderBrWin, renderBr, bindBr */
 /* br: battle reports (M17, v0.17.1). Our intel server keeps every kill where our alliance (WOMP) is killer or victim, in full, for
    90 days. "Our fights" groups them here: kills within 2 gate jumps and at most 15 minutes apart make one fight. One click builds a
    battle report (sides worked out from who shot whom) with a copy-out text, a share link, and a replay of the fight on the map.

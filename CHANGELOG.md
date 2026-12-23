@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.79 | 2026-12-23 | Tidy inside: the map's scripts are closed off from each other. Nothing changes on screen.
 0.17.78 | 2026-12-23 | Report page: a silent zKillboard or EVE no longer leaves it loading for ever, Try again after an error shows the full report, a 12-hour window keeps its first minutes, fewer requests to EVE for names.
 0.17.77 | 2026-12-23 | When the server does not let you in, HUNTERS tries again by itself every minute. An Admin who shows as Trouble maker is seen by hunters without an approval. The question behind a link says what you share now.
 0.17.76 | 2026-12-23 | No more room to join or leave: whoever is logged in is in HUNTERS, and Share my location (ON, HIDDEN, OFF) is the only switch. An Admin has every role: one Admin tag instead of a list, and an Admin can show as Fleet, Trouble maker or Hunter.

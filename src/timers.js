@@ -1,3 +1,4 @@
+/* offers: TM, fatigueAfter, fmtDur, blueMin, redMin, fleetText, setEnds, tmRender, tmTick, fatigueRead, onJumpDetected, bindTimers */
 /* timers: jump fatigue (blue) and activation timer (red), M8. A floating, movable window.
    After a jump (brief Part 10):  L = ly x (1 - hull bonus)   hull: Black Ops 75%, Jump Freighter/Freighter 90%, others 0
      blue_after = min(300, max(10 x (1 + L), blue_before x (1 + L)))  minutes

@@ -1,3 +1,4 @@
+/* offers: landSync */
 /* 0.17.54: landing page. Everyone who is not logged in lands here; a logged-in member goes straight to the map. It is only the front door (the relay and intel server are the real lock). */
 const LAND = { on: false, t: 0, run: false, P: [], raf: 0 };
 const landForced = /[?&]land=1\b/.test(location.search), landSkip = !!navigator.webdriver && !landForced; /* tests drive the map directly */

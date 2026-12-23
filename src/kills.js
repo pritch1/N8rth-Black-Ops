@@ -1,3 +1,4 @@
+/* offers: KB, kbPut, kbFromDoc, kbFromSummary, kbTick, kbStart, kbName, iskText, agoText, kbArea, kbTiles, kbZk, zkLine, renderKills, loadMe, hoursBars, openStats, loadHistory, kbSystem, drawKills, bindKills */
 /* kills: kill-board overlay, Kills window (Overview tiles, Corp & Alliance, Local intel, Me), System panel extras, My stats (M11).
    Sources: hourly ESI kills/jumps (always), live killmails from our Cloudflare server (/api/v1/summary) or zKillboard R2Z2 read directly
    (when the Intel live feed runs), the server's hourly history (/api/v1/history: busiest 150 systems each hour), and best-effort
@@ -140,10 +141,10 @@ function kbTiles(A) {
   if (f < 0) T.quiet = { value: '—', sub: 'set an origin or log in', src: 'ESI hourly' };
   else if (!esi) T.quiet = { value: '—', sub: esiNA, src: 'ESI hourly' };
   else {
-    if (!adjS) buildAdj();
+    if (!ADJ.s) buildAdj();
     let q = null;
-    for (let e = adjS[f]; e < adjS[f + 1]; e++) {
-      const v = adjL[e], id = DATA.systems[v][0], k = ACT.kills.get(id), j = ACT.jumps.get(id);
+    for (let e = ADJ.s[f]; e < ADJ.s[f + 1]; e++) {
+      const v = ADJ.l[e], id = DATA.systems[v][0], k = ACT.kills.get(id), j = ACT.jumps.get(id);
       const kills = k ? (+k.ship_kills || 0) + (+k.pod_kills || 0) : 0, jumps = j ? +j.ship_jumps || 0 : 0;
       if (!q || kills < q.k || (kills === q.k && jumps < q.j)) q = { i: v, k: kills, j: jumps };
     }
@@ -331,12 +332,12 @@ function kbSystem(i, box, kv) {
   const recent = kbList(60).filter((r) => r.s === i), pil = new Set();
   for (const r of recent) { if (r.vc) pil.add(r.vc); for (const c of r.ac) pil.add(c); }
   kv('Pilots seen (live, 1 h)', KB.src ? String(pil.size) : 'needs the live feed');
-  if (!adjS) buildAdj();
-  if (ACT.at && adjS[i + 1] > adjS[i]) {
+  if (!ADJ.s) buildAdj();
+  if (ACT.at && ADJ.s[i + 1] > ADJ.s[i]) {
     box.append(el('div', 'kbh', 'Neighbours (last hour)'));
     const nb = el('div', 'nbl');
-    for (let e = adjS[i]; e < adjS[i + 1]; e++) {
-      const v = adjL[e], id = DATA.systems[v][0], k = ACT.kills.get(id) || {}, j = ACT.jumps.get(id) || {}, kills = (+k.ship_kills || 0) + (+k.pod_kills || 0);
+    for (let e = ADJ.s[i]; e < ADJ.s[i + 1]; e++) {
+      const v = ADJ.l[e], id = DATA.systems[v][0], k = ACT.kills.get(id) || {}, j = ACT.jumps.get(id) || {}, kills = (+k.ship_kills || 0) + (+k.pod_kills || 0);
       const b = kbRow(nb, v, sName[v], kills + ' kills · ' + (+j.ship_jumps || 0) + ' jumps'); if (kills) b.classList.add('hot');
     }
     box.append(nb);

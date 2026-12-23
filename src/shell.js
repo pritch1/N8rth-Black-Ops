@@ -1,3 +1,4 @@
+/* offers: UI, PINS, readJson, el, btn, TITLES, renderTabs, showSub, setPanelOpen, openTool, closeOnce, onMapClick, ACT, loadActivity, hereSys, hudSys, select, openSystem, renderSystem, drawPins, ctxOpen, closeCtx, openCtx, renderShell, bindShell */
 /* shell: tabs, map tools (TOGGLE / STAY / ONCE), layers, HUD, System panel, pins, right-click menu (M6) */
 const ICON = {
   me: '<circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',

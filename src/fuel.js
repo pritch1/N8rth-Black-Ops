@@ -1,3 +1,4 @@
+/* offers: ISOTOPES, FUEL_DEFAULT, FU, perLyOf, fuelRaw, fuelUnits, isoPrice, fmtIsk, fuelText, fuelShort, saveFuel, ensurePrices, renderFuel, bindFuel */
 /* fuel: isotope fuel and ISK per jump (M4).
    units = ly x fuelPerLy x (1 - 0.10 x Jump Fuel Conservation level), and for Jump Freighters also x (1 - 0.10 x Jump Freighters level).
    Shown rounded UP to whole units. Fuel per ly (brief Part 10): Black Ops 700, Carrier/Dread/Super/FAX 3000, Jump Freighter 10000,

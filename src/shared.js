@@ -1,3 +1,4 @@
+/* offers: SH, GATE, gateStart, notCorp, shUrl, shLoad, shCheckIn, shPingNow, shPing, shChanged, shApply, shHarbOf, shAnsiText */
 /* shared: Ansiblex bridges and pinned structures for the whole corporation (v0.17.2). Kept on our relay, not just in this browser, so every pilot
    of the corporation sees them on any device once logged in (no room needed). Only the page Admin (the relay's SHARED_ADMINS) changes
    them: the Admin's own list IS the alliance list, so every change the Admin makes (add, remove, EVE import) is saved for everyone.

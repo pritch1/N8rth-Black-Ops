@@ -28,7 +28,7 @@ An intel map and battle report tool for EVE Online, Black Ops first. Corporation
 | Phone app files | `pwa/` | copied to the site root by the build |
 | Test copy (own page address, servers, database, EVE app) | `testcopy/` | see `testcopy/README.md` |
 
-Map scripts are joined in the order of the `JS` list in `tools/build.py`. They share one scope: a name defined in one file is visible in all of them.
+Map scripts are joined in the order of the `JS` list in `tools/build.py`. Each file is closed off: its first line, `/* offers: a, b */` (or `nothing`), lists the names other files may use, and nothing else is visible outside. Offered names never change: to share something that changes, offer an object or a function. The test `names` finds a name that is used but not offered.
 The report page's scripts share one scope too and are joined in the order of `REPORT_JS` (styles: `REPORT_CSS`); `build.py` drops each file's first line, its comment.
 `index.html`, `report.html`, `build.html`, `sw.js`, the icons and the manifest in the root are **built files**. Never edit them.
 
@@ -39,7 +39,7 @@ Special stores in the relay (Durable Object names; no room can have such a name)
 ## Build and test
 ```
 python3 -I tools/build.py && cp dist/index.html index.html
-export NODE_PATH="$(npm root -g)"        # needs: npm i -g playwright miniflare@4.20260730.0, npx playwright install chromium
+export NODE_PATH="$(npm root -g)"        # needs: npm i -g playwright miniflare@4.20260730.0 espree@10 eslint-scope@8, npx playwright install chromium
 node tools/run_tests.js                  # everything, several at a time
 node tools/run_tests.js M12 M17o relay   # only these
 ```

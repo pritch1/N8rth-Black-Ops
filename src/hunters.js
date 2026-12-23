@@ -1,3 +1,4 @@
+/* offers: HU, huUrl, huCall, huReady, huJoin, huPoll, huLoggedOut, huLoginChanged, altTick, RF, rfAlt, renderRangeFrom, rfSet, setShare, setRole, huSys, gatePath, huInvite, huAskInvite, huAnswerInvite, setWaypoint, huAdminLoad, huResolve, altReturn, renderHunters, huAnim, drawHunters, bindHunters */
 /* hunters: HUNTERS tab (M12). One list on our relay for every pilot of the corporation; whoever is logged in is on it (0.17.76: no joining or leaving): hunters (cyno ships), trouble makers (looking for
    a fight) and fleet, located live from EVE. Nothing is shown without an EVE login the relay accepts. (0.17.75: private rooms and Demo mode are gone.)
    Sharing is ON by default (last chosen role, FLEET if none; 0.17.69: Hunter is given by an FC or Admin, never chosen) and stays on until the pilot
@@ -178,9 +179,9 @@ async function setRole(role) {
 const huSys = (e) => (e && e.sys ? idById.get(+e.sys) : undefined);
 function gatePath(a, b) {
   const k = a + ':' + b; if (HU.paths.has(k)) return HU.paths.get(k);
-  if (!adjS) buildAdj();
+  if (!ADJ.s) buildAdj();
   const prev = new Int32Array(N).fill(-2), q = new Int32Array(N); let h = 0, t = 0; prev[a] = -1; q[t++] = a;
-  while (h < t) { const u = q[h++]; if (u === b) break; for (let e = adjS[u]; e < adjS[u + 1]; e++) { const v = adjL[e]; if (prev[v] === -2) { prev[v] = u; q[t++] = v; } } }
+  while (h < t) { const u = q[h++]; if (u === b) break; for (let e = ADJ.s[u]; e < ADJ.s[u + 1]; e++) { const v = ADJ.l[e]; if (prev[v] === -2) { prev[v] = u; q[t++] = v; } } }
   let p = null; if (prev[b] !== -2) { p = []; for (let v = b; v >= 0; v = prev[v]) p.push(v); p.reverse(); }
   if (HU.paths.size > 400) HU.paths.clear();
   HU.paths.set(k, p); return p;

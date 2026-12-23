@@ -1,3 +1,4 @@
+/* offers: CH, chSystems, chParseLine, chAdd, chTick, drawChat, bindChat */
 /* chat (v0.15.1): intel chat feed from the EVE chat log on your computer (e.g. intel.WOMP).
    EVE writes each channel to Documents/EVE/logs/Chatlogs/<channel>_<date>_<time>_<charID>.txt (UTF-16, one line per message:
    "[ 2026.12.14 19:05:12 ] Pilot > 1DQ1-A +3 nv"). Chromium browsers can watch the folder (one pick, then the newest file of the

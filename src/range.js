@@ -1,3 +1,4 @@
+/* offers: rpEl, renderLegend, renderPanel, refreshRange, setOrigin, setPick, pickAt, viewPads, shipClassOf, shipFollow, renderShipFollow, bindRange */
 /* range: jump range maths and the Range panel (M2) */
 const rpEl = {
   panel: $('rangePanel'), head: $('rpHead'), body: $('rpBody'), sum: $('rpSum'), origin: $('origin'), pick: $('pickBtn'), ship: $('shipSel'),
@@ -99,7 +100,7 @@ function refreshRange() { computeRange(); computeTarget(); renderPanel(); invali
 
 /* ---- origin ---- */
 function setOrigin(i, how) {
-  if (tipSticky) hideTip();
+  if (tipOpen()) hideTip();
   if (how !== 'follow' && LG.follow && LG.state === 'in') setFollow(false, true); /* choosing your own origin stops "follow my location" */
   if (how !== 'follow' && RF.id) { RF.id = 0; renderRangeFrom(); } /* 0.17.7: ... and "Range from" an extra character */
   RG.origin = i; rpEl.origin.value = i >= 0 ? sName[i] : '';

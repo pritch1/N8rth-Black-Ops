@@ -23,7 +23,7 @@ jobs:
           python-version: '3.12'
       - name: Install Playwright (Chromium) and Miniflare (Cloudflare's own engine, for server/test_engine.mjs)
         run: |
-          npm install -g playwright@1 miniflare@4.20260730.0
+          npm install -g playwright@1 miniflare@4.20260730.0 espree@10 eslint-scope@8
           npx -y playwright@1 install --with-deps chromium
       - name: Build
         run: python3 -I tools/build.py
