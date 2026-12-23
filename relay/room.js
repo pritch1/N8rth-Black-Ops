@@ -109,7 +109,7 @@ class Core {
         if (this.sees(id, this.roleOf({ id, role: x.role }), mine)) { canSee++; kinds.add(this.isAdmin({ id }) ? "Admin" : this.isFc({ id }) ? "FC" : x.role === "trouble" ? "Trouble maker" : "Hunter"); }
       }
       let fk; if (this.may(who, "fleet.key")) { const keys = (await this.state.storage.get("fk")) || {}; fk = { mine: !!keys[who.id], names: Object.values(keys).map((k) => k.name).slice(0, FK_MAX), srv: this.srvFleet || null, auto: (this.cfg.autoReps || []).slice(0, 3) }; } /* 0.17.9 */
-      return this.out({ ok: true, now, fk, op: this.opNow(), fleet: this.fleetBrief(), me: { id: who.id, name: who.name, admin: this.isAdmin(who), fc: this.isFc(who), sharing: !!mine, hidden: !!(mine && mine.hidden), role: myRole, roleLock: myRole === "hunter" ? "hunter" : null, approved: this.roles().approved.includes(who.id), locator: this.may(who, "locator") || undefined, view: v, force },
+      return this.out({ ok: true, now, fk, op: this.opNow(), fleet: this.fleetBrief(who), me: { id: who.id, name: who.name, admin: this.isAdmin(who), fc: this.isFc(who), sharing: !!mine, hidden: !!(mine && mine.hidden), role: myRole, roleLock: myRole === "hunter" ? "hunter" : null, approved: this.roles().approved.includes(who.id), locator: this.may(who, "locator") || undefined, view: v, force },
         whoSees: { count: canSee, kinds: [...kinds], fcView: true, hidden: !!(mine && mine.hidden) }, roster: list });
     }
     if (path === "op") return this.onOp(ask);

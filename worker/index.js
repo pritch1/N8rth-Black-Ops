@@ -3,9 +3,9 @@
    Made for the FREE plan: 5M rows read and 100k written a day, 10 ms of work per run. Version by version: HISTORY.md. Who may read: ../server/access.js. */
 import { route } from "./api.js";
 import { cron } from "./cron.js";
-import { reply } from "./site.js";
+import { fault, reply } from "./site.js";
 
 export default {
-  async fetch(request, env) { try { return await route(request, env); } catch (e) { return reply(request, { error: "internal_error" }, 500); } },
+  async fetch(request, env) { try { return await route(request, env); } catch (e) { fault("request", e); return reply(request, { error: "internal_error" }, 500); } },
   async scheduled(controller, env, ctx) { ctx.waitUntil(cron(env, controller.cron)); },
 };

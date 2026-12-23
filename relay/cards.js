@@ -33,7 +33,7 @@ export function cleanCard(b) {
 export async function card(request, env, fetcher) {
   const q = new URL(request.url).searchParams, del = q.get("del") || "";
   if (request.method === "GET" || del) { /* 0.17.16 (S1): the page Admin lists card pictures and deletes one */
-    const who = await pilotOf(request, env, fetcher);
+    const who = await pilotOf(request, env, fetcher).catch(() => null); /* works without a login too */
     if (!isOwner(who, env) || (del && request.method !== "POST")) return nothing(request);
     const r = await env.ROOMS.get(env.ROOMS.idFromName("__cards")).fetch(new Request("https://room/" + (del ? "card-del?id=" + encodeURIComponent(del) : "card-list")));
     return passOn(request, r);

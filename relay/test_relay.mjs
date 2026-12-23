@@ -539,7 +539,7 @@ console.log('0.17.9: the server reads the EVE fleet itself (fleet key)');
     const rp = await call('/rep/' + cfg.fleet.saved);
     check('...the saved report has the fleet\'s kill (not the one elsewhere) and the fleet with the pilot EVE placed', rp.s === 200 && rp.j.kills.length === 1 && rp.j.kills[0][0] === 9001 && rp.j.fleet.pilots.some((p) => p.id === 88) && rp.j.byName === 'Fc Pilot', JSON.stringify(rp.j).slice(0, 200));
     r2 = await a('roster', { tok: T.fc });
-    check('...FC/Admin see the link of the automatic report; hunters do not', r2.j.fk.auto[0].id === cfg.fleet.saved && r2.j.fleet.saved === cfg.fleet.saved && (await a('roster', { tok: T.hunt })).j.fk === undefined);
+    check('...FC/Admin see the link of the automatic report; hunters get neither the link nor the report number (0.17.27)', r2.j.fk.auto[0].id === cfg.fleet.saved && r2.j.fleet.saved === cfg.fleet.saved && ((h) => h.fk === undefined && h.fleet && h.fleet.saved === undefined)((await a('roster', { tok: T.hunt })).j));
     check('...it goes back to watching every 2 minutes', alarms.get('n8rth') - Date.now() > 100000);
     F.inFleet = true; await ar().alarm(); F.inFleet = false; F.kills = []; await ar().alarm(); await ar().alarm(); await ar().alarm(); cfg = stores.get('n8rth').get('cfg');
     check('...a fleet with no kills and no losses: no report is kept and the record is deleted', !cfg.fleet && cfg.audit.some((x) => /no kills or losses/.test(x.what)) && (cfg.autoReps || []).length === 1, JSON.stringify(cfg.autoReps));

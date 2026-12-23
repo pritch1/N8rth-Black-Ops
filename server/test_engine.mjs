@@ -2,6 +2,7 @@
    The other server tests run in Node, which forgives things the real engine refuses: on 23 Dec 2026 no pilot could log in on the test copy,
    because EVE was called with o.fetcher(...), and every Node test was green. Needs: npm i -g miniflare@4 (and NODE_PATH, see CLAUDE.md). */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 const { Miniflare, Response } = createRequire(import.meta.url)('miniflare');
@@ -11,15 +12,18 @@ const check = (n, ok, d = '') => { console.log((ok ? '  PASS  ' : '  FAIL  ') + 
 const { subtle } = globalThis.crypto, b64u = (x) => Buffer.from(x).toString('base64url');
 const kp = await subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
 const pub = await subtle.exportKey('jwk', kp.publicKey);
-async function token(id, name, aud = 'client123') {
-  const t = b64u(JSON.stringify({ alg: 'RS256', kid: 'k1', typ: 'JWT' })) + '.' + b64u(JSON.stringify({ sub: 'CHARACTER:EVE:' + id, name, iss: 'https://login.eveonline.com', aud: [aud, 'EVE Online'], iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 1000, scp: ['esi-location.read_location.v1'] }));
+async function token(id, name, aud = 'client123', scp = ['esi-location.read_location.v1']) {
+  const t = b64u(JSON.stringify({ alg: 'RS256', kid: 'k1', typ: 'JWT' })) + '.' + b64u(JSON.stringify({ sub: 'CHARACTER:EVE:' + id, name, iss: 'https://login.eveonline.com', aud: [aud, 'EVE Online'], iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 1000, scp }));
   return t + '.' + b64u(await subtle.sign('RSASSA-PKCS1-v1_5', kp.privateKey, Buffer.from(t)));
 }
+const S = { keys: true, fleet: false, slow: 0 }, wait = (ms) => new Promise((r) => setTimeout(r, ms)); /* switches of the pretend EVE */
 const CORP = { 1: 98335809, 2: 98335809, 4: 777 }, out = [];
 async function eve(request) { /* everything the servers ask outside comes here: nothing reaches the internet */
   const u = request.url; out.push(u);
-  if (u.includes('/oauth/jwks')) return Response.json({ keys: [{ ...pub, kid: 'k1', alg: 'RS256' }] });
+  if (u.includes('/oauth/jwks')) return !S.keys ? new Response('', { status: 503 }) : Response.json({ keys: [{ ...pub, kid: 'k1', alg: 'RS256' }] });
   if (u.includes('/characters/affiliation/')) return Response.json((await request.json()).filter((i) => CORP[i]).map((i) => ({ character_id: i, corporation_id: CORP[i], alliance_id: 500 })));
+  if (u.includes('/oauth/token')) { const id = +new URLSearchParams(await request.text()).get('refresh_token').split('-')[1]; return Response.json({ access_token: await token(id, 'Pilot ' + id, 'client123', ['esi-fleets.read_fleet.v1']), expires_in: 1200, refresh_token: 'refresh-' + id + '-x' }); }
+  if (/characters\/\d+\/fleet\//.test(u)) { if (S.slow) { S.asked = true; await wait(S.slow); } return S.fleet ? Response.json({ fleet_id: 900, fleet_boss_id: 2 }) : new Response('', { status: 404 }); }
   return new Response('', { status: 404 });
 }
 const files = (dir) => fs.readdirSync(path.join(ROOT, dir)).filter((f) => /^\w+\.js$/.test(f)).map((f) => ({ type: 'ESModule', path: dir + '/' + f, contents: fs.readFileSync(path.join(ROOT, dir, f), 'utf8') }));
@@ -27,11 +31,13 @@ const mods = (dir) => [...files(dir).sort((a) => (a.path.endsWith('/index.js') ?
 const vars = { CLIENT_IDS: 'client123' };
 /* Miniflare refuses a request with a foreign Origin; this small worker in front puts our page's Origin on, then calls the server like Cloudflare does */
 const FRONT = 'export default { fetch(r, env) { const h = new Headers(r.headers), to = h.get("X-To"); h.delete("X-To"); h.set("Origin", "https://pritch1.github.io"); return env[to].fetch(new Request(r.url, { method: r.method, headers: h, body: r.body })); } };';
-const mf = new Miniflare({ workers: [
+const STORE = fs.mkdtempSync(path.join(os.tmpdir(), 'nbo-engine-')); /* kept between the two starts below, like Cloudflare keeps it when a server copy is replaced */
+const start = () => new Miniflare({ durableObjectsPersist: STORE, workers: [
   { name: 'front', modules: [{ type: 'ESModule', path: 'front.js', contents: FRONT }], compatibilityDate: DATE, serviceBindings: { relay: 'relay', intel: 'intel' } },
   { name: 'relay', modules: mods('relay'), compatibilityDate: DATE, durableObjects: { ROOMS: 'Room' }, outboundService: eve, bindings: { ...vars, MEMBER_CORPS: '98335809', CREATORS: '98335809', SHARED_ADMINS: '1', FLEETKEY_SECRET: 'test-secret-0123456789abcdef0123456789abcdef' } },
   { name: 'intel', modules: mods('worker'), compatibilityDate: DATE, durableObjects: { ROOMS: { className: 'Room', scriptName: 'relay' } }, d1Databases: { DB: 'test' }, outboundService: eve, bindings: vars },
 ] });
+let mf = start();
 async function ask(server, p, tok, body) {
   const h = { 'X-To': server }; if (tok) h.Authorization = 'Bearer ' + tok; if (body) h['Content-Type'] = 'application/json';
   const r = await mf.dispatchFetch('https://server.example' + p, { method: body ? 'POST' : 'GET', headers: h, body: body ? JSON.stringify(body) : undefined });
@@ -59,6 +65,20 @@ try {
   r = await ask('intel', '/api/v1/summary', T.pilot); check('a pilot of the corporation may read the intel', r.s === 200, say(r));
   r = await ask('intel', '/api/v1/summary', T.out); check('...another corporation may not', r.s === 403, say(r));
   r = await ask('intel', '/api/v1/summary'); check('...nor somebody without a login', r.s === 401, say(r));
+  /* the four faults the reviewer found on 23 Dec 2026 (relay 0.17.27) */
+  r = await ask('relay', '/r/n8rth/sync', T.pilot, {}); check('Pilot Two is FC now', r.j.me.fc === true, say(r));
+  S.slow = 1500; r = await ask('relay', '/r/n8rth/fleetkey', T.pilot, { rt: 'refresh-2', cid: 'client123' }); check('an FC lets the server read their fleet', r.s === 200, say(r));
+  for (let i = 0; i < 80 && !S.asked; i++) await wait(100);
+  r = await ask('relay', '/r/n8rth/fleetkey', T.pilot, { stop: true }); check('...and presses Stop while a read is on its way', r.s === 200 && S.asked === true, say(r));
+  await wait(2500); r = await ask('relay', '/r/n8rth/sync', T.pilot, {}); check('...the key stays gone when that read ends', r.j.fk && r.j.fk.mine === false, say(r)); S.slow = 0;
+  r = await ask('relay', '/r/n8rth/fleetkey', T.pilot, { rt: 'refresh-2', cid: 'client123' }); /* its first read is due in 2 s: it falls into the outage */
+  await mf.dispose(); S.keys = false; mf = start(); /* a new server copy, while CCP's key list does not answer */
+  r = await ask('relay', '/r/n8rth/sync', T.pilot, {}); check('CCP does not answer: a pilot hears "EVE unreachable" (503), not "no login" (404)', r.s === 503 && r.j.error === 'eve_unreachable', say(r));
+  r = await ask('relay', '/shared', T.pilot); check('...the map is not told "not in the corporation" either', r.s === 503, say(r));
+  r = await ask('relay', '/feedback', T.pilot, { text: 'note while EVE is down', v: '0.0.0' }); check('...a feedback note still arrives, without the name', r.s === 200, say(r));
+  r = await ask('intel', '/api/v1/summary', T.pilot); check('...the intel server says the same', r.s === 503, say(r));
+  await wait(3000); S.keys = true;
+  r = await ask('relay', '/r/n8rth/sync', T.pilot, {}); check('...and when CCP is back, the FC\'s fleet key is still there', r.s === 200 && r.j.fk.mine === true, say(r));
   check('the servers asked only the pretend EVE', out.length > 0 && out.every((u) => /^https:\/\/(login\.eveonline\.com|esi\.evetech\.net)\//.test(u)), [...new Set(out)].join(' '));
-} finally { await mf.dispose(); }
+} finally { await mf.dispose(); fs.rmSync(STORE, { recursive: true, force: true }); }
 console.log('\n' + pass + ' passed, ' + fails + ' failed'); process.exit(fails ? 1 : 0);
