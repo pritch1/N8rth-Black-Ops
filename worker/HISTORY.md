@@ -1,0 +1,21 @@
+# The intel server, version by version
+
+Designed for the Cloudflare FREE plan: 5M D1 rows read/day, 100k rows written/day, 10 ms CPU per run.
+Budget (approx.): writes ~4.5k/day, reads ~40k/day from cron + 1 row per API call (cached 30 s per isolate).
+The old tables (killmails, archive_queue, esi_snapshots) are left untouched and are never queried.
+- 0.16.0 (M16): the collector counts its own D1 rows read/written per UTC day ("usage:YYYY-MM-DD", one upsert per run) and the
+summary shows them for the page's server status panel; report token compared in constant time; 500s no longer echo errors.
+- 0.17.1 (M17 battle reports): every kill where OUR alliance (the alliance of corporation TRACK_CORP, looked up at EVE every hour) is
+killer or victim is kept IN FULL (all attackers) for 90 days in table our_kill. /api/v1/ours lists them (for the page's "Our fights"),
+/api/v1/ours/full returns the full kills of a window (battle report + replay). Public killmail data only.
+- 0.17.6 (O-11): CORPORATION ONLY. Every read needs the EVE login of a pilot in MEMBER_CORPS (default TRACK_CORP), except /health,
+/api/v1/reports (its own token) and /api/v1/ours/full, which battle report links use: those stay open to anyone with the link and
+show public killmails only. 401 login = no valid login, 403 not_corp = another corporation. The login is checked here with CCP's
+keys and is never stored. The corporation is asked again every 30 minutes and for every renewed login.
+- 0.17.7: watches the feed for pilots the relay lists (private binding ROOMS to its class Room); see watchIds(). Nothing about them is kept here.
+- 0.17.8: also sends the killmail number and, for kills with at most 60 attackers, who else was on it.
+- 0.17.6 (O-2, S11): windows not in memory are limited per address (20 in 10 min), per server copy (30 in 10 min, 90 an hour) and by
+the rows they really read (150,000 an hour), so nobody can use up the day's database allowance.
+- 0.17.9: the page that may read is a setting (PAGE_URL), for the test copy.
+- 0.17.10: who may read is in ../server/access.js, one table for both servers.
+- 0.17.11: the one file is now one file per job. Same behaviour.

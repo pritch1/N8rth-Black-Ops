@@ -28,7 +28,7 @@ const st = (page) => page.evaluate(() => ({ s: window.__nbo.me().state, gate: wi
   const { srv, url } = await serve(), browser = await chromium.launch(), LAND = url + (url.includes('?') ? '&' : '?') + 'land=1';
   const start = async (extra = {}) => {
     const c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle });
-    await c.page.goto(url + 'build.html', { waitUntil: 'load' }); await c.page.evaluate((o) => { localStorage.setItem('nbo.hunters', JSON.stringify({ room: 'n8rth', joined: true })); for (const k in o) localStorage.setItem(k, o[k]); }, { ...(extra.out ? {} : { 'nbo.auth': JSON.stringify({ rt: 'rt-1', id: 90000001, name: 'Test Pilot', cid: CFG.clientId }) }), ...(extra.ls || {}) });
+    await c.page.goto(url + 'data/config.json', { waitUntil: 'load' }); /* same address, but a page that asks the servers for nothing */ await c.page.evaluate((o) => { localStorage.setItem('nbo.hunters', JSON.stringify({ room: 'n8rth', joined: true })); for (const k in o) localStorage.setItem(k, o[k]); }, { ...(extra.out ? {} : { 'nbo.auth': JSON.stringify({ rt: 'rt-1', id: 90000001, name: 'Test Pilot', cid: CFG.clientId }) }), ...(extra.ls || {}) });
     R.room.length = R.intel.length = R.tok.length = 0; R.shared = 0; return c;
   };
   console.log('A pilot of the corporation');

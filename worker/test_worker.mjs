@@ -1,8 +1,9 @@
 /* Local test: worker against an in-memory SQLite that mimics D1, with mocked R2Z2 and ESI. Counts rows read/written roughly via changes. */
 import { DatabaseSync } from 'node:sqlite';
-import fs from 'node:fs';
-fs.writeFileSync('./.test_build.mjs', fs.readFileSync('./index.js', 'utf8') + '\nexport { compact, buildIntel, migrate, collect, watchHits, refreshIntel, prune, collectEsi, route, cron, refreshTrack, trackMemo, corpCache, win };\n');
-const W = await import('./.test_build.mjs');
+import main from './index.js';
+import * as api from './api.js'; import * as cronJs from './cron.js'; import * as feed0 from './feed.js'; import * as hourly from './hourly.js'; import * as intel0 from './intel.js'; import * as lock from './lock.js'; import * as store from './store.js';
+import { whereCache } from '../server/eve.js';
+const W = { ...api, ...cronJs, ...feed0, ...hourly, ...intel0, ...lock, ...store, default: main, corpCache: whereCache };
 const sq = new DatabaseSync(':memory:');
 sq.exec("CREATE TABLE collector_state(key TEXT PRIMARY KEY, value TEXT, updated_at INTEGER); CREATE TABLE killmails(killmail_id INTEGER PRIMARY KEY, raw_json TEXT); INSERT INTO killmails VALUES(1,'old');");
 let stmts = 0;
