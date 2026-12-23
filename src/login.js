@@ -1,5 +1,5 @@
 /* login: EVE SSO (PKCE), tokens, location polling (M3). No client secret exists anywhere in this page. */
-const SSO = { auth: 'https://login.eveonline.com/v2/oauth/authorize', token: 'https://login.eveonline.com/v2/oauth/token', scope: 'esi-location.read_location.v1' };
+const SSO = { auth: 'https://login.eveonline.com/v2/oauth/authorize', token: 'https://login.eveonline.com/v2/oauth/token', revoke: 'https://login.eveonline.com/v2/oauth/revoke', scope: 'esi-location.read_location.v1' };
 const SCOPE_FAT = 'esi-characters.read_fatigue.v1';
 const SCOPE_KM = 'esi-killmails.read_killmails.v1'; /* optional (M11): My stats reads your recent killmails */
 const SCOPE_SHIP = 'esi-location.read_ship_type.v1', SCOPE_WP = 'esi-ui.write_waypoint.v1'; /* optional (M12): ship shown to your room; set autopilot waypoints */ /* optional, chosen by a tick box in the login box (M8) */
@@ -45,7 +45,7 @@ const LG = {
 };
 
 /* ---------- who may see the Advanced box (Client ID / callback) ----------
-   Admins are character names or IDs listed in data/config.json. This only tidies the screen for ordinary pilots:
+   Admins are the character IDs listed in data/config.json (names work in a copy of your own, but names can change hands). This only tidies the screen for ordinary pilots:
    it is NOT a security boundary (the Client ID is public anyway). Real server-checked roles come with M12.
    ?setup on the address unlocks the box on this browser (escape hatch, e.g. a wrong Client ID locks admins out of logging in). */
 const adminIds = () => (CONFIG.admins || []).map((x) => String(x).trim().toLowerCase());
@@ -264,7 +264,13 @@ function logout(reason) {
   store.del('nbo.auth');
   if (reason === 'expired') setStatus('bad', 'Your EVE login expired.', 'Please log in again.', 'login'); else setStatus('', '');
   renderAcct(); invalidateFx();
-  huLoggedOut(keep.tok, keep.rt, keep.cid); /* v0.16.2: leave the HUNTERS room (every character on this browser) and stop reporting */
+  huLoggedOut(keep.tok, keep.rt, keep.cid).catch(() => {}).then(() => revokeLogin(keep.rt, keep.cid)); /* v0.16.2: leave the HUNTERS room (every character on this browser) and stop reporting; only then, as leaving may need the login */
+}
+/* 0.17.74 (S7): cancel a login at EVE, so a copied one is worthless after Log out. EVE's answer cannot be read from a web page (no-cors), and
+   logging out works the same without it. */
+function revokeLogin(rt, cid) {
+  if (!rt || !cid) return;
+  fetch(SSO.revoke, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'token_type_hint=refresh_token&token=' + enc(rt) + '&client_id=' + enc(cid) }).catch(() => { /* offline: nothing more to do */ });
 }
 
 /* 0.17.68: log out in one tab or window and every other one goes back to the landing page too. The page is reloaded, so nothing

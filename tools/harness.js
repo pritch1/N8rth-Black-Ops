@@ -48,6 +48,7 @@ async function open(browser, opts = {}) {
     const m = (opts.mocks || []).find((x) => x.match.test(u));
     if (m) { log.mocked.push(u); return route.fulfill({ status: m.status || 200, headers: m.headers || { 'access-control-allow-origin': '*' }, body: (typeof m.body === 'string' || Buffer.isBuffer(m.body)) ? m.body : JSON.stringify(m.body) }); }
     if (/workers\.dev\/shared(\?ping=1&role=(trouble|fleet))?$/.test(u)) { log.mocked.push(u); return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: '{"ok":true,"admin":false,"ansi":"","harb":[],"at":0}' }); } /* v0.17.2: an empty alliance list unless a test answers it */
+    if (/login\.eveonline\.com\/v2\/oauth\/revoke/.test(u)) { log.mocked.push(u); return route.fulfill({ status: 200, body: '' }); } /* 0.17.74: log out cancels the login */
     log.external.push(u); return route.abort();
   });
   const page = await ctx.newPage();
@@ -68,4 +69,6 @@ async function setView(page, mode) {
   await page.click('[data-tool="view"] .tb'); await page.click(mode === '3d' ? '#m3d' : '#m2d'); await page.click('[data-tool="view"] .tb');
 }
 
-module.exports = { setView, chromium, serve, open, check, summary, LOGO_MOCK, PRICES_MOCK, PRICES };
+/* 0.17.74: the page Admin is known by character ID; this makes a test pilot the Admin */
+const asAdmin = (id) => (html) => html.replace(/"admins":\[[^\]]*\]/, '"admins":["' + id + '"]');
+module.exports = { asAdmin, setView, chromium, serve, open, check, summary, LOGO_MOCK, PRICES_MOCK, PRICES };

@@ -34,13 +34,13 @@ def changelog():
 
 def csp(html):
     """M16: Content-Security-Policy. Only this page's own script runs (pinned by its SHA-256); it may talk only to EVE,
-    zKillboard and our two servers (any *.workers.dev too, for an Admin's own relay). JSON <script type> blocks are data."""
+    zKillboard and our two servers. JSON <script type> blocks are data."""
     runs = [m.group(1) for m in re.finditer(r"<script>(.*?)</script>", html, re.S)]
     assert len(runs) == 1, "expected exactly one executable <script>"
     digest = base64.b64encode(hashlib.sha256(runs[0].encode("utf-8")).digest()).decode()
     cfg = json.load(open(os.path.join(ROOT, "data", "config.json"), encoding="utf-8"))
     own = sorted({"%s://%s" % (urlparse(cfg[k]).scheme, urlparse(cfg[k]).netloc) for k in ("relayUrl", "intelUrl") if cfg.get(k)})
-    connect = ["'self'", "https://esi.evetech.net", "https://login.eveonline.com", "https://zkillboard.com", "https://r2z2.zkillboard.com", "https://*.workers.dev"] + own
+    connect = ["'self'", "https://esi.evetech.net", "https://login.eveonline.com", "https://zkillboard.com", "https://r2z2.zkillboard.com"] + own  # 0.17.74 (S10): no other workers.dev address
     return "; ".join([
         "default-src 'none'",
         "script-src 'sha256-%s'" % digest,

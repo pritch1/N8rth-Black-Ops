@@ -24,6 +24,7 @@ An intel map and battle report tool for EVE Online, Black Ops first. Corporation
 | Build-a-report page | `src/build.html` | GitHub Pages, `build.html` |
 | Relay (rooms, roles, fleet, cards, links, locator) | `relay/` | Cloudflare Worker `north-black-ops-relay`, one Durable Object class `Room` |
 | Intel server (kills, collector) | `worker/` | Cloudflare Worker `north-black-ops-intel`, D1 `nbo-intelligence` |
+| Who may do what (both servers) | `server/access.js` | the one role table; `server/test_access.mjs` tries every role against both servers |
 | Phone app files | `pwa/` | copied to the site root by the build |
 | Test copy (own page address, servers, database, EVE app) | `testcopy/` | see `testcopy/README.md` |
 
@@ -55,6 +56,7 @@ node tools/run_tests.js M12 M17o relay   # only these
 3. PUT the new code with the same bindings, plus `keep_bindings: ["secret_text"]`, or the secrets are lost. No migrations unless a new class was added.
 4. Check `/health` shows the new version, then record version, hash and undo version.
 - The free plan's daily limits (100,000 requests; 5M rows read, 100,000 written) are shared by the whole Cloudflare account.
+- Both servers import `server/access.js`: upload it with them (module names `relay/index.js` or `worker/index.js`, and `server/access.js`), and deploy both when it changes.
 - `wrangler.toml` files are a record of the live settings, not what deploys them.
 
 ## Things EVE taught us

@@ -1,6 +1,7 @@
 /* 0.17.3/0.17.4 test: Ops › Fleet ("Fleet up / Stand down"), the fleet report, its kill rule, zKillboard fallback, saved reports. The relay and our intel server are mocked here
    (the real relay's fleet record has its own tests in relay/test_relay.mjs). */
-const { chromium, serve, open, check, summary, LOGO_MOCK, PRICES_MOCK } = require('./harness');
+const { asAdmin, chromium, serve, open, check, summary, LOGO_MOCK, PRICES_MOCK } = require('./harness');
+let ADMIN = 1; /* the character ID of the page Admin, read each time a page is served */
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const UNI = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'universe.json'), 'utf8'));
@@ -76,7 +77,7 @@ const handle = async (route, rq) => {
 const txt = (page, sel) => page.textContent(sel);
 
 (async () => {
-  const { srv, url } = await serve();
+  const { srv, url } = await serve((h) => asAdmin(ADMIN)(h));
   const browser = await chromium.launch();
   const c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle }), page = c.page;
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await sleep(300);
@@ -165,7 +166,7 @@ const txt = (page, sel) => page.textContent(sel);
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
 
   console.log('Demo mode');
-  TOKNAME = 'pritch1'; await page.evaluate((cid) => { localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'r', id: 90000001, name: 'pritch1', cid })); localStorage.setItem('nbo.hunters', JSON.stringify({ demo: true })); }, CFG.clientId);
+  TOKNAME = 'pritch1'; ADMIN = 90000001; await page.evaluate((cid) => { localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'r', id: 90000001, name: 'pritch1', cid })); localStorage.setItem('nbo.hunters', JSON.stringify({ demo: true })); }, CFG.clientId);
   const before = R.posts.length;
   await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await sleep(500);
   await page.click('#tabs [data-tab="blops"]'); await page.click('#subtabs [data-sub="ops"]');

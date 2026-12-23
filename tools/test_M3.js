@@ -1,7 +1,7 @@
 /* M3 test: EVE login (PKCE), location polling, portrait marker, Back to my location.
    Everything outside the page is MOCKED: EVE login (authorize + token), ESI location, the portrait image.
    Nothing here talks to the real EVE servers, so the live checks in the M3 gate message stay open until you do them in the game. */
-const { setView, chromium, serve, open, check, summary, LOGO_MOCK, PRICES } = require('./harness');
+const { asAdmin, setView, chromium, serve, open, check, summary, LOGO_MOCK, PRICES } = require('./harness');
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 
 const ROOT = path.join(__dirname, '..');
@@ -423,6 +423,11 @@ async function dragMap(page, dx, dy) {
   await c.ctx.close();
 
   S = newState(); S.name = 'pritch1'; c = await boot(browser, S, { url: baked.url }); page = c.page;
+  await page.click('#acctBtn'); await page.click('#loginBtn'); await until(page, () => window.__nbo.me().state === 'in' && window.__nbo.me().sys, null, 12000);
+  check('0.17.74 (S8): a pilot who only has the Admin\'s NAME is no Admin; the character ID counts', (await me(page)).name === 'pritch1' && (await me(page)).admin === false);
+  await c.ctx.close();
+  const adm = await serve((html) => asAdmin(CHAR_ID)(html.replace(/"clientId":"[^"]*"/, '"clientId":"' + CID + '"')));
+  S = newState(); S.name = 'pritch1'; c = await boot(browser, S, { url: adm.url }); page = c.page;
   await page.click('#acctBtn'); await page.click('#loginBtn');
   await until(page, () => window.__nbo.me().state === 'in' && window.__nbo.me().sys, null, 12000);
   await page.click('#acctBtn'); await sleep(150);
@@ -432,7 +437,8 @@ async function dragMap(page, dx, dy) {
   await shot(page, 'NBO-M3-admin-box.jpg');
   await page.click('#logoutBtn'); await page.click('#acctBtn'); await sleep(100);
   check('after logging out the Advanced box is hidden again', !(await page.isVisible('#adv')));
-  await c.ctx.close();
+  const rv = c.log.requests.filter((r) => /oauth\/revoke/.test(r.url)); check('0.17.74 (S7): log out cancels the login at EVE, once, with the refresh token in the body', rv.length === 1 && rv[0].method === 'POST' && /token=RT-1&client_id=/.test(rv[0].post) && !/RT-1/.test(rv[0].url), JSON.stringify(rv.map((r) => r.post)));
+  await c.ctx.close(); adm.srv.close();
 
   S = newState(); c = await boot(browser, S, { url: baked.url }); page = c.page;
   await page.evaluate(([id, cid]) => localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'RT-1', id, name: 'pritch1', cid })), [CHAR_ID, CID]);

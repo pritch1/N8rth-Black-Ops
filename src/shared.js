@@ -14,7 +14,7 @@ function gateStart() {
 }
 function gateOpen(member) {
   clearTimeout(GATE.t); if (member) store.set('nbo.member', String(LG.id));
-  if (GATE.st !== 'open') { GATE.st = 'open'; landSync(); }
+  if (GATE.st !== 'open') { GATE.st = 'open'; landSync(); huAskInvite(); }
 }
 function notCorp() { /* the relay answered "not_corp" for the main login: back to the landing page */
   if (LG.state !== 'in') return;

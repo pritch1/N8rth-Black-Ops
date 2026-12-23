@@ -5,7 +5,7 @@
    Every hunter row shows gate jumps + true ly to the focused trouble maker and whether that trouble maker is in your jump range.
    The map draws an animated link line from each hunter to the trouble maker along the real gate path (brief Part 11). */
 const HU = {
-  cfg: { url: '', room: '', role: 'fleet', share: 'on', joined: false, demo: false, alertOn: true, alertN: 5, note: '' },
+  cfg: { room: '', role: 'fleet', share: 'on', joined: false, demo: false, alertOn: true, alertN: 5, note: '' },
   key: '', st: 'idle', err: '', me: null, whoSees: null, roster: [], focus: 0, at: 0, skew: 0,
   admin: null, adminErr: '', force: false, alts: [], pollT: 0, repT: 0, shipT: 0, ship: 0, busy: false, near: new Set(), paths: new Map(), lines: [], demoT: 0, demo: null,
 };
@@ -14,7 +14,7 @@ const HU_ROLE = { hunter: 'HUNTER', trouble: 'TROUBLE MAKER', fleet: 'FLEET' }; 
 const huRoleOk = (r) => (r === 'trouble' ? 'trouble' : 'fleet'); /* 0.17.69: what a pilot may choose */
 const huIsHunter = () => !!(HU.me && !HU.cfg.demo && HU.me.role === 'hunter'), huMyRole = () => (huIsHunter() ? 'hunter' : HU.cfg.role); /* the relay says who is a hunter */
 const huEl = (id) => $(id);
-const huUrl = () => (HU.cfg.url || CONFIG.relayUrl || '').replace(/\/$/, '');
+const huUrl = () => (CONFIG.relayUrl || '').replace(/\/$/, '');
 const huRoom = () => String(HU.cfg.room || '').trim().toLowerCase();
 const HU_HOME = 'n8rth', huHome = () => huRoom() === HU_HOME; /* 0.17.20: the alliance room, no key */
 function saveHu() { store.set('nbo.hunters', JSON.stringify(HU.cfg)); if (HU.key) store.set('nbo.roomkey', HU.key); else store.del('nbo.roomkey'); }
@@ -22,7 +22,6 @@ function loadHu() {
   const o = readJson('nbo.hunters');
   if (o && typeof o === 'object') {
     const c = HU.cfg;
-    if (typeof o.url === 'string' && /^https:\/\/[^\s]+$/.test(o.url)) c.url = o.url.slice(0, 200);
     if (typeof o.room === 'string') c.room = o.room.slice(0, 40);
     c.role = huRoleOk(o.role);
     c.share = o.share === false || o.share === 'off' ? 'off' : o.share === 'hidden' ? 'hidden' : 'on'; c.joined = !!o.joined; c.demo = !!o.demo; c.alertOn = o.alertOn !== false;
@@ -139,6 +138,7 @@ async function huLoggedOut(tok, rt, cid) {
   renderHunters(); renderToolsChip();
 }
 function huLoginChanged() { /* v0.16.2: back in after a log out: rejoin the room you were in (sharing as you left it) */
+  if (LG.state === 'in') huAskInvite(); else $('invite').hidden = true;
   demoGate();
   if (LG.state === 'in') altTick(); else renderRangeFrom(); /* 0.17.7 */
   if (LG.state === 'in' && HU.cfg.joined && !HU.cfg.demo && HU.st !== 'in' && HU.st !== 'joining' && !HU.polling && !HU.leaving) huJoin();
@@ -257,15 +257,28 @@ async function huCopyInvite(role) {
   try { await navigator.clipboard.writeText(u); flash(HU_ROLE[role] + ' link copied. Pilots on the allow list get straight in; others wait for an FC or Admin.'); }
   catch (_) { window.prompt('Copy this ' + HU_ROLE[role] + ' link:', u); }
 }
-function huTakeInvite() { /* a join link opened: remember room, key and role, then join (after the EVE login if needed) */
+function huTakeInvite() { /* a join link opened: keep it, ask once the pilot is logged in (0.17.74, S4: nothing is joined or shared by opening a link) */
   const h = new URLSearchParams(location.hash.replace(/^#/, '')), room = huClean(h.get('join') || ''), key = h.get('k') || '';
   if (!room) return false;
   try { history.replaceState(null, '', location.pathname + location.search); } catch (_) { /* not fatal */ }
   if (!/^[a-z0-9-]{3,40}$/.test(room) || (room !== HU_HOME && (key.length < 8 || key.length > 100))) { flash('That join link is not complete.'); return false; }
-  HU.cfg.room = room; HU.key = key; HU.cfg.role = huRoleOk(h.get('role')); HU.cfg.joined = true; HU.cfg.share = 'on'; HU.cfg.demo = false; saveHu();
-  HU.invited = true;
-  flash(LG.state === 'in' ? 'Joining room ' + room + ' as ' + HU_ROLE[HU.cfg.role] + '.' : 'Join link for room ' + room + ' (' + HU_ROLE[HU.cfg.role] + '): log in with EVE and you join it.');
+  const v = { room, key, role: huRoleOk(h.get('role')), at: Date.now() }; store.set('nbo.invite', JSON.stringify(v)); /* EVE's login page comes in between */
+  if (LG.state !== 'in') flash('Join link for room ' + room + ' (' + HU_ROLE[v.role] + '): log in with EVE, then you are asked whether to join.');
+  huAskInvite();
   return true;
+}
+function huInviteNow() { let v = null; try { v = JSON.parse(store.get('nbo.invite') || 'null'); } catch (_) { v = null; } if (v && !(Date.now() - v.at < 3600000)) { store.del('nbo.invite'); v = null; } return v; } /* an hour at most */
+function huAskInvite() { /* the question, on top of the map */
+  const v = huInviteNow(); if (!v || LG.state !== 'in' || GATE.st !== 'open') return;
+  if (HU.cfg.joined && !HU.cfg.demo && huRoom() === v.room && HU.cfg.role === v.role && HU.cfg.share === 'on' && (v.room === HU_HOME || HU.key === v.key)) { store.del('nbo.invite'); return; } /* nothing would change */
+  $('inviteTx').textContent = 'You join as ' + HU_ROLE[v.role] + '. Your location is then shared: FCs and Admins see your system, ship and jump timer' + (v.role === 'trouble' ? ', and so do hunters once an FC approves you' : '') + '.';
+  $('inviteT').textContent = 'Join room ' + v.room + '?'; $('invite').hidden = false; $('inviteNo').focus();
+}
+function huAnswerInvite(yes) {
+  const v = huInviteNow(); store.del('nbo.invite'); $('invite').hidden = true;
+  if (!v || !yes) return;
+  HU.cfg.room = v.room; HU.key = v.key; HU.cfg.role = v.role; HU.cfg.joined = true; HU.cfg.share = 'on'; HU.cfg.demo = false; saveHu();
+  flash('Joining room ' + v.room + ' as ' + HU_ROLE[v.role] + '.'); huJoin();
 }
 function huAlerts() { /* a trouble maker appearing within N gate jumps of me (or my origin): once each time they come within range */
   const here = hereSys() >= 0 ? hereSys() : RG.origin; if (here < 0 || !HU.cfg.alertOn) return;
@@ -430,7 +443,7 @@ async function setAltShare(a, state) {
 function setAltRole(a, role) { a.role = huRoleOk(role); a.pingAt = 0; saveAlts(); altReport(a); renderHunters(); }
 async function removeAlt(a) {
   if (HU.st === 'in') { try { await huCall('leave', {}, 'POST', a); } catch (_) { /* fine */ } }
-  HU.alts = HU.alts.filter((x) => x !== a); saveAlts(); renderHunters(); flash(a.name + ' removed from this browser.');
+  HU.alts = HU.alts.filter((x) => x !== a); saveAlts(); renderHunters(); revokeLogin(a.rt, a.cid); flash(a.name + ' removed from this browser.');
 }
 function altSection(box) {
   box.textContent = '';
@@ -596,7 +609,6 @@ function huSetup(box, enabled) {
   jb.id = 'huJoin'; cb.id = 'huCreate'; jb.disabled = cb.disabled = !enabled; row.append(jb, cb);
   if (!huHome()) { const hb = huBtn('Back to N8RTH (corp room)', huBackHome); hb.id = 'huHome'; hb.disabled = !enabled; row.append(hb); }
   fb.append(row, huMk('div', 'sub', (huHome() ? 'You are in N8RTH, the corp room: every pilot of the corporation who logs in is in it, no key. You see your own pin; FCs and Admins see everyone. ' : '') + 'Rooms are private and not listed anywhere. Only pilots of the corporation with the key and an allow rule get in. Roles are the same in every room, so your FCs and Admins run a room you create.'));
-  if (isAdmin()) { const u = fld('Relay address (admins)', 'huUrl', HU.cfg.url || CONFIG.relayUrl || ''); u.addEventListener('change', () => { if (/^https:\/\/\S+$/.test(u.value.trim())) { HU.cfg.url = u.value.trim(); saveHu(); } }); }
   d.append(fb); box.append(d);
 }
 function huAdminPanel(box) {
@@ -737,6 +749,7 @@ function bindHunters() {
     const fo = e.target.closest('[data-focus]'); if (fo) { HU.focus = +fo.dataset.focus; huAfterRoster(); return; }
     const b = e.target.closest('[data-i]'); if (b) focusSystem(+b.dataset.i);
   });
+  $('inviteYes').addEventListener('click', () => huAnswerInvite(true)); $('inviteNo').addEventListener('click', () => huAnswerInvite(false));
   const chip = document.createElement('button'); chip.type = 'button'; chip.id = 'shareChip'; chip.className = 'schip'; chip.hidden = true;
   chip.addEventListener('click', () => setShare(cycleShare(HU.cfg.share))); $('tools').append(chip);
   $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab="hunters"]'); if (b && HU.st !== 'in' && HU.st !== 'joining' && !HU.pollT && !HU.polling) huJoin(); });

@@ -1,6 +1,7 @@
 /* 0.17.7 test: sharing chip cycles ON -> HIDDEN -> OFF; Settings › Server status for the page Admin only; extra characters read
    without a room (location, ship, jump fatigue); Range tab "Range from"; Timers window stack (my characters + fleet). EVE and relay mocked. */
-const { chromium, serve, open, check, summary, LOGO_MOCK, PRICES_MOCK } = require('./harness');
+const { asAdmin, chromium, serve, open, check, summary, LOGO_MOCK, PRICES_MOCK } = require('./harness');
+let ADMIN = 1; /* the character ID of the page Admin, read each time a page is served */
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const UNI = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'universe.json'), 'utf8'));
@@ -51,7 +52,7 @@ const handle = async (route, rq) => {
 const txt = (page, sel) => page.textContent(sel);
 
 (async () => {
-  const { srv, url } = await serve();
+  const { srv, url } = await serve((h) => asAdmin(ADMIN)(h));
   const browser = await chromium.launch();
   let c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle }), page = c.page;
   await c.ctx.addInitScript((cid) => {
@@ -121,7 +122,7 @@ const txt = (page, sel) => page.textContent(sel);
   check('no page errors', realErrors(c.log).length === 0, realErrors(c.log).join(' | ').slice(0, 300));
   await c.ctx.close();
 
-  E.mainName = 'pritch1';
+  E.mainName = 'pritch1'; ADMIN = 90000001;
   c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle }); page = c.page;
   await c.ctx.addInitScript((cid) => localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'r', id: 90000001, name: 'pritch1', cid })), CFG.clientId);
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo && __nbo.me().state === 'in');

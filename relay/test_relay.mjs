@@ -1,7 +1,7 @@
 /* Local test of the relay: real RS256 tokens signed with a test key (served as a mocked CCP JWKS), mocked ESI, Durable Objects in memory.
    Covers the brief Part 8.7 checklist parts that a server can prove. */
 import fs from 'node:fs';
-fs.writeFileSync('./.test_build.mjs', fs.readFileSync('./index.js', 'utf8') + '\nexport { handle, verifyToken, sha256, cardTries, cardEsi, badIds, charInfo, charCache, isMember, readLocate };\n');
+fs.writeFileSync('./.test_build.mjs', fs.readFileSync('./index.js', 'utf8') + '\nexport { handle, verifyToken, sha256, cardTries, cardEsi, badIds, charInfo, charCache, readLocate };\n');
 const { handle, readLocate, Room, cardTries, cardEsi, badIds, charCache, verifyToken } = await import('./.test_build.mjs');
 const { subtle } = globalThis.crypto;
 let pass = 0, fails = 0;
