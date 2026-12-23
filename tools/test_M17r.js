@@ -11,7 +11,7 @@ const ALL = [kill(1001, T0 - 20), kill(1002, T0 + 30), kill(1003, T1 - 600), kil
 const R = { silent: true, zk: 0, win: [], winFail: false, partFail: false, names: 0, namesFail: 0, ev: 0, evSilent: false };
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200) => route.fulfill({ status: s, headers: J, body: JSON.stringify(b) }).catch(() => {});
-  if (/zkillboard\.com\/api/.test(u)) { R.zk++; if (R.silent) return true; await f([{ killmail_id: 1, zkb: { droppedValue: 1e6, fittedValue: 2e6 } }]); return true; } /* true without an answer = silence */
+  if (/zkillboard\.com\/api/.test(u)) { R.zk++; if (R.silent) return true; if (R.zkList && /systemID/.test(u)) { await f([3001, 3002, 4404].map((id) => ({ killmail_id: id, zkb: { hash: 'd', totalValue: 5e8, droppedValue: 1e6, fittedValue: 1e6 } }))); return true; } await f([{ killmail_id: 1, zkb: { droppedValue: 1e6, fittedValue: 2e6 } }]); return true; } /* true without an answer = silence */
   if (/ours\/full/.test(u)) {
     const q = new URL(u).searchParams, a = +q.get('from'), b = +q.get('to'); R.win.push([a, b]);
     if (R.winFail) { await f({ error: 'internal_error' }, 500); return true; }
@@ -20,7 +20,7 @@ const handle = async (route, rq) => {
     await f({ from: a, to: b, alliance: 99010468, kills: ALL.filter((k) => k.t >= a && k.t <= b) }); return true;
   }
   if (/relay[^/]*\/link/.test(u)) { await f({ id: 'abcdefghij' }); return true; }
-  if (/\/killmails\//.test(u)) { R.ev++; if (R.evSilent) return true; }
+  if (/\/killmails\//.test(u)) { R.ev++; if (R.evSilent) return true; if (R.evSlow && /\/30(05|06|07)\//.test(u)) await sleep(23000); if (/\/30\d\d\//.test(u)) { const id = +/killmails\/(\d+)/.exec(u)[1]; await f({ killmail_id: id, killmail_time: new Date(T0 * 1000).toISOString(), solar_system_id: SYS, victim: {}, attackers: [] }); return true; } }
   if (/\/killmails\/2002\//.test(u)) { await f({ killmail_id: 2002, killmail_time: new Date(T0 * 1000).toISOString(), solar_system_id: SYS, victim: {}, attackers: [] }); return true; }
   if (/\/killmails\//.test(u)) { await f({ error: 'x' }, 502); return true; }
   if (/markets\/prices/.test(u)) { await f([]); return true; }
@@ -47,6 +47,10 @@ const handle = async (route, rq) => {
   check('...and after one passing error the names are there', await shown() && /^N9/.test(await p.evaluate(() => D.K[0].at[0].name || D.K[0].at[0].n)), await p.evaluate(() => JSON.stringify(D.K[0].at[0]).slice(0, 120)));
   R.evSilent = true; const e0 = R.ev, t2 = Date.now(), none = await p.evaluate(async () => (await esiKills(Array.from({ length: 40 }, (_, i) => [3000 + i, 'c']))).length);
   check('EVE silent on killmails: it stops asking after the first five, 40 kills cost one time limit', none === 0 && R.ev - e0 === 5 && Date.now() - t2 < 30000, (R.ev - e0) + ' asked, ' + Math.round((Date.now() - t2) / 1000) + ' s'); R.evSilent = false;
+  R.evSlow = true; const slow = await p.evaluate(async () => { evLate = 0; evMiss.clear(); const l = await esiKills(Array.from({ length: 40 }, (_, i) => [3000 + i, 'c'])); return [l.length, evMiss.size]; }); R.evSlow = false;
+  check('three slow kills in one group do not stop the others, and they are counted as missing', slow.join() === '37,3', slow.join());
+  const Z = 'report.html?zk=' + SYS + '-' + new Date((T0 - 600) * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 12); R.zkList = true; await p.goto(url + Z, { waitUntil: 'load' }); await until(() => p.isVisible('#notes'), 40000);
+  check('a zKillboard report with a kill EVE does not give says so', /EVE could not give 1 kill just now, so this report may be incomplete/.test(await p.textContent('#notes')) && await p.isVisible('#notes'), await p.evaluate(() => [document.getElementById('notes').textContent, document.getElementById('banner').hidden].join())); R.zkList = false;
   console.log('A slow phone, a busy server');
   R.partFail = true; await p.goto(LINK + '&x=4', { waitUntil: 'load' }); check('the first minutes cannot be read: the rest of the window still opens', await until(shown, 20000) && (await p.evaluate(() => D.K.length)) === 2); R.partFail = false;
   await c.ctx.addInitScript((kills) => { const f0 = window.fetch; window.fetch = (u, o) => { /* a slow line: the answer arrives in eight pieces, one every 3.2 seconds */

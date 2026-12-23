@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-report-version" content="0.17.79">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AXXcQjr6prqQ4Z+cb+vWkyu/kFhKSl5eprGQzvtCpfM='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-report-version" content="0.17.78">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-64ueLd8q+PmVEz7Ik5ucFBe87wEYgX+hTGYv2bgwdfY='; style-src 'unsafe-inline'; img-src data: https://images.evetech.net; font-src data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -551,13 +551,17 @@ function fromEsi(k, hash, iskV, dropV, fitV) { const v = k.victim || {}, att = A
   return { id: +k.killmail_id, t: Math.floor(Date.parse(k.killmail_time) / 1000), s: +k.solar_system_id, isk: Math.round(+iskV || 0), h: String(hash || ''), drop: dropV === undefined || dropV === null ? null : +dropV, fit: +fitV || 0, it: [...droppedItems(v.items, new Map())], imp: (Array.isArray(v.items) ? v.items : []).filter((x) => x.flag === 89).map((x) => [+x.item_type_id, (+x.quantity_dropped || 0) + (+x.quantity_destroyed || 0)]), fi: fittedItems(v.items),
     v: [+v.character_id || 0, +v.corporation_id || 0, +v.alliance_id || 0, +v.ship_type_id || 0, +v.damage_taken || 0],
     a: att.slice(0, 500).map((x) => [+x.character_id || 0, +x.corporation_id || 0, +x.alliance_id || 0, +x.ship_type_id || 0, +x.damage_done || 0, x.final_blow ? 1 : 0]), n: att.length }; }
-let evLate = 0; /* killmail reads in a row that EVE left unanswered. After 3 no more are asked for this report, instead of waiting for each */
-async function killmail(id, h) {
-  if (evLate >= 3) throw new Error('EVE does not answer');
-  try { const d = await jget(ESI + '/killmails/' + (+id) + '/' + encodeURIComponent(h) + '/'); evLate = 0; return d; } catch (e) { if (e.late) evLate++; throw e; }
+/* killmails from EVE, read a few at a time. evLate counts reads left unanswered in groups where ALL were: from 3 on no more are asked for this report,
+   instead of waiting for each. One slow kill among answered ones never stops the rest. evMiss = kills EVE did not give: the report says so */
+let evLate = 0; const evMiss = new Set();
+async function killmails(list) { /* [[id, hash]] -> EVE's killmails in the same order, null where there is none */
+  if (evLate >= 3) { for (const [id] of list) evMiss.add(+id); return list.map(() => null); }
+  let late = 0, asked = 0;
+  const out = await Promise.all(list.map(([id, h]) => { if (!h) return null; asked++; return jget(ESI + '/killmails/' + (+id) + '/' + encodeURIComponent(h) + '/').then((d) => { evMiss.delete(+id); return d; }, (e) => { evMiss.add(+id); if (e.late) late++; return null; }); }));
+  evLate = asked && late === asked ? evLate + late : 0; return out;
 }
 async function esiKills(list) { const out = [];
-  for (let k = 0; k < list.length; k += 5) { const part = await Promise.all(list.slice(k, k + 5).map(([id, h, v, dr, ft]) => (h ? killmail(id, h).then((d) => fromEsi(d, h, v, dr, ft)).catch(() => null) : null))); for (const x of part) if (x && x.id && x.t) out.push(x); }
+  for (let k = 0; k < list.length; k += 5) { const part = list.slice(k, k + 5), got = await killmails(part); got.forEach((d, i) => { const [, h, v, dr, ft] = part[i], x = d && fromEsi(d, h, v, dr, ft); if (x && x.id && x.t) out.push(x); }); }
   return out; }
 async function esiNames(ids) { const out = new Map(); ids = [...new Set(ids.map(Number))].filter((x) => x > 0).slice(0, 3000);
   const go = async (arr, depth, retry) => { if (!arr.length) return; try { const l = await timed(ESI + '/universe/names/', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(arr) }, (r) => (r.ok ? r.json() : r.status === 404 || r.status === 400 ? null : false)); if (l === false) { if (retry) return; await new Promise((z) => setTimeout(z, 2000)); return go(arr, depth, true); } if (l) { for (const x of l) out.set(+x.id, x.name); return; } } catch (_) { return; } /* only "one of these does not exist" is worth halving the list; a server error gets one more try, as EVE counts every failed request */
@@ -606,7 +610,7 @@ async function zkWindowKills(sysList, t0, t1, known) {
 let GOT = null; const NAMES = new Map();
 async function namesFor(ids) { const want = ids.filter((id) => id > 0 && !NAMES.has(+id)); if (want.length) for (const [id, n] of await esiNames(want)) NAMES.set(id, n); return NAMES; }
 async function loadReal(kind, arg) {
-  evLate = 0; prog('Opening the report…');
+  evLate = 0; evMiss.clear(); prog('Opening the report…');
   CFG = await jget('data/config.json'); const sj = await jget('data/ships.json');
   SH = { groups: sj.groups, byId: new Map(sj.ships.map((s) => [s[0], { name: s[1], group: sj.groups[s[3]] || '', flags: s[4] }])) };
   const relay = (CFG.relayUrl || '').replace(/\/$/, '');
@@ -685,11 +689,12 @@ async function loadReal(kind, arg) {
   raw = raw.filter((k) => k && k.v && Array.isArray(k.a)).sort((a, b) => a.t - b.t);
   if (LITE) { notes.push('lite mode (your browser restarted the page while opening it): no pictures' + (raw.length > 60 ? ', and only the biggest 60 of ' + raw.length + ' kills' : '')); if (raw.length > 60) raw = raw.sort((a, b) => b.isk - a.isk).slice(0, 60).sort((a, b) => a.t - b.t); }
   raw.forEach((k) => { if (k.a.length > 40) k.a = k.a.slice().sort((x, y) => y[4] - x[4]).slice(0, 40); }); /* keep the 40 hardest hitters of a huge kill */
+  if (kind !== 'rep' && evMiss.size) notes.push('EVE could not give ' + evMiss.size + ' kill' + (evMiss.size === 1 ? '' : 's') + ' just now, so this report may be incomplete'); /* a saved report counts its own */
   if (kind !== 'zk') { /* 0.17.29 */
     const todo = raw.filter((k) => !k.it && k.h);
     for (let i = 0; i < todo.length; i += 8) {
       prog('Reading what dropped: ' + Math.min(todo.length, i + 8) + ' of ' + todo.length + ' kills…');
-      await Promise.all(todo.slice(i, i + 8).map((k) => killmail(k.id, k.h).then((d) => { const e = fromEsi(d, k.h); k.it = e.it; k.fi = e.fi; k.imp = e.imp; }).catch(() => {})));
+      const part = todo.slice(i, i + 8); (await killmails(part.map((k) => [k.id, k.h]))).forEach((d, n) => { if (!d) return; const k = part[n], e = fromEsi(d, k.h); k.it = e.it; k.fi = e.fi; k.imp = e.imp; });
     }
   }
   if (!ours && fleet) { const ids = new Set(fleet.pilots.map((p) => p.id)), c = new Map(); for (const k of raw) for (const x of [k.v, ...k.a]) if (ids.has(x[0]) && x[2]) c.set(x[2], (c.get(x[2]) || 0) + 1); ours = [...c.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0])[0] || 0; }
