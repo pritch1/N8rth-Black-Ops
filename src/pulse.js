@@ -330,7 +330,7 @@ function bindPulse() {
   $('puArea').addEventListener('change', () => { PU.cfg.area = $('puArea').value; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg)); renderPulse(); });
   const pick = () => { const i = findSystem($('puSys').value); if (i < 0) { flash('No system found'); return; } PU.sys = i; renderPulse(); };
   $('puSys').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); pick(); } });
-  $('puSysGo').addEventListener('click', pick);
+  $('puSysGo').addEventListener('click', pick); $('puSys').addEventListener('input', (e) => { if (e.inputType === 'insertReplacementText') pick(); });
   $('puAnsi').value = PU.cfg.ansi;
   $('lkAnsi').addEventListener('click', () => { if (innerWidth <= 700) closeTop(); UI.tab = 'pulse'; setPanelOpen(true); renderTabs(); puStart(); const d = $('puAnsi').closest('details'); d.open = true; $('puAnsi').focus(); });
   $('puAnsiSave').addEventListener('click', () => {

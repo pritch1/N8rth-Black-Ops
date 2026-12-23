@@ -144,11 +144,11 @@ function opFleetSrvLine() {
 function opAutoLines(B) { /* 0.17.14 (item 45): watching for a fleet, and the last automatic reports */
   const K = HU.fk; if (!K) return;
   const who = (K.names || []).join(', '), hm = (ms) => new Date(ms).toISOString().slice(11, 16), day = (ms) => new Date(ms).toISOString().slice(5, 10);
-  if (who && !(HU.fleet && !HU.fleet.t1)) B.append(opMk('div', 'sub', 'Watching for a fleet: when ' + who + ' is fleet boss in EVE, the fleet record starts by itself (checked every 2 minutes).'));
+  if (who && !(HU.fleet && !HU.fleet.t1)) B.append(opMk('div', 'sub', 'On: records by itself when ' + who + ' is fleet boss in EVE.'));
   for (const a of (K.auto || []).slice(0, 3)) {
-    const row = opMk('div', 'sub'), l = opMk('a', '', 'Open report');
+    const row = opMk('div', 'opr'), l = opMk('a', '', 'Report');
     l.href = 'report.html?rep=' + encodeURIComponent(a.id); l.target = '_blank'; l.rel = 'noopener';
-    row.append('Saved automatically: ' + day(a.t0) + ' ' + hm(a.t0) + '–' + hm(a.t1) + ' EVE · ' + a.byName + ' · ' + a.kills + ' kills and losses · ', l);
+    row.append(opMk('b', '', day(a.t0) + ' ' + hm(a.t0) + '–' + hm(a.t1)), opMk('span', '', a.byName + ' · ' + a.kills + ' kills'), l);
     B.append(row);
   }
 }
@@ -162,19 +162,19 @@ function renderOpFleet() {
   else if (!lead) B.append(opMk('div', 'sub', 'No fleet is up.'));
   if (lead) { /* 0.17.80: the record runs by itself once the server may read the fleet; the buttons for doing it by hand are then folded away */
     const K = HU.fk || {}, auto = !!(K.mine || (K.names || []).length), row = (...b) => { const r = opMk('div', 'row'); r.append(...b.filter(Boolean)); if (OP.fleetBusy) r.querySelectorAll('button').forEach((x) => { x.disabled = true; }); return r; };
-    const upB = () => opBtn('Fleet up', () => opFleet('up'), auto ? '' : 'pri', 'opFleetUp'), rep = F && opBtn('Fleet report', () => opFleet('read'), up ? '' : 'pri', 'opFleetRep'), give = () => opBtn('Record my fleets by itself', () => startLogin('fleetkey'), 'pri', 'opFkGive');
+    const upB = () => opBtn('Fleet up', () => opFleet('up'), '', 'opFleetUp'), rep = F && opBtn('Fleet report', () => opFleet('read'), up ? '' : 'pri', 'opFleetRep'), give = () => opBtn('Record my fleets by itself', () => startLogin('fleetkey'), 'pri', 'opFkGive');
     if (up) B.append(row(opBtn('Stand down', () => opFleet('down'), 'warn', 'opFleetDown'), rep)); else if (rep) B.append(row(rep));
     opAutoLines(B);
     if (up && opFleetSrvLine()) B.append(opMk('div', 'sub', opFleetSrvLine()));
     if (up && opFleetShipsLine()) B.append(opMk('div', 'sub', opFleetShipsLine()));
-    if (!K.mine) B.append(row(give(), !auto && !up && upB()), opMk('div', 'sub', 'One more EVE login, for reading your fleet only. After that the record starts when you are fleet boss in EVE, stops when the fleet closes, and saves the report.'));
-    if (auto) {
-      const d = opMk('details', 'fbox'), b = opMk('div', 'fb'); d.id = 'opHand'; d.open = OP.hand; d.append(opMk('summary', '', 'Do it by hand')); d.addEventListener('toggle', () => { OP.hand = d.open; });
-      b.append(row(!up && upB(), F && !up && opBtn('Forget the last record', () => opFleet('forget'), '', 'opFleetForget'), K.mine && opBtn('Stop recording by itself', opFleetKeyStop, '', 'opFkStop')), opMk('div', 'sub', 'Fleet up records who reports, their ships and the systems, until you press Stand down.'));
-      d.append(b); B.append(d);
-    } else if (F && !up) B.append(row(opBtn('Forget the last record', () => opFleet('forget'), '', 'opFleetForget')));
+    if (!K.mine) B.append(row(give()), opMk('div', 'sub', 'One more EVE login, once. Then your fleets record and report themselves.'));
+    { /* Fleet up is the spare wheel: for a boss who has not given that login */
+      const d = opMk('details', 'fbox'), b = opMk('div', 'fb'); d.id = 'opHand'; d.open = OP.hand; d.append(opMk('summary', '', 'By hand')); d.addEventListener('toggle', () => { OP.hand = d.open; });
+      const btns = [!up && upB(), F && !up && opBtn('Forget the last record', () => opFleet('forget'), '', 'opFleetForget'), K.mine && opBtn('Stop recording by itself', opFleetKeyStop, '', 'opFkStop')].filter(Boolean);
+      if (btns.length) { b.append(row(...btns)); d.append(b); B.append(d); }
+    }
   }
-  if (up && !lead) B.append(opMk('div', 'sub', 'Your name and ship type are recorded for the FC\'s fleet report (kept 24 hours after it ends). HIDDEN and OFF are not recorded.'));
+  if (up && !lead) B.append(opMk('div', 'sub', 'Your name and ship are recorded for the FC\'s report. HIDDEN and OFF are not.'));
 }
 
 /* ---------- ready check ---------- */

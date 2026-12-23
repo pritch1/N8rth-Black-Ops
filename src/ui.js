@@ -90,10 +90,7 @@ function openAbout(from) { aboutFrom = from || null; $('about').hidden = false; 
 function closeAbout() { if ($('about').hidden) return; $('about').hidden = true; if (aboutFrom && aboutFrom.isConnected) aboutFrom.focus(); }
 
 function bindUi() {
-  const dl = $('sysList'), frag = document.createDocumentFragment();
-  for (const n of sortedNames) { const o = document.createElement('option'); o.value = n; frag.append(o); }
-  dl.append(frag);
-
+  bindSysBoxes();
 
   qEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); searchFromInput(); } });
   /* choosing an entry from the suggestion list fires 'input' with insertReplacementText (or no inputType) */

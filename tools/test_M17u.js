@@ -143,5 +143,32 @@ const handle = async (route, rq) => {
   check('PULSE: system, three numbers and the chart are in view without scrolling', await p.evaluate(() => { const r = document.querySelector('#puAct').getBoundingClientRect(); return r.top < innerHeight && r.bottom < innerHeight + 40; }), await p.evaluate(() => JSON.stringify(document.querySelector('#puAct').getBoundingClientRect())));
   await tap('#puSeg [data-pv="camp"]'); check('Camps lists the camp you are in', /Amamake/.test(await p.textContent('#puCamps')) && /here/.test(await p.textContent('#puCamps')));
   check('no page errors (phone)', !realErrors(c.log).length && !c.log.external.length, realErrors(c.log).concat(c.log.external).join(' | ')); await c.ctx.close();
+  console.log('0.17.82: the list under every system box');
+  for (const [name, o] of [['PC', {}], ['phone', { viewport: { width: 390, height: 844 }, mobile: true, touch: true }]]) {
+    reset({ blues: [] }); c = await start(null, o); p = c.page; const list = () => p.evaluate(() => (document.getElementById('sysBox').hidden ? '' : [...document.querySelectorAll('.sbo b')].map((e) => e.textContent).join()));
+    await p.click('#q'); await p.keyboard.type('am'); const two = await list(); await p.keyboard.type('am'); const four = await list();
+    check(name + ': it narrows with every letter, names that begin with it first', /^Amafi,Amamake,/.test(two) && two.split(',').length === 8 && four.split(',')[0] === 'Amamake' && four.split(',').length < 8, two + ' | ' + four);
+    check('...with security and region, inside the screen, thumb high on a phone', /0\.4.*Heimatar/.test(await p.textContent('.sbo')) && await p.evaluate(() => { const r = document.getElementById('sysBox').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }) && (await p.evaluate(() => document.querySelector('.sbo').offsetHeight)) >= (o.mobile ? 44 : 36));
+    await p.click('.sbo'); check('...a pick goes there and closes the list', (await p.inputValue('#q')) === 'Amamake' && (await list()) === '' && await p.evaluate(() => __nbo.shell.UI.sel === __nbo.idx('Amamake')));
+    await p.fill('#q', ''); await p.click('#q'); await p.keyboard.type('1dq1a'); check('...dashes may be left out', (await list()) === '1DQ1-A', await list()); await p.keyboard.press('Enter'); check('...Enter takes it', await until(() => p.evaluate(() => __nbo.shell.UI.sel === __nbo.idx('1DQ1-A'))));
+    if (!o.mobile) {
+      await p.click('#tabs [data-tab="blops"]'); await p.click('#subtabs [data-sub="route"]'); await p.click('#target'); await p.keyboard.type('jit'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter');
+      check('the target box: arrows and Enter', (await p.inputValue('#target')) === 'Jita' && await p.evaluate(() => __nbo.name(__nbo.target.TG.t)) === 'Jita');
+      await p.click('#target'); await p.keyboard.press('End'); await p.keyboard.press('Backspace'); await p.keyboard.press('Escape'); check('...Esc closes the list only', (await list()) === '' && await p.evaluate(() => __nbo.name(__nbo.target.TG.t)) === 'Jita');
+      check('every box that asks for a system has it', await p.evaluate(() => ['q', 'origin', 'target', 'inSys', 'inHarbSys', 'inAvoidSys', 'puSys'].every((id) => document.getElementById(id).getAttribute('aria-controls') === 'sysBox')));
+      await p.click('#tabs [data-tab="pulse"]'); await p.click('#puSys'); await p.keyboard.type('hek'); await p.click('.sbo'); check('PULSE shows the picked system at once', await until(async () => /Hek/.test(await p.textContent('#puBody'))));
+
+      console.log('0.17.82: two Admin pages open at once');
+      reset({ blues: [], ansi: '1DQ1-A » T5ZI-S', harb: [[ID.Amamake, 'K']] }); await p.reload({ waitUntil: 'load' }); await until(() => p.evaluate(() => __nbo.shared.SH.joined), 15000); await sleep(1800);
+      S.ansi = '1DQ1-A » T5ZI-S\nMJ-5F9 » JP4-AA'; S.harb = [[ID.Amamake, 'K'], [ID.Dal, 'F']]; S.at += 5; S.posts.length = 0; /* the phone added a bridge and a Fortizar; this page has not heard */
+      await p.evaluate(() => { __nbo.shell.ctx(__nbo.idx('Vard'), 300, 300); }); await p.click('#ctx button:text-is("Add Keepstar")'); await until(async () => S.posts.length > 0, 6000); await sleep(300);
+      check('adding a Keepstar here keeps the bridge and the Fortizar added on the other one', /MJ-5F9 » JP4-AA/.test(S.ansi) && S.harb.length === 3 && (await p.evaluate(() => __nbo.pulse.PU.ansi.length)) === 2, JSON.stringify([S.ansi, S.harb]));
+      S.harb = S.harb.filter((h) => h[0] !== ID.Dal); S.ansi = 'MJ-5F9 » JP4-AA'; S.at += 5; await p.evaluate(() => __nbo.shared.pingMs(200)); const got2 = await until(() => p.evaluate(() => __nbo.pulse.PU.ansi.length === 1 && __nbo.intel.IN.cfg.harb.length === 2)); await p.evaluate(() => __nbo.shared.pingMs(300000)); S.posts.length = 0; await sleep(1900);
+      check('what the other one takes off goes here too, and is not put back', got2 && S.posts.length === 0 && S.ansi === 'MJ-5F9 » JP4-AA', JSON.stringify([S.ansi, S.posts]));
+      await p.evaluate(() => __nbo.gates.setAnsi('')); await until(async () => S.ansi === '', 6000); check('taking off the last bridge here works', S.ansi === '' && S.harb.length === 2, JSON.stringify([S.ansi, S.harb]));
+      await p.evaluate(() => __nbo.timers.setEnds(5, 0.4)); await p.click('#tabs [data-tab="blops"]'); await p.click('#subtabs [data-sub="fleet"]'); await p.click('#tmOpen'); const soon = await p.evaluate(() => document.getElementById('gRed').classList.contains('low')); await p.evaluate(() => { __nbo.timers.setEnds(5, 2); }); check('Jump Reactivation pulses for its last 30 seconds only', soon && !(await p.evaluate(() => document.getElementById('gRed').classList.contains('low'))));
+    }
+    check('no page errors (' + name + ')', !realErrors(c.log).length && !c.log.external.length, realErrors(c.log).concat(c.log.external).join(' | ')); await c.ctx.close();
+  }
   await browser.close(); srv.close(); process.exit(summary() ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(1); });

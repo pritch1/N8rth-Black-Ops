@@ -74,7 +74,7 @@ async function shOp(op) {
 async function shFresh(at) { /* the check-in says the list changed: pages that stay open get it without a reload */
   if (!at || at === SH.at || !SH.loaded) return;
   const gen = LG.gen;
-  try { const j = await shCall(null); if (gen !== LG.gen) return; SH.at = +j.at || at; SH.byName = j.byName || ''; if (!SH.admin) { SH.ansi = String(j.ansi || ''); SH.harb = Array.isArray(j.harb) ? j.harb : []; } shTake(j); shApply(); } catch (_) { /* next check-in */ }
+  try { const j = await shCall(null); if (gen !== LG.gen) return; if (SH.admin && SH.joined) { shMerge(j); saveIntel(); } else { SH.at = +j.at || at; SH.byName = j.byName || ''; SH.ansi = String(j.ansi || ''); SH.harb = Array.isArray(j.harb) ? j.harb : []; } shTake(j); shApply(); } catch (_) { /* next check-in */ }
 }
 /* ---------- 0.17.5: check-in every 5 minutes while the page is open; FCs and Admins see who uses the tool (roles.js) ---------- */
 const shCheckIn = async (tok, role) => fetch(shUrl() + '?ping=1&role=' + role, { headers: { Authorization: 'Bearer ' + tok, Accept: 'application/json' }, cache: 'no-store' }); /* 0.17.69: with the chosen role, trouble or fleet; no location */
@@ -92,14 +92,31 @@ function shChanged() { /* called after the bridges or structures change on this 
   if (!SH.loaded || !SH.admin || !SH.joined) return; /* before this browser's list and the server's are joined, sending would wipe the server's */
   clearTimeout(SH.pushT); SH.pushT = setTimeout(() => { if (SH.joined && SH.admin && shPayloadText() !== SH.sent) shPush(); }, 1500);
 }
+/* 0.17.82: two pages of the Admin open at once. What changed here since the last answer is worked into the list the server has now, so neither page undoes the other */
+const shLines = (t) => String(t || '').split(/\n+/).map((l) => l.trim()).filter(Boolean);
+function shDiff(base, mine, now, key) { /* now, less what was taken off here, plus what was added or changed here */
+  const B = new Map(base.map((x) => [key(x), x])), M = new Map(mine.map((x) => [key(x), x])), out = new Map(now.map((x) => [key(x), x]));
+  for (const k of B.keys()) if (!M.has(k)) out.delete(k);
+  for (const [k, x] of M) if (!B.has(k) || JSON.stringify(B.get(k)) !== JSON.stringify(x)) out.set(k, x);
+  return [...out.values()];
+}
+function shMerge(j) {
+  const base = JSON.parse(SH.sent), mine = shPayload(), line = (l) => { const p = ansiSplitLine(l); return p ? [...p].sort((a, b) => a - b).join(':') : l; }, sys = (h) => +h[0], old = String(PU.cfg.ansi || ''), box = $('puAnsi');
+  const join = (text) => shDiff(shLines(base.ansi), shLines(text), shLines(j.ansi), line).join('\n').slice(0, 4000);
+  const typed = box.value !== old ? join(box.value) : null; /* half-typed lines stay in the box */
+  PU.cfg.ansi = join(old); box.value = typed === null ? PU.cfg.ansi : typed; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg));
+  IN.cfg.harb = shDiff(base.harb, mine.harb, Array.isArray(j.harb) ? j.harb : [], sys).map(([id, kind]) => ({ i: idById.get(+id), kind })).filter((h) => h.i !== undefined);
+  SH.ansi = String(j.ansi || ''); SH.harb = Array.isArray(j.harb) ? j.harb : []; SH.at = +j.at || SH.at; SH.byName = j.byName || ''; SH.sent = JSON.stringify({ ansi: SH.ansi, harb: SH.harb });
+}
 async function shPush() {
-  const p = shPayload(), text = JSON.stringify(p);
+  const gen = LG.gen;
   try {
-    const r = await fetch(shUrl(), { method: 'POST', headers: { Authorization: 'Bearer ' + await ensureToken(false), Accept: 'application/json', 'Content-Type': 'application/json' }, body: text, cache: 'no-store' });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const j = await r.json(); SH.ansi = j.ansi; SH.harb = j.harb; SH.at = j.at; SH.byName = j.byName; SH.sent = text; SH.err = ''; shTake(j);
+    const now = await shCall(null); if (gen !== LG.gen || !SH.joined) return;
+    shMerge(now); const text = shPayloadText();
+    if (text !== SH.sent) { const j = await shCall(JSON.parse(text)); if (gen !== LG.gen) return; SH.ansi = j.ansi; SH.harb = j.harb; SH.at = j.at; SH.byName = j.byName; SH.sent = text; shTake(j); } else shTake(now);
+    SH.err = '';
   } catch (e) { SH.err = 'could not save for the corporation (' + (e && e.message || e) + ')'; }
-  shApply(false);
+  if (gen === LG.gen) { saveIntel(); shApply(); }
 }
 function shApply(reparse) {
   if (reparse !== false) { foeSync(); parseAnsi(); intelChanged(); }

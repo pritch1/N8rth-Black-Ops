@@ -92,7 +92,8 @@ const txt = (page, sel) => page.textContent(sel);
   await until(async () => page.evaluate(() => __nbo.me().state === 'in'));
   await page.click('#tabs [data-tab="hunters"]'); await sleep(300);
   await page.click('#tabs [data-tab="blops"]'); await page.click('#subtabs [data-sub="fleet"]');
-  check('an Admin sees one "Fleet up" button and can let it run by itself', await until(async () => page.isVisible('#opFleetUp')) && await page.isVisible('#opFkGive') && /starts when you are fleet boss/.test(await txt(page, '#opFleet')));
+  await until(async () => page.isVisible('#opFkGive')); check('an Admin sees one button, to let it run by itself; "Fleet up" is folded away under "By hand" (0.17.82)', await page.isVisible('#opFkGive') && !(await page.isVisible('#opFleetUp')) && /record and report themselves/.test(await txt(page, '#opFleet')));
+  await page.click('#opHand summary');
   await page.click('#opFleetUp');
   await until(async () => /Fleet up since/.test(await txt(page, '#opFleet')));
   let t = await txt(page, '#opFleet');
@@ -102,7 +103,7 @@ const txt = (page, sel) => page.textContent(sel);
   console.log('A member');
   R.me = { admin: false, fc: false }; await page.evaluate(() => __nbo.hunters.poll()); await sleep(700);
   t = await txt(page, '#opFleet');
-  check('a member sees that a fleet is up and that their name and ship are recorded; no buttons', /Fleet up since/.test(t) && /Your name and ship type are recorded/.test(t) && !(await page.$('#opFleetDown')) && !(await page.$('#opFleetRep')), t);
+  check('a member sees that a fleet is up and that their name and ship are recorded; no buttons', /Fleet up since/.test(t) && /Your name and ship are recorded/.test(t) && !(await page.$('#opFleetDown')) && !(await page.$('#opFleetRep')), t);
   R.me = { admin: false, fc: true }; await page.evaluate(() => __nbo.hunters.poll()); await sleep(700);
   check('an FC gets the buttons too', await page.isVisible('#opFleetDown'));
 

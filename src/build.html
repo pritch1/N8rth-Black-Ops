@@ -296,9 +296,9 @@ function render2() {
   sides();
 }
 function addSug() {
-  const q = $('addIn').value.trim().toLowerCase(), box = $('sug'); box.textContent = ''; if (q.length < 2) return;
-  const hit = []; for (let i = 0; i < nameOf.length && hit.length < 8; i++) if (!C.sys.includes(i) && nameOf[i].toLowerCase().startsWith(q)) hit.push(i);
-  for (let i = 0; i < nameOf.length && hit.length < 8; i++) if (!C.sys.includes(i) && !hit.includes(i) && nameOf[i].toLowerCase().includes(q)) hit.push(i);
+  const q = $('addIn').value.trim().toLowerCase(), box = $('sug'); box.textContent = ''; if (!q) return; const bare = (t) => t.toLowerCase().replace(/[\s-]+/g, ''), b = bare(q); if (!b) return;
+  const hit = []; for (let i = 0; i < nameOf.length && hit.length < 8; i++) if (!C.sys.includes(i) && (nameOf[i].toLowerCase().startsWith(q) || bare(nameOf[i]).startsWith(b))) hit.push(i);
+  for (let i = 0; i < nameOf.length && hit.length < 8; i++) if (!C.sys.includes(i) && !hit.includes(i) && (nameOf[i].toLowerCase().includes(q) || bare(nameOf[i]).includes(b))) hit.push(i);
   for (const i of hit) { const li = mk('li'), b = mk('button', '', nameOf[i]); b.type = 'button'; b.addEventListener('click', () => { C.sys.push(i); $('addIn').value = ''; box.textContent = ''; render2(); }); li.append(b); box.append(li); }
 }
 /* sides: who is us, who is them, worked out from who shot whom (same rule as the report page) */

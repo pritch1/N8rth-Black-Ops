@@ -71,7 +71,7 @@ function renderFleet() {
   flEl.flat.value = String(flatOf(m)); flEl.cap.disabled = m.id === 'titan'; flEl.flatL.textContent = m.flat ? 'Conduit fuel per ly' : 'Fuel per ly (bridging ship)';
   if (!m.flat) flEl.flat.value = String(perLyOf(m.ship));
   const add = (cls, text) => { const d = el('div', cls, text); o.append(d); return d; };
-  if (!FL.rows) { add('sub', 'Paste a d-scan or a list and press "Read it".'); return; }
+  if (!FL.rows) return;
   if (!FL.rows.length) { add('warn', 'No ships found in that text' + (FL.lines ? ' (' + FL.lines + ' line' + (FL.lines === 1 ? '' : 's') + ' read).' : '.')); return; }
   const d = fleetDist(m);
   if (!m.flat && !FL.portal) add('sub', 'Fuel check only: this is what the bridger would burn. Tick "I am the bridger" if you are opening the bridge.');

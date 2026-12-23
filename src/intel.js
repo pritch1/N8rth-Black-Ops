@@ -301,7 +301,7 @@ function toggleAvoid(i) {
 }
 
 /* ---------- Intel tab ---------- */
-function sysFrom(inputId) { const v = $(inputId).value.trim().toLowerCase(); const i = sName.findIndex((n) => n.toLowerCase() === v); return i; }
+function sysFrom(inputId) { const v = $(inputId).value.trim().toLowerCase(); if (nameIdx.has(v)) return nameIdx.get(v); const l = sysMatches(v, 2); return l.length === 1 ? l[0] : -1; } /* a part of a name will do when only one system fits */
 function inList(box, rows, empty) {
   box.textContent = '';
   if (!rows.length) { box.append(el('p', 'soon', empty)); return; }
@@ -358,15 +358,15 @@ function bindIntel() {
   $('inReach').value = c.reach; $('inCampShips').value = c.campShips; $('inCampPods').value = c.campPods; $('inGangShips').value = c.gangShips;
   $('inType').innerHTML = Object.entries(MK_TYPES).map(([k, v]) => '<option value="' + k + '">' + v[0] + (k === 'jammer' ? ' (permanent)' : ' (2 hours)') + '</option>').join('');
   $('inMark').addEventListener('click', () => {
-    const i = sysFrom('inSys'); if (i < 0) { flash('Type a system name exactly, or pick it from the list.'); return; }
+    const i = sysFrom('inSys'); if (i < 0) { flash('Pick a system from the list.'); return; }
     const type = $('inType').value; IN.cfg.marks = IN.cfg.marks.filter((m) => !(m.i === i && m.type === type));
     IN.cfg.marks.push({ i, type, at: Date.now() }); saveIntel(); intelChanged(); flash(MK_TYPES[type][0] + ' marked in ' + sName[i]); $('inSys').value = '';
   });
   $('inHarbAdd').addEventListener('click', () => {
-    const i = sysFrom('inHarbSys'); if (i < 0) { flash('Type a system name exactly, or pick it from the list.'); return; }
+    const i = sysFrom('inHarbSys'); if (i < 0) { flash('Pick a system from the list.'); return; }
     IN.cfg.harb = IN.cfg.harb.filter((h) => h.i !== i); IN.cfg.harb.push({ i, kind: $('inHarbKind').value }); saveIntel(); intelChanged(); $('inHarbSys').value = '';
   });
-  $('inAvoidAdd').addEventListener('click', () => { const i = sysFrom('inAvoidSys'); if (i < 0) { flash('Type a system name exactly, or pick it from the list.'); return; } if (!IN.cfg.avoid.includes(i)) toggleAvoid(i); $('inAvoidSys').value = ''; });
+  $('inAvoidAdd').addEventListener('click', () => { const i = sysFrom('inAvoidSys'); if (i < 0) { flash('Pick a system from the list.'); return; } if (!IN.cfg.avoid.includes(i)) toggleAvoid(i); $('inAvoidSys').value = ''; });
   $('inBlueAdd').addEventListener('click', () => addBlue($('inBlueName').value)); $('inBlueEve').addEventListener('click', () => startLogin('blues'));
   $('inMore').addEventListener('click', () => { IN.shown = (IN.shown || 6) + 20; renderIntel(); });
   $('inAlert').addEventListener('change', () => { c.alert = $('inAlert').checked; saveIntel(); });
