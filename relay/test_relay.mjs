@@ -837,7 +837,7 @@ console.log('0.17.19: Users and roles, hunters protected');
   await op('fc', 'grantHunter', 'h2'); await op('fc', 'grantHunter', 'h3'); await op('fc', 'approve', 'h2'); await op('fc', 'approve', 'h3'); await op('fc', 'approve', 'tmOk');
 
   /* who gets whom, in N8RTH and in a private room */
-  const want = { own: '*', adm: '*', fc: '*', fc2: '*', h1: ['tmOk'], h2: ['h3', 'tmOk'], h3: ['h2', 'tmOk'], tmOk: ['h1', 'h2', 'h3'], tmNo: [], fleet: [] };
+  const want = { own: '*', adm: '*', fc: '*', fc2: '*', h1: ['own', 'tmOk'], h2: ['h3', 'own', 'tmOk'], h3: ['h2', 'own', 'tmOk'], tmOk: ['h1', 'h2', 'h3'], tmNo: [], fleet: [] }; /* 0.17.27: an Admin who shows as trouble maker (own) needs no approval */
   for (const [room, o] of [['n8rth', {}]]) {
     const send = (k, extra) => call('/r/' + room + '/sync', { tok: K[k], ...o, body: { report: { role: says[k], system: 30000142, ...extra } } });
     for (const k of Object.keys(says)) await send(k);
@@ -860,6 +860,9 @@ console.log('0.17.19: Users and roles, hunters protected');
   check('an approved hunter who loses Hunter and picks Trouble maker sees no hunters', x.j.me.role === 'trouble' && x.j.me.approved === false && x.j.roster.length === 1);
   await op('fc', 'grantHunter', 'tmOk');
   x = await call('/r/n8rth/sync', { tok: K.tmOk, body: { report: { role: 'trouble', system: 30000142 } } });
+  { await role('grantAdmin', 5, { name: 'Fc Pilot' }); await call('/r/n8rth/report', { tok: T.fc, body: { role: 'trouble', system: 30000142 } }); await role('grantHunter', 2); await role('unapprove', 2);
+    const seen = async () => (await call('/r/n8rth/sync', { tok: T.hunt, body: {} })).j.roster.some((e) => e.id === 5); const a = await seen(); await role('revokeAdmin', 5); const b = await seen();
+    check('0.17.27: a hunter sees an Admin who shows as trouble maker without an approval; no longer once they are not Admin', a === true && b === false, a + ' ' + b); }
   check('an approved trouble maker who is made Hunter must be approved again', x.j.me.role === 'hunter' && x.j.me.approved === false && !x.j.roster.some((e) => !e.me && e.role === 'hunter'));
 
   /* the list */

@@ -65,7 +65,7 @@ const LINK = '#join=n8rth&role=trouble';
   R.mode = 'in'; R.lead = false;
   await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
   await until(() => page.isVisible('#invite'), 15000);
-  check('...logged in, the page asks first and says what is shared', /Share as TROUBLE MAKER\?/.test(await txt(page, '#invite')) && /FCs and Admins see your system, ship and jump timer, and so do hunters once an FC approves you/.test(await txt(page, '#invite')) && !R.syncs.some((x) => x.body.report && x.body.report.role === 'trouble'));
+  check('...logged in, the page asks first and says what is shared', /Share as TROUBLE MAKER\?/.test(await txt(page, '#invite')) && /You share as FLEET now\. "Not now" changes nothing\./.test(await txt(page, '#invite')) && /FCs and Admins see your system, ship and jump timer, and so do hunters once an FC approves you/.test(await txt(page, '#invite')) && !R.syncs.some((x) => x.body.report && x.body.report.role === 'trouble'));
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/invite.png' });
   await page.click('#inviteNo');
   check('..."Not now": the role does not change and the link is forgotten', !(await page.isVisible('#invite')) && !R.syncs.some((x) => x.body.report && x.body.report.role === 'trouble') && (await page.evaluate(() => localStorage.getItem('nbo.invite'))) === null);
