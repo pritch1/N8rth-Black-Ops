@@ -117,7 +117,7 @@ const ts = (d) => { const p = (n) => String(n).padStart(2, '0'); return d.getUTC
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo && __nbo.me().sys === 'Amamake');
   await page.click('#tabs [data-tab="hunters"]'); await sleep(300);
   const hb = await page.textContent('#huBody');
-  check('logged in: HUNTERS no longer says "log in" and offers the one room', !/Log in with EVE first/.test(hb) && await page.isVisible('#huJoin'), hb.slice(0, 120));
+  check('logged in: HUNTERS no longer says "log in" and there is nothing to join', !/Log in with EVE first/.test(hb) && /Share my location: ON/.test(hb) && !(await page.$('#huJoin')), hb.slice(0, 120));
   check('the Admin label reads "Admin" (no "Role:")', (await page.textContent('#whoRole')).trim() === 'Admin');
   check('no page errors (logged in)', !realErrors(c.log).length, realErrors(c.log).join(' | '));
   await c.ctx.close();
