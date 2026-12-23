@@ -1,0 +1,71 @@
+/* Play and pause, showing the report or an error, the buttons, and the start. */
+function setPlaying(on) { S.playing = on; S.last = performance.now(); const l = on ? '❚❚ Pause' : '▶ Replay'; $('play').textContent = l; document.querySelectorAll('.playbtn').forEach((b) => { b.textContent = l; }); }
+function toggle() { if (!S.playing && S.P >= D.end) S.P = S.a; else if (!S.playing && S.P < S.a) S.P = S.a; setPlaying(!S.playing); }
+function tick(now) { vStep(now); if (S.playing) { S.P = Math.min(D.end, S.P + (now - S.last) / 1000 * S.speed / 60); S.last = now; if (S.P >= Math.min(D.end, S.b)) setPlaying(false); syncSlider(); redrawViews(); } requestAnimationFrame(tick); }
+
+function showData() {
+  derive(); fitView(); S.P = S.a; S.sel = -1;
+  $('err').hidden = true; for (const id of ['hero', 'trophies', 'tl', 'bridge', 'ships', 'camp', 'share']) $(id).hidden = false; renderSides(); renderRoam();
+  $('toBuild').hidden = !!D.demo; $('chipMode').hidden = !D.demo; $('chipMode').textContent = 'DEMO DATA';
+  $('banner').hidden = !(D.demo || D.neutral); $('banner').textContent = D.neutral ? 'Our alliance is not in this fight, so the biggest side' + (D.oursName ? ' (' + D.oursName + ')' : '') + ' is drawn blue as "us" and the other side red.' : 'DEMO: an invented fight with invented pilots, so you can see what a report looks like. Open a saved report link (?rep=…) or a kill-window link (?br=…) to see a real one.';
+  $('subline').textContent = D.demo ? 'Battle report · demo' : D.kind === 'roam' ? 'Roam report · ' + D.roam.length + ' pilot' + (D.roam.length === 1 ? '' : 's') + ' followed' : D.kind === 'zk' ? 'Battle report · from zKillboard' : D.meta ? 'Saved battle report' + (D.meta.by ? ' · saved by ' + D.meta.by : '') : 'Battle report · kill window';
+  document.title = 'NØRTH-BLACK-OPS battle report · ' + mainSys() + (D.demo ? ' (demo)' : '');
+  $('onmap').href = D.link || 'index.html'; $('onmapNote').textContent = D.demo ? '"Replay on map" opens the main page with the fight loaded (in this demo it opens the main page).' : '"Replay on map" opens the main page with this fight loaded. No map is loaded on this page.';
+  $('bridgeSub').textContent = 'What the jump bought.'; $('pstrip').textContent = D.demo || D.fleet ? 'Where it happened: the route' : 'Where it happened: the systems';
+  renderHero(); if (!$('story').hidden) renderStory(); /* 0.17.60: the short story needs the title */ renderTrophies(); renderBridge(); renderShips(); renderCampaign(); $('txt').value = reportText(); redrawViews();
+  picP = null; cardP = null; if (!D.demo && !D.lite) setTimeout(() => { if (!picP) picP = cardPicture(); }, 1500); /* 0.17.35: the Discord card picture, ready before Copy link */
+  $('kcard').innerHTML = '<div class="vc empty">Tap a ship in the timeline to see its kill card.</div>';
+  $('zall').hidden = S.a === 0 && S.b === D.end;
+  if (D.notes && D.notes.length) { $('notes').hidden = false; $('notes').textContent = 'Note: ' + D.notes.join('; ') + '.'; } else $('notes').hidden = true;
+  if (D.meta && D.meta.until) { $('keep').hidden = false; $('keep').textContent = 'Saved report: kept until ' + new Date(D.meta.until).toISOString().slice(0, 10) + '.'; } else $('keep').hidden = true;
+}
+function showError(msg) {
+  for (const id of ['hero', 'trophies', 'tl', 'bridge', 'ships', 'camp', 'share']) $(id).hidden = true; $('banner').hidden = true; $('chipMode').hidden = true;
+  $('err').hidden = false; $('errtxt').textContent = 'This report could not be opened: ' + msg + '.';
+  $('again').hidden = !/could not be read|the relay answered/.test(msg); $('again').onclick = () => location.reload();
+}
+async function start() {
+  $('slider').addEventListener('input', () => { setPlaying(false); S.P = +$('slider').value / 1000 * D.end; redrawViews(); });
+  $('tlbox').addEventListener('click', (e) => { const m = e.target.closest && e.target.closest('.mk'); if (m) { pick(+m.dataset.i); return; } const sv = $('tlsvg'); if (!sv) return; const r = sv.getBoundingClientRect(), px = (e.clientX - r.left) * (L.W / r.width); if (px >= L.ml) setP(clamp(S.a + (px - L.ml) / L.pw * (S.b - S.a), 0, D.end)); });
+  $('play').addEventListener('click', toggle); document.querySelectorAll('.playbtn').forEach((b) => b.addEventListener('click', toggle));
+  document.querySelectorAll('[data-sp]').forEach((b) => b.addEventListener('click', () => { S.speed = +b.dataset.sp; document.querySelectorAll('[data-sp]').forEach((x) => x.classList.toggle('on', x === b)); }));
+  $('zin').addEventListener('click', () => zoom(0.5)); $('zout').addEventListener('click', () => zoom(2)); $('zreset').addEventListener('click', () => { fitView(); redrawViews(); }); $('zall').addEventListener('click', () => { S.a = 0; S.b = D.end; redrawViews(); });
+  $('pl').addEventListener('click', () => pan(-0.4)); $('pr').addEventListener('click', () => pan(0.4));
+  const storyCopy = () => { if (!D.cm) D.cm = buildCm(); const st = buildStory(); const t = st ? st.brief : ''; return copyLater(cardLink().then((l) => l && t + '\n' + l), cardToast); };
+  $('cpStory').addEventListener('click', storyCopy); $('cpStory2').addEventListener('click', storyCopy);
+  $('cpLink').addEventListener('click', () => copyLater(cardLink(), cardToast)); $('cpText').addEventListener('click', () => copy($('txt').value, $('txt'))); $('cpDisc').addEventListener('click', () => copyLater(cardLink().then((l) => l && discordText(l)), cardToast));
+  let rz = 0; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (D) redrawViews(); }, 120); });
+  const links = [...document.querySelectorAll('#mini a')], secs = links.map((a) => document.querySelector(a.getAttribute('href')));
+  if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) links.forEach((a, i) => a.classList.toggle('on', secs[i] === e.target)); }), { rootMargin: '-45% 0px -50% 0px' }); secs.forEach((s) => io.observe(s)); }
+  requestAnimationFrame(tick);
+  const shown = (m) => { const b = $('banner'); b.hidden = false; b.textContent = m; };
+  window.addEventListener('error', (e) => { if (e.target && e.target !== window) return; shown('Page error: ' + (e.message || 'unknown') + (e.lineno ? ' (line ' + e.lineno + ')' : '')); });
+  window.addEventListener('unhandledrejection', (e) => shown('Page error: ' + ((e.reason && e.reason.message) || e.reason || 'unknown')));
+  $('vAll').addEventListener('click', () => { V.on = false; V.playing = false; drawVt(); });
+  $('vPlay').addEventListener('click', () => { if (!V.on || V.T >= D.end) V.T = 0; V.on = true; V.playing = !V.playing || V.T === 0; V.last = performance.now(); drawVt(); });
+  const vc = $('vCom'); const vcl = () => { vc.textContent = 'Commentary: ' + (V.com ? 'on' : 'off'); vc.classList.toggle('on', V.com); vc.setAttribute('aria-pressed', V.com ? 'true' : 'false'); }; vcl();
+  vc.addEventListener('click', () => { V.com = !V.com; try { localStorage.setItem('nbo.vtcom', V.com ? '1' : '0'); } catch (_) {} vcl(); drawVt(); });
+  $('stTog').addEventListener('click', () => { V.story = !V.story; try { localStorage.setItem('nbo.story', V.story ? '1' : '0'); } catch (_) {} renderStory(); });
+  $('vSp').addEventListener('click', () => { const l = [1, 3, 10, 30]; V.sp = l[(l.indexOf(V.sp) + 1) % l.length]; $('vSp').textContent = V.sp + '×'; });
+  $('vMore').addEventListener('click', () => { V.full = !V.full; drawVt(); });
+  $('vl').addEventListener('click', (e) => { const b = e.target.closest('.k2'); if (!b) return; pick(+b.dataset.i); $('kcard').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+  $('zkgo').addEventListener('click', () => { const z = parseZk($('zkin').value); if (!z) { toast('Paste a zKillboard link: a related link (zkillboard.com/related/30003978/202612132000/) or a single kill link (zkillboard.com/kill/140467806/)'); return; } location.href = location.pathname + '?zk=' + (z.kill ? 'k' + z.kill : z.sys + '-' + new Date(z.t * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 12)); });
+  $('zkin').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('zkgo').click(); });
+  const code = new URLSearchParams(location.search).get('r');
+  if (code) { $('banner').hidden = false; $('banner').textContent = 'Opening the report…'; $('chipMode').hidden = true;
+    try { await openCode(code); } catch (e) { D = mkDemo(); derive(); showError(e && e.message ? e.message : String(e)); return; } }
+  const q = new URLSearchParams(Q), rep = q.get('rep'), br = q.get('br'), zk = q.get('zk'), roam = q.get('roam');
+  if (rep || br || zk || roam) {
+    try { const k = 'nbo.rpt.busy', old = JSON.parse(sessionStorage.getItem(k) || 'null'); if (old && old.q === Q && Date.now() - old.t < 90000) LITE = true; sessionStorage.setItem(k, JSON.stringify({ q: Q, t: Date.now() })); } catch (_) {}
+    $('banner').hidden = false; $('banner').textContent = 'Opening the report…'; $('chipMode').hidden = true;
+    try {
+      if (rep && !/^[A-Za-z0-9_-]{16}$/.test(rep)) throw new Error('that is not a valid saved-report link');
+      if (zk && !parseZk(zk)) throw new Error('that is not a zKillboard link');
+      D = await loadReal(rep ? 'rep' : br ? 'br' : roam ? 'roam' : 'zk', rep || br || roam || zk);
+    } catch (e) { D = mkDemo(); derive(); showError(e && e.message ? e.message : String(e)); return; }
+  } else { D = mkDemo(); }
+  showData();
+  if (!D.demo) hideLink().then(mapLink);
+  try { sessionStorage.removeItem('nbo.rpt.busy'); } catch (_) {}
+}
+start();

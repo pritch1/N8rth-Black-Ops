@@ -10,6 +10,8 @@ from urllib.parse import urlparse
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 CSS = ["core.css"]
 JS = ["core.js", "map.js", "range.js", "fuel.js","target.js", "login.js", "land.js", "me.js", "shell.js", "fleet.js", "timers.js", "intel.js", "chat.js", "plan.js", "gates.js", "kills.js", "hunters.js", "ops.js", "br.js", "status.js", "pulse.js", "shared.js", "roles.js", "locator.js", "feedback.js", "ui.js", "main.js"]
+REPORT_CSS = ["top-cards.css", "sections.css", "roam-sides.css"]  # src/report/
+REPORT_JS = ["banter.js", "ship-marks.js", "basics.js", "demo.js", "links.js", "kill-data.js", "zkill.js", "load.js", "build-fight.js", "numbers-hero.js", "kill-card.js", "trophies.js", "timeline.js", "bridge-ships-route.js", "share.js", "sides.js", "roam-map.js", "move-commentary.js", "story.js", "minute-timeline.js", "page.js"]
 
 
 def read(*p):
@@ -68,10 +70,29 @@ def report_csp(html, login=False):
                       "connect-src " + " ".join(dict.fromkeys(connect)), "base-uri 'none'", "form-action 'none'", "object-src 'none'"])
 
 
+def report_part(name):
+    """A .css or .js file of the report page, without its first line: the comment that says what the file is for."""
+    first, _, rest = read("src", "report", name).partition("\n")
+    assert re.fullmatch(r"/\*(?:(?!\*/).)*\*/", first), "src/report/%s: the first line must be a /* comment */ on its own" % name
+    return rest
+
+
+def report_page():
+    """src/report/page.html with the styles and scripts put in, in the order of REPORT_CSS and REPORT_JS."""
+    for ext, names in ((".css", REPORT_CSS), (".js", REPORT_JS)):
+        found = sorted(f for f in os.listdir(os.path.join(ROOT, "src", "report")) if f.endswith(ext))
+        assert found == sorted(names), "src/report/*%s and the list in build.py differ: %s" % (ext, ", ".join(sorted(set(found) ^ set(names))) or "a name is listed twice")
+    html = read("src", "report", "page.html")
+    for mark, names in (("__REPORT_CSS__", REPORT_CSS), ("__REPORT_JS__", REPORT_JS)):
+        assert html.count(mark) == 1, "src/report/page.html: expected %s once" % mark
+        html = html.replace(mark, "".join(report_part(n) for n in names))
+    return html
+
+
 def build_report(version):
     font = base64.b64encode(open(os.path.join(ROOT, "src", "fonts", "GermaniaOne-subset.woff2"), "rb").read()).decode()
     for page in ("report.html", "build.html"):  # 0.17.42: build.html, the page that builds a report, is made the same way
-        html = read("src", page).replace("__FONT__", font).replace("__VERSION__", version)
+        html = (report_page() if page == "report.html" else read("src", page)).replace("__FONT__", font).replace("__VERSION__", version)
         html = html.replace("__CSP__", report_csp(html, page == "build.html"), 1)
         for d in (os.path.join(ROOT, "dist"), ROOT):
             os.makedirs(d, exist_ok=True)

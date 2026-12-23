@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="nbo-report-version" content="__VERSION__">
+<meta http-equiv="Content-Security-Policy" content="__CSP__">
+<title>NØRTH-BLACK-OPS</title>
+<link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
+<style>__REPORT_CSS__</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brand"><a class="home" href="index.html" title="Back to the map" aria-label="Back to the map"><img alt="" width="36" height="36" decoding="async" referrerpolicy="no-referrer" src="https://images.evetech.net/corporations/98335809/logo?size=64" srcset="https://images.evetech.net/corporations/98335809/logo?size=64 1x, https://images.evetech.net/corporations/98335809/logo?size=128 2x"></a><div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div></div>
+  <div><a class="chip back" href="index.html">← Back to map</a> <a class="chip back" id="toBuild" href="build.html">← Build a report</a> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v__VERSION__</span></div>
+</div></header>
+<nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
+  <a href="#hero">Result</a><a href="#trophies">Trophies</a><a href="#roam" id="navRoam" hidden>Roam</a><a href="#sides">Sides</a><a href="#vt">Timeline</a><a href="#story">Story</a><a href="#tl">Replay</a><a href="#bridge">Bridge</a><a href="#ships">Ships</a><a href="#camp">Campaign</a><a href="#share">Share</a>
+</div></nav>
+
+<main class="wrap">
+<div class="banner" id="banner">DEMO: an invented fight with invented pilots. Portraits and ship icons are drawn as placeholders here; the real page loads CCP's own pictures. Nothing here is a real battle, and real reports (<code>?rep=</code>, <code>?br=</code>) are not loaded yet.</div>
+
+<div class="tools" id="zkbox" style="margin-top:10px"><input id="zkin" type="text" inputmode="url" autocomplete="off" placeholder="Paste a zKillboard related link or kill link" aria-label="zKillboard related link"><button class="btn pri" id="zkgo" type="button">Open fight</button></div>
+
+<section id="err" hidden aria-live="polite"><h2>Report</h2><p id="errtxt"></p><div class="tools"><button type="button" class="btn pri" id="again" hidden>Try again</button> <a class="btn pri" href="index.html">Open the map</a></div></section>
+
+<section id="hero" aria-labelledby="heroH">
+  <div class="kick" id="kick"></div>
+  <h2 class="headline" id="heroH"></h2>
+  <p class="deck" id="deck"></p>
+  <div class="bigs" id="bigs"></div>
+  <div class="effbar" id="effbar" role="img" aria-label="ISK split"></div>
+  
+  <div class="sub warn" id="notes" hidden></div><div class="sub" id="keep" hidden></div>
+</section>
+
+<section id="trophies" aria-labelledby="trH">
+  <h2 id="trH">Trophies</h2>
+  <p class="sub">Tap any ship in the replay below to see its kill card too.</p>
+  <div id="kotn"></div>
+  <div class="trophies" id="tro"></div>
+  <div id="piece"></div>
+  <div class="sub" style="margin-top:8px" id="dropnote"></div>
+</section>
+
+<section id="roam" aria-labelledby="rmH" hidden>
+  <h2 id="rmH">The roam</h2>
+  <div class="sub" id="rmSub"></div>
+  <div id="rmMap" class="rmmap"></div>
+  <div class="legend"><span><u style="background:var(--accent)"></u>route (gates)</span><span><u style="background:repeating-linear-gradient(90deg,var(--amber) 0 5px,transparent 5px 9px)"></u>no gate route: bridge, jump or wormhole</span><span><i style="background:var(--green)"></i>we killed</span><span><i style="background:var(--red)"></i>we lost</span></div>
+  <div class="gcs" id="rmWho"></div>
+  <div class="sub" id="rmNote">Systems between kills are the shortest gate route: the fleet may have gone another way. Only killmails with our alliance on them are known.</div>
+</section>
+
+<section id="sides" aria-labelledby="sdH" hidden>
+  <h2 id="sdH">Two sides</h2>
+  <div class="sub" id="sdSub"></div>
+  <div class="vs2" id="vs2" style="margin-top:8px"></div>
+  <div class="effbar" id="vsbar" role="img" aria-label="ISK split between the two sides"></div><div class="sub" id="vsEff"></div>
+  <div class="lab2">Who is on which side · tap to move</div>
+  <div class="gcs" id="gcs"></div>
+  <div class="sub" id="sdNote"></div>
+</section>
+
+<section id="vt" aria-labelledby="vtH" hidden>
+  <h2 id="vtH">The fight, minute by minute</h2>
+  <div class="tools"><button class="btn on" id="vAll" type="button">All kills</button><button class="btn" id="vPlay" type="button">▶ Replay</button><button class="btn" id="vSp" type="button" aria-label="Replay speed">1×</button><button class="btn" id="vMore" type="button" hidden></button><button class="btn on" id="vCom" type="button" aria-pressed="true">Commentary: on</button></div>
+  <div class="vtot"><div class="l"><b id="vtL">0</b><small>we lost</small></div><div class="m" id="vtC"></div><div class="r"><b id="vtR">0</b><small>they lost</small></div></div>
+  <div class="vhd"><span>◀ OUR LOSSES</span><span>THEIR LOSSES ▶</span></div>
+  <div class="vl" id="vl"></div>
+</section>
+
+<section id="story" aria-labelledby="stH" hidden>
+  <h2 id="stH">The story</h2>
+  <p class="sub">The fight told in words, written from the kills. Every number is real; the jokes are not.</p>
+  <div class="tools"><button class="btn on" id="stTog" type="button" aria-pressed="true">Story: on</button></div>
+  <div id="stBox"></div>
+  <h3 class="stsh">Short version for Discord</h3>
+  <p class="sub">Under the 2000 character limit. The button adds the link, so Discord shows the card.</p>
+  <div id="stBrief" class="stbr"></div>
+  <div class="tools"><button class="btn pri" id="cpStory" type="button">Copy story + card for Discord</button></div>
+</section>
+
+<section id="tl" aria-labelledby="tlH">
+  <h2 id="tlH">The fight, replayed</h2>
+  <p class="sub">Press play: every ship that dies pops onto the timeline when it happens. Blue frame = ours, red frame = theirs. Tap one for its card.</p>
+  <div class="tools">
+    <button class="btn pri" id="play" type="button">▶ Replay</button>
+    <button class="btn" data-sp="1" type="button">1×</button>
+    <button class="btn on" data-sp="10" type="button">10×</button>
+    <button class="btn" data-sp="60" type="button">60×</button>
+    <span class="clock" id="clock"></span>
+  </div>
+  <input type="range" id="slider" aria-label="Replay time" min="0" max="1000" step="1" value="0">
+  <div class="tools">
+    <button class="btn" id="zin" type="button">＋ Zoom</button><button class="btn" id="zout" type="button">－ Zoom</button><button class="btn" id="zreset" type="button">Fit to kills</button><button class="btn" id="zall" type="button">Whole fleet</button><button class="btn" id="pl" type="button" aria-label="Pan left">◀</button><button class="btn" id="pr" type="button" aria-label="Pan right">▶</button>
+  </div>
+  <div id="tlbox"></div>
+  <div class="legend"><span><u style="background:var(--accent)"></u>ISK we destroyed</span><span><u style="background:var(--red)"></u>ISK we lost</span><span><i style="background:#3a1518;border:1px solid var(--red)"></i>enemy ship died</span><span><i style="background:var(--amber)"></i>our ship died (colour = role)</span></div>
+  <div class="live" id="live"></div>
+  <div id="kcard" style="margin-top:10px"></div>
+</section>
+
+<section id="bridge" aria-labelledby="brH">
+  <h2 id="brH">Bridge scorecard</h2>
+  <p class="sub" id="bridgeSub">What the jump bought.</p>
+  <div class="cards" id="bcards"></div>
+</section>
+
+
+<section id="ships" aria-labelledby="shH">
+  <h2 id="shH">Ships we flew</h2>
+  <div id="shipsOurs"></div>
+  <div class="sub" id="bridgeLine" style="margin-top:6px"></div>
+  <details><summary id="pstrip" style="cursor:pointer;color:var(--accent);font-size:12.5px;padding:6px 0">Where it happened: the route</summary>
+    <div class="tools"><button class="btn pri playbtn" type="button">▶ Replay</button><a class="btn" id="onmap" href="index.html">Replay on map ↗</a></div>
+    <div class="strip" id="strip"></div>
+    <div class="sub" id="onmapNote"></div>
+  </details>
+</section>
+
+<section id="camp" aria-labelledby="cpH">
+  <h2 id="cpH">Campaign</h2>
+  <p class="sub">Every fleet adds its numbers to the running campaign total.</p>
+  <div class="bigs" id="cbigs"></div>
+  <div class="nights" id="nights" role="img" aria-label="ISK destroyed and lost per night"></div>
+  <div class="legend" id="nlegend"><span><i style="background:var(--accent)"></i>destroyed</span><span><i style="background:var(--red)"></i>lost</span></div>
+  <div class="sub" style="margin-top:6px" id="cnote"></div>
+</section>
+
+<section id="share" aria-labelledby="shaH">
+  <h2 id="shaH">Brag about it</h2>
+  <p class="sub">Anyone with the link can open it. It shows pilot names and ships.</p>
+  <div class="tools">
+    <button class="btn pri" id="cpLink" type="button">Copy link</button>
+    <button class="btn" id="cpDisc" type="button">Copy for Discord</button>
+    <button class="btn" id="cpStory2" type="button">Copy story + card</button>
+    <button class="btn" id="cpText" type="button">Copy report text</button>
+  </div>
+  <textarea id="txt" readonly aria-label="Report text"></textarea>
+  <div class="sub warn" style="margin-top:6px">Pilots seen = in the fleet record or on a public killmail. A pilot who was OFF or HIDDEN shows only if a killmail names them.</div>
+</section>
+
+<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v__VERSION__ · ship and pilot pictures © CCP Games.</footer>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+__REPORT_JS__</script>
+</body>
+</html>

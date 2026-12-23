@@ -1,0 +1,33 @@
+/* Private report links, and jget, which every read goes through. */
+/* ---------- real data ---------- */
+/* 0.17.66: private links. The page opens as ?r=<code>; what the code stands for (times, systems, pilots) is kept by the relay, not in the
+   address. Q is what this page shows, written as the old kind of link; an old long link still opens and its address is then swapped. */
+let Q = location.search, CODE = '';
+const relayUrl = () => ((CFG && CFG.relayUrl) || '').replace(/\/$/, ''), bareRep = (src) => /^rep=[A-Za-z0-9_-]{16}$/.test(src);
+async function codeFor(src) { /* the code of a link part ("br=..."), or '' if the relay cannot give one */
+  if (!relayUrl() || !src) return '';
+  try { const r = await fetch(relayUrl() + '/link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ src }), cache: 'no-store' }), j = r.ok ? await r.json() : null; return j && /^[A-Za-z0-9]{10}$/.test(j.id) ? j.id : ''; } catch (_) { return ''; }
+}
+async function openCode(code) { /* ?r=<code>: ask the relay what to show */
+  if (!/^([A-Za-z0-9]{10}|[A-Za-z0-9_-]{16})$/.test(code)) throw new Error('that is not a valid report link');
+  if (!CFG) CFG = await jget('data/config.json');
+  if (!relayUrl()) throw new Error('no relay is set on this copy of the page');
+  let j; try { j = await jget(relayUrl() + '/link/' + code); } catch (e) { throw new Error(e.status === 404 ? 'that link does not exist, or is older than 90 days' : 'the relay answered ' + (e.status || 'nothing')); }
+  CODE = code; Q = '?' + String(j.src || '');
+}
+let hideP = null;
+function hideLink() { /* swap the long address for the code; again later if the relay could not do it now */
+  if (D.demo || CODE || bareRep(cardSrcNow())) return Promise.resolve();
+  const src = cardSrcNow(); if (!hideP) hideP = codeFor(cardSrcNow()).then((c) => {
+    hideP = null; if (!c || src !== cardSrcNow()) return; /* 0.17.71: the sides changed meanwhile */ const was = reportText(); CODE = c;
+    try { history.replaceState(null, '', location.pathname + '?r=' + c + location.hash); } catch (_) { /* not fatal */ }
+    if ($('txt').value === was) $('txt').value = reportText();
+  });
+  return hideP;
+}
+async function mapLink() { /* "Replay on map" without the fight in its address */
+  const m = /^index\.html\?map=1&(br=.+)$/.exec(D.link || ''); if (!m) return;
+  const want = D, src = decodeURIComponent(m[1]), c = CODE && cardSrcNow().split('&')[0] === src ? CODE : await codeFor(src); if (c && D === want) $('onmap').href = 'index.html?map=1&r=' + c;
+}
+async function go(src) { const c = bareRep(src) ? '' : await codeFor(src); location.search = c ? '?r=' + c : '?' + src; }
+async function jget(url, opts) { const r = await fetch(url, Object.assign({ headers: { Accept: 'application/json' }, cache: url.startsWith(ESI + '/killmails/') ? 'force-cache' : 'no-store' }, opts || {})); /* 0.17.71: a killmail never changes, so the browser may keep it */ if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return r.json(); }

@@ -20,7 +20,7 @@ An intel map and battle report tool for EVE Online, Black Ops first. Corporation
 | Part | Source | Runs on |
 |---|---|---|
 | Map page | `src/*.js`, `src/core.css`, `src/template.html` | GitHub Pages, `index.html` |
-| Report page | `src/report.html` | GitHub Pages, `report.html` |
+| Report page | `src/report/`: `page.html`, `*.css`, `*.js` | GitHub Pages, `report.html` |
 | Build-a-report page | `src/build.html` | GitHub Pages, `build.html` |
 | Relay (rooms, roles, fleet, cards, links, locator) | `relay/` | Cloudflare Worker `north-black-ops-relay`, one Durable Object class `Room` |
 | Intel server (kills, collector) | `worker/` | Cloudflare Worker `north-black-ops-intel`, D1 `nbo-intelligence` |
@@ -29,6 +29,7 @@ An intel map and battle report tool for EVE Online, Black Ops first. Corporation
 | Test copy (own page address, servers, database, EVE app) | `testcopy/` | see `testcopy/README.md` |
 
 Map scripts are joined in the order of the `JS` list in `tools/build.py`. They share one scope: a name defined in one file is visible in all of them.
+The report page's scripts share one scope too and are joined in the order of `REPORT_JS` (styles: `REPORT_CSS`); `build.py` drops each file's first line, its comment.
 `index.html`, `report.html`, `build.html`, `sw.js`, the icons and the manifest in the root are **built files**. Never edit them.
 
 Servers: `relay/index.js` and `worker/index.js` only say what Cloudflare may call; the other files there hold one job each (first line of each file says which). A room is one class put together from parts: `room.js` lists them. `server/` is used by both: `access.js` (who may do what), `eve.js` (checks the EVE login). `HISTORY.md` in each folder tells why things are as they are.
