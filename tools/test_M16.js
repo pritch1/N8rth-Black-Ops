@@ -15,7 +15,7 @@ const J = { 'access-control-allow-origin': '*', 'content-type': 'application/jso
   const code = (/<script>([\s\S]*?)<\/script>/.exec(html) || [])[1] || '';
   const hash = crypto.createHash('sha256').update(code, 'utf8').digest('base64');
   check('the page carries a CSP that pins its one script by hash', csp.includes("script-src 'sha256-" + hash + "'") && !/script-src[^;]*unsafe-inline/.test(csp), csp.slice(0, 120));
-  check('only EVE, zKillboard and our servers may be contacted', /connect-src 'self' https:\/\/esi\.evetech\.net https:\/\/login\.eveonline\.com https:\/\/zkillboard\.com https:\/\/r2z2\.zkillboard\.com https:\/\/\*\.workers\.dev/.test(csp) && /default-src 'none'/.test(csp) && /form-action 'none'/.test(csp) && /base-uri 'none'/.test(csp));
+  check('only EVE, zKillboard and our two servers may be contacted', !/\*/.test(csp) && /connect-src 'self' https:\/\/esi\.evetech\.net https:\/\/login\.eveonline\.com https:\/\/zkillboard\.com https:\/\/r2z2\.zkillboard\.com https:\/\/north-black-ops-intel\.northblackops\.workers\.dev https:\/\/north-black-ops-relay\.northblackops\.workers\.dev;/.test(csp) && /default-src 'none'/.test(csp) && /form-action 'none'/.test(csp) && /base-uri 'none'/.test(csp));
 
   const { srv, url } = await serve();
   const browser = await chromium.launch();

@@ -1,7 +1,7 @@
 /* e2e: the page against the REAL relay code (relay/index.js) in this process, with logins signed by a test key and EVE mocked. Used by
    test_M17o.js and test_M17p.js. `server(u, o)` may answer extra requests of the relay, `client(u, route, rq)` of the page. */
 const { open, LOGO_MOCK, PRICES_MOCK } = require('./harness');
-const fs = require('fs'), path = require('path'), os = require('os'), { pathToFileURL } = require('url');
+const fs = require('fs'), path = require('path'), { pathToFileURL } = require('url');
 const ROOT = path.join(__dirname, '..'), CFG = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms = 25000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await sleep(100); } return false; };
@@ -9,7 +9,7 @@ const J = { 'access-control-allow-origin': '*', 'content-type': 'application/jso
 const { subtle } = globalThis.crypto, b64u = (x) => Buffer.from(x).toString('base64url');
 async function e2e({ P, LOC, OWN, browser, url, server, client, scopes = {} }) {
   /* the relay */
-  const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nbo-')), 'relay.mjs');
+  const tmp = path.join(ROOT, 'relay', '.test_e2e_' + process.pid + '.mjs'); process.on('exit', () => fs.rmSync(tmp, { force: true })); /* beside the relay, so its imports work */
   fs.writeFileSync(tmp, fs.readFileSync(path.join(ROOT, 'relay', 'index.js'), 'utf8') + '\nexport { handle };\n');
   const { handle: relay, Room } = await import(pathToFileURL(tmp).href);
   const kp = await subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);

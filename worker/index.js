@@ -15,7 +15,8 @@
    0.17.8: also sends the killmail number and, for kills with at most 60 attackers, who else was on it.
    0.17.6 (O-2, S11): windows not in memory are limited per address (20 in 10 min), per server copy (30 in 10 min, 90 an hour) and by
    the rows they really read (150,000 an hour), so nobody can use up the day's database allowance. */
-const VERSION = "0.17.9";
+import { groupsOf, allows, csv } from "../server/access.js"; /* who may do what: one table for both servers */
+const VERSION = "0.17.10";
 const SCHEMA = "3";
 const TRACK_CORP = 98335809;       /* The Northerners; "ours" = its alliance (WOMP). Override with the TRACK_CORP variable. */
 const OURS_DAYS = 90, OURS_ATT = 500; /* keep our kills 90 days; at most 500 attackers stored per kill */
@@ -232,7 +233,6 @@ async function collectEsi(db) {
 const CLIENT_IDS = "b4d97134ac434742ae9beb799a91fdcf"; /* the tool's EVE app (public); override with the CLIENT_IDS variable */
 const JWKS_URL = "https://login.eveonline.com/oauth/jwks", ISSUERS = ["login.eveonline.com", "https://login.eveonline.com"];
 const CORP_MS = 30 * 60000, CORP_GRACE_MS = 2 * 3600000, CORP_RETRY_MS = 15000;
-const csv = (v) => String(v || "").split(",").map((x) => x.trim()).filter(Boolean);
 const b64uBytes = (t) => { t = t.replace(/-/g, "+").replace(/_/g, "/"); while (t.length % 4) t += "="; return Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); };
 const b64uJson = (t) => JSON.parse(new TextDecoder().decode(b64uBytes(t)));
 let jwks = null, jwksAt = 0, corpFailAt = 0;
@@ -264,28 +264,29 @@ async function verifyLogin(token, env) { /* { id, iat } or null; throws when CCP
   idCache.set(h, { who, exp: Math.min(+body.exp * 1000, Date.now() + 600000) }); if (idCache.size > 500) idCache.delete(idCache.keys().next().value);
   return who;
 }
-async function corpOf(id, since) {
+async function whereOf(id, since) { /* { corp, alliance } from EVE */
   const c = corpCache.get(id), now = Date.now();
-  if (c && now - c.at < CORP_MS && c.at >= since) return c.corp;
+  if (c && now - c.at < CORP_MS && c.at >= since) return c.v;
   try {
     if (now - corpFailAt < CORP_RETRY_MS) throw new Error("esi paused");
-    let corp = 0;
+    let v = null;
     try {
       const r = await fetch("https://esi.evetech.net/latest/characters/affiliation/", { method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json", "User-Agent": USER_AGENT }, body: JSON.stringify([id]) });
       if (!r.ok) throw new Error("esi " + r.status);
-      const row = (await r.json()).find((x) => +x.character_id === id); corp = row ? +row.corporation_id || 0 : 0;
-      if (!corp) throw new Error("esi: no corporation");
+      const row = (await r.json()).find((x) => +x.character_id === id); v = { corp: row ? +row.corporation_id || 0 : 0, alliance: row ? +row.alliance_id || 0 : 0 };
+      if (!v.corp) throw new Error("esi: no corporation");
     } catch (e) { corpFailAt = now; throw e; }
-    corpCache.delete(id); corpCache.set(id, { at: now, corp }); if (corpCache.size > 2000) corpCache.delete(corpCache.keys().next().value);
-    return corp;
-  } catch (e) { if (c && now - c.at < CORP_GRACE_MS) return c.corp; throw e; }
+    corpCache.delete(id); corpCache.set(id, { at: now, v }); if (corpCache.size > 2000) corpCache.delete(corpCache.keys().next().value);
+    return v;
+  } catch (e) { if (c && now - c.at < CORP_GRACE_MS) return c.v; throw e; }
 }
-async function refused(request, env) { /* null = a pilot of the corporation, else [status, error] */
+async function refused(request, env, what) { /* null = this pilot may (server/access.js), else [status, error] */
   const a = request.headers.get("Authorization") || "", tok = a.toLowerCase().startsWith("bearer ") ? a.slice(7).trim() : "";
   if (!tok) return [401, "login"];
   try {
     const who = await verifyLogin(tok, env); if (!who) return [401, "login"];
-    return csv(env.MEMBER_CORPS || env.TRACK_CORP || TRACK_CORP).map(Number).includes(await corpOf(who.id, who.iat)) ? null : [403, "not_corp"];
+    const rows = groupsOf(await whereOf(who.id, who.iat), { TRACK_CORP, ...env });
+    return !rows.length ? [403, "not_corp"] : allows(rows, what) ? null : [403, "not_allowed"];
   } catch (_) { return [503, "eve_unreachable"]; }
 }
 const priv = (r) => { if (r.headers.get("Cache-Control") !== "no-store") r.headers.set("Cache-Control", "private, " + r.headers.get("Cache-Control").replace("public, ", "")); return r; };
@@ -325,7 +326,7 @@ async function route(request, env) { /* 0.17.6: the corporation lock in front of
   useSite(env);
   const path = new URL(request.url).pathname;
   if (request.method === "OPTIONS" || path === "/api/v1/health" || path === "/api/v1/reports" || path === "/api/v1/ours/full") return route0(request, env);
-  const no = await refused(request, env);
+  const no = await refused(request, env, path === "/api/v1/ours" ? "fights" : "intel");
   return no ? reply(request, { error: no[1] }, no[0]) : priv(await route0(request, env));
 }
 async function route0(request, env) {

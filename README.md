@@ -30,7 +30,7 @@ It is one HTML file (`index.html`). The map works on its own; login and the two 
 ## Using it (pilots)
 
 1. Open the live page and press **Log in with EVE**.
-2. For HUNTERS: open the join link your FC or Admin posted (or open the **HUNTERS** tab, type the **Room name** and **Room key**, press **Join**). Pilots not on the room's allow list wait until an FC or Admin presses **Approve**.
+2. For HUNTERS: open the join link your FC or Admin posted (or open the **HUNTERS** tab, type the **Room name** and **Room key**, press **Join**). A link asks first: press **Join and share**. Pilots not on the room's allow list wait until an FC or Admin presses **Approve**.
 3. Sharing is now **ON**. Press **Share my location** to switch it **OFF**.
 4. **Switch to OFF (or log out) before you close the page.** Closing the page alone leaves your last position in the room.
 
@@ -92,7 +92,7 @@ A double-clicked `index.html` shows the map, but EVE login needs an `https://` a
 2. Set **Callback URL** to your page address exactly, including the final `/`.
 3. Add the scopes in the table above.
 4. Put the **Client ID** in `data/config.json` (`clientId`). The secret is never used: do not copy it anywhere.
-5. Set `admins` in `data/config.json` to your character name, then rebuild (below).
+5. Set `admins` in `data/config.json` to your character ID, then rebuild (below).
 
 "Redirect URL does not match" means step 2 does not match the page address.
 

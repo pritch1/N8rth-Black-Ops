@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.74 | 2026-12-23 | Safer: a join link now asks before you join a room and share your location. Log out (and removing an extra character) also cancels that login at EVE. The page talks to our own two servers only. Who may do what is now one table on the servers.
 0.17.73 | 2026-12-23 | PULSE: activity history from our server now shows as soon as it arrives, also on a slow connection.
 0.17.72 | 2026-12-23 | Report page: moving a group to the other side no longer reloads the page or reads the kills again; the report is added up again on the spot. Your browser now keeps each killmail it has read, so reopening a report is quicker.
 0.17.71 | 2026-12-23 | More for some roles: alerts, habits and quick range and route buttons. Needs relay 0.17.21 and intel server 0.17.8.

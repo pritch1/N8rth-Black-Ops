@@ -1,6 +1,7 @@
 /* v0.15.1 test (fix batch after M15): Ansiblex names with "-", ratting hotspots without blue space, room join messages,
    HUNTERS after login, Admin label, quick structure add (right-click), intel chat feed (paste + UTF-16 log file). Mocked, not live. */
-const { chromium, serve, open, check, summary, LOGO_MOCK, PRICES_MOCK } = require('./harness');
+const { asAdmin, chromium, serve, open, check, summary, LOGO_MOCK, PRICES_MOCK } = require('./harness');
+let ADMIN = 1; /* the character ID of the page Admin, read each time a page is served */
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const UNI = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'universe.json'), 'utf8'));
@@ -16,7 +17,7 @@ const until = async (fn, ms = 6000) => { const t0 = Date.now(); while (Date.now(
 const ts = (d) => { const p = (n) => String(n).padStart(2, '0'); return d.getUTCFullYear() + '.' + p(d.getUTCMonth() + 1) + '.' + p(d.getUTCDate()) + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ':' + p(d.getUTCSeconds()); };
 
 (async () => {
-  const { srv, url } = await serve();
+  const { srv, url } = await serve((h) => asAdmin(ADMIN)(h));
   const browser = await chromium.launch();
   const ACT_MOCKS = [{ match: /universe\/system_(jumps|kills)/, headers: J, body: [] }, { match: /workers\.dev\/api\/v1\/history/, headers: J, body: { hours: [] } }, { match: /sovereignty\/map/, headers: J, body: [] }, { match: /workers\.dev\/api\/v1\/(summary|intelligence)/, headers: J, body: {} }, { match: /r2z2\.zkillboard\.com/, status: 404, headers: J, body: {} }];
   let c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK, ...ACT_MOCKS] }), page = c.page;
@@ -112,7 +113,7 @@ const ts = (d) => { const p = (n) => String(n).padStart(2, '0'); return d.getUTC
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
   await page.click('#tabs [data-tab="hunters"]'); await sleep(200);
   check('logged out: HUNTERS asks you to log in', /Log in with EVE first/.test(await page.textContent('#huBody')));
-  await c.ctx.addInitScript((cid) => { localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'r', id: 90000001, name: 'pritch1', cid })); }, CFG.clientId);
+  ADMIN = 90000001; await c.ctx.addInitScript((cid) => { localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'r', id: 90000001, name: 'pritch1', cid })); }, CFG.clientId);
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo && __nbo.me().sys === 'Amamake');
   await page.click('#tabs [data-tab="hunters"]'); await sleep(300);
   const hb = await page.textContent('#huBody');

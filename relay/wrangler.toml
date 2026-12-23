@@ -5,6 +5,7 @@ compatibility_date = "2026-12-14"
 workers_dev = true
 
 [vars]
+# MEMBER_ALLIANCES = "99010468"                    # 0.17.23: not set. Opens the "ally" row of server/access.js to that alliance
 CREATORS = "98335809"                              # who may create rooms: The Northerners (corporation ID)
 MEMBER_CORPS = "98335809"                          # 0.17.18: who may use the tool at all: The Northerners (replaces SHARED_ALLIANCES)
 SHARED_ADMINS = "1086224349"                      # 0.17.16 (S8): pritch1 by character ID (once an ID is listed, names no longer count)

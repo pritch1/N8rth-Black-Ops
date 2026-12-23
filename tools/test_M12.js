@@ -1,6 +1,7 @@
 /* M12 test: HUNTERS tab. The relay is mocked here by a tiny in-test room that follows the relay's rules (the real relay has its own
    test: relay/test_relay.mjs). EVE login and ESI are mocked. */
-const { chromium, serve, open, check, summary, LOGO_MOCK, PRICES_MOCK } = require('./harness');
+const { asAdmin, chromium, serve, open, check, summary, LOGO_MOCK, PRICES_MOCK } = require('./harness');
+let ADMIN = 1; /* the character ID of the page Admin, read each time a page is served */
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const UNI = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'universe.json'), 'utf8'));
@@ -64,7 +65,7 @@ const login = async (page, url) => {
 };
 
 (async () => {
-  const { srv, url } = await serve();
+  const { srv, url } = await serve((h) => asAdmin(ADMIN)(h));
   const browser = await chromium.launch();
   let c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle }), page = c.page;
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await sleep(300);
@@ -76,7 +77,7 @@ const login = async (page, url) => {
   check('Demo mode is not offered to a logged-out visitor (0.17.50: Admin only)', !(await page.$('#huDemo')));
 
   console.log('Demo mode (no server, no login)');
-  R.name = 'pritch1'; await login(page, url); await page.click('#tabs [data-tab="hunters"]'); await sleep(200); /* 0.17.50: the Admin login comes first */
+  R.name = 'pritch1'; ADMIN = 90000001; await login(page, url); await page.click('#tabs [data-tab="hunters"]'); await sleep(200); /* 0.17.50: the Admin login comes first */
   await page.evaluate((o) => __nbo.applyRange(__nbo.idx(o), 0, 5), O[1]);
   const adminCalls = calls.length;
   await page.check('#huDemo'); await sleep(500);
@@ -99,7 +100,7 @@ const login = async (page, url) => {
   check('demo off: the simulated pilots are gone', !/Demo Hunter/.test(await txt(page)) && (await page.evaluate(() => __nbo.hunters.lines())).length === 0);
 
   console.log('Join a room (logged in)');
-  R.name = 'Test Pilot'; await page.evaluate(() => localStorage.setItem('nbo.hunters', JSON.stringify({ demo: true }))); /* a stored demo must not survive for a non-Admin */
+  R.name = 'Test Pilot'; ADMIN = 1; await page.evaluate(() => localStorage.setItem('nbo.hunters', JSON.stringify({ demo: true }))); /* a stored demo must not survive for a non-Admin */
   await login(page, url); await page.click('#tabs [data-tab="hunters"]'); await sleep(1500);
   check('a stored Demo mode is switched off for a pilot who is not an Admin, and the box is gone', !(await page.$('#huDemo')) && !/Demo Hunter/.test(await txt(page)));
   await page.evaluate(() => localStorage.removeItem('nbo.hunters')); await login(page, url);
@@ -243,14 +244,14 @@ const login = async (page, url) => {
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
   await page.evaluate(() => { localStorage.setItem('nbo.hunters', JSON.stringify({ room: 'northerners', joined: true, share: true })); localStorage.setItem('nbo.roomkey', 'secret-key-1'); });
   await login(page, url); await page.click('#tabs [data-tab="hunters"]');
-  await until(async () => /Not admitted/.test(await txt(page)), 20000);
-  check('a pilot no longer allowed sees nothing', /Not admitted/.test(await txt(page)) && !/Trouble Four/.test(await txt(page)));
+  let last = ''; const no = await until(async () => /Not admitted/.test(last = await txt(page)), 20000); /* one look: the page may try once more right after, and says "Joining" meanwhile */
+  check('a pilot no longer allowed sees nothing', no && !/Trouble Four/.test(last), last.slice(0, 200));
   await c.ctx.close(); R.admitted = true;
 
   c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle, viewport: { width: 390, height: 844 }, mobile: true, touch: true }); page = c.page;
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await sleep(300);
   await page.evaluate((o) => __nbo.applyRange(__nbo.idx(o), 0, 5), O[1]);
-  R.name = 'pritch1'; await login(page, url); await page.evaluate((o) => __nbo.applyRange(__nbo.idx(o), 0, 5), O[1]);
+  R.name = 'pritch1'; ADMIN = 90000001; await login(page, url); await page.evaluate((o) => __nbo.applyRange(__nbo.idx(o), 0, 5), O[1]);
   await page.click('#tabs [data-tab="hunters"]'); await page.check('#huDemo'); await sleep(600);
   await page.screenshot({ path: path.join(SHOTS, 'm12-phone.jpg'), type: 'jpeg', quality: 80 });
   check('phone width: no sideways scrolling', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));

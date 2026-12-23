@@ -2,3 +2,4 @@ dist/
 node_modules/
 .test_build.mjs
 .deploy/
+.test_e2e_*.mjs

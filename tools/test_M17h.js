@@ -35,8 +35,8 @@ const handle = async (route, rq) => {
   const inv = await page.evaluate(() => __nbo.hunters && __nbo.hunters.invite ? __nbo.hunters.invite('fleet') : null);
   if (inv !== null) check('a N8RTH fleet link carries no key', /#join=n8rth&role=fleet$/.test(inv), inv);
   await page.evaluate(() => { location.hash = 'join=oldroom&k=old-room-key-1&role=hunter'; }); await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
-  R.calls = []; await until(async () => R.calls.length > 0);
-  check('a join link for another room still works', R.calls[0] && R.calls[0].room === 'oldroom' && R.calls[0].key === 'old-room-key-1', JSON.stringify(R.calls[0]));
+  await until(() => page.isVisible('#invite')); R.calls = []; await page.click('#inviteYes'); await until(async () => R.calls.some((x) => x.room === 'oldroom'));
+  check('a join link for another room still works', R.calls.some((x) => x.room === 'oldroom' && x.key === 'old-room-key-1'), JSON.stringify(R.calls));
   await page.click('#tabs [data-tab="hunters"]'); await page.evaluate(() => { const d = document.querySelector('#hunters details.fbox, details.fbox'); if (d) d.open = true; });
   await until(async () => page.isVisible('#huHome'));
   check('...and there is a "Back to N8RTH" button', await page.isVisible('#huHome'));
