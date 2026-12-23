@@ -80,7 +80,7 @@ const messy = (p, root) => p.evaluate((sel) => {
     m = await messy(p, '[data-page="' + s + '"]'); check('...nor with everything folded open', m.length === 0, m.slice(0, 5).join(' | ')); }
   await p.click('[data-sub="fleet"]');
   const ft = (await p.innerText('#opFleet')).replace(/\s+/g, ' ');
-  check('Fleet: says the record runs by itself, links the last report, and the buttons are under "Do it by hand"', /Watching for a fleet/.test(ft) && /Open report/.test(ft) && await p.evaluate(() => !!document.querySelector('#opHand #opFleetUp') && !!document.querySelector('#opHand #opFkStop')), ft.slice(0, 200));
+  check('Fleet: says the record runs by itself, links the last report, and the buttons are under "By hand"', /records by itself/.test(ft) && /Report/.test(ft) && await p.evaluate(() => !!document.querySelector('#opHand #opFleetUp') && !!document.querySelector('#opHand #opFkStop')), ft.slice(0, 200));
   await p.evaluate(() => { document.getElementById('opHand').open = false; }); await sleep(100); await p.evaluate(() => __nbo.ops.render && __nbo.ops.render()); check('...folded stays folded', !(await p.isVisible('#opFleetUp')));
   await p.click('#tmOpen'); check('Fleet: one tap opens the jump timers', await p.isVisible('#timerWin')); await p.click('#twX');
 

@@ -38,9 +38,8 @@
     <div class="controls">
       <label class="search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke-width="2" stroke-linecap="round"/></svg>
-        <input id="q" type="search" list="sysList" placeholder="Search system…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search for a solar system">
+        <input id="q" type="search" data-sys placeholder="Search system…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search for a solar system">
       </label>
-      <datalist id="sysList"></datalist>
       <button id="fitBtn" class="btn" type="button" title="Fit the whole universe in view">Fit</button>
       <button id="acctBtn" class="btn acct" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="acct" aria-label="Log in with EVE" title="EVE login">
         <img id="acctImg" class="pimg" alt="" width="24" height="24" decoding="async" referrerpolicy="no-referrer"><span class="mi" aria-hidden="true"></span>
@@ -156,7 +155,7 @@
         <div id="rgFromRow" class="fld" hidden><label for="rgFrom">Range from (your characters)</label><select id="rgFrom"></select></div>
         <div class="fld"><label for="origin">Origin</label>
           <div class="row">
-            <input id="origin" type="search" list="sysList" placeholder="Search origin system…" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <input id="origin" type="search" data-sys placeholder="Search origin system…" autocomplete="off" autocapitalize="off" spellcheck="false">
             <button id="pickBtn" class="btn sm" type="button" aria-pressed="false" title="Then click a system on the map">Pick on map</button>
           </div></div>
         <label id="followRow" class="chk" hidden><input id="followChk" type="checkbox"> Follow my location (origin moves with you)</label>
@@ -193,7 +192,7 @@
         <details id="tgtBox" class="fbox tbox" open><summary>Target and staging</summary>
           <div class="fb">
             <div class="fld"><label for="target">Target (where you want to get to)</label>
-              <div class="row"><input id="target" type="search" list="sysList" placeholder="Search target system…" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="tgtPick" class="btn sm" type="button" aria-pressed="false" title="Then click a system on the map">Pick on map</button><button id="tgtClear" class="btn sm" type="button" hidden>Clear</button></div></div>
+              <div class="row"><input id="target" type="search" data-sys placeholder="Search target system…" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="tgtPick" class="btn sm" type="button" aria-pressed="false" title="Then click a system on the map">Pick on map</button><button id="tgtClear" class="btn sm" type="button" hidden>Clear</button></div></div>
             <div id="tgtOut" class="tgo" hidden></div>
           </div>
         </details>
@@ -269,18 +268,18 @@
         <details id="mkBox" class="fbox card"><summary>My marks and harbours</summary><div class="fb">
         <div class="sub">Quicker: right-click (or press and hold) a system on the map.</div>
         <h3 class="sh">Markers</h3>
-        <div class="row"><div class="fld grow"><label for="inSys">System</label><input id="inSys" type="text" list="sysList" autocomplete="off" spellcheck="false"></div><div class="fld grow"><label for="inType">What</label><select id="inType"></select></div></div>
+        <div class="row"><div class="fld grow"><label for="inSys">System</label><input id="inSys" type="text" data-sys="fill" autocomplete="off" spellcheck="false"></div><div class="fld grow"><label for="inType">What</label><select id="inType"></select></div></div>
         <div class="row"><button id="inMark" class="btn sm pri" type="button">Add marker</button><div class="fld grow"><label for="inReach">Hunter reach (ly)</label><input id="inReach" type="text" inputmode="decimal"></div></div>
         <div class="sub">Lancer dreads and capital hunters draw a hunter zone (base 4 ly, about 8 ly at JDC V). Markers expire after 2 hours; cyno jammers stay.</div>
         <div id="inMarks" class="ilist"></div>
         <h3 class="sh">Harbours</h3>
         <div id="inSovN" class="sub"></div>
-        <div class="row"><div class="fld grow"><label for="inHarbSys">System</label><input id="inHarbSys" type="text" list="sysList" autocomplete="off" spellcheck="false"></div><div class="fld grow"><label for="inHarbKind">Structure</label><select id="inHarbKind"><option value="K">Keepstar (supers and titans dock)</option><option value="F">Fortizar (capitals dock)</option><option value="O">Other citadel</option></select></div></div>
+        <div class="row"><div class="fld grow"><label for="inHarbSys">System</label><input id="inHarbSys" type="text" data-sys="fill" autocomplete="off" spellcheck="false"></div><div class="fld grow"><label for="inHarbKind">Structure</label><select id="inHarbKind"><option value="K">Keepstar (supers and titans dock)</option><option value="F">Fortizar (capitals dock)</option><option value="O">Other citadel</option></select></div></div>
         <div class="row"><button id="inHarbAdd" class="btn sm" type="button">Pin structure</button></div>
         <div id="shHarbNote" class="sub"></div>
         <div id="inHarbs" class="ilist"></div>
         <h3 class="sh">Avoid list</h3>
-        <div class="row"><div class="fld grow"><label for="inAvoidSys">System</label><input id="inAvoidSys" type="text" list="sysList" autocomplete="off" spellcheck="false"></div><button id="inAvoidAdd" class="btn sm" type="button">Avoid</button></div>
+        <div class="row"><div class="fld grow"><label for="inAvoidSys">System</label><input id="inAvoidSys" type="text" data-sys="fill" autocomplete="off" spellcheck="false"></div><button id="inAvoidAdd" class="btn sm" type="button">Avoid</button></div>
         <div id="inAvoids" class="ilist"></div>
         </div></details>
         <details id="brBox" class="fbox card"><summary>Our fights</summary><div class="fb">
@@ -301,7 +300,7 @@
       <div class="sp" data-page="hunters" hidden><div id="huBody" class="hub" aria-live="polite"></div><div class="sub">Private: only pilots of the corporation with an EVE login see anything. Locations live in the relay's memory only; switch to OFF (or log out) before you close the page. <button type="button" class="alink" data-about>Privacy</button></div></div>
       <div class="sp" data-page="pulse" hidden>
         <div class="seg puseg" id="puSeg" role="group" aria-label="What to show"><button type="button" data-pv="sys">System</button><button type="button" data-pv="hunt">Hunting</button><button type="button" data-pv="camp">Camps</button></div>
-        <div id="puSysRow" class="row"><input id="puSys" type="search" list="sysList" placeholder="Another system…" aria-label="Show another system" autocomplete="off" spellcheck="false"><button id="puSysGo" class="btn sm" type="button">Show</button></div>
+        <div id="puSysRow" class="row"><input id="puSys" type="search" data-sys placeholder="Another system…" aria-label="Show another system" autocomplete="off" spellcheck="false"><button id="puSysGo" class="btn sm" type="button">Show</button></div>
         <div id="puAreaRow"><select id="puArea" aria-label="Area"><option value="near">Near me (10 gate jumps)</option><option value="region">My region</option><option value="all">Everywhere</option></select></div>
         <div id="puBody" class="hub"></div>
         <details class="fbox" id="foeBox"><summary>Enemy Ansiblex bridges</summary><div class="fb">

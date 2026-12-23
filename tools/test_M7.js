@@ -24,7 +24,7 @@ const nf = (n) => n.toLocaleString('en-GB');
     DB.ships.length === 412 && SH.Manticore[2] === 1470000 && (SH.Manticore[4] & 6) === 6 && (SH.Redeemer[4] & 6) === 6 && (SH.Archon[4] & 9) === 0 && (SH.Avatar[4] & 9) === 0 && (SH.Megathron[4] & 15) === 9);
 
   console.log('Reading a paste');
-  check('Fleet tab shows the paste box and a prompt', await page.isVisible('#dscan') && /Paste a d-scan/.test(await out(page)));
+  check('Fleet tab shows the paste box, and nothing below it yet (0.17.82)', await page.isVisible('#dscan') && /Paste d-scan here/.test(await page.getAttribute('#dscan', 'placeholder')) && (await out(page)).trim() === '');
   await paste(page, '');
   check('empty paste: a plain message', /No ships found/.test(await out(page)));
   await paste(page, '3 x Manticore\nRedeemer x2\nMegathron\nCosmic Signature\nNot a ship');

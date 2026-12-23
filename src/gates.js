@@ -81,7 +81,7 @@ async function ansiImport() {
     let removed = 0; /* drop lines for bridges now known to belong to another alliance (earlier imports) */
     const keep = String(PU.cfg.ansi || '').split(/\n+/).filter((ln) => { const p = ansiSplitLine(ln.trim()); if (!p) return true; const [a, b] = p, k = a < b ? a + ':' + b : b + ':' + a; if (foreign.has(k)) { removed++; return false; } return true; });
     if (lines.length || removed) {
-      PU.cfg.ansi = (keep.join('\n').trim() + '\n' + lines.join('\n')).trim().slice(0, 4000);
+      PU.cfg.ansi = ansiCut((keep.join('\n').trim() + '\n' + lines.join('\n')).trim());
       $('puAnsi').value = PU.cfg.ansi; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg)); parseAnsi();
     }
     say('Found ' + seen + ' Ansiblex bridge' + (seen === 1 ? '' : 's') + ' of your alliance (' + lines.length + ' new, added to the list)' +

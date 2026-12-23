@@ -89,7 +89,7 @@ function tmRender() {
   tmEl.sum.textContent = b > 0 || r > 0 ? 'Fatigue ' + tShow(b) + ' · reactivation ' + tShow(r) : 'No timers running.';
   if (!TM.open) return;
   setGauge($('gBlue'), tmEl.tBlue, $('gBlueR'), b * MIN, TM.blueTot); setGauge($('gRed'), tmEl.tRed, $('gRedR'), r * MIN, TM.redTot);
-  $('gBlue').classList.toggle('low', b > 0 && b < 10);
+  $('gBlue').classList.toggle('low', b > 0 && b < 10); $('gRed').classList.toggle('low', r > 0 && r <= 0.5); /* the last 30 seconds: get ready */
   { const [a, z] = nextJump(); $('twNext').textContent = 'Jump now: reactivation ' + (z - a < 0.01 ? fmtDur(a) : fmtDur(a) + ' to ' + fmtDur(z)) + ' (' + SHIPS[RG.ship].name + ').'; }
   $('gRedE').textContent = r > 0 && TM.redFor && TM.redFor === TM.eveJump && !(TM.handAt > TM.eveJump) ? (TM.redMost ? 'at most' : 'estimate') : '';
   tmEl.notify.hidden = !window.Notification || Notification.permission === 'granted';

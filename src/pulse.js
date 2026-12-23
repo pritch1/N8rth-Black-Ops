@@ -1,4 +1,4 @@
-/* offers: PU_SHAPE, PU, puRecord, puPredict, puArea, puRatting, puThird, ansiSplitLine, parseAnsi, findExact, puEdgeFlow, puBubbleArea, puBubbleSys, renderPulse, drawPulse, puStart, bindPulse */
+/* offers: PU_SHAPE, PU, puRecord, puPredict, puArea, puRatting, puThird, ansiSplitLine, ansiCut, parseAnsi, findExact, puEdgeFlow, puBubbleArea, puBubbleSys, renderPulse, drawPulse, puStart, bindPulse */
 /* pulse: PULSE activity analytics (M13, brief Part 7 + Part 11). Heuristics, labelled as such; predictions are never certain.
    History: each UTC hour while the page is open (after PULSE was opened once) the hourly ESI kills/jumps of every non-high-sec system with
    activity are added to per-system, per-hour sums in this browser (one shared sample counter per hour). Our server's hourly history
@@ -26,7 +26,7 @@ function savePulse() {
 }
 function loadPulse() {
   const c = readJson('nbo.pulsecfg');
-  if (c && typeof c === 'object') { PU.cfg.auto = !!c.auto; if (['near', 'region', 'all'].includes(c.area)) PU.cfg.area = c.area; if (PU_VIEWS.includes(c.view)) PU.cfg.view = c.view; if (typeof c.ansi === 'string') PU.cfg.ansi = c.ansi.slice(0, 4000); }
+  if (c && typeof c === 'object') { PU.cfg.auto = !!c.auto; if (['near', 'region', 'all'].includes(c.area)) PU.cfg.area = c.area; if (PU_VIEWS.includes(c.view)) PU.cfg.view = c.view; if (typeof c.ansi === 'string') PU.cfg.ansi = ansiCut(c.ansi); }
   const o = readJson('nbo.pulse');
   if (o && o.v === 1 && Array.isArray(o.n) && o.n.length === 24) {
     for (let h = 0; h < 24; h++) PU.n[h] = Math.max(0, Math.min(65535, +o.n[h] || 0));
@@ -146,6 +146,8 @@ function ansiSplitLine(line) {
   for (let k = line.indexOf('-'); k > 0; k = line.indexOf('-', k + 1)) { const r = ok(line.slice(0, k), line.slice(k + 1)); if (r) return r; }
   return null;
 }
+const ANSI_MAX = 8000; /* letters; the server keeps as many */
+function ansiCut(t) { t = String(t); if (t.length <= ANSI_MAX) return t; const out = []; let n = -1; for (const l of t.split(/\r?\n/)) if (n + 1 + l.length <= ANSI_MAX) { out.push(l); n += 1 + l.length; } return out.join('\n'); } /* whole lines only: half a line is another bridge, or none */
 function parseAnsi() {
   PU.ansi = []; const bad = [];
   const seen = new Set(); /* v0.17.2: this browser's bridges + the alliance list (shared.js) */
@@ -330,12 +332,12 @@ function bindPulse() {
   $('puArea').addEventListener('change', () => { PU.cfg.area = $('puArea').value; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg)); renderPulse(); });
   const pick = () => { const i = findSystem($('puSys').value); if (i < 0) { flash('No system found'); return; } PU.sys = i; renderPulse(); };
   $('puSys').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); pick(); } });
-  $('puSysGo').addEventListener('click', pick);
+  $('puSysGo').addEventListener('click', pick); $('puSys').addEventListener('input', (e) => { if (e.inputType === 'insertReplacementText') pick(); });
   $('puAnsi').value = PU.cfg.ansi;
   $('lkAnsi').addEventListener('click', () => { if (innerWidth <= 700) closeTop(); UI.tab = 'pulse'; setPanelOpen(true); renderTabs(); puStart(); const d = $('puAnsi').closest('details'); d.open = true; $('puAnsi').focus(); });
   $('puAnsiSave').addEventListener('click', () => {
-    PU.cfg.ansi = $('puAnsi').value.slice(0, 4000); parseAnsi(); store.set('nbo.pulsecfg', JSON.stringify(PU.cfg));
-    $('puAnsiMsg').textContent = PU.ansi.length + ' bridge' + (PU.ansi.length === 1 ? '' : 's') + ' saved' + (PU.ansiBad.length ? '; not understood: ' + PU.ansiBad.slice(0, 3).join(' | ') : '') + '.';
+    PU.cfg.ansi = ansiCut($('puAnsi').value); const lost = PU.cfg.ansi.length < $('puAnsi').value.trimEnd().length; parseAnsi(); store.set('nbo.pulsecfg', JSON.stringify(PU.cfg));
+    $('puAnsiMsg').textContent = PU.ansi.length + ' bridge' + (PU.ansi.length === 1 ? '' : 's') + ' saved' + (PU.ansiBad.length ? '; not understood: ' + PU.ansiBad.slice(0, 3).join(' | ') : '') + '.' + (lost ? ' The list is full: the last lines did not fit.' : '');
     renderPulse(); invalidateFx();
   });
   $('puSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-pv]'); if (!b) return; PU.cfg.view = b.dataset.pv; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg)); renderPulse(); });

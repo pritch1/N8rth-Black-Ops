@@ -1,4 +1,4 @@
-/* offers: $, VERSION, DATA, CHANGELOG, CONFIG, clamp, lerp, ease, SEC_COLORS, secText, secClass, N, REGIONS, R, sName, sReg, sSec, sBand, P2x, P2y, P3x, P3y, tX, tY, tZ, sHigh, nameIdx, G, gA, gB, gCross, sortedNames, bandLists, labelOrder, regCount, regionOrder, findSystem, SHIPS, GROUPS, JDC_ROMAN, rangeOf, RG */
+/* offers: $, VERSION, DATA, CHANGELOG, CONFIG, clamp, lerp, ease, SEC_COLORS, secText, secClass, N, REGIONS, R, sName, sReg, sSec, sBand, P2x, P2y, P3x, P3y, tX, tY, tZ, sHigh, nameIdx, G, gA, gB, gCross, bandLists, labelOrder, regCount, regionOrder, findSystem, sysMatches, SHIPS, GROUPS, JDC_ROMAN, rangeOf, RG */
 /* core: embedded data, colours, helpers (M1) */
 const $ = (id) => document.getElementById(id);
 const VERSION = document.querySelector('meta[name="nbo-version"]').content;
@@ -52,15 +52,18 @@ const regCount = new Uint16Array(R);
 for (let i = 0; i < N; i++) regCount[sReg[i]]++;
 const regionOrder = Array.from({ length: R }, (_, i) => i).sort((a, b) => regCount[b] - regCount[a]);
 
-/* find a system by typed text: exact, then prefix, then contains */
-function findSystem(text) {
-  const q = text.trim().toLowerCase();
-  if (!q) return -1;
-  if (nameIdx.has(q)) return nameIdx.get(q);
-  for (const n of sortedNames) if (n.toLowerCase().startsWith(q)) return nameIdx.get(n.toLowerCase());
-  for (const n of sortedNames) if (n.toLowerCase().includes(q)) return nameIdx.get(n.toLowerCase());
-  return -1;
+/* systems for typed text, best first: the exact name, names that begin with it, names that hold it; dashes and blanks may be left out ("1dq1a") */
+const sysBare = (t) => t.toLowerCase().replace(/[\s-]+/g, '');
+const sysNames = sortedNames.map((n) => [n.toLowerCase(), sysBare(n)]);
+function sysMatches(text, max) {
+  const q = text.trim().toLowerCase(), b = sysBare(q), out = [];
+  if (!b) return out;
+  if (nameIdx.has(q)) out.push(nameIdx.get(q));
+  for (const fits of [(n) => n[0].startsWith(q), (n) => n[1].startsWith(b), (n) => n[0].includes(q), (n) => n[1].includes(b)])
+    for (let k = 0; k < sysNames.length && out.length < max; k++) if (fits(sysNames[k])) { const i = nameIdx.get(sysNames[k][0]); if (!out.includes(i)) out.push(i); }
+  return out;
 }
+function findSystem(text) { const l = sysMatches(text, 1); return l.length ? l[0] : -1; }
 
 /* ---------- M2: ship classes and range state ---------- */
 const SHIPS = [
