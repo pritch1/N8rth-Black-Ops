@@ -178,6 +178,8 @@ const near = (a, b, t = 0.01) => Math.abs(a - b) <= t;
     await hop('Amamake', 'Jita'); await rd(S.lj, S.exp); await hop('Jita', '1DQ1-A'); r = await rd(m(2), m(2) + 110 * 60000);
     check('two jumps before EVE told of the first: the longest it can be, "at most"', near(r[0], 11, 0.1) && r[1] === 'most', r.join());
     r = await rd(m(3), m(3) + 218 * 60000); check('...the next single jump is an estimate again', r[1] === 'est' && near(r[0], 10.9, 0.3), r.join());
+    await hop('1DQ1-A', 'Amamake'); await page.evaluate(() => { __nbo.timers.TM.hopAt -= 7 * 60000; }); await rd(S.lj, S.exp); r = await rd(m(4), m(4) + 260 * 60000);
+    check('an Ansiblex hop or clone jump a while ago does not turn the next jump into "at most"', r[1] === 'est', r.join());
     await page.evaluate(() => { __nbo.timers.TM.delay = 100; });
   }
   S.status = 403; await page.click('#twRead'); await sleep(300);

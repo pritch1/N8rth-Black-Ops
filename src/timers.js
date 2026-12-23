@@ -5,7 +5,7 @@
      red_after  = min(30,  max(1 + L, blue_before / 10))             minutes
    Blue can be read from EVE (scope esi-characters.read_fatigue.v1, opt-in tick box in the login box).
    EVE does NOT report the red timer. 0.17.81: it is worked out from the blue one (redFrom below), or set by hand. */
-const TM = { blueEnd: 0, redEnd: 0, blueTot: 0, redTot: 0, src: '', srcAt: 0, lastJump: 0, redFor: 0, redMost: false, eveEnd: 0, eveAt: 0, eveJump: 0, handAt: 0, hops: 0, alertOn: true, sound: true, notify: false, pos: null, open: false, armed: false,
+const TM = { blueEnd: 0, redEnd: 0, blueTot: 0, redTot: 0, src: '', srcAt: 0, lastJump: 0, redFor: 0, redMost: false, eveEnd: 0, eveAt: 0, eveJump: 0, handAt: 0, hops: 0, hopAt: 0, alertOn: true, sound: true, notify: false, pos: null, open: false, armed: false,
   skew: 0, alerts: 0, delay: 5000, err: '', fatAt: 0, fatBusy: false, fatStop: 0, fatTimers: [] };
 const tmEl = {};
 const nowT = () => Date.now() + TM.skew;
@@ -45,7 +45,7 @@ function fleetText() {
 
 /* ---------- state ---------- */
 function saveTimers() {
-  store.set('nbo.timers', JSON.stringify({ blueEnd: TM.blueEnd, redEnd: TM.redEnd, blueTot: TM.blueTot, redTot: TM.redTot, src: TM.src, srcAt: TM.srcAt, lastJump: TM.lastJump, redFor: TM.redFor, redMost: TM.redMost, eveEnd: TM.eveEnd, eveAt: TM.eveAt, eveJump: TM.eveJump, handAt: TM.handAt,
+  store.set('nbo.timers', JSON.stringify({ blueEnd: TM.blueEnd, redEnd: TM.redEnd, blueTot: TM.blueTot, redTot: TM.redTot, src: TM.src, srcAt: TM.srcAt, lastJump: TM.lastJump, redFor: TM.redFor, redMost: TM.redMost, eveEnd: TM.eveEnd, eveAt: TM.eveAt, eveJump: TM.eveJump, handAt: TM.handAt, hops: TM.hops, hopAt: TM.hopAt,
     alertOn: TM.alertOn, sound: TM.sound, notify: TM.notify, pos: TM.pos }));
 }
 function setEnds(blueMinutes, redMinutes, src) {
@@ -168,7 +168,7 @@ async function fatigueRead(why) { /* why: poll | manual | jump */
       }
       TM.blueEnd = left > 0 ? nowT() + left : 0; TM.blueTot = left > 0 ? Math.max(left, lj ? end - lj : 0) : 0; /* the ring is full at the jump, not at each reading */
       if (lj) TM.lastJump = lj;
-      if (lj !== TM.eveJump) TM.hops = 0;
+      if (lj !== TM.eveJump || nowT() - TM.hopAt > 6 * MIN) TM.hops = 0; /* told, or it was no jump that costs fatigue */
       TM.eveEnd = end; TM.eveJump = lj; TM.eveAt = nowT();
       TM.src = 'From EVE'; TM.srcAt = nowT(); TM.armed = left >= BLUE_WARN;
       saveTimers(); if (pop) openTimers(true); tmRender();
@@ -186,7 +186,7 @@ async function fatigueRead(why) { /* why: poll | manual | jump */
 }
 function onJumpDetected(to, from) { /* called by login.js when your system changes */
   if (!ADJ.s) buildAdj();
-  { let gate = false; for (let e = ADJ.s[from]; e < ADJ.s[from + 1]; e++) if (ADJ.l[e] === to) gate = true; if (!gate) TM.hops++; } /* two jumps (not next-door systems) before EVE told of the first: the fatigue in between is not known */
+  { let gate = false; for (let e = ADJ.s[from]; e < ADJ.s[from + 1]; e++) if (ADJ.l[e] === to) gate = true; if (PU.ansi.some(([a, b]) => (a === to && b === from) || (a === from && b === to))) gate = true; if (!gate) { TM.hops++; TM.hopAt = nowT(); saveTimers(); } } /* two jumps (not next-door systems) before EVE told of the first: the fatigue in between is not known */
   TM.fatTimers.forEach(clearTimeout); TM.fatTimers = [];
   if (LG.state !== 'in' || !LG.hasFat) return;
   [TM.delay, TM.delay + 60000].forEach((ms) => TM.fatTimers.push(setTimeout(() => fatigueRead('jump'), ms))); /* EVE needs a few seconds to update, so read twice */
@@ -207,7 +207,7 @@ function bindTimers() {
   try {
     const o = JSON.parse(store.get('nbo.timers') || 'null');
     if (o && typeof o === 'object') {
-      ['blueEnd', 'redEnd', 'blueTot', 'redTot', 'srcAt', 'lastJump', 'redFor', 'eveEnd', 'eveAt', 'eveJump', 'handAt'].forEach((k) => { if (isFinite(+o[k])) TM[k] = +o[k]; });
+      ['blueEnd', 'redEnd', 'blueTot', 'redTot', 'srcAt', 'lastJump', 'redFor', 'eveEnd', 'eveAt', 'eveJump', 'handAt', 'hops', 'hopAt'].forEach((k) => { if (isFinite(+o[k])) TM[k] = +o[k]; });
       TM.redMost = !!o.redMost; TM.src = typeof o.src === 'string' ? o.src.slice(0, 80) : ''; TM.alertOn = o.alertOn !== false; TM.sound = o.sound !== false; TM.notify = !!o.notify;
       if (o.pos && isFinite(+o.pos.x) && isFinite(+o.pos.y)) TM.pos = { x: +o.pos.x, y: +o.pos.y };
     }

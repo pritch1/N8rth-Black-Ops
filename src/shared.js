@@ -3,7 +3,7 @@
    of the corporation sees them on any device once logged in (no room needed). Only the page Admin (the relay's SHARED_ADMINS) changes
    them: the Admin's own list IS the alliance list, so every change the Admin makes (add, remove, EVE import) is saved for everyone.
    Other pilots may still add their own, kept on their browser only. */
-const SH = { ansi: '', harb: [], at: 0, byName: '', admin: false, loaded: false, err: '', pushT: 0, sent: '', foe: [], canBlues: false, canFoe: false, gen: -1 };
+const SH = { ansi: '', harb: [], at: 0, byName: '', admin: false, loaded: false, err: '', pushT: 0, sent: '', foe: [], joined: false, canBlues: false, canFoe: false, gen: -1 };
 /* 0.17.67 (O-11): corporation only. The relay says who is in; this only decides what the screen shows (the lock is on the servers).
    A pilot this browser has not seen confirmed before waits on the landing page until the relay answers. If the relay cannot be
    reached the map opens anyway: without the servers' yes it shows public data only. */
@@ -27,7 +27,7 @@ function notCorp() { /* the relay answered "not_corp" for the main login: back t
 const shUrl = () => huUrl() ? huUrl() + '/shared' : '';
 async function shLoad() {
   if (LG.state !== 'in' || !shUrl() || SH.gen === LG.gen) return;
-  const gen = SH.gen = LG.gen;
+  const gen = SH.gen = LG.gen; SH.joined = false;
   try {
     const r = await fetch(shUrl(), { headers: { Authorization: 'Bearer ' + await ensureToken(false), Accept: 'application/json' }, cache: 'no-store' });
     if (gen !== LG.gen) return;
@@ -40,16 +40,17 @@ async function shLoad() {
     const old = readJson('nbo.bluesold'); if (!SH.admin && SH.canBlues && !IN.cfg.blUp && !old && Array.isArray(j.blues)) store.set('nbo.bluesold', JSON.stringify(bluesOut())); /* another pilot on the Admin's old browser: keep what was here for the Admin's next login */
     const mine = SH.admin && SH.canBlues && !IN.cfg.blUp ? (Array.isArray(old) ? old : bluesOut()).filter((x) => Array.isArray(x) && !(j.blues || []).some((y) => +y[0] === x[0])) : []; /* what the Admin had in this browser from before there was one list: added to it once */
     shTake(j);
-    if (mine.length && await shOp({ blue: { add: mine } })) setBlues([...IN.cfg.blues, ...bluesFrom(mine)], 0); /* not saved: kept here, tried again next time */
-    else if (SH.canBlues && SH.admin) { IN.cfg.blUp = true; saveIntel(); store.del('nbo.bluesold'); }
     if (SH.admin) { /* the Admin's browser and the alliance list become one: merge both, then save if anything was only here */
       const lines = new Set(String(PU.cfg.ansi || '').split(/\n+/).map((s) => s.trim()).filter(Boolean));
       for (const l of SH.ansi.split(/\n+/)) if (l.trim()) lines.add(l.trim());
       PU.cfg.ansi = [...lines].join('\n').slice(0, 4000); $('puAnsi').value = PU.cfg.ansi; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg));
       for (const [id, k] of SH.harb) { const i = idById.get(+id); if (i !== undefined && !IN.cfg.harb.some((h) => h.i === i)) IN.cfg.harb.push({ i, kind: k }); }
       saveIntel();
+      SH.joined = true;
       SH.sent = JSON.stringify({ ansi: SH.ansi, harb: SH.harb }); if (shPayloadText() !== SH.sent) shPush();
     }
+    if (mine.length && await shOp({ blue: { add: mine } })) setBlues([...IN.cfg.blues, ...bluesFrom(mine)], 0); /* not saved: kept here, tried again next time */
+    else if (SH.canBlues && SH.admin) { IN.cfg.blUp = true; saveIntel(); store.del('nbo.bluesold'); }
   } catch (e) { SH.err = String(e && e.message || e); if (gen === LG.gen) { SH.gen = -1; gateOpen(false); clearTimeout(SH.retryT); SH.retryT = setTimeout(shLoad, 60000); } } /* 0.17.67: asked again after a minute */
   shApply();
 }
@@ -88,8 +89,8 @@ function shPing() {
 function shPayload() { return { ansi: String(PU.cfg.ansi || ''), harb: IN.cfg.harb.map((h) => [sysId(h.i), h.kind]) }; }
 function shPayloadText() { return JSON.stringify(shPayload()); }
 function shChanged() { /* called after the bridges or structures change on this browser */
-  if (!SH.loaded || !SH.admin) return;
-  clearTimeout(SH.pushT); SH.pushT = setTimeout(() => { if (shPayloadText() !== SH.sent) shPush(); }, 1500);
+  if (!SH.loaded || !SH.admin || !SH.joined) return; /* before this browser's list and the server's are joined, sending would wipe the server's */
+  clearTimeout(SH.pushT); SH.pushT = setTimeout(() => { if (SH.joined && SH.admin && shPayloadText() !== SH.sent) shPush(); }, 1500);
 }
 async function shPush() {
   const p = shPayload(), text = JSON.stringify(p);

@@ -10,13 +10,13 @@ const J = { 'access-control-allow-origin': '*', 'access-control-expose-headers':
 const jwt = (scp) => b64({ alg: 'RS256' }) + '.' + b64({ scp, sub: 'CHARACTER:EVE:90000001', name: 'Test Pilot', aud: [CFG.clientId, 'EVE Online'], iss: 'https://login.eveonline.com', exp: Math.floor(Date.now() / 1000) + 1199 }) + '.x';
 const NAMES = { 1001: 'Alpha Friends', 1002: 'Bravo Corp', 1003: 'Charlie Friends', 1004: 'Delta Foes', 1005: 'Some Pilot' };
 const S = {}; let clean;
-const reset = (o) => Object.assign(S, { knows: true, at: 1, foe: [], ansi: '', harb: [], postFails: false, alt: 0, admin: true, blues: null, bluesAt: 0, posts: [], scope: '', deny: '', contacts: 200, revoked: [], tokens: 0, pages: [
+const reset = (o) => Object.assign(S, { knows: true, at: 1, foe: [], ansi: '', harb: [], postFails: false, slow: 0, alt: 0, admin: true, blues: null, bluesAt: 0, posts: [], scope: '', deny: '', contacts: 200, revoked: [], tokens: 0, pages: [
   [{ contact_id: 1001, contact_type: 'alliance', standing: 10 }, { contact_id: 1004, contact_type: 'alliance', standing: -10 }, { contact_id: 1005, contact_type: 'character', standing: 10 }],
   [{ contact_id: 1002, contact_type: 'corporation', standing: 5 }, { contact_id: 1003, contact_type: 'alliance', standing: 0.5 }]] }, o);
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200, h = {}) => route.fulfill({ status: s, headers: { ...J, ...h }, body: JSON.stringify(b) });
   if (/relay[^/]*\/shared/.test(u)) {
-    if (rq.method() === 'POST') { const b = JSON.parse(rq.postData()); S.posts.push(b); if (S.postFails) { await f({ error: 'x' }, 500); return true; } Object.assign(S, S.knows ? clean(b, S) : { ansi: b.ansi, harb: b.harb }); S.at++; } /* the relay's own code works the change in */
+    if (rq.method() === 'POST') { const b = JSON.parse(rq.postData()); S.posts.push(b); if (S.slow) await sleep(S.slow); if (S.postFails) { await f({ error: 'x' }, 500); return true; } Object.assign(S, S.knows ? clean(b, S) : { ansi: b.ansi, harb: b.harb }); S.at++; } /* the relay's own code works the change in */
     if (/ping=1/.test(u)) { await f(S.knows ? { ok: true, at: S.at } : { ok: true }); return true; }
     await f({ ok: true, member: true, admin: S.admin, ansi: S.ansi || '', harb: S.harb || [], at: S.at, byName: 'Test Pilot', ...(S.knows ? { blues: S.blues, bluesAt: S.bluesAt, foe: S.foe || [] } : {}) }); return true;
   }
@@ -60,6 +60,8 @@ const handle = async (route, rq) => {
   await p.reload({ waitUntil: 'load' }); await until(() => p.evaluate(() => __nbo.shared.SH.loaded), 15000); await sleep(400); check('...and not again', S.posts.length === 1); await c.ctx.close();
   reset({ blues: [[1001, 'a', 'Alpha Friends', 'e']], bluesAt: 5 }); c = await start(HAND); await until(async () => S.posts.length > 0, 5000);
   check('the Admin\'s second computer joins its blues to the list; it does not replace it', names() === 'Local Friend:h,Alpha Friends:e' && (await blues(c.page)) === 'Alpha Friends:a:e,Local Friend:a', names()); await c.ctx.close();
+  reset({ blues: [], ansi: '1DQ1-A » T5ZI-S\nMJ-5F9 » JP4-AA', harb: [[30004759, 'K']], slow: 2600 }); c = await start(HAND); await until(async () => (S.blues || []).length === 1, 9000); await sleep(2200);
+  check('the Admin on a new device with old blues of its own, and a slow server: no shared bridge or structure is lost', /1DQ1-A/.test(S.ansi) && /MJ-5F9/.test(S.ansi) && S.harb.length === 1 && S.posts.length === 1 && (await c.page.evaluate(() => __nbo.pulse.PU.ansi.length)) === 2, JSON.stringify([S.ansi, S.harb, S.posts])); await c.ctx.close();
   reset({ blues: null }); c = await start(null); await sleep(1200); check('nothing here: nothing is sent', !S.posts.length, JSON.stringify(S.posts)); await c.ctx.close();
   reset({ knows: false }); c = await start(HAND); await sleep(1200);
   check('a server that does not know blues yet is not sent any, and the browser\'s list stays', !S.posts.some((b) => 'blue' in b || 'blues' in b) && (await blues(c.page)) === 'Local Friend:a', JSON.stringify(S.posts)); await c.ctx.close();
