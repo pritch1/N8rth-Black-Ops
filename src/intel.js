@@ -1,4 +1,4 @@
-/* offers: MK_TYPES, HB_KIND, IN, inUrl, esiQ, sysId, saveIntel, blueAlliances, sovOf, harbourOf, esiJson, loadSov, loadOwn, FLAG_NAME, intelChanged, feedTick, startIntel, intelTick, onScreen, drawIntel, intelRows, intelActions, renderIntel, bindIntel */
+/* offers: bluesFail, bluesFrom, bluesOut, setBlues, bluesReturn, MK_TYPES, HB_KIND, IN, inUrl, esiQ, sysId, saveIntel, blueAlliances, sovOf, harbourOf, esiJson, loadSov, loadOwn, FLAG_NAME, intelChanged, feedTick, startIntel, intelTick, onScreen, drawIntel, intelRows, intelActions, renderIntel, bindIntel */
 /* intel: threat intel (M9). Sovereignty, hourly kills/jumps flags (camp / gang), blues, harbours (Keepstar / Fortizar / blue sov),
    avoid list, markers with 2-hour expiry (cyno jammers permanent), hunter zones, alerts for new flags on route / in range,
    and a live kill feed: our Cloudflare worker first, zKillboard R2Z2 read directly from the browser as fallback (experimental).
@@ -7,7 +7,7 @@ const MK_TYPES = { lancer: ['Lancer dreads', 'L', '#ff6b6b'], caphunt: ['Capital
 const MK_LIFE = 2 * 3600000;
 const HB_KIND = { K: 'Keepstar', F: 'Fortizar', O: 'Other citadel' };
 const IN = {
-  cfg: { auto: false, blues: [], own: null, harb: [], avoid: [], marks: [], reach: 8, campShips: 3, campPods: 1, gangShips: 6, alert: true, feed: true, seen: {} },
+  cfg: { auto: false, blues: [], bluesAt: 0, own: null, harb: [], avoid: [], marks: [], reach: 8, campShips: 3, campPods: 1, gangShips: 6, alert: true, feed: true, seen: {} },
   started: false, sov: null, sovAt: 0, sovTried: 0, sovFailed: false,
   flags: new Map(),          /* system index -> [{ type: camp|gang|fight, src: 'ESI hourly'|'live feed', text }] */
   zone: new Uint8Array(N),   /* 1 = inside a hunter zone */
@@ -25,7 +25,7 @@ function loadIntel() {
   const c = IN.cfg, num = (v, a, b, d) => (Number.isFinite(+v) && +v >= a && +v <= b ? +v : d);
   c.auto = !!o.auto; c.alert = o.alert !== false; c.feed = o.feed !== false;
   c.reach = num(o.reach, 1, 20, 8); c.campShips = num(o.campShips, 1, 99, 3); c.campPods = num(o.campPods, 0, 99, 1); c.gangShips = num(o.gangShips, 1, 999, 6);
-  if (Array.isArray(o.blues)) c.blues = o.blues.filter((b) => b && Number.isSafeInteger(+b.id) && typeof b.name === 'string').map((b) => ({ id: +b.id, name: b.name.slice(0, 60), kind: b.kind === 'corporation' ? 'corporation' : 'alliance' }));
+  if (Array.isArray(o.blues)) c.blues = o.blues.filter((b) => b && Number.isSafeInteger(+b.id) && typeof b.name === 'string').map((b) => ({ id: +b.id, name: b.name.slice(0, 60), kind: b.kind === 'corporation' ? 'corporation' : 'alliance', eve: !!b.eve })); c.bluesAt = Number.isFinite(+o.bluesAt) ? +o.bluesAt : 0;
   if (o.own && Number.isSafeInteger(+o.own.char)) c.own = { char: +o.own.char, alliance: +o.own.alliance || 0, corp: +o.own.corp || 0, name: String(o.own.name || '').slice(0, 60) };
   const idx = (id) => idById.get(+id);
   if (Array.isArray(o.harb)) for (const [id, k] of o.harb) { const i = idx(id); if (i !== undefined && HB_KIND[k]) c.harb.push({ i, kind: k }); }
@@ -68,6 +68,11 @@ async function loadOwn() { /* your own alliance is blue automatically (public ch
     saveIntel(); intelChanged(); showBuildLink();
   } catch (_) { IN.ownFor = 0; }
 }
+/* ---------- blues: one list for everyone, kept on our server (0.17.81). IN.cfg.blues is this browser's copy of it ---------- */
+const BL_KIND = { a: 'alliance', c: 'corporation' };
+const bluesFrom = (rows) => rows.filter((x) => Array.isArray(x) && +x[0] > 0 && BL_KIND[x[1]]).map((x) => ({ id: +x[0], kind: BL_KIND[x[1]], name: String(x[2] || '#' + x[0]).slice(0, 60), eve: x[3] === 'e' }));
+const bluesOut = () => IN.cfg.blues.map((b) => [b.id, b.kind === 'corporation' ? 'c' : 'a', b.name, b.eve ? 'e' : 'h']);
+function setBlues(list, at) { IN.cfg.blues = list; if (at) IN.cfg.bluesAt = at; saveIntel(); intelChanged(); if (UI.tab === 'pulse') renderPulse(); }
 async function addBlue(name) {
   if (!advancedVisible()) { flash('Only an Admin of this page adds blues.'); return; } /* v0.15.1 */
   name = String(name || '').trim();
@@ -77,8 +82,34 @@ async function addBlue(name) {
     const hit = (j.alliances || [])[0] ? { ...(j.alliances[0]), kind: 'alliance' } : (j.corporations || [])[0] ? { ...(j.corporations[0]), kind: 'corporation' } : null;
     if (!hit) { flash('No alliance or corporation called "' + name + '". Check the spelling (full name, not ticker).'); return; }
     if (IN.cfg.blues.some((b) => b.id === hit.id)) { flash(hit.name + ' is already blue.'); return; }
-    IN.cfg.blues.push({ id: hit.id, name: hit.name, kind: hit.kind }); saveIntel(); intelChanged(); flash(hit.name + ' added as blue.'); $('inBlueName').value = '';
+    setBlues([...IN.cfg.blues, { id: hit.id, name: hit.name, kind: hit.kind }]); flash(hit.name + ' added as blue.'); $('inBlueName').value = '';
   } catch (_) { flash('Could not reach EVE (ESI) to look up that name. Try again later.'); }
+}
+function bluesSay(text) { openTool('settings'); $('blWrap').open = true; $('inBlueMsg').textContent = text; $('blWrap').scrollIntoView({ block: 'nearest' }); }
+function bluesFail(why) { setStatus('', ''); bluesSay('Not read. ' + why); }
+/* back from EVE with a pass for one thing: reading the alliance's contacts. Read once, then the pass is given back to EVE; nothing of it is kept */
+async function bluesReturn(code, rec) {
+  const bad = bluesFail;
+  let rt = '';
+  try {
+    const j = await tokenCall({ grant_type: 'authorization_code', code, client_id: rec.cid, code_verifier: rec.v }), who = readIdentity(j.access_token, rec.cid); rt = j.refresh_token || '';
+    for (let k = 0; k < 60 && !SH.loaded; k++) await new Promise((r) => setTimeout(r, 250)); /* the page has just been opened again */
+    if (!SH.loaded || !SH.admin) { bad('Only an Admin of this page does this, logged in with their main.'); return; }
+    const c = await esiJson('/characters/' + who.id, { headers: { Accept: 'application/json' } }), al = +c.alliance_id || 0;
+    if (!al) { bad(who.name + ' is not in an alliance.'); return; }
+    const all = [];
+    for (let page = 1, pages = 1; page <= pages && page <= 20; page++) {
+      const r = await fetch(ESI_BASE + '/alliances/' + al + '/contacts' + esiQ() + '&page=' + page, { headers: { Authorization: 'Bearer ' + j.access_token, Accept: 'application/json' }, cache: 'no-store' });
+      if (!r.ok) { bad(r.status === 403 ? 'EVE did not allow it for ' + who.name + '.' : 'EVE answered ' + r.status + '. Try again later.'); return; } /* all pages or nothing: half a list would turn friends into targets */
+      pages = Math.max(1, +r.headers.get('x-pages') || 1); all.push(...await r.json());
+    }
+    const good = all.filter((x) => +x.standing > 0 && (x.contact_type === 'alliance' || x.contact_type === 'corporation')), ids = good.map((x) => +x.contact_id), nm = new Map();
+    for (let k = 0; k < ids.length; k += 900) for (const x of await esiJson('/universe/names', { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(ids.slice(k, k + 900)) })) nm.set(x.id, x.name);
+    const eve = good.map((x) => ({ id: +x.contact_id, kind: x.contact_type, name: nm.get(+x.contact_id) || '#' + x.contact_id, eve: true })).sort((a, b) => a.name.localeCompare(b.name)), hand = IN.cfg.blues.filter((b) => !b.eve && !ids.includes(b.id));
+    if (!eve.length) { bad('EVE shows no contacts with good standing for this alliance. Your list stays as it was.'); return; }
+    setBlues([...eve, ...hand], Date.now()); setStatus('', ''); bluesSay(eve.length + ' blues read from EVE and saved for every pilot.');
+  } catch (e) { bad(String(e && e.message || e)); }
+  finally { if (rt) revokeLogin(rt, rec.cid); }
 }
 
 /* ---------- flags: camp / gang from ESI hourly kills, plus the live feed ---------- */
@@ -89,8 +120,8 @@ function computeFlags() {
   if (ACT.at && ACT.kills) for (const [id, k] of ACT.kills) {
     const i = idById.get(id); if (i === undefined) continue;
     const ships = +k.ship_kills || 0, pods = +k.pod_kills || 0;
-    if (ships >= c.gangShips) add(i, { type: 'gang', src: 'ESI hourly', text: ships + ' ships, ' + pods + ' pods in the last hour' });
-    else if (ships >= c.campShips && pods >= c.campPods) add(i, { type: 'camp', src: 'ESI hourly', text: ships + ' ships, ' + pods + ' pods in the last hour' });
+    if (ships >= c.gangShips) add(i, { type: 'gang', src: 'ESI hourly', text: ships + ' ship' + (ships === 1 ? '' : 's') + ', ' + pods + ' pod' + (pods === 1 ? '' : 's') + ' lost in the last hour' });
+    else if (ships >= c.campShips && pods >= c.campPods) add(i, { type: 'camp', src: 'ESI hourly', text: ships + ' ship' + (ships === 1 ? '' : 's') + ', ' + pods + ' pod' + (pods === 1 ? '' : 's') + ' lost in the last hour' });
   }
   const d = IN.feed.data;
   if (d && IN.feed.at && Date.now() - IN.feed.at < 15 * 60000) {
@@ -183,10 +214,10 @@ async function feedTick() {
 }
 
 /* ---------- start / tick ---------- */
-function startIntel() {
+function startIntel(keep = true) { /* keep = false: for this visit only (PULSE needs it, but the pilot did not open Intel) */
+  if (keep && !IN.cfg.auto) { IN.cfg.auto = true; saveIntel(); }
   if (IN.started) return;
   IN.started = true;
-  if (!IN.cfg.auto) { IN.cfg.auto = true; saveIntel(); }
   intelTick(); feedTick();
   IN.timer = setInterval(intelTick, 60000);
 }
@@ -283,22 +314,33 @@ function renderIntel() {
   st.push(!IN.cfg.feed ? 'Live feed: off' : F.mode === 'worker' ? 'Live feed: our server, ' + ago(F.at) : F.mode === 'direct' ? 'Live feed: zKillboard direct (experimental), ' + ago(F.at) : F.mode === 'failed' ? 'Live feed: unavailable' : 'Live feed: starting…');
   $('inStat').textContent = st.join(' · ');
   $('inFeedErr').textContent = F.err || ''; $('inFeedErr').hidden = !F.err;
-  const route = onRoute();
-  const flags = [...IN.flags.entries()].map(([i, l]) => ({ i, l, w: route.has(i) ? 0 : RG.inR[i] ? 1 : 2 })).sort((a, b) => a.w - b.w || sName[a.i].localeCompare(sName[b.i]));
-  $('inFlagN').textContent = flags.length ? '(' + flags.length + ')' : '';
-  inList($('inFlags'), flags.slice(0, IN.shown || 15).map((f) => [(f.w === 0 ? 'ROUTE · ' : f.w === 1 ? 'IN RANGE · ' : '') + sName[f.i] + ': ' + f.l.map((x) => FLAG_NAME[x.type] + ' (' + x.src + ', ' + x.text + ')').join('; '), () => { focusSystem(f.i); select(f.i); }]),
-    ACT.at ? 'No camps or gangs flagged right now. A lack of kills is not proof of safety.' : 'Waiting for data…');
-  $('inMore').hidden = flags.length <= (IN.shown || 15);
-  inList($('inAlerts'), IN.alerts.map((a) => [new Date(a.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + ' ' + a.text, () => focusSystem(a.i)]), 'No alerts yet. Set an origin (and a target for a route) to get them.');
   const now = Date.now();
+  { const ok = F.mode === 'worker' || F.mode === 'direct', top = $('inTop'); top.className = 'intop ' + (ok ? 'ok' : ACT.at ? 'part' : ''); top.textContent = ok ? 'Live · ' + ago(F.at) : ACT.at ? 'Hourly numbers only · ' + ago(ACT.at) : ACT.failed ? 'EVE could not be reached' : 'Loading…'; }
+  const route = onRoute(), from = hereSys() >= 0 ? hereSys() : RG.origin, hops = from >= 0 && IN.flags.size ? gateHops(from) : null, far = (i) => (hops && hops[i] >= 0 ? hops[i] : 999), show = IN.shown || 6;
+  const flags = [...IN.flags.entries()].map(([i, l]) => ({ i, l, w: !far(i) ? -1 : route.has(i) ? 0 : RG.inR[i] ? 1 : 2 })).sort((a, b) => a.w - b.w || far(a.i) - far(b.i) || sName[a.i].localeCompare(sName[b.i]));
+  $('inFlagN').textContent = flags.length ? '(' + flags.length + ')' : '';
+  const box = $('inFlags'); box.textContent = '';
+  if (!flags.length) box.append(el('p', 'soon', ACT.at ? 'None right now.' : 'Waiting for data…'));
+  for (const f of flags.slice(0, show)) { /* 0.17.81: name, what, how far on one line; the numbers under it */
+    const b = btn('ifl', undefined, () => { focusSystem(f.i); select(f.i); }), t = el('div', 'iflt'); t.append(el('b', '', sName[f.i]));
+    if (IN.alerts.some((a) => a.i === f.i && now - a.at < 15 * 60000)) t.append(el('i', 'ift new', 'new'));
+    for (const k of new Set(f.l.map((x) => x.type))) t.append(el('i', 'ift ' + k, FLAG_NAME[k]));
+    t.append(el('em', f.w === 0 ? 'rt' : '', f.w === 0 ? 'on your route' : (far(f.i) < 999 ? (far(f.i) ? far(f.i) + ' jump' + (far(f.i) === 1 ? '' : 's') : 'here') : '') + (f.w === 1 ? (far(f.i) < 999 ? ' · ' : '') + 'in range' : '')));
+    b.append(t, el('span', '', f.l.map((x) => x.text).join(' · '))); box.append(b);
+  }
+  $('inMore').hidden = flags.length <= show; $('inMore').textContent = 'Show more (' + Math.max(0, flags.length - show) + ')';
+  const past = IN.alerts.filter((a) => !IN.flags.has(a.i)).slice(0, 5); /* what is still on is in the rows, marked "new" */
+  $('inAlerts').hidden = !past.length;
+  if (past.length) inList($('inAlerts'), past.map((a) => [new Date(a.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + ' ' + a.text, () => focusSystem(a.i)]), '');
   inList($('inMarks'), IN.cfg.marks.map((m) => [MK_TYPES[m.type][0] + ' · ' + sName[m.i] + (m.type === 'jammer' ? ' · permanent' : ' · ' + Math.max(0, Math.ceil((MK_LIFE - now + m.at) / 60000)) + ' min left'), () => focusSystem(m.i), () => { IN.cfg.marks.splice(IN.cfg.marks.indexOf(m), 1); saveIntel(); intelChanged(); }]), 'No markers.');
   const shRows = SH.loaded && !SH.admin ? SH.harb.map(([id, k]) => [idById.get(+id), k]).filter(([i]) => i !== undefined && !IN.cfg.harb.some((h) => h.i === i)).map(([i, k]) => [HB_KIND[k] + ' · ' + sName[i] + ' (alliance)', () => focusSystem(i), null]) : [];
   inList($('inHarbs'), IN.cfg.harb.map((h) => [HB_KIND[h.kind] + ' · ' + sName[h.i], () => focusSystem(h.i), () => { IN.cfg.harb.splice(IN.cfg.harb.indexOf(h), 1); saveIntel(); intelChanged(); }]).concat(shRows), 'No pinned structures yet.');
   const blues = blueAlliances(); let sovN = 0; if (IN.sov) for (const a of IN.sov.values()) if (blues.has(a)) sovN++;
   $('inSovN').textContent = blues.size ? sovN + ' blue sov systems count as harbours (shown with a blue ring).' : 'Log in, or add your alliance as blue, to mark your sov systems as harbours.';
+  { const e = IN.cfg.blues.filter((b) => b.eve).length, w = IN.cfg.blues.length - e; $('inBlueSum').textContent = (IN.cfg.blues.length ? e + ' from EVE' + (e && IN.cfg.bluesAt ? ' (' + new Date(IN.cfg.bluesAt).toISOString().slice(0, 10) + ')' : '') + ', ' + w + ' by hand. ' : 'No blues yet. ') + (SH.err ? 'Not saved for everyone: ' + SH.err + '.' : SH.loaded && !SH.canBlues ? 'Only on this browser until the server is updated.' : 'Every pilot gets this list.'); $('inBlueAll').hidden = !IN.cfg.blues.length; }
   $('inOwn').textContent = IN.cfg.own && IN.cfg.own.alliance ? 'Your alliance (automatic): ' + (IN.cfg.own.name || IN.cfg.own.alliance) : 'Your alliance is added automatically after you log in.';
   const bEd = advancedVisible(); $('inBlueEdit').hidden = !bEd; $('blWrap').hidden = !bEd; /* 0.17.80: in Settings, Admin only */
-  inList($('inBlues'), IN.cfg.blues.map((b) => [b.name + ' (' + b.kind + ')', () => {}, bEd ? () => { IN.cfg.blues.splice(IN.cfg.blues.indexOf(b), 1); saveIntel(); intelChanged(); } : null]), 'No extra blues.');
+  inList($('inBlues'), IN.cfg.blues.map((b) => [b.name + ' (' + b.kind + ')', () => {}, bEd ? () => setBlues(IN.cfg.blues.filter((x) => x !== b)) : null]), 'No extra blues.');
   inList($('inAvoids'), IN.cfg.avoid.map((i) => [sName[i], () => focusSystem(i), () => toggleAvoid(i)]), 'Nothing on the avoid list.');
 }
 
@@ -318,8 +360,8 @@ function bindIntel() {
     IN.cfg.harb = IN.cfg.harb.filter((h) => h.i !== i); IN.cfg.harb.push({ i, kind: $('inHarbKind').value }); saveIntel(); intelChanged(); $('inHarbSys').value = '';
   });
   $('inAvoidAdd').addEventListener('click', () => { const i = sysFrom('inAvoidSys'); if (i < 0) { flash('Type a system name exactly, or pick it from the list.'); return; } if (!IN.cfg.avoid.includes(i)) toggleAvoid(i); $('inAvoidSys').value = ''; });
-  $('inBlueAdd').addEventListener('click', () => addBlue($('inBlueName').value));
-  $('inMore').addEventListener('click', () => { IN.shown = (IN.shown || 15) + 25; renderIntel(); });
+  $('inBlueAdd').addEventListener('click', () => addBlue($('inBlueName').value)); $('inBlueEve').addEventListener('click', () => startLogin('blues'));
+  $('inMore').addEventListener('click', () => { IN.shown = (IN.shown || 6) + 20; renderIntel(); });
   $('inAlert').addEventListener('change', () => { c.alert = $('inAlert').checked; saveIntel(); });
   $('inFeed').addEventListener('change', () => { c.feed = $('inFeed').checked; saveIntel(); IN.feed.mode = c.feed ? 'starting' : 'off'; if (c.feed) feedTick(); else { clearTimeout(IN.feedTimer); IN.feed.data = null; intelChanged(); } });
   const numIn = (id, key, a, b) => $(id).addEventListener('change', () => { const v = +$(id).value; if (!(v >= a && v <= b)) { $(id).value = c[key]; flash('Use a number from ' + a + ' to ' + b + '.'); return; } c[key] = v; saveIntel(); intelChanged(); });

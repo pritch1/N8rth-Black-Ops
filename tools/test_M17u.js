@@ -1,0 +1,112 @@
+/* 0.17.81 test: blues are one list for every pilot and can be read from EVE; the tab that is open folds the panel away; Intel, PULSE and the timers on a phone. */
+const { asAdmin, chromium, serve, open, check, summary, LOGO_MOCK, PRICES_MOCK } = require('./harness');
+const fs = require('fs'), path = require('path');
+const CFG = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'config.json'), 'utf8')), PIC = fs.readFileSync(path.join(__dirname, 'mock_logo.png'));
+const UNI = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'universe.json'), 'utf8')), ID = Object.fromEntries(UNI.systems.map((s) => [s[1], s[0]]));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (fn, ms = 8000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn().catch(() => false)) return true; await sleep(80); } return false; };
+const realErrors = (log) => log.errors.filter((e) => !/^console: Failed to load resource/.test(e));
+const J = { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'x-pages', 'content-type': 'application/json' }, b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const jwt = (scp) => b64({ alg: 'RS256' }) + '.' + b64({ scp, sub: 'CHARACTER:EVE:90000001', name: 'Test Pilot', aud: [CFG.clientId, 'EVE Online'], iss: 'https://login.eveonline.com', exp: Math.floor(Date.now() / 1000) + 1199 }) + '.x';
+const NAMES = { 1001: 'Alpha Friends', 1002: 'Bravo Corp', 1003: 'Charlie Friends', 1004: 'Delta Foes', 1005: 'Some Pilot' };
+const S = {};
+const reset = (o) => Object.assign(S, { knows: true, admin: true, blues: null, bluesAt: 0, posts: [], scope: '', deny: '', contacts: 200, revoked: [], tokens: 0, pages: [
+  [{ contact_id: 1001, contact_type: 'alliance', standing: 10 }, { contact_id: 1004, contact_type: 'alliance', standing: -10 }, { contact_id: 1005, contact_type: 'character', standing: 10 }],
+  [{ contact_id: 1002, contact_type: 'corporation', standing: 5 }, { contact_id: 1003, contact_type: 'alliance', standing: 0.5 }]] }, o);
+const handle = async (route, rq) => {
+  const u = rq.url(), f = (b, s = 200, h = {}) => route.fulfill({ status: s, headers: { ...J, ...h }, body: JSON.stringify(b) });
+  if (/relay[^/]*\/shared/.test(u)) {
+    if (rq.method() === 'POST') { const b = JSON.parse(rq.postData()); S.posts.push(b); if (S.knows && Array.isArray(b.blues)) { S.blues = b.blues; S.bluesAt = b.bluesAt || S.bluesAt; } S.ansi = b.ansi; S.harb = b.harb; }
+    await f({ ok: true, member: true, admin: S.admin, ansi: S.ansi || '', harb: S.harb || [], at: 1, byName: 'Test Pilot', ...(S.knows ? { blues: S.blues, bluesAt: S.bluesAt } : {}) }); return true;
+  }
+  if (/relay[^/]*\/r\//.test(u)) { await f({ ok: true, now: Date.now(), me: { id: 90000001, name: 'Test Pilot', admin: S.admin, fc: S.admin, view: {} }, whoSees: { count: 0, kinds: [] }, op: null, fleet: null, roster: [] }); return true; }
+  if (/oauth\/authorize/.test(u)) { const q = new URL(u).searchParams; S.scope = q.get('scope'); await route.fulfill({ status: 302, headers: { location: q.get('redirect_uri') + (S.deny ? '?error=' + S.deny : '?code=c1') + '&state=' + q.get('state') } }); return true; }
+  if (/oauth\/revoke/.test(u)) { S.revoked.push(rq.postData()); await f({}); return true; }
+  if (/oauth\/token/.test(u)) { const one = /authorization_code/.test(rq.postData()); S.tokens++; await f({ access_token: jwt(one ? S.scope : ['esi-location.read_location.v1']), refresh_token: one ? 'rt-blues' : 'rt-main', expires_in: 1199 }); return true; }
+  if (/alliances\/99010468\/contacts/.test(u)) { const n = +new URL(u).searchParams.get('page') || 1; if (S.contacts !== 200 && n >= (S.failAt || 1)) { await f({ error: 'no' }, S.contacts); return true; } await f(S.pages[n - 1] || [], 200, { 'x-pages': String(S.pages.length) }); return true; }
+  if (/workers\.dev\/health/.test(u)) { await f({ ok: true, version: '0.17.28' }); return true; }
+  if (/universe\/names/.test(u)) { await f(JSON.parse(rq.postData()).map((id) => ({ id, name: NAMES[id], category: 'alliance' }))); return true; }
+  if (/universe\/ids/.test(u)) { await f({ alliances: [{ id: 1009, name: 'By Hand' }] }); return true; }
+  if (/universe\/system_kills/.test(u)) { await f([['Amamake', 4, 2], ['Osoggur', 15, 0], ['Dal', 4, 1], ['Siseide', 5, 1], ['Vard', 16, 3], ['Hofjaldgund', 4, 1], ['Lasleinur', 4, 1], ['Bosboger', 5, 2]].map(([n, s, p]) => ({ system_id: ID[n], ship_kills: s, pod_kills: p, npc_kills: 300 }))); return true; }
+  if (/universe\/system_jumps/.test(u)) { await f([{ system_id: ID.Amamake, ship_jumps: 90 }]); return true; }
+  if (/characters\/90000001\/location/.test(u)) { await f({ solar_system_id: ID.Amamake }); return true; }
+  if (/characters\/90000001(\?|$|\/\?)/.test(u)) { await f({ name: 'Test Pilot', corporation_id: 98335809, alliance_id: 99010468 }); return true; }
+  if (/alliances\/99010468/.test(u)) { await f({ name: 'Our Alliance', ticker: 'OURS' }); return true; }
+  if (/sovereignty/.test(u)) { await f([]); return true; }
+  if (/images\.evetech\.net/.test(u)) { await route.fulfill({ status: 200, headers: { 'content-type': 'image/png' }, body: PIC }); return true; }
+  if (/ops-intel[^/]*\/api|r2z2/.test(u)) { await f({}, 503); return true; }
+  return false;
+};
+(async () => {
+  const { srv, url } = await serve(asAdmin(90000001)), browser = await chromium.launch();
+  const start = async (local, o = {}) => { const c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle, ...o }), p = c.page; await p.goto(url + 'build.html');
+    await p.evaluate(([cid, l]) => { localStorage.setItem('nbo.landed', '1'); localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'rt-1', id: 90000001, name: 'Test Pilot', cid })); if (l) localStorage.setItem('nbo.intel', JSON.stringify(l)); }, [CFG.clientId, local]);
+    await p.goto(url, { waitUntil: 'load' }); await until(() => p.evaluate(() => __nbo.me().state === 'in' && __nbo.me().sys === 'Amamake'), 15000); await sleep(400); return c; };
+  const blues = (p) => p.evaluate(() => __nbo.intel.IN.cfg.blues.map((b) => b.name + ':' + b.kind[0] + (b.eve ? ':e' : '')).join());
+  const HAND = { blues: [{ id: 1008, name: 'Local Friend', kind: 'alliance' }] };
+
+  console.log('Blues for everyone');
+  reset({ blues: [[1001, 'a', 'Alpha Friends', 'e']], bluesAt: 5, admin: false });
+  let c = await start(HAND), p = c.page;
+  check('a pilot gets the list of the corporation, in place of what this browser had', (await blues(p)) === 'Alpha Friends:a:e', await blues(p));
+  await p.click('#tabs [data-tab="pulse"]'); await until(() => p.evaluate(() => __nbo.intel.IN.started));
+  check('...sends nothing; and opening PULSE does not switch the live intel on for good', S.posts.length === 0 && await p.evaluate(() => __nbo.intel.IN.started && !__nbo.intel.IN.cfg.auto && !(JSON.parse(localStorage.getItem('nbo.intel')) || {}).auto)); await c.ctx.close();
+  reset({ blues: null }); c = await start(HAND); p = c.page; await until(async () => S.posts.length > 0, 5000);
+  check('Admin, and nobody ever saved a list: this browser\'s own is offered once', S.posts.length === 1 && JSON.stringify(S.posts[0].blues) === '[[1008,"a","Local Friend","h"]]', JSON.stringify(S.posts)); await c.ctx.close();
+  reset({ blues: null }); c = await start(null); await sleep(1500);
+  check('...but an empty one is not offered: it would wipe the list of the Admin\'s other computer', !S.posts.some((b) => 'blues' in b), JSON.stringify(S.posts)); await c.ctx.close();
+  reset({ knows: false }); c = await start(HAND); await sleep(1500);
+  check('a server that does not know blues yet is not sent any, and the browser\'s list stays', !S.posts.some((b) => 'blues' in b) && (await blues(c.page)) === 'Local Friend:a', JSON.stringify(S.posts)); await c.ctx.close();
+  reset({ blues: [], bluesAt: 0 }); c = await start(HAND); p = c.page;
+  check('an empty list on the server is a list: the old local blue does not come back', (await blues(p)) === '' && !S.posts.length, await blues(p));
+
+  console.log('Settings: by hand');
+  await p.click('[data-tool="settings"] .tb'); await p.evaluate(() => { document.getElementById('blWrap').open = true; });
+  await p.fill('#inBlueName', 'By Hand'); await p.click('#inBlueAdd'); await until(async () => S.posts.length > 0, 5000);
+  check('a blue typed by the Admin is saved for everyone', S.posts.length === 1 && JSON.stringify(S.blues) === '[[1009,"a","By Hand","h"]]', JSON.stringify(S.posts));
+  await sleep(1800); check('...once', S.posts.length === 1, String(S.posts.length));
+  S.blues = [[1009, 'a', 'By Hand', 'h'], [1001, 'a', 'Alpha Friends', 'e']]; S.posts.length = 0; /* changed on another computer meanwhile */
+  await p.evaluate(() => __nbo.gates.setAnsi('1DQ1-A » T5ZI-S')); await until(async () => S.posts.length > 0, 5000);
+  check('a page left open that changes a bridge does not put its older blues back', S.posts.length === 1 && !('blues' in S.posts[0]) && S.blues.length === 2, JSON.stringify(S.posts));
+
+  console.log('Read from EVE');
+  S.posts.length = 0; await p.click('#inBlueEve');
+  const got = await until(async () => S.posts.some((b) => (b.blues || []).length === 4), 15000);
+  check('one press: asks EVE for one permission only', S.scope === 'esi-alliances.read_contacts.v1', S.scope);
+  check('both pages are read; only alliances and corporations with good standing; the one typed by hand stays', got && (await blues(p)) === 'Alpha Friends:a:e,Bravo Corp:c:e,Charlie Friends:a:e,By Hand:a', await blues(p));
+  check('...saved for every pilot, with the time', S.blues.length === 4 && Math.abs(S.bluesAt - Date.now()) < 60000);
+  check('...and the pass is given back to EVE, the pilot\'s own login stays', await until(async () => S.revoked.some((x) => /rt-blues/.test(x))) && !S.revoked.some((x) => /rt-main|rt-1/.test(x)) && await p.evaluate(() => __nbo.me().state === 'in' && !/rt-blues/.test(JSON.stringify(localStorage))));
+  await until(() => p.isVisible('#inBlueSum')); check('Settings opens again and says how many and when', /3 blues read/.test(await p.textContent('#inBlueMsg')) && /3 from EVE \(\d{4}-\d\d-\d\d\), 1 by hand/.test(await p.textContent('#inBlueSum')), await p.textContent('#inBlueSum'));
+  const same = async (what, o, msg) => { Object.assign(S, { deny: '', contacts: 200, failAt: 1 }, o); const n = S.posts.length = 0; await p.click('[data-tool="settings"] .tb').catch(() => {}); if (!(await p.isVisible('#win-settings'))) await p.click('[data-tool="settings"] .tb'); await p.evaluate(() => { document.getElementById('blWrap').open = true; }); await p.click('#inBlueEve');
+    let t = ''; await until(async () => { t = await p.evaluate(() => document.body.innerText); return msg.test(t); }, 12000); check(what, msg.test(t) && (await blues(p)).split(',').length === 4 && !S.posts.some((b) => 'blues' in b) && (await p.evaluate(() => __nbo.me().state)) === 'in', (msg.exec(t) || [''])[0] + ' | ' + await blues(p)); return n; };
+  await same('EVE says no (403): the list stays, and it says so', { contacts: 403 }, /EVE did not allow it for Test Pilot/);
+  await same('the second page fails: half a list is never used', { contacts: 502, failAt: 2 }, /EVE answered 502/);
+  await same('cancelled at EVE: nothing changed', { deny: 'access_denied' }, /Cancelled at EVE\. Nothing was changed/);
+  await same('the EVE app misses the permission: says which one to tick', { deny: 'invalid_scope' }, /Tick esi-alliances\.read_contacts\.v1/);
+  check('no page errors', !realErrors(c.log).length && !c.log.external.length, realErrors(c.log).concat(c.log.external).join(' | ')); await c.ctx.close();
+
+  console.log('Phone: the same button opens and folds');
+  reset({ blues: [] }); c = await start(null, { viewport: { width: 390, height: 844 }, mobile: true, touch: true }); p = c.page;
+  const tap = async (s) => { await p.locator(s).tap(); await sleep(120); }, openNow = () => p.evaluate(() => !document.getElementById('rpBody').hidden);
+  if (await openNow()) await tap('#tabs [data-tab="blops"]');
+  await tap('#tabs [data-tab="blops"]'); const a1 = await openNow(); await tap('#tabs [data-tab="blops"]'); const a2 = await openNow();
+  check('BLOPS opens it, BLOPS again folds it', a1 && !a2);
+  await tap('#tabs [data-tab="hunters"]'); const b1 = await openNow(); await tap('#tabs [data-tab="pulse"]'); const b2 = await openNow(); await tap('#tabs [data-tab="pulse"]');
+  check('another tab switches without folding, then folds', b1 && b2 && !(await openNow()));
+  await tap('#tabs [data-tab="blops"]'); await tap('#subtabs [data-sub="route"]'); const d1 = await openNow() && await p.isVisible('#target'); await tap('#subtabs [data-sub="route"]');
+  check('Range, Route, Fleet and Intel do the same', d1 && !(await openNow()));
+
+  console.log('Phone: Intel');
+  await tap('#subtabs [data-sub="intel"]'); if (!(await openNow())) await tap('#subtabs [data-sub="intel"]'); await until(async () => (await p.$$('#inFlags .ifl')).length > 0);
+  const I = await p.evaluate(() => { const l = [...document.querySelectorAll('#inFlags .ifl')], w = document.getElementById('rangePanel').clientWidth; return { n: l.length, wide: l.filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth).length, low: l.filter((e) => e.offsetHeight < 44).length, first: l[0].textContent, small: Math.min(...l.map((e) => parseFloat(getComputedStyle(e.lastElementChild).fontSize))), w }; });
+  check('six rows at first, each thumb high, none cut off, text of 11 px or more', I.n === 6 && !I.wide && !I.low && I.small >= 11, JSON.stringify(I));
+  check('...nearest first, with what it is and how far', /Amamake/.test(I.first) && /Gate camp/.test(I.first) && /here/.test(I.first), I.first);
+  await tap('#inMore'); check('"Show more" shows the rest', (await p.$$('#inFlags .ifl')).length === 8, String((await p.$$('#inFlags .ifl')).length));
+
+  console.log('Phone: PULSE and timers');
+  await tap('#tabs [data-tab="pulse"]'); await until(async () => (await p.$$('#puTiles .putile')).length === 3);
+  check('PULSE: system, three numbers and the chart are in view without scrolling', await p.evaluate(() => { const r = document.querySelector('#puAct').getBoundingClientRect(); return r.top < innerHeight && r.bottom < innerHeight + 40; }), await p.evaluate(() => JSON.stringify(document.querySelector('#puAct').getBoundingClientRect())));
+  await tap('#puSeg [data-pv="camp"]'); check('Camps lists the camp you are in', /Amamake/.test(await p.textContent('#puCamps')) && /here/.test(await p.textContent('#puCamps')));
+  check('no page errors (phone)', !realErrors(c.log).length && !c.log.external.length, realErrors(c.log).concat(c.log.external).join(' | ')); await c.ctx.close();
+  await browser.close(); srv.close(); process.exit(summary() ? 0 : 1);
+})().catch((e) => { console.error(e); process.exit(1); });

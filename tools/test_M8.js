@@ -30,6 +30,8 @@ const near = (a, b, t = 0.01) => Math.abs(a - b) <= t;
   r = await calc(0, 10, 0.9);
   check('Jump Freighter 10 ly (-90%): counts as 1 ly: blue 20, red 2', near(r.blue, 20) && near(r.red, 2));
   r = await calc(290, 8, 0);
+  const red = (a, z) => page.evaluate(([x, y]) => __nbo.timers.red(x, y === null ? undefined : y), [a, z]);
+  check('red from EVE\'s blue: from nothing, from 25 min, from 100 min, and when the blue before is not known', near(await red(25, 0), 2.5) && near(await red(62.5, 25), 2.5) && near(await red(150, 100), 10) && near(await red(300, null), 30) && (await red(0, 5)) === 0, [await red(25, 0), await red(62.5, 25), await red(150, 100), await red(300, null)].join());
   check('blue is capped at 5 hours (300) and red at 30', near(r.blue, 300) && near(r.red, 29) && near((await calc(300, 8, 0)).red, 30));
   r = await calc(8, 4, 0.75);
   check('under 10 minutes of blue a further jump does not stack: blue = 10 x (1+L)', near(r.blue, 10 * 2) && near(r.red, 2), JSON.stringify(r));
@@ -40,6 +42,7 @@ const near = (a, b, t = 0.01) => Math.abs(a - b) <= t;
   check('Timers sub-tab has an "Open timers window" button and says nothing is running', await page.isVisible('#tmOpen') && /No timers running/.test(await page.textContent('#tmSum')) && !(await page.isVisible('#timerWin')));
   await page.click('#tmOpen');
   check('the floating window opens with both gauges clear', await page.isVisible('#timerWin') && (await page.textContent('#gBlueT')) === 'clear' && (await page.textContent('#gRedT')) === 'clear');
+  await page.click('#twManBox summary');
   await page.fill('#twLy', '6'); await page.selectOption('#twHull', '0.75'); await page.click('#twJumped');
   check('"I just jumped" (6 ly Black Ops) sets blue 25:00 and red 2:30', (await page.textContent('#gBlueT')) === '25:00' && (await page.textContent('#gRedT')) === '2:30', (await page.textContent('#gBlueT')) + ' ' + (await page.textContent('#gRedT')));
   await sleep(2200);
@@ -51,7 +54,7 @@ const near = (a, b, t = 0.01) => Math.abs(a - b) <= t;
   check('a second jump uses the blue you still have (24:5x, 5 ly, no bonus: about 2h 30m)', /^2h (29|30)m$/.test(bl), bl);
   await page.fill('#twLy', 'abc'); await page.click('#twJumped');
   check('a bad distance is refused with a message', /jump distance/.test(await page.textContent('#msg')));
-  await page.click('#twCalcBox summary'); await page.click('#twManBox summary');
+  
   await page.fill('#twBlueIn', '1:30'); await page.fill('#twRedIn', '2.5'); await page.click('#twSet');
   check('set by hand: 1:30 = 1h 30m, red 2:30', (await page.textContent('#gBlueT')) === '1h 30m' && /^2:(30|29)$/.test(await page.textContent('#gRedT')), await page.textContent('#gBlueT'));
   await page.fill('#twBlueIn', '999'); await page.click('#twSet');
@@ -59,13 +62,17 @@ const near = (a, b, t = 0.01) => Math.abs(a - b) <= t;
   await page.fill('#twBlueIn', 'soon'); await page.click('#twSet');
   check('nonsense is refused', /Type minutes/.test(await page.textContent('#msg')));
   const ft = await page.inputValue('#twFleet');
-  check('"Tell the fleet" text has both timers and the 10-minute point', /Jump timers: blue 1h 30m, red 2:\d\d\./.test(ft) && /Blue under 10 min in 1h 20m/.test(ft), ft);
+  check('the fleet chat text has both timers and the 10-minute point', /Jump timers: blue 1h 30m, red 2:\d\d\./.test(ft) && /Blue under 10 min in 1h 20m/.test(ft), ft);
   await page.click('#twCopy'); await sleep(100);
   check('Copy does not break (copied, or tells you to press Ctrl+C)', /Copied|Ctrl\+C/.test(await page.textContent('#msg')));
+  await page.evaluate(() => { const T = __nbo.timers; T.setEnds(90, 2.5); });
+  check('"Clear" is always in view and wipes both at once', await page.isVisible('#twClear') && await (async () => { await page.click('#twClear'); return (await page.textContent('#gBlueT')) === 'clear' && (await page.textContent('#gRedT')) === 'clear' && /^Cleared/.test(await page.textContent('#twSrc')); })());
+  await page.evaluate(() => __nbo.timers.setEnds(90, 2.5));
   await page.click('#twX'); check('X closes the window', !(await page.isVisible('#timerWin')));
   check('the tab summary shows the timers while closed', /Blue 1h 30m · red 2:/.test(await page.textContent('#tmSum')));
 
   console.log('Movable window');
+  await page.click('#tmOpen'); await page.click('#twManBox summary'); await page.click('#twX');
   await page.click('#tmOpen');
   const b0 = await page.locator('#timerWin').boundingBox(), h0 = await page.locator('#twHead').boundingBox();
   await page.mouse.move(h0.x + 60, h0.y + 12); await page.mouse.down(); await page.mouse.move(h0.x + 200, h0.y + 160, { steps: 8 }); await page.mouse.up();
@@ -99,7 +106,7 @@ const near = (a, b, t = 0.01) => Math.abs(a - b) <= t;
   await c.ctx.close();
 
   console.log('Login scope choice and reading fatigue from EVE (mocked)');
-  const S = { sys: ID.Amamake, exp: Date.now() + 95 * 60000, status: 200, calls: [], authUrls: [], scopes: ['esi-location.read_location.v1', 'esi-characters.read_fatigue.v1'] };
+  const S = { sys: ID.Amamake, exp: Date.now() + 95 * 60000, lj: Date.now() - 7200000, status: 200, calls: [], authUrls: [], scopes: ['esi-location.read_location.v1', 'esi-characters.read_fatigue.v1'] };
   const handle = async (route, rq) => {
     const u = rq.url();
     if (/login\.eveonline\.com\/v2\/oauth\/authorize/.test(u)) { S.authUrls.push(u); await route.fulfill({ status: 200, headers: { 'content-type': 'text/html' }, body: 'EVE' }); return true; }
@@ -108,7 +115,7 @@ const near = (a, b, t = 0.01) => Math.abs(a - b) <= t;
     if (/characters\/90000001\/fatigue/.test(u)) {
       S.calls.push({ u, auth: rq.headers().authorization || '' });
       if (S.status !== 200) { await route.fulfill({ status: S.status, headers: J, body: '{"error":"mock"}' }); return true; }
-      await route.fulfill({ status: 200, headers: J, body: JSON.stringify({ jump_fatigue_expire_date: new Date(S.exp).toISOString(), last_jump_date: new Date(Date.now() - 60000).toISOString(), last_update_date: new Date().toISOString() }) }); return true;
+      await route.fulfill({ status: 200, headers: J, body: JSON.stringify({ jump_fatigue_expire_date: new Date(S.exp).toISOString(), last_jump_date: new Date(S.lj).toISOString(), last_update_date: new Date().toISOString() }) }); return true;
     }
     if (/images\.evetech\.net\/characters/.test(u)) { await route.fulfill({ status: 200, headers: { 'content-type': 'image/png' }, body: fs.readFileSync(path.join(__dirname, 'mock_logo.png')) }); return true; }
     return false;
@@ -130,19 +137,23 @@ const near = (a, b, t = 0.01) => Math.abs(a - b) <= t;
   check('logged in with the permission: blue is read from ESI with the bearer token (no window pops up on first read)', S.calls.length >= 1 && /^Bearer eyJ/.test(S.calls[0].auth) && /compatibility_date=2026-12-10/.test(S.calls[0].u) && !(await page.isVisible('#timerWin')), S.calls[0] && S.calls[0].u);
   await page.click('[data-sub="fleet"]'); await page.click('#tmOpen');
   const bt = await page.textContent('#gBlueT');
-  check('the blue gauge shows what EVE says (about 1h 35m) and says where it came from', /^1h 3[45]m$/.test(bt) && /Blue read from EVE/.test(await page.textContent('#twSrc')) && /EVE does not report|not reported/.test(await page.textContent('#twSrc')) && (await page.textContent('#gRedT')) === 'clear', bt);
-  check('"Read from EVE now" is offered', await page.isVisible('#twRead'));
+  check('the blue gauge shows what EVE says (about 1h 35m) and says where it came from', /^1h 3[45]m$/.test(bt) && /^From EVE \d\d:\d\d$/.test(await page.textContent('#twSrc')) && (await page.textContent('#gRedT')) === 'clear', bt);
+  check('the "read again" button sits next to Clear', await page.isVisible('#twRead'));
   await page.click('#twX');
-  S.exp = Date.now() + 25 * 60000; S.sys = ID.Jita; const n0 = S.calls.length;
+  await page.evaluate(() => __nbo.timers.setEnds(0, 0)); await sleep(1100);
+  S.lj = Date.now(); S.exp = S.lj + 25 * 60000; S.sys = ID.Jita; const n0 = S.calls.length;
   await page.evaluate(() => __nbo.pollNow());
   await until(() => page.isVisible('#timerWin'));
   check('after a jump the fatigue is read again and the window pops up with the new blue (about 25:00)', await page.isVisible('#timerWin') && S.calls.length > n0 && /^2[45]:\d\d$/.test(await page.textContent('#gBlueT')), await page.textContent('#gBlueT'));
+  check('...red is worked out from it by itself (25 min of blue from nothing = 2:30 of red) and marked as an estimate (0.17.81)', /^2:([012]\d|30)$/.test(await page.textContent('#gRedT')) && (await page.textContent('#gRedE')) === 'estimate', (await page.textContent('#gRedT')) + ' ' + (await page.textContent('#gRedE')));
+  await page.click('#twClear'); await page.click('#twRead'); await until(async () => /^From EVE/.test(await page.textContent('#twSrc')));
+  check('Clear, then read again: the blue EVE still has comes back, the worked-out red does not', /^2[45]:\d\d$/.test(await page.textContent('#gBlueT')) && (await page.textContent('#gRedT')) === 'clear', (await page.textContent('#gBlueT')) + ' ' + (await page.textContent('#gRedT')));
   check('...and the fleet text names the system', /In Jita\./.test(await page.inputValue('#twFleet')));
   await shot(page, 'NBO-M8-desktop-jump-popup.jpg');
   { /* v0.16.1: EVE in front (page hidden): the jump is still noticed (one check per 30 s) and the window opens by itself */
     await page.click('#twX');
     await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
-    S.exp = Date.now() + 40 * 60000; S.sys = ID.Amarr; const n1 = S.calls.length;
+    S.lj = Date.now(); S.exp = S.lj + 40 * 60000; S.sys = ID.Amarr; const n1 = S.calls.length;
     await until(() => page.isVisible('#timerWin'), 40000);
     check('page hidden (EVE in front): a jump is still noticed and the timers window is open when you look back', await page.isVisible('#timerWin') && S.calls.length > n1 && /^(39|40):\d\d$/.test(await page.textContent('#gBlueT')), await page.textContent('#gBlueT'));
     await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
@@ -166,12 +177,12 @@ const near = (a, b, t = 0.01) => Math.abs(a - b) <= t;
 
   console.log('Storage blocked, phone');
   c = await boot({ blockStorage: true }); page = c.page;
-  await page.click('[data-sub="fleet"]'); await page.click('#tmOpen'); await page.click('#twJumped'); await sleep(200);
+  await page.click('[data-sub="fleet"]'); await page.click('#tmOpen'); await page.click('#twManBox summary'); await page.click('#twJumped'); await sleep(200);
   check('storage blocked: timers work, no errors', (await page.textContent('#gBlueT')) === '25:00' && !realErrors(c.log).length, realErrors(c.log).join(' | '));
   await c.ctx.close();
   c = await open(browser, { viewport: { width: 390, height: 844 }, dpr: 2, touch: true, mobile: true, mocks: [LOGO_MOCK, PRICES_MOCK] }); page = c.page;
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
-  await page.tap('#rpHead'); await page.tap('[data-sub="fleet"]'); await page.tap('#tmOpen'); await page.tap('#twJumped'); await sleep(300);
+  await page.tap('#rpHead'); await page.tap('[data-sub="fleet"]'); await page.tap('#tmOpen'); await page.tap('#twManBox summary'); await page.tap('#twJumped'); await sleep(300);
   const fit = await page.evaluate(() => { const r = document.getElementById('timerWin').getBoundingClientRect(); return r.left >= 0 && r.right <= 390 && r.top >= 0 && r.bottom <= 844 && document.documentElement.scrollWidth <= innerWidth; });
   check('phone: the timers window fits the screen, no sideways scroll', fit);
   await shot(page, 'NBO-M8-phone-window.jpg');

@@ -86,7 +86,7 @@ const LINK = '#join=n8rth&role=trouble';
   const fleetRows = (await page.$$eval('[data-fleet]', (l) => l.map((x) => x.textContent))).filter((x) => !/\(you\)/.test(x)); /* your own FLEET row is there too */
   check('the FLEET list shows line pilots with system, ship and jumps / ly, nearest first', fleetRows.length === 2 && /Line Eight/.test(fleetRows[0]) && /0 jumps · 0\.0 ly/.test(fleetRows[0]) && /Line Seven/.test(fleetRows[1]) && /\d+ jumps · \d+\.\d ly/.test(fleetRows[1]), JSON.stringify(fleetRows));
   check('...the role switch has FLEET and TROUBLE MAKER; an Admin also has HUNTER (0.17.76)', (await page.$$eval('#huBody .hutop [data-role]', (l) => l.map((x) => x.dataset.role))).join() === 'fleet,trouble,hunter');
-  check('invite links: fleet and trouble maker buttons', (await page.$$eval('#huInvite [data-invite]', (l) => l.map((x) => x.dataset.invite))).join() === 'fleet,trouble');
+  check('invite links: only the trouble maker one', (await page.$$eval('#huInvite [data-invite]', (l) => l.map((x) => x.dataset.invite))).join() === 'trouble');
   const link = await page.evaluate(() => __nbo.hunters.invite('fleet'));
   check('...the fleet link holds the role in the part after # (not sent to the web host)', new URL(link).hash === '#join=n8rth&role=fleet' && new URL(link).search === '', link);
   const pins = await page.$$eval('#huPins .hpin.fleet', (l) => l.length);

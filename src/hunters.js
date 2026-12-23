@@ -425,8 +425,8 @@ function renderHunters(full) {
   const lead = !!(HU.me && (HU.me.fc || HU.me.admin));
   if (lead) { /* 0.17.5 */
     const iv = huMk('div', 'row'); iv.id = 'huInvite';
-    for (const [r, l] of [['fleet', 'Copy fleet link'], ['trouble', 'Copy trouble maker link']]) { const b = huBtn(l, () => huCopyInvite(r), r === 'fleet' ? 'pri' : ''); b.dataset.invite = r; iv.append(b); }
-    box.append(iv, huMk('div', 'sub', 'Post a link in Discord: pilots open it, log in and share with that role. Hunter has no link: give it in Settings › Users and roles.'));
+    { const b = huBtn('Copy trouble maker link', () => huCopyInvite('trouble')); b.dataset.invite = 'trouble'; iv.append(b); } /* 0.17.81: no fleet link: everyone shares as FLEET from the login on, and the EVE fleet is read from the boss */
+    box.append(iv, huMk('div', 'sub', 'For a pilot of ours who is not in your EVE fleet: after the login it asks to share as TROUBLE MAKER.'));
   }
   if (huMyRole() === 'fleet' && !lead && sh !== 'off') st('sub', 'You share as FLEET: only the FC and Admin see you (and Fleet up records your ship).');
   /* 0.17.5: FLEET pilots (the relay sends them to FC/Admin only) */
@@ -436,7 +436,7 @@ function renderHunters(full) {
   if (fl.length || lead) {
     const ref = huFleetRef(huFocus());
     box.append(huMk('h3', 'sh', 'Fleet (' + fl.length + ')' + (ref >= 0 ? ' → ' + sName[ref] : '')));
-    if (!fl.length) st('soon', 'Nobody is sharing as FLEET. Post the fleet link, or have the in-game fleet boss open this page and press Fleet up (BLOPS, Fleet): then every fleet member shows from EVE.');
+    if (!fl.length) st('soon', 'Nobody is sharing as FLEET. Pilots share by themselves once they log in here. Or have the in-game fleet boss open this page and press Fleet up (BLOPS, Fleet): then every fleet member shows from EVE.');
     for (const e of fl) {
       const s = huSys(e), row = huMk('div', 'hur' + (e.stale ? ' stale' : '')); row.dataset.fleet = e.id;
       const b = huMk('button', 'hun'); b.type = 'button'; if (s !== undefined) b.dataset.i = s;

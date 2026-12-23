@@ -47,7 +47,7 @@ const messy = (p, root) => p.evaluate((sel) => {
   check('the header is two rows (it was three)', g.top < 112, String(Math.round(g.top)));
   check('four tabs, REPORT looks like the others, all on screen and thumb high', g.tabs.map((x) => x[0]).join() === 'BLOPS,HUNTERS,PULSE,REPORT' && g.tabs.every((x) => x[1] >= 44 && x[2] <= 346), JSON.stringify(g.tabs));
   check('REPORT opens its own page', (await p.getAttribute('#buildLink', 'href')) === 'build.html' && (await p.getAttribute('#buildLink', 'target')) === '_blank' && (await p.$$('#tabs a')).length === 1);
-  check('no tool name is cut off, and each is thumb high', g.tools.length === 8 && g.tools.every((x) => x[1] >= 44 && !x[2]), JSON.stringify(g.tools));
+  check('no tool name is cut off, and each is thumb high', g.tools.length === 5 && g.tools.every((x) => x[1] >= 44 && !x[2]), JSON.stringify(g.tools));
   check('the map keeps at least 470 px while the panel is folded', g.map >= 470, String(Math.round(g.map)));
   for (const w of [360, 390, 430]) { await p.setViewportSize({ width: w, height: 844 }); await sleep(120); check('nothing is wider than the screen at ' + w, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); }
   await p.setViewportSize({ width: 390, height: 844 });

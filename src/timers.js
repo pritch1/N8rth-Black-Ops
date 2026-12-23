@@ -1,11 +1,11 @@
-/* offers: TM, fatigueAfter, fmtDur, blueMin, redMin, fleetText, setEnds, tmRender, tmTick, fatigueRead, onJumpDetected, bindTimers */
+/* offers: TM, fatigueAfter, redFrom, fmtDur, blueMin, redMin, fleetText, setEnds, tmRender, tmTick, fatigueRead, onJumpDetected, bindTimers */
 /* timers: jump fatigue (blue) and activation timer (red), M8. A floating, movable window.
    After a jump (brief Part 10):  L = ly x (1 - hull bonus)   hull: Black Ops 75%, Jump Freighter/Freighter 90%, others 0
      blue_after = min(300, max(10 x (1 + L), blue_before x (1 + L)))  minutes
      red_after  = min(30,  max(1 + L, blue_before / 10))             minutes
    Blue can be read from EVE (scope esi-characters.read_fatigue.v1, opt-in tick box in the login box).
-   EVE does NOT report the red timer: it comes from the calculator or by hand. */
-const TM = { blueEnd: 0, redEnd: 0, blueTot: 0, redTot: 0, src: '', srcAt: 0, lastJump: 0, alertOn: true, sound: true, notify: false, pos: null, open: false, armed: false,
+   EVE does NOT report the red timer. 0.17.81: it is worked out from the blue one (redFrom below), or set by hand. */
+const TM = { blueEnd: 0, redEnd: 0, blueTot: 0, redTot: 0, src: '', srcAt: 0, lastJump: 0, redFor: 0, alertOn: true, sound: true, notify: false, pos: null, open: false, armed: false,
   skew: 0, alerts: 0, delay: 5000, err: '', fatAt: 0, fatBusy: false, fatStop: 0, fatTimers: [] };
 const tmEl = {};
 const nowT = () => Date.now() + TM.skew;
@@ -14,6 +14,13 @@ const MIN = 60000, BLUE_WARN = 10 * MIN;
 function fatigueAfter(beforeMin, ly, hull) {
   const L = ly * (1 - hull);
   return { blue: Math.min(300, Math.max(10 * (1 + L), beforeMin * (1 + L))), red: Math.min(30, Math.max(1 + L, beforeMin / 10)) };
+}
+/* red after a jump, from what EVE says about blue: `after` = blue in the minute of the jump, `before` = blue just before it (undefined when this page did not know).
+   1 + L = after / before when there were 10 minutes or more, else after / 10. Without `before`, after / 10 is the most it can be. */
+function redFrom(after, before) {
+  if (!(after > 0)) return 0;
+  const k = before >= 10 ? after / before : after / 10;
+  return Math.min(30, before === undefined ? after / 10 : Math.max(k, before / 10));
 }
 function fmtDur(min) { /* minutes in; m:ss under an hour, 2h 30m above */
   const s = Math.max(0, Math.ceil(min * 60 - 1e-6));
@@ -33,7 +40,7 @@ function fleetText() {
 
 /* ---------- state ---------- */
 function saveTimers() {
-  store.set('nbo.timers', JSON.stringify({ blueEnd: TM.blueEnd, redEnd: TM.redEnd, blueTot: TM.blueTot, redTot: TM.redTot, src: TM.src, srcAt: TM.srcAt, lastJump: TM.lastJump,
+  store.set('nbo.timers', JSON.stringify({ blueEnd: TM.blueEnd, redEnd: TM.redEnd, blueTot: TM.blueTot, redTot: TM.redTot, src: TM.src, srcAt: TM.srcAt, lastJump: TM.lastJump, redFor: TM.redFor,
     alertOn: TM.alertOn, sound: TM.sound, notify: TM.notify, pos: TM.pos }));
 }
 function setEnds(blueMinutes, redMinutes, src) {
@@ -67,16 +74,17 @@ function setGauge(txt, bar, left, tot) {
 }
 function srcLine() {
   if (TM.err) return TM.err;
-  let s = TM.src ? TM.src + (TM.srcAt ? ' at ' + new Date(TM.srcAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '') + '.' : 'Not set. Use "I just jumped" or "Set by hand".';
-  if (LG.state === 'in' && !LG.hasFat) s += ' To read blue from EVE, log out and in again (this login has no Jump fatigue permission).';
-  else if (LG.state === 'in' && LG.hasFat) s += ' EVE does not report the red timer; it comes from the calculator or by hand.';
-  return s;
+  if (LG.state === 'in' && !LG.hasFat && !TM.src) return 'EVE\'s timer is not read: no Jump fatigue permission. Log out and in again.';
+  return TM.src ? TM.src + (TM.srcAt ? ' ' + new Date(TM.srcAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '') : 'Not set yet';
 }
 function tmRender() {
   const b = blueMin(), r = redMin();
   tmEl.sum.textContent = b > 0 || r > 0 ? 'Blue ' + tShow(b) + ' · red ' + tShow(r) : 'No timers running.';
   if (!TM.open) return;
   setGauge(tmEl.tBlue, tmEl.gBlue, b * MIN, TM.blueTot); setGauge(tmEl.tRed, tmEl.gRed, r * MIN, TM.redTot);
+  $('gBlue').classList.toggle('low', b > 0 && b < 10); $('gBlue').classList.toggle('off', !(b > 0)); $('gRed').classList.toggle('off', !(r > 0));
+  $('gRedE').textContent = r > 0 && TM.redFor && TM.redFor === TM.lastJump ? 'estimate' : 'activation';
+  tmEl.notify.hidden = !window.Notification || Notification.permission === 'granted';
   tmEl.src.textContent = srcLine();
   renderTwStack(); /* 0.17.7 */
   tmEl.read.hidden = !(LG.state === 'in' && LG.hasFat);
@@ -141,20 +149,25 @@ async function fatigueRead(why) { /* why: poll | manual | jump */
     if (r.status === 200) {
       const j = await r.json(), end = j && j.jump_fatigue_expire_date ? Date.parse(j.jump_fatigue_expire_date) : 0, lj = j && j.last_jump_date ? Date.parse(j.last_jump_date) : 0;
       const left = end ? end - nowT() : 0, pop = why === 'jump' || (why === 'poll' && TM.lastJump && lj && lj !== TM.lastJump && left > 0);
-      TM.err = ''; TM.blueEnd = left > 0 ? nowT() + left : 0; TM.blueTot = Math.max(left, 0);
+      TM.err = '';
+      if (lj && end > lj && TM.redFor !== lj && nowT() - lj < 30 * MIN) { /* a jump this page has not worked out yet */
+        const knew = TM.srcAt > 0 && TM.srcAt < lj, before = knew ? Math.max(0, TM.blueEnd - lj) / MIN : undefined, red = redFrom((end - lj) / MIN, before);
+        TM.redEnd = lj + red * MIN; TM.redTot = red * MIN; TM.redFor = lj;
+      }
+      TM.blueEnd = left > 0 ? nowT() + left : 0; TM.blueTot = Math.max(left, 0);
       if (lj) TM.lastJump = lj;
-      TM.src = 'Blue read from EVE'; TM.srcAt = nowT(); TM.armed = left >= BLUE_WARN;
+      TM.src = 'From EVE'; TM.srcAt = nowT(); TM.armed = left >= BLUE_WARN;
       saveTimers(); if (pop) openTimers(true); tmRender();
     } else if (r.status === 404) {
-      TM.err = ''; TM.blueEnd = 0; TM.blueTot = 0; TM.src = 'Blue read from EVE (no fatigue)'; TM.srcAt = nowT(); saveTimers(); tmRender();
+      TM.err = ''; TM.blueEnd = 0; TM.blueTot = 0; TM.src = 'From EVE'; TM.srcAt = nowT(); saveTimers(); tmRender();
     } else if (r.status === 403) {
-      TM.err = 'EVE did not allow reading your jump fatigue. Log out, make sure ' + SCOPE_FAT + ' is ticked on your EVE app, then log in again with the tick box on.';
+      TM.err = 'EVE did not allow reading your jump fatigue. Log out and in again.' + (isAdmin() ? ' (' + SCOPE_FAT + ' must be ticked on the EVE app.)' : '');
       TM.fatStop = nowT() + 30 * MIN; tmRender();
     } else {
-      TM.err = 'EVE (ESI) answered ' + r.status + ' for jump fatigue. The timers keep running; trying again later.'; tmRender();
+      TM.err = 'EVE answered ' + r.status + '. Trying again later.'; tmRender();
     }
   } catch (e) {
-    TM.err = 'Could not reach EVE (ESI) for jump fatigue. Trying again later.'; tmRender();
+    TM.err = 'EVE could not be reached. Trying again later.'; tmRender();
   } finally { TM.fatBusy = false; }
 }
 function onJumpDetected() { /* called by login.js when your system changes */
@@ -178,7 +191,7 @@ function bindTimers() {
   try {
     const o = JSON.parse(store.get('nbo.timers') || 'null');
     if (o && typeof o === 'object') {
-      ['blueEnd', 'redEnd', 'blueTot', 'redTot', 'srcAt', 'lastJump'].forEach((k) => { if (isFinite(+o[k])) TM[k] = +o[k]; });
+      ['blueEnd', 'redEnd', 'blueTot', 'redTot', 'srcAt', 'lastJump', 'redFor'].forEach((k) => { if (isFinite(+o[k])) TM[k] = +o[k]; });
       TM.src = typeof o.src === 'string' ? o.src.slice(0, 80) : ''; TM.alertOn = o.alertOn !== false; TM.sound = o.sound !== false; TM.notify = !!o.notify;
       if (o.pos && isFinite(+o.pos.x) && isFinite(+o.pos.y)) TM.pos = { x: +o.pos.x, y: +o.pos.y };
     }
@@ -201,20 +214,20 @@ function bindTimers() {
     if (!(ly > 0) || ly > 20) { flash('Type the jump distance in light years, for example 6.'); return; }
     const hull = +tmEl.hull.value, before = blueMin(), a = fatigueAfter(before, ly, hull);
     tmEl.calc.textContent = 'This jump counts as ' + (ly * (1 - hull)).toFixed(2) + ' ly of fatigue, from ' + fmtDur(before) + ' blue: blue ' + fmtDur(a.blue) + ', red ' + fmtDur(a.red) + '.';
-    setEnds(a.blue, a.red, 'Worked out from your jump'); TM.lastJump = nowT(); saveTimers();
+    setEnds(a.blue, a.red, 'Worked out'); TM.lastJump = nowT(); TM.redFor = 0; saveTimers();
   });
   tmEl.set.addEventListener('click', () => {
     const b = parseMin(tmEl.blueIn.value), r = parseMin(tmEl.redIn.value);
     if (isNaN(b) || isNaN(r)) { flash('Type minutes, like 25, or hours and minutes, like 1:30.'); return; }
     if (b > 300) { flash('Blue can be at most 5 hours.'); return; }
     if (r > 30) { flash('Red can be at most 30 minutes.'); return; }
-    setEnds(b, r, 'Set by hand');
+    setEnds(b, r, 'By hand'); TM.redFor = 0; saveTimers();
   });
-  tmEl.clear.addEventListener('click', () => { setEnds(0, 0, 'Cleared'); });
+  tmEl.clear.addEventListener('click', () => { TM.err = ''; setEnds(0, 0, 'Cleared'); TM.redFor = TM.lastJump; saveTimers(); tmRender(); }); /* EVE is asked again within 5 minutes: a blue timer that is really there comes back, the worked-out red one does not */
   tmEl.copy.addEventListener('click', async () => {
     const t = fleetText(); tmEl.fleet.value = t;
     try { await navigator.clipboard.writeText(t); flash('Copied for fleet chat.'); }
-    catch (_) { tmEl.fleet.removeAttribute('readonly'); tmEl.fleet.focus(); tmEl.fleet.select(); flash('Press Ctrl+C to copy the text.'); }
+    catch (_) { tmEl.fleet.hidden = false; tmEl.fleet.removeAttribute('readonly'); tmEl.fleet.focus(); tmEl.fleet.select(); flash('Press Ctrl+C to copy the text.'); }
   });
   /* drag by the title bar; position is remembered */
   let d = null;

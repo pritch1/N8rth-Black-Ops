@@ -67,7 +67,7 @@ const flagsOf = (page) => page.evaluate(() => Object.fromEntries(__nbo.intel.fla
   await page.fill('#inCampPods', 'x'); await page.press('#inCampPods', 'Tab');
   check('bad threshold refused with a message', /Use a number/.test(await page.textContent('#msg')));
   await page.fill('#inCampPods', '1'); await page.press('#inCampPods', 'Tab');
-  check('flags list shows systems in range first, labelled', /IN RANGE · /.test(await page.textContent('#inFlags')));
+  check('the list says which systems are in range', /in range/.test(await page.textContent('#inFlags .ifl')));
 
   console.log('Alerts: new camps in range, once each');
   const alerts = await page.evaluate(() => __nbo.intel.IN.alerts.map((a) => a.text));

@@ -148,7 +148,7 @@ function chDb(mode, fn) {
   });
 }
 const chKeep = (h) => { CH.kept = h; return chDb('readwrite', (o) => (h ? o.put(h, 'chatdir') : o.delete('chatdir'))).catch(() => {}); };
-function chWatch(h) { chStop(true); CH.dir = h; CH.mode = 'dir'; CH.file = null; CH.fname = ''; CH.scanAt = 0; CH.err = ''; CH.watch = new Map(); renderChat(); chTick(); }
+function chWatch(h) { $('chSet').open = false; chStop(true); CH.dir = h; CH.mode = 'dir'; CH.file = null; CH.fname = ''; CH.scanAt = 0; CH.err = ''; CH.watch = new Map(); renderChat(); chTick(); }
 async function chAsk() { /* needs a click just before it */
   const h = CH.kept; if (!h || CH.mode) return false;
   let p = 'denied'; try { p = await h.requestPermission({ mode: 'read' }); } catch (_) { /* not after a click */ }
@@ -236,6 +236,7 @@ function drawChat() {
 }
 function bindChat() {
   loadChat();
+  { const phone = innerWidth <= 700 && matchMedia('(pointer:coarse)').matches; $('chBox').open = $('chSet').open = !phone; $('chDir').hidden = phone; $('chNote').textContent = phone ? 'EVE writes the chat log on your PC, so open this page there. On a phone you can paste lines.' : ''; if (!phone) $('chNote').hidden = true; } /* 0.17.81 */
   $('chChan').addEventListener('change', () => { const v = $('chChan').value.trim(); if (v) { CH.cfg.chan = v.slice(0, 40); saveChat(); CH.scanAt = 0; if (CH.mode === 'dir') CH.watch = new Map(); } });
   $('chAlert').addEventListener('change', () => { CH.cfg.alert = $('chAlert').checked; saveChat(); });
   $('chN').addEventListener('change', () => { const n = Math.round(+$('chN').value); if (n >= 1 && n <= 30) { CH.cfg.n = n; saveChat(); } renderChat(); });

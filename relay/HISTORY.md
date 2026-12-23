@@ -126,3 +126,6 @@ What each part does and why. Newest rules win over older lines.
   longer "no login" (404), and no longer costs an FC the fleet key or a holder the locator key; a fleet key stopped or given while a fleet read is
   on its way stays as the pilot left it; the number of an automatic report goes to FCs and Admins only; faults are written to Cloudflare's log; an Admin counts as
   approved to see and be seen by hunters.
+- 0.17.28 (23 Dec 2026): blues are one list for every pilot, kept next to the bridges and structures (`__shared`): [id, "a" or "c", name, "e" read
+  from EVE or "h" by hand] and when EVE was read. Same rights as the bridges: every pilot reads, the Admin writes. `null` means nobody ever set
+  one. A page from before 0.17.81 sends none, and then the list stays as it is.

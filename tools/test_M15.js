@@ -111,7 +111,7 @@ const until = async (fn, ms = 6000) => { const t0 = Date.now(); while (Date.now(
   await c.ctx.close();
 
   S.scopes = ['esi-location.read_location.v1', 'esi-location.read_ship_type.v1', 'esi-fleets.read_fleet.v1', 'esi-search.search_structures.v1', 'esi-universe.read_structures.v1'];
-  const ACT_MOCKS = [{ match: /universe\/system_(jumps|kills)/, headers: J, body: [] }, { match: /workers\.dev\/api\/v1\/history/, headers: J, body: { hours: [] } }, { match: /sovereignty\/map/, headers: J, body: [] }];
+  const ACT_MOCKS = [{ match: /universe\/system_(jumps|kills)/, headers: J, body: [] }, { match: /workers\.dev\/api\/v1\/history/, headers: J, body: { hours: [] } }, { match: /sovereignty\/map/, headers: J, body: [] }, /* 0.17.81: PULSE starts Intel */ { match: /workers\.dev\/api\/v1\/(intelligence|summary)|r2z2\.zkillboard\.com/, status: 503, headers: J, body: '{}' }, { match: /esi\.evetech\.net\/alliances\/99001\?/, headers: J, body: { name: 'Test Alliance' } }];
   c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK, ...ACT_MOCKS], handle }); page = c.page;
   await c.ctx.addInitScript((cid) => { localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'r', id: 90000001, name: 'Test Pilot', cid })); for (const k of ['nbo.ship', 'nbo.fleetperm', 'nbo.struct']) localStorage.setItem(k, '1'); }, CFG.clientId);
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo && __nbo.me().sys === 'Amamake');

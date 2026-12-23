@@ -1,4 +1,4 @@
-/* The "__shared" store: bridges and structures for everyone, and who opened the page (7 days). */
+/* The "__shared" store: bridges, structures and blues for everyone, and who opened the page (7 days). */
 import { allows, groupsOf } from "../server/access.js";
 import { signedIn } from "./login.js";
 import { bodyOf, chosen, passOn, tooBig } from "./site.js";
@@ -8,7 +8,7 @@ export const SEEN_KEEP_MS = 7 * 86400000, SEEN_WRITE_MS = 5 * 60000, SEEN_MAX = 
 /* ---------- 0.17.2: alliance-wide bridges and structures ---------- */
 export async function shared(request, env, fetcher) {
   const { who, stop } = await signedIn(request, env, fetcher); if (stop) return stop;
-  const body = await bodyOf(request, 20000); if (body === null) return tooBig(request);
+  const body = await bodyOf(request, 80000); if (body === null) return tooBig(request);
   const stub = env.ROOMS.get(env.ROOMS.idFromName("__shared"));
   const q = new URL(request.url).searchParams, mode = q.get("seen") === "1" ? "?seen=1" : q.get("ping") === "1" ? "?ping=1" + (q.has("role") ? "&role=" + chosen(q.get("role")) : "") : ""; /* 0.17.5 */
   const r = await stub.fetch(new Request("https://room/shared" + mode, { method: request.method, headers: { "Content-Type": "application/json", "X-NBO-Who": JSON.stringify(who) }, body: request.method === "POST" ? body : undefined }));
@@ -18,6 +18,13 @@ export function cleanShared(b, old) {
   const out = { ansi: old.ansi || "", harb: old.harb || [] };
   if (typeof b.ansi === "string") out.ansi = b.ansi.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ").slice(0, 8000);
   if (Array.isArray(b.harb)) out.harb = b.harb.filter((h) => Array.isArray(h) && Number.isSafeInteger(+h[0]) && +h[0] >= 30000000 && +h[0] < 33000000 && ["K", "F", "O"].includes(h[1])).slice(0, 500).map((h) => [+h[0], h[1]]);
+  /* 0.17.28: blues for everyone: [id, "a" alliance or "c" corporation, name, "e" read from EVE or "h" by hand]. null = never set, so a page may offer its own list once. A page from before sends none: the list stays */
+  out.blues = old.blues || null; out.bluesAt = old.bluesAt || 0;
+  if (Array.isArray(b.blues)) {
+    const seen = new Set();
+    out.blues = b.blues.filter((x) => Array.isArray(x) && Number.isSafeInteger(+x[0]) && +x[0] > 0 && (x[1] === "a" || x[1] === "c") && !seen.has(+x[0]) && seen.add(+x[0])).slice(0, 600).map((x) => [+x[0], x[1], String(x[2] || "").replace(/[\u0000-\u001f\u007f<>]/g, " ").trim().slice(0, 60), x[3] === "e" ? "e" : "h"]);
+    if (Number.isSafeInteger(+b.bluesAt) && +b.bluesAt > 0 && +b.bluesAt <= Date.now() + 60000) out.bluesAt = +b.bluesAt; /* when EVE was read */
+  }
   return out;
 }
 
@@ -55,8 +62,8 @@ export const SharedStore = (Base) => class extends Base {
       await this.state.storage.put("shared", next);
       return this.out({ ok: true, admin, ...next });
     }
-    if (!allows(groupsOf(who, this.env), "bridges")) { cur.ansi = ""; cur.harb = []; cur.at = 0; cur.byName = ""; }
-    return this.out({ ok: true, member: true, admin, ...cur }); /* 0.17.18: only a pilot of the corporation gets this far */
+    if (!allows(groupsOf(who, this.env), "bridges")) { cur.ansi = ""; cur.harb = []; cur.at = 0; cur.byName = ""; cur.blues = null; cur.bluesAt = 0; }
+    return this.out({ ok: true, member: true, admin, blues: null, bluesAt: 0, ...cur }); /* 0.17.18: only a pilot of the corporation gets this far */
 
   }
 };

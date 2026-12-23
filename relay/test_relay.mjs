@@ -423,6 +423,21 @@ console.log('Alliance bridges and structures (0.17.2)');
   rooms.delete('__shared');
   x = await S(T.hunt);
   check('kept on the server (survive a restart)', x.s === 200 && x.j.harb.length === 2);
+  /* 0.17.28: blues, one list for everyone */
+  check('blues: "never set" is null, so the page can tell it from an empty list', x.j.blues === null && x.j.bluesAt === 0);
+  const now = Date.now(), B = [[99003581, 'a', 'Test Alliance', 'e'], [98000001, 'c', 'Test <b>Corp</b>\u0007', 'x'], [99003581, 'a', 'Twice', 'h'], [0, 'a', 'Zero'], ['x', 'a', 'Text'], [5, 'z', 'Kind'], null];
+  x = await S(T.hunt, { blues: B }); check('...a pilot who is no Admin cannot set them', x.s === 404);
+  x = await S(T.admin, { ansi: '1DQ1-A » T5ZI-S', harb: [[30004759, 'K']], blues: B, bluesAt: now });
+  check('...the Admin sets them; doubles, bad kinds and control signs are dropped', x.s === 200 && JSON.stringify(x.j.blues) === JSON.stringify([[99003581, 'a', 'Test Alliance', 'e'], [98000001, 'c', 'Test  b Corp /b', 'h']]) && x.j.bluesAt === now, JSON.stringify(x.j.blues));
+  rooms.delete('__shared'); x = await S(T.hunt);
+  check('...every pilot reads them, also after a restart', x.j.blues.length === 2 && x.j.bluesAt === now);
+  x = await S(T.admin, { ansi: '1DQ1-A » T5ZI-S', harb: [[30004759, 'K'], [30000144, 'F']] });
+  check('...a page from before, which sends no blues, leaves the list alone', x.j.blues.length === 2 && x.j.bluesAt === now && x.j.harb.length === 2);
+  x = await S(T.admin, { blues: [], bluesAt: now + 9e9 });
+  check('...an empty list is a list (not "never set"); a time in the future is ignored', Array.isArray(x.j.blues) && x.j.blues.length === 0 && x.j.bluesAt === now);
+  x = await S(T.admin, { blues: Array.from({ length: 700 }, (_, k) => [1000 + k, 'a', 'Alliance with quite a long name indeed ' + k, 'e']) });
+  check('...600 at most, and that many fit in one message', x.s === 200 && x.j.blues.length === 600, x.s + ' ' + (x.j.blues || []).length);
+  x = await S(T.out); check('...a pilot outside the corporation still gets nothing', x.s === 403 && !('blues' in x.j));
   check('stored apart from every room', !!stores.get('__shared') && !JSON.stringify(stores.get('n8rth').get('cfg')).includes('30004759'));
   for (const r of rooms.values()) clearTimeout(r.keep);
 }

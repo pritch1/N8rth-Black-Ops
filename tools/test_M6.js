@@ -14,16 +14,14 @@ const J = { 'access-control-allow-origin': '*', 'content-type': 'application/jso
 const act = (p, rows) => ({ match: new RegExp('esi\\.evetech\\.net/universe/' + p), headers: J, body: rows });
 const ACT = [act('system_jumps', [{ system_id: ID.Amamake, ship_jumps: 41 }, { system_id: ID.Jita, ship_jumps: 999 }]),
   act('system_kills', [{ system_id: ID.Amamake, ship_kills: 7, pod_kills: 3, npc_kills: 12 }])];
-const MOCKS = [LOGO_MOCK, PRICES_MOCK, ...ACT, { match: /workers\.dev\/api\/v1\/summary/, headers: J, body: { ok: true, killmails: [] } }, { match: /workers\.dev\/api\/v1\/history/, headers: J, body: { history: [] } }, { match: /sovereignty\/map/, headers: J, body: [] }, { match: /workers\.dev\/(api\/v1\/)?health/, headers: J, body: { ok: true, version: "0.16.0" } }]; /* M16: Settings checks the servers */ /* v0.15.1: PULSE reads the sov map to leave blue space out */ /* M11: opening the Kills window reads live killmails */
-const TOOLS = ['me', 'view', 'layers', 'kills', 'system', 'links', 'pin', 'settings'];
+const MOCKS = [LOGO_MOCK, PRICES_MOCK, ...ACT, { match: /workers\.dev\/api\/v1\/intelligence|r2z2\.zkillboard\.com/, status: 503, headers: J, body: '{}' }, { match: /workers\.dev\/api\/v1\/summary/, headers: J, body: { ok: true, killmails: [] } }, { match: /workers\.dev\/api\/v1\/history/, headers: J, body: { history: [] } }, { match: /sovereignty\/map/, headers: J, body: [] }, { match: /workers\.dev\/(api\/v1\/)?health/, headers: J, body: { ok: true, version: "0.16.0" } }]; /* M16: Settings checks the servers */ /* v0.15.1: PULSE reads the sov map to leave blue space out */ /* M11: opening the Kills window reads live killmails */
+const TOOLS = ['layers', 'kills', 'system', 'pin', 'settings'];
 const settle = async (page) => { for (let n = 0; n < 100; n++) { if (await page.evaluate(() => __nbo.settled())) break; await sleep(50); } await sleep(120); };
 const goTo = async (page, name) => { await page.fill('#q', name); await page.press('#q', 'Enter'); await settle(page); };
 const at = async (page, name) => { const p = await page.evaluate((n) => __nbo.screen(__nbo.idx(n)), name), b = await page.locator('#stage').boundingBox(); return { x: p.x + b.x, y: p.y + b.y }; };
 const emptySpot = (page) => page.evaluate(() => { const s = document.getElementById('stage').getBoundingClientRect(); for (let y = s.bottom - 120; y > s.top + 100; y -= 23) for (let x = s.left + 380; x < s.right - 320; x += 37) { const e = document.elementFromPoint(x, y); if (!e || e.tagName !== 'CANVAS') continue; let near = false; for (let i = 0; i < __nbo.N; i++) { const p = __nbo.screen(i); if (Math.hypot(p.x + s.left - x, p.y + s.top - y) < 16) { near = true; break; } } if (!near) return { x, y }; } return null; });
 const isOpen = (page, id) => page.isVisible('#win-' + id);
 const tool = (page, id) => page.click('[data-tool="' + id + '"] .tb');
-const badge = (page, id) => page.textContent('[data-tool="' + id + '"] .md');
-async function setMode(page, id, mode) { for (let n = 0; n < 3 && (await badge(page, id)) !== mode; n++) await page.click('[data-tool="' + id + '"] .md'); }
 const inkCount = (page) => page.evaluate(() => { const c = document.getElementById('cMain'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 3; k < d.length; k += 4) if (d[k] > 20) n++; return n; });
 
 (async () => {
@@ -43,37 +41,31 @@ const inkCount = (page) => page.evaluate(() => { const c = document.getElementBy
   await page.click('[data-sub="fleet"]'); /* Fleet (M7), Timers (M8), Intel (M9) are built; opening Intel would start network intel, see test_M9 */
   for (const s of []) { await page.click('[data-sub="' + s + '"]'); check(s + ' is a labelled placeholder', /not built yet/.test(await page.textContent('[data-page="' + s + '"]')) && await page.isVisible('[data-page="' + s + '"]')); }
   await page.click('[data-tab="hunters"]'); check('HUNTERS (built in M12) is private before login, sub-tabs hidden', /HUNTERS is private/.test(await page.textContent('[data-page="hunters"]')) && !(await page.isVisible('#subtabs')));
-  await page.click('[data-tab="pulse"]'); check('PULSE (built in M13) opens with its own page, sub-tabs hidden', await page.isVisible('#puArea') && !(await page.isVisible('#subtabs')));
+  await page.click('[data-tab="pulse"]'); check('PULSE (built in M13) opens with its own page, sub-tabs hidden', await page.isVisible('#puSys') && !(await page.isVisible('#subtabs')));
   await page.click('[data-tab="blops"]'); check('BLOPS returns to the sub-tab you left', await page.isVisible('[data-page="fleet"]'));
   await page.click('[data-sub="range"]');
 
-  console.log('Tool modes (all 8 tools, all 3 modes)');
-  check('eight tools in order', (await page.$$eval('#tools .tool', (t) => t.map((x) => x.dataset.tool).join())) === TOOLS.join());
+  console.log('The five map tools');
+  check('five tools in order (0.17.81)', (await page.$$eval('#tools .tool', (t) => t.map((x) => x.dataset.tool).join())) === TOOLS.join());
+  check('...with plain names and a picture each', (await page.$$eval('#tools .tool', (t) => t.map((x) => x.textContent.trim()).join())) === 'Map,Kills,System,Pins,Settings' && (await page.$$('#tools .tool svg')).length === 5);
   await goTo(page, 'Amamake');
   const empty = await emptySpot(page);
   const mapClick = async () => { await page.mouse.click(empty.x, empty.y); await sleep(80); };
   for (const id of TOOLS) {
     const bad = [];
-    await setMode(page, id, 'TOGGLE');
-    await tool(page, id); if (!(await isOpen(page, id))) bad.push('toggle did not open');
-    await mapClick(); await page.keyboard.press('Escape'); if (!(await isOpen(page, id))) bad.push('toggle closed by map/Esc');
-    await tool(page, id); if (await isOpen(page, id)) bad.push('toggle did not close on second click');
-    await setMode(page, id, 'STAY');
-    await tool(page, id); await tool(page, id); await mapClick(); await page.keyboard.press('Escape');
-    if (!(await isOpen(page, id))) bad.push('stay closed early');
-    await page.click('#win-' + id + ' .wx'); if (await isOpen(page, id)) bad.push('stay X failed');
-    await setMode(page, id, 'ONCE');
-    await tool(page, id); await mapClick(); if (await isOpen(page, id)) bad.push('once not closed by map click');
-    await tool(page, id); await page.keyboard.press('Escape'); if (await isOpen(page, id)) bad.push('once not closed by Esc');
-    check(id + ': TOGGLE, STAY and ONCE behave as described', !bad.length, bad.join(', '));
+    await tool(page, id); if (!(await isOpen(page, id))) bad.push('did not open');
+    await mapClick(); if (!(await isOpen(page, id))) bad.push('closed by a map click');
+    await tool(page, id); if (await isOpen(page, id)) bad.push('did not close when pressed again');
+    await tool(page, id); await page.click('#win-' + id + ' .wx'); if (await isOpen(page, id)) bad.push('X failed');
+    await tool(page, id); await page.keyboard.press('Escape'); if (await isOpen(page, id)) bad.push('Esc failed');
+    check(id + ': opens, stays over a map click, closes with the same button, X or Esc', !bad.length, bad.join(', '));
   }
-  await setMode(page, 'layers', 'ONCE'); await tool(page, 'layers');
-  await page.mouse.move(empty.x, empty.y); await page.mouse.down(); await page.mouse.move(empty.x + 60, empty.y, { steps: 5 }); await page.mouse.up();
-  check('dragging the map is not a "map click": ONCE stays open', await isOpen(page, 'layers'));
-  await page.click('#win-layers .wx');
-  await setMode(page, 'me', 'STAY'); await setMode(page, 'view', 'ONCE'); await setMode(page, 'layers', 'TOGGLE'); await setMode(page, 'kills', 'STAY');
-  await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
-  check('mode choices survive a reload', [await badge(page, 'me'), await badge(page, 'view'), await badge(page, 'layers'), await badge(page, 'kills')].join() === 'STAY,ONCE,TOGGLE,STAY');
+  await tool(page, 'layers'); await tool(page, 'pin'); await page.keyboard.press('Escape');
+  check('Esc closes the window opened last, one at a time', !(await isOpen(page, 'pin')) && await isOpen(page, 'layers'));
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => localStorage.setItem('nbo.tools', JSON.stringify({ me: 'stay', view: 'once', layers: 'stay' })));
+  await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await tool(page, 'layers'); await tool(page, 'layers');
+  check('a saved STAY from an older version no longer holds a window open', !(await isOpen(page, 'layers')) && !realErrors(c.log).length);
 
   console.log('Layers');
   await page.evaluate(() => { const n = __nbo; n.applyRange(n.idx('Amamake'), 0, 5); }); await sleep(200);
@@ -97,14 +89,13 @@ const inkCount = (page) => page.evaluate(() => { const c = document.getElementBy
   check('no kills/jumps request before it is needed', !c.log.mocked.slice(r0).some((u) => /universe\/system_/.test(u)));
   await goTo(page, 'Amamake');
   check('HUD shows the selected system and security', /Selected/.test(await page.textContent('#hud')) && /Amamake/.test(await page.textContent('#hud')) && /0\.4/.test(await page.textContent('#hud')));
-  await setMode(page, 'system', 'STAY');
   await page.click('#hud'); await sleep(400);
   let t = await page.textContent('#sysBody');
   check('clicking the HUD opens the System panel with name, region, security', await isOpen(page, 'system') && /Amamake/.test(t) && /Heimatar/.test(t) && /Low-sec/.test(t), t.slice(0, 80));
   check('...with last-hour jumps and kills from ESI (mocked)', /Jumps, last hour41/.test(t) && /Ship kills, last hour7/.test(t) && /Kills 7/.test(await page.textContent('#hud')) && /Jumps 41/.test(await page.textContent('#hud')));
-  check('...requested once each', c.log.mocked.slice(r0).filter((u) => /system_jumps/.test(u)).length === 1 && c.log.mocked.slice(r0).filter((u) => /system_kills/.test(u)).length === 1);
+  check('...requested once each', c.log.mocked.slice(r0).filter((u) => /system_jumps/.test(u)).length === 1 && c.log.mocked.slice(r0).filter((u) => /system_kills/.test(u)).length === 1, c.log.mocked.slice(r0).filter((u) => /system_/.test(u)).join(' | '));
   await goTo(page, 'Jita');
-  check('a STAY System panel follows the system you select; unlisted numbers are 0', /Jita/.test(await page.textContent('#sysBody')) && /Ship kills, last hour0/.test(await page.textContent('#sysBody')));
+  check('an open System panel follows the system you select; unlisted numbers are 0', /Jita/.test(await page.textContent('#sysBody')) && /Ship kills, last hour0/.test(await page.textContent('#sysBody')));
   await page.click('#win-system .wx');
 
   console.log('Right-click menu and pins');
@@ -146,9 +137,9 @@ const inkCount = (page) => page.evaluate(() => { const c = document.getElementBy
   await goTo(page, 'Amamake'); await page.evaluate(() => __nbo.target.fit()); await settle(page);
   await goTo(page, 'Amamake'); p = await at(page, 'Amamake'); await page.mouse.click(p.x, p.y, { button: 'right' }); await page.click('#ctx button:text-is("Pin")');
   await page.evaluate(() => __nbo.target.fit()); await settle(page);
-  await setMode(page, 'system', 'STAY'); await tool(page, 'system'); await sleep(3500);
+  await tool(page, 'system'); await sleep(3500);
   await shot(page, 'NBO-M6-desktop-route.jpg');
-  await page.click('#win-system .wx'); await page.click('[data-sub="range"]'); await tool(page, 'layers'); await tool(page, 'view'); await sleep(300);
+  await page.click('#win-system .wx'); await page.click('[data-sub="range"]'); await tool(page, 'layers'); await sleep(300);
   await shot(page, 'NBO-M6-desktop-tools.jpg');
   await page.setViewportSize({ width: 800, height: 700 }); await sleep(300);
   check('800 px wide: the tools bar does not cover the panel', await page.evaluate(() => document.querySelector('#tools .tool').getBoundingClientRect().left >= document.getElementById('rangePanel').getBoundingClientRect().right));
@@ -164,10 +155,9 @@ const inkCount = (page) => page.evaluate(() => { const c = document.getElementBy
   t = await page.textContent('#hud');
   check('logged in: HUD shows where you are with kills and jumps', /You are in/.test(t) && /Amamake/.test(t) && /Kills 7/.test(t) && /Jumps 41/.test(t), t);
   await goTo(page, 'Jita'); check('...and keeps showing you, not the clicked system', /You are in\s*Amamake/.test(await page.textContent('#hud')));
-  await tool(page, 'me'); await settle(page);
+  await page.click('#locBtn'); await settle(page);
   p = await at(page, 'Amamake'); b = await page.locator('#stage').boundingBox();
-  check('Me tool centres on you and shows where you are', /Test Pilot: Amamake/.test(await page.textContent('#meTxt')) && Math.abs(p.y - b.y - b.height / 2) < 4 && await page.isChecked('#meFollow'));
-  await page.click('#meFollow'); check('follow switch in Me and in Range stay in step', !(await page.isChecked('#followChk')));
+  check('the round portrait button centres on you (0.17.81: there is no Me tool)', Math.abs(p.y - b.y - b.height / 2) < 4);
   await shot(page, 'NBO-M6-logged-in.jpg');
   check('no page errors', !realErrors(c.log).length, realErrors(c.log).join(' | '));
   await c.ctx.close();
@@ -178,10 +168,10 @@ const inkCount = (page) => page.evaluate(() => { const c = document.getElementBy
   await c.ctx.close();
 
   c = await boot({ blockStorage: true }); page = c.page;
-  await setMode(page, 'layers', 'STAY'); await tool(page, 'layers'); await page.click('[data-layer="gates"]');
+  await tool(page, 'layers'); await page.click('[data-layer="gates"]');
   await goTo(page, 'Amamake'); p = await at(page, 'Amamake'); await page.mouse.click(p.x, p.y, { button: 'right' }); await page.click('#ctx button:text-is("Pin")');
   await setView(page, '3d'); await settle(page);
-  check('storage blocked: modes, layers, pins and 2D/3D all work', (await badge(page, 'layers')) === 'STAY' && (await page.evaluate(() => !__nbo.shell.LY.gates && __nbo.shell.pins()[0] === 'Amamake' && __nbo.M.mode === '3d')) && !realErrors(c.log).length, realErrors(c.log).join(' | '));
+  check('storage blocked: layers, pins and 2D/3D all work', (await page.evaluate(() => !__nbo.shell.LY.gates && __nbo.shell.pins()[0] === 'Amamake' && __nbo.M.mode === '3d')) && !realErrors(c.log).length, realErrors(c.log).join(' | '));
   await c.ctx.close();
 
   console.log('Phone 390x844');

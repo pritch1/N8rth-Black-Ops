@@ -1,9 +1,9 @@
 /* offers: SH, GATE, gateStart, notCorp, shUrl, shLoad, shCheckIn, shPingNow, shPing, shChanged, shApply, shHarbOf, shAnsiText */
-/* shared: Ansiblex bridges and pinned structures for the whole corporation (v0.17.2). Kept on our relay, not just in this browser, so every pilot
+/* shared: Ansiblex bridges, pinned structures and blues for the whole corporation (v0.17.2). Kept on our relay, not just in this browser, so every pilot
    of the corporation sees them on any device once logged in (no room needed). Only the page Admin (the relay's SHARED_ADMINS) changes
    them: the Admin's own list IS the alliance list, so every change the Admin makes (add, remove, EVE import) is saved for everyone.
    Other pilots may still add their own, kept on their browser only. */
-const SH = { ansi: '', harb: [], at: 0, byName: '', admin: false, loaded: false, err: '', pushT: 0, sent: '', gen: -1 };
+const SH = { ansi: '', harb: [], at: 0, byName: '', admin: false, loaded: false, err: '', pushT: 0, sent: '', blues: '', gen: -1 };
 /* 0.17.67 (O-11): corporation only. The relay says who is in; this only decides what the screen shows (the lock is on the servers).
    A pilot this browser has not seen confirmed before waits on the landing page until the relay answers. If the relay cannot be
    reached the map opens anyway: without the servers' yes it shows public data only. */
@@ -20,14 +20,14 @@ function gateOpen(member) {
 function notCorp() { /* the relay answered "not_corp" for the main login: back to the landing page */
   if (LG.state !== 'in') return;
   const name = LG.name; clearTimeout(GATE.t); GATE.st = 'open'; store.del('nbo.member');
-  GATE.msg = name + ' is not in The Northerners.';
+  GATE.msg = name + ' is not in The Northerners.'; setBlues([], 0); /* the corporation's list does not stay behind */
   logout('corp');
   setStatus('bad', GATE.msg, 'This tool is for pilots of the corporation only. If you joined just now, EVE can take up to an hour to show it.', 'login');
 }
 const shUrl = () => huUrl() ? huUrl() + '/shared' : '';
 async function shLoad() {
   if (LG.state !== 'in' || !shUrl() || SH.gen === LG.gen) return;
-  const gen = SH.gen = LG.gen;
+  const gen = SH.gen = LG.gen; SH.blues = '';
   try {
     const r = await fetch(shUrl(), { headers: { Authorization: 'Bearer ' + await ensureToken(false), Accept: 'application/json' }, cache: 'no-store' });
     if (gen !== LG.gen) return;
@@ -35,14 +35,15 @@ async function shLoad() {
     if (r.status === 404) { SH.err = 'not in the corporation'; SH.loaded = false; gateOpen(false); shApply(); return; }
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
-    SH.ansi = String(j.ansi || ''); SH.harb = Array.isArray(j.harb) ? j.harb : []; SH.at = +j.at || 0; SH.byName = j.byName || ''; SH.admin = !!j.admin; SH.loaded = true; SH.err = ''; SH.member = j.member === true ? LG.id : 0; gateOpen(true); showBuildLink(); shPing(); shPingNow(); urShow(); fbRender(); /* 0.17.5 */
+    SH.ansi = String(j.ansi || ''); SH.harb = Array.isArray(j.harb) ? j.harb : []; SH.at = +j.at || 0; SH.byName = j.byName || ''; SH.admin = !!j.admin; SH.loaded = true; SH.err = ''; SH.canBlues = 'blues' in j; /* a server from before 0.17.28 does not know blues */ SH.member = j.member === true ? LG.id : 0; gateOpen(true); showBuildLink(); shPing(); shPingNow(); urShow(); fbRender(); /* 0.17.5 */
+    if (Array.isArray(j.blues)) { setBlues(bluesFrom(j.blues), +j.bluesAt || 0); SH.blues = shBlues(); } /* the server's list is the list; only if it never had one does the Admin's browser offer its own (below) */
     if (SH.admin) { /* the Admin's browser and the alliance list become one: merge both, then save if anything was only here */
       const lines = new Set(String(PU.cfg.ansi || '').split(/\n+/).map((s) => s.trim()).filter(Boolean));
       for (const l of SH.ansi.split(/\n+/)) if (l.trim()) lines.add(l.trim());
       PU.cfg.ansi = [...lines].join('\n').slice(0, 4000); $('puAnsi').value = PU.cfg.ansi; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg));
       for (const [id, k] of SH.harb) { const i = idById.get(+id); if (i !== undefined && !IN.cfg.harb.some((h) => h.i === i)) IN.cfg.harb.push({ i, kind: k }); }
       saveIntel();
-      SH.sent = shPayloadText(); if (SH.sent !== JSON.stringify({ ansi: SH.ansi, harb: SH.harb })) shPush();
+      SH.sent = JSON.stringify({ ansi: SH.ansi, harb: SH.harb }); if (shPayloadText() !== SH.sent) shPush();
     }
   } catch (e) { SH.err = String(e && e.message || e); if (gen === LG.gen) { SH.gen = -1; gateOpen(false); clearTimeout(SH.retryT); SH.retryT = setTimeout(shLoad, 60000); } } /* 0.17.67: asked again after a minute */
   shApply();
@@ -57,18 +58,22 @@ function shPing() {
     if (LG.state === 'in') shPing();
   }, SH.pingMs || 300000); /* 0.17.19: every 5 minutes, so "now" (15 min) holds */
 }
-function shPayload() { return { ansi: String(PU.cfg.ansi || ''), harb: IN.cfg.harb.map((h) => [sysId(h.i), h.kind]) }; }
+const shBlues = () => JSON.stringify([bluesOut(), IN.cfg.bluesAt || 0]);
+/* the blues go along only when they were changed here, so a page left open since yesterday never puts yesterday's list back; and an empty list is not offered as the first one */
+const shBluesNew = () => SH.canBlues && shBlues() !== SH.blues && (SH.blues !== '' || IN.cfg.blues.length > 0);
+function shPayload() { return { ansi: String(PU.cfg.ansi || ''), harb: IN.cfg.harb.map((h) => [sysId(h.i), h.kind]), ...(shBluesNew() ? { blues: bluesOut(), bluesAt: IN.cfg.bluesAt || 0 } : {}) }; }
 function shPayloadText() { return JSON.stringify(shPayload()); }
 function shChanged() { /* called after the bridges or structures change on this browser */
   if (!SH.loaded || !SH.admin) return;
   clearTimeout(SH.pushT); SH.pushT = setTimeout(() => { if (shPayloadText() !== SH.sent) shPush(); }, 1500);
 }
 async function shPush() {
-  const p = shPayload(), text = JSON.stringify(p);
+  const p = shPayload(), text = JSON.stringify(p), bl = shBlues();
   try {
     const r = await fetch(shUrl(), { method: 'POST', headers: { Authorization: 'Bearer ' + await ensureToken(false), Accept: 'application/json', 'Content-Type': 'application/json' }, body: text, cache: 'no-store' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    const j = await r.json(); SH.ansi = j.ansi; SH.harb = j.harb; SH.at = j.at; SH.byName = j.byName; SH.sent = text; SH.err = '';
+    const j = await r.json(); SH.ansi = j.ansi; SH.harb = j.harb; SH.at = j.at; SH.byName = j.byName; SH.sent = JSON.stringify({ ansi: p.ansi, harb: p.harb }); SH.err = '';
+    if (p.blues && Array.isArray(j.blues)) { if (shBlues() === bl) { IN.cfg.blues = bluesFrom(j.blues); saveIntel(); SH.blues = shBlues(); } else SH.blues = bl; }
   } catch (e) { SH.err = 'could not save for the corporation (' + (e && e.message || e) + ')'; }
   shApply(false);
 }

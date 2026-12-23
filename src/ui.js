@@ -130,7 +130,7 @@ function bindUi() {
   $('hist').addEventListener('click', (e) => { if (e.target === $('hist')) closeHistory(); });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    if (!$('about').hidden) closeAbout(); else if (!$('invite').hidden) huAnswerInvite(false); else if (!$('users').hidden) urClose(); else if (!$('hist').hidden) closeHistory(); else if (ctxOpen()) closeCtx(); else if (acctOpen()) { closeAcct(); meEl.btn.focus(); } else if (RG.pick) setPick(false); else if (TG.pick) setPickTarget(false); else { closeOnce(); hideTip(); clearMarker(); }
+    if (!$('about').hidden) closeAbout(); else if (!$('invite').hidden) huAnswerInvite(false); else if (!$('users').hidden) urClose(); else if (!$('hist').hidden) closeHistory(); else if (ctxOpen()) closeCtx(); else if (acctOpen()) { closeAcct(); meEl.btn.focus(); } else if (RG.pick) setPick(false); else if (TG.pick) setPickTarget(false); else { closeTop(); hideTip(); clearMarker(); }
   });
   updateModeUi();
 }
