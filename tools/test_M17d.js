@@ -69,8 +69,8 @@ const LINK = '#join=invite-room&k=invite-key-1&role=fleet';
   await until(() => R.syncs.length > 0, 10000);
   check('...logged in, the page joins the room from the link as FLEET', R.syncs[0].room === 'invite-room' && R.syncs[0].body.report && R.syncs[0].body.report.role === 'fleet', JSON.stringify(R.syncs[0]));
   await page.click('#tabs [data-tab="hunters"]');
-  await until(async () => /Waiting for an FC or Admin/.test(await txt(page, '#huBody')));
-  check('not on the allow list: "Waiting for an FC or Admin" with a Stop waiting button', /Waiting for an FC or Admin to let you in to room invite-room as FLEET/.test(await txt(page, '#huBody')) && await page.isVisible('#huStopWait'));
+  const wtg = await until(() => page.evaluate(() => /Waiting for an FC or Admin to let you in to room invite-room as FLEET/.test(document.getElementById('huBody').textContent) && !!document.getElementById('huStopWait'))); /* one look: the page may try once more right after */
+  check('not on the allow list: "Waiting for an FC or Admin" with a Stop waiting button', wtg);
   const n0 = R.syncs.length; await sleep(1200);
   check('...it does not hammer the relay while waiting (checks every 15 s)', R.syncs.length - n0 <= 1, String(R.syncs.length - n0));
   R.mode = 'in'; R.lead = false; await page.evaluate(() => __nbo.hunters.poll());
