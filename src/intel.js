@@ -1,0 +1,329 @@
+/* intel: threat intel (M9). Sovereignty, hourly kills/jumps flags (camp / gang), blues, harbours (Keepstar / Fortizar / blue sov),
+   avoid list, markers with 2-hour expiry (cyno jammers permanent), hunter zones, alerts for new flags on route / in range,
+   and a live kill feed: our Cloudflare worker first, zKillboard R2Z2 read directly from the browser as fallback (experimental).
+   The page stays quiet until the Intel tab is opened once; after that intel starts with the page (remembered). */
+const MK_TYPES = { lancer: ['Lancer dreads', 'L', '#ff6b6b'], caphunt: ['Capital hunters', 'H', '#ff9f43'], gang: ['Gang', 'G', '#ffb84d'], camp: ['Gate camp', 'C', '#ff5252'], jammer: ['Cyno jammer', 'J', '#c792ea'] };
+const MK_LIFE = 2 * 3600000;
+const HB_KIND = { K: 'Keepstar', F: 'Fortizar', O: 'Other citadel' };
+const IN = {
+  cfg: { auto: false, blues: [], own: null, harb: [], avoid: [], marks: [], reach: 8, campShips: 3, campPods: 1, gangShips: 6, alert: true, feed: true, seen: {} },
+  started: false, sov: null, sovAt: 0, sovTried: 0, sovFailed: false,
+  flags: new Map(),          /* system index -> [{ type: camp|gang|fight, src: 'ESI hourly'|'live feed', text }] */
+  zone: new Uint8Array(N),   /* 1 = inside a hunter zone */
+  alerts: [],                /* newest first: { at, text, i } */
+  feed: { mode: 'off', at: 0, data: null, err: '', seq: 0, kills: [], fails: 0 },
+  ownFor: 0, timer: 0, feedTimer: 0,
+};
+const inUrl = () => (CONFIG.intelUrl || '').replace(/\/$/, '');
+const esiQ = () => '?compatibility_date=' + CONFIG.esiDate + '&user_agent=' + enc('NORTH-BLACK-OPS/' + VERSION + ' (unofficial fan tool)');
+const sysId = (i) => DATA.systems[i][0];
+
+function saveIntel() { store.set('nbo.intel', JSON.stringify({ ...IN.cfg, harb: IN.cfg.harb.map((h) => [sysId(h.i), h.kind]), avoid: IN.cfg.avoid.map(sysId), marks: IN.cfg.marks.map((m) => [sysId(m.i), m.type, m.at]) }));  shChanged(); }
+function loadIntel() {
+  const o = readJson('nbo.intel'); if (!o || typeof o !== 'object') return;
+  const c = IN.cfg, num = (v, a, b, d) => (Number.isFinite(+v) && +v >= a && +v <= b ? +v : d);
+  c.auto = !!o.auto; c.alert = o.alert !== false; c.feed = o.feed !== false;
+  c.reach = num(o.reach, 1, 20, 8); c.campShips = num(o.campShips, 1, 99, 3); c.campPods = num(o.campPods, 0, 99, 1); c.gangShips = num(o.gangShips, 1, 999, 6);
+  if (Array.isArray(o.blues)) c.blues = o.blues.filter((b) => b && Number.isSafeInteger(+b.id) && typeof b.name === 'string').map((b) => ({ id: +b.id, name: b.name.slice(0, 60), kind: b.kind === 'corporation' ? 'corporation' : 'alliance' }));
+  if (o.own && Number.isSafeInteger(+o.own.char)) c.own = { char: +o.own.char, alliance: +o.own.alliance || 0, corp: +o.own.corp || 0, name: String(o.own.name || '').slice(0, 60) };
+  const idx = (id) => idById.get(+id);
+  if (Array.isArray(o.harb)) for (const [id, k] of o.harb) { const i = idx(id); if (i !== undefined && HB_KIND[k]) c.harb.push({ i, kind: k }); }
+  if (Array.isArray(o.avoid)) for (const id of o.avoid) { const i = idx(id); if (i !== undefined && !c.avoid.includes(i)) c.avoid.push(i); }
+  if (Array.isArray(o.marks)) for (const [id, t, at] of o.marks) { const i = idx(id); if (i !== undefined && MK_TYPES[t] && Number.isFinite(+at)) c.marks.push({ i, type: t, at: +at }); }
+  if (o.seen && typeof o.seen === 'object') for (const k in o.seen) if (Number.isFinite(+o.seen[k])) c.seen[k] = +o.seen[k];
+}
+
+/* ---------- blues and sovereignty ---------- */
+function blueAlliances() { const s = new Set(IN.cfg.blues.filter((b) => b.kind === 'alliance').map((b) => b.id)); if (IN.cfg.own && IN.cfg.own.alliance) s.add(IN.cfg.own.alliance); return s; }
+function sovOf(i) { return IN.sov ? IN.sov.get(sysId(i)) || 0 : 0; }
+function harbourOf(i) { /* 'K' | 'F' | 'O' (pinned) | 'S' (blue sov) | '' */
+  const h = IN.cfg.harb.find((x) => x.i === i); if (h) return h.kind;
+  const sk = shHarbOf(i); if (sk) return sk; /* v0.17.2: alliance list */
+  const a = sovOf(i); return a && blueAlliances().has(a) ? 'S' : '';
+}
+async function esiJson(path, opt) {
+  let r = await fetch(ESI_BASE + path + esiQ(), opt);
+  if (r.status === 404) r = await fetch(ESI_BASE + '/latest' + path + '/', opt);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+async function loadSov() {
+  const now = Date.now();
+  if ((IN.sovAt && now - IN.sovAt < 3600000) || (IN.sovTried && now - IN.sovTried < 300000)) return;
+  IN.sovTried = now;
+  try { const j = await esiJson('/sovereignty/map', { headers: { Accept: 'application/json' } }); IN.sov = new Map(j.filter((x) => x.alliance_id).map((x) => [x.system_id, x.alliance_id])); IN.sovAt = Date.now(); IN.sovFailed = false; }
+  catch (_) { IN.sovFailed = true; }
+  intelChanged();
+  if (UI.tab === 'pulse') renderPulse(); /* v0.15.1: ratting hotspots leave blue space out */
+}
+async function loadOwn() { /* your own alliance is blue automatically (public character info, no extra permission) */
+  if (LG.state !== 'in' || !LG.id || IN.ownFor === LG.id) return;
+  IN.ownFor = LG.id;
+  try {
+    const c = await esiJson('/characters/' + LG.id, { headers: { Accept: 'application/json' } });
+    let name = '';
+    if (c.alliance_id) { try { const a = await esiJson('/alliances/' + c.alliance_id, { headers: { Accept: 'application/json' } }); name = a.name + (a.ticker ? ' [' + a.ticker + ']' : ''); } catch (_) { name = 'alliance ' + c.alliance_id; } }
+    IN.cfg.own = { char: LG.id, alliance: +c.alliance_id || 0, corp: +c.corporation_id || 0, name };
+    saveIntel(); intelChanged(); showBuildLink();
+  } catch (_) { IN.ownFor = 0; }
+}
+async function addBlue(name) {
+  if (!advancedVisible()) { flash('Only an Admin of this page adds blues.'); return; } /* v0.15.1 */
+  name = String(name || '').trim();
+  if (name.length < 3) { flash('Type the full alliance or corporation name.'); return; }
+  try {
+    const j = await esiJson('/universe/ids', { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify([name]) });
+    const hit = (j.alliances || [])[0] ? { ...(j.alliances[0]), kind: 'alliance' } : (j.corporations || [])[0] ? { ...(j.corporations[0]), kind: 'corporation' } : null;
+    if (!hit) { flash('No alliance or corporation called "' + name + '". Check the spelling (full name, not ticker).'); return; }
+    if (IN.cfg.blues.some((b) => b.id === hit.id)) { flash(hit.name + ' is already blue.'); return; }
+    IN.cfg.blues.push({ id: hit.id, name: hit.name, kind: hit.kind }); saveIntel(); intelChanged(); flash(hit.name + ' added as blue.'); $('inBlueName').value = '';
+  } catch (_) { flash('Could not reach EVE (ESI) to look up that name. Try again later.'); }
+}
+
+/* ---------- flags: camp / gang from ESI hourly kills, plus the live feed ---------- */
+function computeFlags() {
+  IN.flags.clear();
+  const add = (i, f) => { if (i === undefined || i < 0) return; const l = IN.flags.get(i) || []; if (!l.some((x) => x.type === f.type)) l.push(f); IN.flags.set(i, l); };
+  const c = IN.cfg;
+  if (ACT.at && ACT.kills) for (const [id, k] of ACT.kills) {
+    const i = idById.get(id); if (i === undefined) continue;
+    const ships = +k.ship_kills || 0, pods = +k.pod_kills || 0;
+    if (ships >= c.gangShips) add(i, { type: 'gang', src: 'ESI hourly', text: ships + ' ships, ' + pods + ' pods in the last hour' });
+    else if (ships >= c.campShips && pods >= c.campPods) add(i, { type: 'camp', src: 'ESI hourly', text: ships + ' ships, ' + pods + ' pods in the last hour' });
+  }
+  const d = IN.feed.data;
+  if (d && IN.feed.at && Date.now() - IN.feed.at < 15 * 60000) {
+    for (const x of d.camps || []) add(idById.get(+x.systemId), { type: 'camp', src: 'live feed', text: x.killmails + ' kills by ' + x.attackers + ' pilots (' + (x.repeatedAttackers || 0) + ' repeat)' });
+    for (const x of d.fights || []) add(idById.get(+x.systemId), { type: 'fight', src: 'live feed', text: (x.phase || '').toLowerCase() + ' fight: ' + x.killmails + ' kills, ' + x.pilots + ' pilots' });
+    for (const x of d.gangs || []) add(idById.get(+x.lastSystemId), { type: 'gang', src: 'live feed', text: x.attackers + ' pilots, ' + x.killmails + ' kills, last seen here' });
+  }
+}
+function computeZone() {
+  IN.zone.fill(0);
+  const now = Date.now(), lim = IN.cfg.reach + 1e-9;
+  for (const m of IN.cfg.marks) {
+    if ((m.type !== 'lancer' && m.type !== 'caphunt') || now - m.at > MK_LIFE) continue;
+    for (let i = 0; i < N; i++) { if (IN.zone[i]) continue; const dx = tX[i] - tX[m.i], dy = tY[i] - tY[m.i], dz = tZ[i] - tZ[m.i]; if (dx * dx + dy * dy + dz * dz <= lim * lim) IN.zone[i] = 1; }
+  }
+}
+function pruneMarks() {
+  const now = Date.now(), n = IN.cfg.marks.length;
+  IN.cfg.marks = IN.cfg.marks.filter((m) => m.type === 'jammer' || now - m.at < MK_LIFE);
+  for (const k in IN.cfg.seen) if (now - IN.cfg.seen[k] > 3 * 3600000) delete IN.cfg.seen[k];
+  return n !== IN.cfg.marks.length;
+}
+const FLAG_NAME = { camp: 'Gate camp', gang: 'Gang', fight: 'Fight' };
+function onRoute() { const s = new Set(); if (TG.res && TG.res.path) for (const p of TG.res.path) s.add(p); return s; }
+function checkAlerts() { /* once per system + type + source: remembered for 3 hours, also across reloads */
+  if (!IN.cfg.alert || RG.origin < 0) return;
+  const route = onRoute(), now = Date.now(), fresh = [];
+  for (const [i, list] of IN.flags) {
+    const where = route.has(i) ? 'on your route' : RG.inR[i] ? 'in range' : '';
+    if (!where) continue;
+    for (const f of list) {
+      if (f.type === 'fight') continue;
+      const key = f.type + ':' + sysId(i) + ':' + f.src;
+      if (IN.cfg.seen[key]) continue;
+      IN.cfg.seen[key] = now;
+      fresh.push({ at: now, i, text: FLAG_NAME[f.type] + ' ' + where + ': ' + sName[i] + ' (' + f.src + ')' });
+    }
+  }
+  if (!fresh.length) return;
+  IN.alerts = fresh.concat(IN.alerts).slice(0, 30); IN.alertCount = (IN.alertCount || 0) + 1;
+  saveIntel();
+  flash(fresh.length === 1 ? fresh[0].text : fresh.length + ' new camps/gangs on your route or in range. See BLOPS > Intel.');
+  try { if (window.Notification && Notification.permission === 'granted' && document.hidden) new Notification('NØRTH-BLACK-OPS', { body: fresh[0].text }); } catch (_) { /* not available */ }
+}
+function intelChanged() { computeFlags(); computeZone(); checkAlerts(); renderIntel(); if (TG.t >= 0) { computePlan(); renderPlan(); computeGates(); renderGates(); } invalidateFx(); if (UI.open.has('system')) renderSystem(); }
+
+/* ---------- live kill feed ---------- */
+async function feedWorker() {
+  const u = inUrl(); if (!u) throw new Error('no worker address');
+  const r = await fetch(u + '/api/v1/intelligence', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+  if (!r.ok) throw new Error('worker HTTP ' + r.status);
+  const j = await r.json();
+  if (!j || !Array.isArray(j.camps)) throw new Error('worker sent no data');
+  if (!j.generatedAt || Date.now() - j.generatedAt > 20 * 60000) throw new Error('worker data is stale');
+  IN.feed.data = j; IN.feed.at = Date.now(); IN.feed.mode = 'worker'; IN.feed.err = '';
+}
+async function feedDirect() { /* zKillboard R2Z2 straight from the browser; camps worked out here from the last hour */
+  const F = IN.feed, base = 'https://r2z2.zkillboard.com/ephemeral/';
+  if (!F.seq) { const r = await fetch(base + 'sequence.json', { cache: 'no-store' }); if (!r.ok) throw new Error('R2Z2 HTTP ' + r.status); F.seq = +(await r.json()).sequence - 5; }
+  for (let n = 0; n < 10; n++) {
+    const r = await fetch(base + (F.seq + 1) + '.json', { cache: 'no-store' });
+    if (r.status === 404) break;
+    if (!r.ok) throw new Error('R2Z2 HTTP ' + r.status);
+    const doc = await r.json(), k = doc && (doc.killmail || doc.esi || doc); F.seq++;
+    kbPut(kbFromDoc(doc)); /* M11: keep the full killmail for the Kills window */
+    if (k && k.solar_system_id) F.kills.push({ t: Date.parse(k.killmail_time) || Date.now(), s: +k.solar_system_id, chars: (k.attackers || []).map((a) => +a.character_id || 0).filter(Boolean).slice(0, 20) });
+  }
+  const now = Date.now(); F.kills = F.kills.filter((k) => now - k.t < 3600000);
+  const by = new Map();
+  for (const k of F.kills) { const g = by.get(k.s) || { n: 0, att: new Map() }; g.n++; for (const c of k.chars) g.att.set(c, (g.att.get(c) || 0) + 1); by.set(k.s, g); }
+  const camps = [];
+  for (const [s, g] of by) { const rep = [...g.att.values()].filter((x) => x >= 2).length; if (g.n >= 3 && g.att.size >= 3 && rep >= 2) camps.push({ systemId: s, killmails: g.n, attackers: g.att.size, repeatedAttackers: rep }); }
+  F.data = { generatedAt: now, camps, fights: [], gangs: [] }; F.at = now; F.mode = 'direct'; F.err = '';
+}
+async function feedTick() {
+  clearTimeout(IN.feedTimer); IN.feedTimer = 0;
+  if (!IN.cfg.feed || !IN.started) { IN.feed.mode = 'off'; renderIntel(); return; }
+  let next = 60000;
+  try {
+    if (IN.feed.mode !== 'direct' || IN.feed.fails % 10 === 9) await feedWorker(); /* retry the worker every 10th direct read */
+    else throw new Error('use direct');
+    IN.feed.fails = 0;
+  } catch (e) {
+    const why = e.message === 'use direct' ? '' : e.message;
+    try { await feedDirect(); IN.feed.fails++; next = 6000; if (why) IN.feed.err = 'Our server: ' + why + '. Reading zKillboard directly.'; }
+    catch (e2) { IN.feed.mode = 'failed'; IN.feed.err = 'Live feed unavailable (' + (why || 'server') + '; zKillboard: ' + e2.message + '). Using hourly ESI data only.'; IN.feed.fails++; next = 120000; }
+  }
+  intelChanged();
+  if (IN.cfg.feed) IN.feedTimer = setTimeout(feedTick, IN.testDelay || next);
+}
+
+/* ---------- start / tick ---------- */
+function startIntel() {
+  if (IN.started) return;
+  IN.started = true;
+  if (!IN.cfg.auto) { IN.cfg.auto = true; saveIntel(); }
+  intelTick(); feedTick();
+  IN.timer = setInterval(intelTick, 60000);
+}
+async function intelTick() {
+  if (pruneMarks()) saveIntel();
+  if (LY.kills) kbStart(); /* M11: live kills on the map */
+  loadOwn(); loadSov();
+  await loadActivity();
+  intelChanged();
+}
+
+/* ---------- map drawing (FX layer) ---------- */
+function badge(x, y, txt, col, sq) {
+  fxc.beginPath();
+  if (sq) fxc.rect(x - 6, y - 6, 12, 12); else fxc.arc(x, y, 6.5, 0, 6.2832);
+  fxc.fillStyle = 'rgba(7,11,18,0.88)'; fxc.fill(); fxc.strokeStyle = col; fxc.lineWidth = 1.6; fxc.stroke();
+  fxc.font = 'bold 9px Bahnschrift,"Segoe UI",system-ui,sans-serif'; fxc.textAlign = 'center'; fxc.textBaseline = 'middle'; fxc.fillStyle = col; fxc.fillText(txt, x, y + 0.5);
+  fxc.textAlign = 'left';
+}
+const onScreen = (x, y) => x > -14 && x < M.W + 14 && y > -14 && y < M.H + 14;
+function drawIntel() {
+  if (!IN.started) return;
+  const r = Math.min(7, 1 + M.scale * 0.05), now = Date.now();
+  if (LY.zones) {
+    for (let i = 0; i < N; i++) if (IN.zone[i]) { const x = toScreenX(curX[i]), y = toScreenY(curY[i]); if (onScreen(x, y)) ring(x, y, r + 2.5, 'rgba(255,82,82,0.55)', 1.2); }
+    if (M.t >= 1) for (const m of IN.cfg.marks) if ((m.type === 'lancer' || m.type === 'caphunt') && now - m.at < MK_LIFE) { /* true circle only in true-space mode */
+      fxc.save(); fxc.setLineDash([6, 6]); ring(toScreenX(curX[m.i]), toScreenY(curY[m.i]), IN.cfg.reach * M.scale, 'rgba(255,82,82,0.6)', 1.4); fxc.restore();
+    }
+  }
+  if (LY.harbours) {
+    const blues = blueAlliances();
+    if (IN.sov && blues.size) for (const [id, a] of IN.sov) { if (!blues.has(a)) continue; const i = idById.get(id); if (i === undefined) continue; const x = toScreenX(curX[i]), y = toScreenY(curY[i]); if (onScreen(x, y)) ring(x, y, r + 1.5, 'rgba(110,200,255,0.75)', 1.4); }
+    for (const h of IN.cfg.harb) { const x = toScreenX(curX[h.i]), y = toScreenY(curY[h.i]); if (onScreen(x, y)) badge(x - r - 9, y, h.kind, h.kind === 'K' ? '#ffd24a' : h.kind === 'F' ? '#6fe0ff' : '#9fc3dc', true); }
+  }
+  for (const i of IN.cfg.avoid) { const x = toScreenX(curX[i]), y = toScreenY(curY[i]); if (!onScreen(x, y)) continue; fxc.beginPath(); fxc.moveTo(x - 6, y - 6); fxc.lineTo(x + 6, y + 6); fxc.moveTo(x + 6, y - 6); fxc.lineTo(x - 6, y + 6); fxc.strokeStyle = '#ff5252'; fxc.lineWidth = 2.2; fxc.stroke(); }
+  if (LY.camps) for (const [i, list] of IN.flags) {
+    const x = toScreenX(curX[i]), y = toScreenY(curY[i]); if (!onScreen(x, y)) continue;
+    const t = list.some((f) => f.type === 'camp') ? 'camp' : list.some((f) => f.type === 'gang') ? 'gang' : 'fight';
+    badge(x + r + 8, y - r - 6, t === 'camp' ? '!' : t === 'gang' ? 'G' : 'F', t === 'camp' ? '#ff5252' : t === 'gang' ? '#ffb84d' : '#c792ea', false);
+  }
+  if (LY.zones) for (const m of IN.cfg.marks) { const x = toScreenX(curX[m.i]), y = toScreenY(curY[m.i]); if (onScreen(x, y)) badge(x - r - 9, y + 12, MK_TYPES[m.type][1], MK_TYPES[m.type][2], false); }
+}
+
+/* ---------- System panel rows and right-click actions ---------- */
+function intelRows(i, kv) {
+  if (!IN.started) return;
+  const a = sovOf(i), h = harbourOf(i);
+  kv('Sovereignty', !IN.sov ? (IN.sovFailed ? 'could not be loaded' : 'loading…') : !a ? 'none' : blueAlliances().has(a) ? 'blue (friendly)' : 'foreign');
+  if (h) kv('Harbour', h === 'S' ? 'blue sov' : HB_KIND[h]);
+  for (const f of IN.flags.get(i) || []) kv(FLAG_NAME[f.type] + ' (' + f.src + ')', f.text);
+  for (const m of IN.cfg.marks) if (m.i === i) kv('Marker', MK_TYPES[m.type][0] + (m.type === 'jammer' ? '' : ' · ' + Math.max(0, Math.ceil((MK_LIFE - Date.now() + m.at) / 60000)) + ' min left'));
+  if (IN.zone[i]) kv('Hunter zone', 'inside reach of a hunter marker');
+  if (IN.cfg.avoid.includes(i)) kv('Avoid list', 'yes');
+}
+function intelActions(i) {
+  return [['Mark…', () => { $('inSys').value = sName[i]; setPanelOpen(true); showSub('intel'); $('inType').focus(); }],
+    [IN.cfg.avoid.includes(i) ? 'Remove from avoid' : 'Avoid', () => toggleAvoid(i)], ...harbActions(i)];
+}
+/* v0.15.1: quick add of Keepstars, Fortizars and other citadels from the right-click (long-press) menu */
+function harbActions(i) {
+  const h = IN.cfg.harb.find((x) => x.i === i);
+  if (h) return [['Remove ' + HB_KIND[h.kind], () => setHarb(i, '')]];
+  return [['Add Keepstar', () => setHarb(i, 'K')], ['Add Fortizar', () => setHarb(i, 'F')], ['Add other citadel', () => setHarb(i, 'O')]];
+}
+function setHarb(i, kind) {
+  IN.cfg.harb = IN.cfg.harb.filter((x) => x.i !== i);
+  if (kind) IN.cfg.harb.push({ i, kind });
+  saveIntel(); intelChanged(); flash(kind ? HB_KIND[kind] + ' added in ' + sName[i] + ' (a harbour for safe routes)' : 'Structure removed from ' + sName[i]);
+}
+function toggleAvoid(i) {
+  const k = IN.cfg.avoid.indexOf(i);
+  if (k >= 0) IN.cfg.avoid.splice(k, 1); else IN.cfg.avoid.push(i);
+  saveIntel(); intelChanged(); flash(sName[i] + (k >= 0 ? ' removed from' : ' added to') + ' the avoid list');
+}
+
+/* ---------- Intel tab ---------- */
+function sysFrom(inputId) { const v = $(inputId).value.trim().toLowerCase(); const i = sName.findIndex((n) => n.toLowerCase() === v); return i; }
+function inList(box, rows, empty) {
+  box.textContent = '';
+  if (!rows.length) { box.append(el('p', 'soon', empty)); return; }
+  for (const [text, fn, x] of rows) {
+    const d = el('div', 'il'), t = btn('ilt', text, fn); d.append(t);
+    if (x) d.append(btn('ilx', '✕', x));
+    box.append(d);
+  }
+}
+function renderIntel() {
+  if (!$('inStat')) return;
+  const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m + ' min ago'; };
+  const F = IN.feed;
+  const st = [];
+  st.push(ACT.at ? 'Kills/jumps: ESI, ' + ago(ACT.at) + ' (hourly data)' : ACT.failed ? 'Kills/jumps: could not be loaded' : 'Kills/jumps: loading…');
+  st.push(IN.sovAt ? 'Sov: loaded ' + ago(IN.sovAt) : IN.sovFailed ? 'Sov: could not be loaded' : 'Sov: loading…');
+  st.push(!IN.cfg.feed ? 'Live feed: off' : F.mode === 'worker' ? 'Live feed: our server, ' + ago(F.at) : F.mode === 'direct' ? 'Live feed: zKillboard direct (experimental), ' + ago(F.at) : F.mode === 'failed' ? 'Live feed: unavailable' : 'Live feed: starting…');
+  $('inStat').textContent = st.join(' · ');
+  $('inFeedErr').textContent = F.err || ''; $('inFeedErr').hidden = !F.err;
+  const route = onRoute();
+  const flags = [...IN.flags.entries()].map(([i, l]) => ({ i, l, w: route.has(i) ? 0 : RG.inR[i] ? 1 : 2 })).sort((a, b) => a.w - b.w || sName[a.i].localeCompare(sName[b.i]));
+  $('inFlagN').textContent = flags.length ? '(' + flags.length + ')' : '';
+  inList($('inFlags'), flags.slice(0, IN.shown || 15).map((f) => [(f.w === 0 ? 'ROUTE · ' : f.w === 1 ? 'IN RANGE · ' : '') + sName[f.i] + ': ' + f.l.map((x) => FLAG_NAME[x.type] + ' (' + x.src + ', ' + x.text + ')').join('; '), () => { focusSystem(f.i); select(f.i); }]),
+    ACT.at ? 'No camps or gangs flagged right now. A lack of kills is not proof of safety.' : 'Waiting for data…');
+  $('inMore').hidden = flags.length <= (IN.shown || 15);
+  inList($('inAlerts'), IN.alerts.map((a) => [new Date(a.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + ' ' + a.text, () => focusSystem(a.i)]), 'No alerts yet. Set an origin (and a target for a route) to get them.');
+  const now = Date.now();
+  inList($('inMarks'), IN.cfg.marks.map((m) => [MK_TYPES[m.type][0] + ' · ' + sName[m.i] + (m.type === 'jammer' ? ' · permanent' : ' · ' + Math.max(0, Math.ceil((MK_LIFE - now + m.at) / 60000)) + ' min left'), () => focusSystem(m.i), () => { IN.cfg.marks.splice(IN.cfg.marks.indexOf(m), 1); saveIntel(); intelChanged(); }]), 'No markers.');
+  const shRows = SH.loaded && !SH.admin ? SH.harb.map(([id, k]) => [idById.get(+id), k]).filter(([i]) => i !== undefined && !IN.cfg.harb.some((h) => h.i === i)).map(([i, k]) => [HB_KIND[k] + ' · ' + sName[i] + ' (alliance)', () => focusSystem(i), null]) : [];
+  inList($('inHarbs'), IN.cfg.harb.map((h) => [HB_KIND[h.kind] + ' · ' + sName[h.i], () => focusSystem(h.i), () => { IN.cfg.harb.splice(IN.cfg.harb.indexOf(h), 1); saveIntel(); intelChanged(); }]).concat(shRows), 'No pinned structures yet.');
+  const blues = blueAlliances(); let sovN = 0; if (IN.sov) for (const a of IN.sov.values()) if (blues.has(a)) sovN++;
+  $('inSovN').textContent = blues.size ? sovN + ' blue sov systems count as harbours (shown with a blue ring).' : 'Log in, or add your alliance as blue, to mark your sov systems as harbours.';
+  $('inOwn').textContent = IN.cfg.own && IN.cfg.own.alliance ? 'Your alliance (automatic): ' + (IN.cfg.own.name || IN.cfg.own.alliance) : 'Your alliance is added automatically after you log in.';
+  const bEd = advancedVisible(); $('inBlueEdit').hidden = !bEd; $('inBlueNo').hidden = bEd; /* v0.15.1: blues are Admin only */
+  inList($('inBlues'), IN.cfg.blues.map((b) => [b.name + ' (' + b.kind + ')', () => {}, bEd ? () => { IN.cfg.blues.splice(IN.cfg.blues.indexOf(b), 1); saveIntel(); intelChanged(); } : null]), 'No extra blues.');
+  inList($('inAvoids'), IN.cfg.avoid.map((i) => [sName[i], () => focusSystem(i), () => toggleAvoid(i)]), 'Nothing on the avoid list.');
+}
+
+function bindIntel() {
+  loadIntel();
+  const c = IN.cfg;
+  $('inAlert').checked = c.alert; $('inFeed').checked = c.feed;
+  $('inReach').value = c.reach; $('inCampShips').value = c.campShips; $('inCampPods').value = c.campPods; $('inGangShips').value = c.gangShips;
+  $('inType').innerHTML = Object.entries(MK_TYPES).map(([k, v]) => '<option value="' + k + '">' + v[0] + (k === 'jammer' ? ' (permanent)' : ' (2 hours)') + '</option>').join('');
+  $('inMark').addEventListener('click', () => {
+    const i = sysFrom('inSys'); if (i < 0) { flash('Type a system name exactly, or pick it from the list.'); return; }
+    const type = $('inType').value; IN.cfg.marks = IN.cfg.marks.filter((m) => !(m.i === i && m.type === type));
+    IN.cfg.marks.push({ i, type, at: Date.now() }); saveIntel(); intelChanged(); flash(MK_TYPES[type][0] + ' marked in ' + sName[i]); $('inSys').value = '';
+  });
+  $('inHarbAdd').addEventListener('click', () => {
+    const i = sysFrom('inHarbSys'); if (i < 0) { flash('Type a system name exactly, or pick it from the list.'); return; }
+    IN.cfg.harb = IN.cfg.harb.filter((h) => h.i !== i); IN.cfg.harb.push({ i, kind: $('inHarbKind').value }); saveIntel(); intelChanged(); $('inHarbSys').value = '';
+  });
+  $('inAvoidAdd').addEventListener('click', () => { const i = sysFrom('inAvoidSys'); if (i < 0) { flash('Type a system name exactly, or pick it from the list.'); return; } if (!IN.cfg.avoid.includes(i)) toggleAvoid(i); $('inAvoidSys').value = ''; });
+  $('inBlueAdd').addEventListener('click', () => addBlue($('inBlueName').value));
+  $('inMore').addEventListener('click', () => { IN.shown = (IN.shown || 15) + 25; renderIntel(); });
+  $('inAlert').addEventListener('change', () => { c.alert = $('inAlert').checked; saveIntel(); });
+  $('inFeed').addEventListener('change', () => { c.feed = $('inFeed').checked; saveIntel(); IN.feed.mode = c.feed ? 'starting' : 'off'; if (c.feed) feedTick(); else { clearTimeout(IN.feedTimer); IN.feed.data = null; intelChanged(); } });
+  const numIn = (id, key, a, b) => $(id).addEventListener('change', () => { const v = +$(id).value; if (!(v >= a && v <= b)) { $(id).value = c[key]; flash('Use a number from ' + a + ' to ' + b + '.'); return; } c[key] = v; saveIntel(); intelChanged(); });
+  numIn('inReach', 'reach', 1, 20); numIn('inCampShips', 'campShips', 1, 99); numIn('inCampPods', 'campPods', 0, 99); numIn('inGangShips', 'gangShips', 1, 999);
+  $('subtabs').addEventListener('click', (e) => { const b = e.target.closest('[data-sub="intel"]'); if (b) startIntel(); });
+  renderIntel();
+  if (c.auto) startIntel();
+}

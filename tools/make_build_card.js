@@ -1,0 +1,13 @@
+/* one-off: draws build-card.jpg (1200x630, the Discord preview of build.html). Run: node tools/make_build_card.js */
+const fs = require('fs'), path = require('path'), { chromium } = require('playwright');
+const R = path.join(__dirname, '..'), font = fs.readFileSync(path.join(R, 'src/fonts/GermaniaOne-subset.woff2')).toString('base64'), logo = fs.readFileSync('/tmp/phoenix.png').toString('base64');
+let ev = ''; const L = [[0, 1, 330, 'A'], [1, 0, 260, 'B'], [0, 1, 150, 'B'], [1, 0, 420, 'B'], [0, 1, 70, 'A'], [1, 0, 900, 'B']];
+L.forEach((e, i) => { const y = 70 + i * 74, left = e[3] === 'A', x = left ? 710 : 910; ev += `<div style="position:absolute;left:${x}px;top:${y}px;width:200px;height:54px;border:2px solid ${left ? '#8a3a3a' : '#2d7f90'};border-radius:10px;background:#0d1724;${e[2] > 800 ? 'box-shadow:0 0 18px #ffc83d66;border-color:#ffc83d;' : ''}"><div style="margin:8px 12px;height:10px;width:${60 + (i % 3) * 25}px;background:#2a4058;border-radius:4px"></div><div style="margin:0 12px;height:8px;width:40px;background:${left ? '#ff5d5d' : '#5bd68a'};border-radius:4px"></div></div>`; });
+const html = `<html><body style="margin:0;width:1200px;height:630px;background:#05080d;color:#d6e2ee;font-family:N;position:relative;overflow:hidden"><style>@font-face{font-family:N;src:url(data:font/woff2;base64,${font}) format("woff2")}</style>
+<div style="position:absolute;left:900px;top:0;width:2px;height:630px;background:#2a4058"></div>${ev}
+<img src="data:image/png;base64,${logo}" style="position:absolute;left:56px;top:60px;width:96px;height:96px;border-radius:20px">
+<div style="position:absolute;left:56px;top:190px;font-size:60px;letter-spacing:3px">BUILD A BATTLE REPORT</div>
+<div style="position:absolute;left:56px;top:285px;width:600px;font-size:30px;line-height:1.35;color:#9fb0c4">Pick a fight, check the systems and times, and get a link with both sides, a minute-by-minute timeline and a replay.</div>
+<div style="position:absolute;left:56px;top:470px;font-size:26px;display:flex;gap:14px"><span style="border:2px solid #5bd68a;border-radius:14px;padding:10px 20px;color:#5bd68a">1 PICK</span><span style="border:2px solid #5bd68a;border-radius:14px;padding:10px 20px;color:#5bd68a">2 CHECK</span><span style="border:2px solid #5bd68a;border-radius:14px;padding:10px 20px;color:#5bd68a">3 BUILD</span></div>
+<div style="position:absolute;right:30px;bottom:24px;font-size:22px;color:#9fb0c4">NØRTH-BLACK-OPS</div></body></html>`;
+(async () => { const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1200, height: 630 } }); await p.setContent(html); await p.waitForTimeout(300); await p.screenshot({ path: path.join(R, 'build-card.jpg'), type: 'jpeg', quality: 88 }); await b.close(); })();

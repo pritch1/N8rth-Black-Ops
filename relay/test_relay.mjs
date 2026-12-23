@@ -1,0 +1,829 @@
+/* Local test of the relay: real RS256 tokens signed with a test key (served as a mocked CCP JWKS), mocked ESI, Durable Objects in memory.
+   Covers the brief Part 8.7 checklist parts that a server can prove. */
+import fs from 'node:fs';
+fs.writeFileSync('./.test_build.mjs', fs.readFileSync('./index.js', 'utf8') + '\nexport { handle, verifyToken, sha256, cardTries, cardEsi, badIds };\n');
+const { handle, Room, cardTries, cardEsi, badIds } = await import('./.test_build.mjs');
+const { subtle } = globalThis.crypto;
+let pass = 0, fails = 0;
+const check = (n, ok, d = '') => { console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (d ? '  (' + d + ')' : '')); ok ? pass++ : fails++; };
+const b64u = (u8) => Buffer.from(u8).toString('base64url');
+const kp = await subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+const pub = await subtle.exportKey('jwk', kp.publicKey);
+const evil = await subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+async function token(id, name, opt = {}) {
+  const h = b64u(Buffer.from(JSON.stringify({ alg: 'RS256', kid: opt.kid || 'JWT-Signature-Key', typ: 'JWT' })));
+  const p = b64u(Buffer.from(JSON.stringify({ sub: 'CHARACTER:EVE:' + id, name, iss: 'https://login.eveonline.com', aud: ['client123', 'EVE Online'], exp: Math.floor(Date.now() / 1000) + (opt.exp ?? 1000), scp: opt.scp || ['esi-location.read_location.v1'] })));
+  const sig = new Uint8Array(await subtle.sign('RSASSA-PKCS1-v1_5', (opt.key || kp).privateKey, new TextEncoder().encode(h + '.' + p)));
+  return h + '.' + p + '.' + b64u(sig);
+}
+const CHARS = { 1: { corporation_id: 98335809, alliance_id: 500 }, 2: { corporation_id: 98335809, alliance_id: 500 }, 3: { corporation_id: 98335809, alliance_id: 500 }, 4: { corporation_id: 777, alliance_id: 888 }, 5: { corporation_id: 98335809, alliance_id: 500 } };
+let esiCalls = 0;
+globalThis.fetch = async (u, opt = {}) => {
+  u = String(u);
+  if (u.includes('/oauth/jwks')) { globalThis.jwksCalls = (globalThis.jwksCalls || 0) + 1; } if (u.includes('/oauth/jwks')) return new Response(JSON.stringify({ keys: [{ ...pub, kid: 'JWT-Signature-Key', alg: 'RS256' }, { kty: 'EC', kid: 'other' }] }));
+  if (u.includes('/universe/names/')) { globalThis.namesCalls = (globalThis.namesCalls || 0) + 1; if (globalThis.esiDown) return new Response('', { status: 502 }); const N = { 30003978: ['P-ZMZV', 'solar_system'], 30003979: ['X"<b>y', 'solar_system'], 29988: ['Proteus', 'inventory_type'], 30003980: ['Q-DOWN', 'solar_system'], 90000001: ['Some Pilot', 'character'] }; if (JSON.parse(opt.body).some((i) => !N[i])) return new Response('{"error":"Ensure all IDs are valid"}', { status: 404 }); return new Response(JSON.stringify(JSON.parse(opt.body).filter((i) => N[i]).map((i) => ({ id: i, name: N[i][0], category: N[i][1] })))); }
+  const m = /characters\/(\d+)\//.exec(u); if (m) { esiCalls++; return CHARS[m[1]] ? new Response(JSON.stringify(CHARS[m[1]])) : new Response('{}', { status: 404 }); }
+  return new Response('', { status: 404 });
+};
+/* in-memory Durable Objects: one Room per name; "restart" drops the instance but keeps storage */
+const stores = new Map(), rooms = new Map();
+const mkState = (name) => { if (!stores.has(name)) stores.set(name, new Map()); const s = stores.get(name); return { storage: { get: async (k) => structuredClone(s.get(k)), put: async (k, v) => { s.set(k, structuredClone(v)); }, delete: async (k) => s.delete(k), list: async ({ prefix }) => new Map([...s].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k, structuredClone(v)])), setAlarm: async (t) => { alarms.set(name, t); }, getAlarm: async () => alarms.get(name) ?? null, deleteAlarm: async () => { alarms.delete(name); } } }; };
+const alarms = new Map();
+const env = { SHARED_ALLIANCES: '500', SHARED_ADMINS: 'admin pilot', CREATORS: '98335809', CLIENT_IDS: 'client123', FLEETKEY_SECRET: 'test-secret-0123456789abcdef0123456789abcdef', ROOMS: { idFromName: (n) => n, get: (n) => { if (!rooms.has(n)) rooms.set(n, new Room(mkState(n), env)); return rooms.get(n); } } };
+const ORIGIN = 'https://pritch1.github.io';
+async function call(path, { tok, key, body, method, origin = ORIGIN } = {}) {
+  const h = { Origin: origin }; if (tok) h.Authorization = 'Bearer ' + tok; if (key) h['X-Room-Key'] = key;
+  const r = await handle(new Request('https://relay.example' + path, { method: method || (body ? 'POST' : 'GET'), headers: h, body: body ? JSON.stringify(body) : undefined }), env);
+  let j = null; try { j = await r.json(); } catch (_) { /* empty */ }
+  return { s: r.status, j, h: r.headers };
+}
+const T = { admin: await token(1, 'Admin Pilot'), hunt: await token(2, 'Hunter Pilot'), tm: await token(3, 'Trouble Pilot'), out: await token(4, 'Outsider'), fc: await token(5, 'Fc Pilot') };
+const KEY = 'correct horse battery';
+
+console.log('Unauthenticated and outsiders get nothing');
+let r = await call('/r/northerners/roster');
+check('no login: 404, nothing useful', r.s === 404 && JSON.stringify(r.j) === '{"error":"not_found"}');
+r = await call('/r/northerners/roster', { tok: (await token(1, 'Admin Pilot', { key: evil })), key: KEY });
+check('a token signed by someone else is refused (404)', r.s === 404);
+r = await call('/r/northerners/roster', { tok: await token(1, 'Admin Pilot', { exp: -120 }), key: KEY });
+check('an expired token is refused (404)', r.s === 404);
+r = await call('/r/northerners/create', { tok: T.out, key: KEY, body: {} });
+check('only the allowed corporation can create a room', r.s === 404);
+r = await call('/r/northerners/roster', { tok: T.admin, key: KEY });
+check('a room that does not exist looks the same as a wrong key (404)', r.s === 404);
+r = await call('/r/northerners/roster', { tok: T.admin, key: KEY, origin: 'https://evil.example' });
+check('another web site is refused (403)', r.s === 403);
+
+console.log('Create, admit, share');
+r = await call('/r/northerners/create', { tok: T.admin, key: KEY, body: {} });
+check('the admin creates the room', r.s === 200 && r.j.created);
+check('the room stores only a key hash, rules, roles, settings and audit (no locations)', (() => { const c = stores.get('northerners').get('cfg'); return c.keyHash.length === 64 && !JSON.stringify(c).includes(KEY) && !('roster' in c); })());
+r = await call('/r/northerners/create', { tok: T.admin, key: KEY, body: {} });
+check('a room cannot be created twice', r.s === 404);
+r = await call('/r/northerners/roster', { tok: T.hunt, key: 'wrong key' });
+check('wrong key: 404', r.s === 404);
+r = await call('/r/northerners/roster', { tok: T.out, key: KEY });
+check('logged in with the key but not on the allow list: 403 "waiting" (0.17.5), no roster', r.s === 403 && r.j.error === 'waiting' && !('roster' in r.j));
+r = await call('/r/northerners/report', { tok: T.out, key: KEY, body: { role: 'hunter', system: 30000142 } });
+check('an outsider cannot report', r.s === 403 && !rooms.get('northerners').roster.has(4));
+await call('/r/northerners/report', { tok: T.hunt, key: KEY, body: { role: 'hunter', system: 30000001, ship: 11172 } });
+await call('/r/northerners/report', { tok: T.tm, key: KEY, body: { role: 'trouble', system: 30000005 } });
+r = await call('/r/northerners/roster', { tok: T.hunt, key: KEY });
+check('a hunter sees trouble makers and itself, not other hunters (0.12.2 default)', r.s === 200 && r.j.roster.length === 2 && r.j.roster.some((e) => e.role === 'trouble' && e.sys === 30000005) && r.j.roster.every((e) => e.role === 'trouble' || e.me));
+r = await call('/r/northerners/roster', { tok: T.tm, key: KEY });
+check('a trouble maker sees only their own entry (0.12.2 default)', r.j.roster.length === 1 && r.j.roster[0].me);
+r = await call('/r/northerners/roster', { tok: T.admin, key: KEY });
+check('the Admin sees everyone', r.j.roster.length === 2);
+await call('/r/northerners/roster', { tok: T.admin, key: KEY });
+r = await call('/r/northerners/roster', { tok: T.hunt, key: KEY });
+check('"who can see me" counts current viewers allowed to see me (the Admin)', r.j.whoSees.count === 1 && r.j.whoSees.kinds.includes('Admin'), JSON.stringify(r.j.whoSees));
+
+console.log('Hidden, force-see, assigned roles');
+await call('/r/northerners/report', { tok: T.tm, key: KEY, body: { role: 'trouble', system: 30000005, hidden: true } });
+r = await call('/r/northerners/roster', { tok: T.hunt, key: KEY });
+check('a HIDDEN pilot keeps reporting but members do not see them', !r.j.roster.some((e) => e.id === 3));
+r = await call('/r/northerners/roster', { tok: T.admin, key: KEY });
+check('...nor does the Admin without the override', !r.j.roster.some((e) => e.id === 3));
+r = await call('/r/northerners/roster?force=1', { tok: T.admin, key: KEY });
+check('Admin "see hidden pilots" shows them (location kept)', r.j.roster.some((e) => e.id === 3 && e.hidden && e.sys === 30000005));
+r = await call('/r/northerners/roster?force=1', { tok: T.hunt, key: KEY });
+check('the override does nothing for a non-admin', !r.j.roster.some((e) => e.id === 3));
+r = await call('/r/northerners/roster', { tok: T.tm, key: KEY });
+check('the hidden pilot is told they are hidden and still sees their own entry', r.j.me.hidden === true && r.j.roster.some((e) => e.me));
+r = await call('/r/northerners/admin', { tok: T.admin, key: KEY });
+check('using the override is written to the audit trail', r.j.audit.some((a) => /see hidden pilots/.test(a.what)));
+await call('/r/northerners/report', { tok: T.tm, key: KEY, body: { role: 'trouble', system: 30000005 } });
+await call('/r/northerners/admin', { tok: T.admin, key: KEY, body: { op: 'setRole', id: 2, role: 'trouble' } });
+await call('/r/northerners/report', { tok: T.hunt, key: KEY, body: { role: 'hunter', system: 30000001 } });
+r = await call('/r/northerners/roster', { tok: T.hunt, key: KEY });
+check('an assigned role wins over the pilot\'s choice', r.j.me.roleLock === 'trouble' && r.j.roster.find((e) => e.me).role === 'trouble');
+await call('/r/northerners/admin', { tok: T.admin, key: KEY, body: { op: 'setRole', id: 2, role: '' } });
+await call('/r/northerners/report', { tok: T.hunt, key: KEY, body: { role: 'hunter', system: 30000001 } });
+r = await call('/r/northerners/roster', { tok: T.hunt, key: KEY });
+check('clearing it lets the pilot choose again', r.j.me.roleLock === null && r.j.roster.find((e) => e.me).role === 'hunter');
+
+console.log('One-call sync (0.13.1)');
+r = await call('/r/northerners/sync', { tok: T.tm, key: KEY, body: { report: { role: 'trouble', system: 30000077 } } });
+check('sync reports and returns the roster in one request', r.s === 200 && r.j.roster.some((e) => e.me && e.sys === 30000077));
+r = await call('/r/northerners/sync', { tok: T.tm, key: KEY, body: {} });
+check('sync without a report only reads (OFF pilots)', r.s === 200 && r.j.roster.some((e) => e.me && e.sys === 30000077));
+r = await call('/r/northerners/sync', { tok: T.out, key: KEY, body: { report: { role: 'hunter', system: 1 } } });
+check('sync still refuses outsiders', r.s === 403 && !('roster' in r.j) && !rooms.get('northerners').roster.has(4));
+
+console.log('OFF removes at once');
+await call('/r/northerners/leave', { tok: T.hunt, key: KEY, body: {} });
+r = await call('/r/northerners/roster', { tok: T.tm, key: KEY });
+check('OFF (leave) removes the hunter at once, seen from another pilot', !r.j.roster.some((e) => e.id === 2));
+
+console.log('Roles');
+r = await call('/r/northerners/admin', { tok: T.fc, key: KEY });
+check('a non-admin gets nothing from admin', r.s === 404);
+await call('/r/northerners/report', { tok: T.fc, key: KEY, body: { role: 'hunter', system: 30000009 } });
+r = await call('/r/northerners/roster', { tok: T.fc, key: KEY });
+check('before FC: the pilot sees like a hunter', r.j.me.fc === false);
+r = await call('/r/northerners/admin', { tok: T.admin, key: KEY, body: { op: 'grantFC', id: 5 } });
+r = await call('/r/northerners/roster', { tok: T.fc, key: KEY });
+check('FC grant takes effect at once', r.j.me.fc === true && r.j.me.view.all === true);
+await call('/r/northerners/admin', { tok: T.admin, key: KEY, body: { op: 'setting', fcSeeAll: false, matrix: { hunter: { trouble: false } } } });
+r = await call('/r/northerners/roster', { tok: T.fc, key: KEY });
+check('"FC sees everything" OFF changes what the FC sees', r.j.me.view.all === false && !r.j.roster.some((e) => e.role === 'trouble'), JSON.stringify(r.j.roster));
+await call('/r/northerners/admin', { tok: T.admin, key: KEY, body: { op: 'setting', fcSeeAll: true, matrix: { hunter: { trouble: true } } } });
+await call('/r/northerners/admin', { tok: T.admin, key: KEY, body: { op: 'revokeAllFC' } });
+r = await call('/r/northerners/roster', { tok: T.fc, key: KEY });
+check('"Revoke all FC" works at once', r.j.me.fc === false);
+r = await call('/r/northerners/admin', { tok: T.admin, key: KEY });
+check('audit trail records grants and revokes, never locations', r.j.audit.some((a) => /granted FC/.test(a.what)) && r.j.audit.some((a) => /revoked ALL FC/.test(a.what)) && !JSON.stringify(r.j.audit).includes('3000000'));
+check('admin view has rules, roles, members, no locations', Array.isArray(r.j.rules) && Array.isArray(r.j.members) && !JSON.stringify(r.j).includes('30000005'));
+
+console.log('Allow rules');
+const rule = r.j.rules[0];
+await call('/r/northerners/admin', { tok: T.admin, key: KEY, body: { op: 'toggleRule', id: rule.id } });
+r = await call('/r/northerners/roster', { tok: T.tm, key: KEY });
+check('switching the corporation rule off locks members out (they wait for approval; admin keeps access)', r.s === 403 && r.j.error === 'waiting' && (await call('/r/northerners/roster', { tok: T.admin, key: KEY })).s === 200);
+r = await call('/r/northerners/roster', { tok: T.admin, key: KEY });
+check('...and their roster entries are gone', !r.j.roster.some((e) => e.id === 3));
+await call('/r/northerners/admin', { tok: T.admin, key: KEY, body: { op: 'addRule', kind: 'char', value: 4, name: 'Outsider' } });
+r = await call('/r/northerners/roster', { tok: T.out, key: KEY });
+check('a character rule lets that one pilot in', r.s === 200);
+await call('/r/northerners/admin', { tok: T.admin, key: KEY, body: { op: 'toggleRule', id: rule.id } });
+
+console.log('Key rotation and restart');
+await call('/r/northerners/report', { tok: T.hunt, key: KEY, body: { role: 'hunter', system: 30000001 } });
+await call('/r/northerners/admin', { tok: T.admin, key: KEY, body: { op: 'rotateKey', key: 'new secret key 2' } });
+r = await call('/r/northerners/roster', { tok: T.hunt, key: KEY });
+check('rotating the key kicks everyone with the old key', r.s === 404);
+r = await call('/r/northerners/roster', { tok: T.hunt, key: 'new secret key 2' });
+check('the new key works', r.s === 200 && r.j.roster.length === 0);
+await call('/r/northerners/report', { tok: T.hunt, key: 'new secret key 2', body: { role: 'hunter', system: 30000001 } });
+rooms.clear(); /* relay restart: memory gone, storage kept */
+r = await call('/r/northerners/roster', { tok: T.admin, key: 'new secret key 2' });
+check('relay restart leaves no pilot data behind (roster empty, room settings kept)', r.s === 200 && r.j.roster.length === 0 && r.j.me.admin === true);
+check('stored room data never holds a location', !JSON.stringify([...stores.get('northerners').values()]).includes('30000001'));
+
+console.log('Limits');
+let last = 0; for (let i = 0; i < 45; i++) last = (await call('/r/northerners/roster', { tok: T.admin, key: 'new secret key 2' })).s;
+check('rate limited (429 after 40 calls in 10 s)', last === 429);
+check('CORS answers only the tool\'s address', (await call('/health')).h.get('access-control-allow-origin') === ORIGIN);
+check('character lookups are cached', esiCalls <= 6, String(esiCalls));
+console.log('Stays awake (0.15.2)');
+{ const room = rooms.get('northerners'); check('every request arms the keep-awake timer, so Cloudflare does not hibernate the room and drop the roster', !!room.keep); clearTimeout(room.keep); for (const r of rooms.values()) clearTimeout(r.keep); }
+console.log('Security review (0.16.0)');
+{
+  let x = await call('/r/lockroom/create', { tok: T.admin, key: 'short', body: {} });
+  check('a room key under 8 characters cannot create a room', x.s === 404);
+  x = await call('/r/lockroom/create', { tok: T.admin, key: 'lock room key 1', body: {} }); check('(room created with a proper key)', x.s === 200);
+  for (let i = 0; i < 10; i++) x = await call('/r/lockroom/sync', { tok: T.hunt, key: 'guess-' + i, body: {} });
+  x = await call('/r/lockroom/sync', { tok: T.hunt, key: 'lock room key 1', body: {} });
+  check('10 wrong room keys lock that pilot out: the right key is refused for 15 minutes', x.s === 404);
+  x = await call('/r/lockroom/sync', { tok: T.admin, key: 'lock room key 1', body: {} }); check('...other pilots are not affected', x.s === 200);
+  x = await call('/r/lockroom/admin', { tok: T.admin, key: 'lock room key 1' });
+  check('...and the lock-out is written to the audit trail once', x.j.audit.filter((e) => /locked out for 15 minutes/.test(e.what)).length === 1);
+  const big = await handle(new Request('https://relay.example/r/lockroom/sync', { method: 'POST', headers: { Origin: ORIGIN, Authorization: 'Bearer ' + T.admin, 'X-Room-Key': 'lock room key 1', 'Content-Length': '5000' }, body: 'x'.repeat(10) }), env);
+  check('a body announced over 4000 bytes is refused before it is read', big.status === 413);
+  for (const r of rooms.values()) clearTimeout(r.keep);
+}
+console.log('M17 Ops (0.17.0): shared op, readiness, Discord');
+{
+  const HOOK = 'https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz_ABCDEFG-123';
+  const posts = []; let discordStatus = 204; const f0 = globalThis.fetch;
+  globalThis.fetch = async (u, o) => { if (String(u).startsWith('https://discord.com/api/webhooks/')) { posts.push(JSON.parse(o.body)); return new Response(null, { status: discordStatus }); } return f0(u, o); };
+  const K = 'ops room key 1', c = (p, o) => call('/r/opsroom/' + p, { key: K, ...o });
+  let x = await c('create', { tok: T.admin, body: {} });
+  await c('admin', { tok: T.admin, body: { op: 'grantFC', id: 5 } });
+  const blue = Date.now() + 25 * 60000;
+  await c('sync', { tok: T.hunt, body: { report: { role: 'hunter', system: 30000142, blue } } });
+  await c('sync', { tok: T.tm, body: { report: { role: 'trouble', system: 30000144, blue: null } } });
+  x = await c('sync', { tok: T.fc, body: {} });
+  const hb = x.j.roster.find((e) => e.id === 2), tb = x.j.roster.find((e) => e.id === 3);
+  check('readiness: a pilot\'s blue-timer end travels with the report; FC sees it (null = not shared)', hb && hb.blue === blue && tb && tb.blue === null, JSON.stringify([hb && hb.blue, tb && tb.blue]));
+  await c('sync', { tok: T.hunt, body: { report: { role: 'hunter', system: 30000142, blue: Date.now() + 99 * 3600000 } } });
+  x = await c('sync', { tok: T.fc, body: {} });
+  check('...a silly blue time is capped at 6 hours', x.j.roster.find((e) => e.id === 2).blue <= Date.now() + 6 * 3600000 + 1000);
+  check('...and never stored', !JSON.stringify([...stores.get('opsroom').values()]).includes('"blue"'));
+  x = await c('op', { tok: T.hunt, body: { target: 30000144, route: [30000142, 30000144] } });
+  check('shared op: an ordinary pilot cannot set it (404)', x.s === 404);
+  x = await c('op', { tok: T.fc, body: { target: 30000144, route: [30000142, 'x', 30000143, 30000144], ship: 'Black Ops' } });
+  check('...an FC can; bad IDs are dropped', x.s === 200 && x.j.op.target === 30000144 && x.j.op.route.join() === '30000142,30000143,30000144', JSON.stringify(x.j));
+  x = await c('sync', { tok: T.hunt, body: {} });
+  check('...every member sees it with the roster', x.j.op && x.j.op.target === 30000144 && x.j.op.byName === 'Fc Pilot');
+  x = await c('admin', { tok: T.admin });
+  check('...the audit trail records it without the systems', x.j.audit.some((e) => /set the shared op/.test(e.what)) && !JSON.stringify(x.j.audit).includes('3000014'));
+  rooms.get('opsroom').cfg.op.at -= 25 * 3600000;
+  x = await c('sync', { tok: T.hunt, body: {} });
+  check('...it is forgotten after 24 hours', x.j.op === null);
+  await c('op', { tok: T.admin, body: { target: 30000144, route: [] } }); x = await c('op', { tok: T.admin, body: { clear: true } });
+  check('...an Admin can set and clear it', x.s === 200 && x.j.op === null);
+  x = await c('admin', { tok: T.admin, body: { op: 'setHook', url: 'https://evil.example/api/webhooks/1/abc' } });
+  check('Discord: only a real Discord webhook address is accepted', x.s === 400);
+  x = await c('admin', { tok: T.fc, body: { op: 'setHook', url: HOOK } });
+  check('...only an Admin can set it', x.s === 404);
+  x = await c('admin', { tok: T.admin, body: { op: 'setHook', url: HOOK } });
+  const ag = await c('admin', { tok: T.admin }), sy = await c('sync', { tok: T.fc, body: {} });
+  check('...it is stored but never sent back (Admin sees only "set")', x.s === 200 && ag.j.hook === true && !JSON.stringify(ag.j).includes('abcdefghij') && !JSON.stringify(sy.j).includes('abcdefghij'));
+  x = await c('alert', { tok: T.hunt, body: { kind: 'trouble', key: '3', text: 'x' } });
+  check('...an ordinary pilot cannot post alerts (404)', x.s === 404 && posts.length === 0);
+  x = await c('alert', { tok: T.fc, body: { kind: 'trouble', key: '3', text: 'Trouble Pilot in Jita @everyone see https://evil.example/x <@123>' } });
+  const p = posts[0] || {};
+  check('...an FC page posts one alert: no @mentions, no links', x.j.sent === true && posts.length === 1 && p.allowed_mentions && p.allowed_mentions.parse.length === 0 && !/@everyone|https?:|<@123>/.test(p.content) && /Trouble maker in range/.test(p.content), p.content);
+  x = await c('alert', { tok: T.admin, body: { kind: 'trouble', key: '3', text: 'again' } });
+  check('...the same alert is not posted twice within 15 minutes', x.j.sent === false && x.j.why === 'already_sent' && posts.length === 1);
+  await c('admin', { tok: T.admin, body: { op: 'discord', ready: false } });
+  x = await c('alert', { tok: T.fc, body: { kind: 'ready', key: 'r', text: 'Fleet ready at 20:15' } });
+  check('...an Admin can switch an alert kind off', x.j.sent === false && x.j.why === 'switched_off' && posts.length === 1);
+  x = await c('admin', { tok: T.admin, body: { op: 'testHook' } });
+  check('..."Send test message" works', x.j.sent === true && posts.length === 2 && /Test/.test(posts[1].content));
+  for (let i = 0; i < 15; i++) x = await c('alert', { tok: T.fc, body: { kind: 'camp', key: 'c' + i, text: 'camp ' + i } });
+  check('...at most 12 posts per room per hour', posts.length === 12 && x.j.why === 'hourly_limit', String(posts.length));
+  discordStatus = 404; rooms.get('opsroom').posts = [];
+  x = await c('alert', { tok: T.fc, body: { kind: 'camp', key: 'z', text: 'z' } });
+  check('...a deleted webhook is reported, not retried', x.j.sent === false && x.j.why === 'webhook_refused');
+  x = await c('admin', { tok: T.admin, body: { op: 'clearHook' } });
+  check('...and can be removed', x.s === 200 && (await c('admin', { tok: T.admin })).j.hook === false);
+  globalThis.fetch = f0;
+  for (const r of rooms.values()) clearTimeout(r.keep);
+}
+console.log('Fleet up / Stand down (0.17.3)');
+{
+  const K = 'fleet room key 1', c = (p, o) => call('/r/fleetroom/' + p, { key: K, ...o });
+  await c('create', { tok: T.admin, body: {} });
+  await c('admin', { tok: T.admin, body: { op: 'grantFC', id: 5 } });
+  await c('sync', { tok: T.hunt, body: { report: { role: 'hunter', system: 30000142, ship: 22430 } } });
+  let x = await c('fleet', { tok: T.hunt, body: { action: 'up' } });
+  check('fleet: an ordinary pilot cannot start one (404)', x.s === 404);
+  x = await c('fleet', { tok: T.hunt });
+  check('...nor read the record (404)', x.s === 404);
+  x = await c('fleet', { tok: T.fc, body: { action: 'sideways' } });
+  check('...an unknown action is refused', x.s === 400);
+  x = await c('fleet', { tok: T.fc, body: { action: 'up' } });
+  check('...an FC starts it; a pilot already reporting is in it from the start', x.s === 200 && x.j.fleet && x.j.fleet.t1 === 0 && x.j.fleet.pilots.length === 1 && x.j.fleet.pilots[0].ships.join() === '22430' && x.j.fleet.sys.join() === '30000142', JSON.stringify(x.j));
+  await c('sync', { tok: T.hunt, body: { report: { role: 'hunter', system: 30000144, ship: 22436 } } });
+  await c('sync', { tok: T.tm, body: { report: { role: 'trouble', system: 30000144, ship: 11957, hidden: true } } });
+  await c('sync', { tok: T.admin, body: { report: { role: 'hunter', system: 30000144, ship: 22430 } } });
+  x = await c('sync', { tok: T.hunt, body: {} });
+  check('...every member sees that a fleet is up (no names, no systems)', x.j.fleet && x.j.fleet.t1 === 0 && x.j.fleet.n === 2 && x.j.fleet.byName === 'Fc Pilot' && !('pilots' in x.j.fleet) && !('sys' in x.j.fleet), JSON.stringify(x.j.fleet));
+  x = await c('fleet', { tok: T.admin });
+  const hp = x.j.fleet.pilots.find((p) => p.id === 2);
+  check('...the record keeps every ship a pilot flew and every system, once', hp && hp.ships.join() === '22430,22436' && x.j.fleet.sys.join() === '30000142,30000144', JSON.stringify(x.j.fleet));
+  check('...a HIDDEN pilot is left out', !x.j.fleet.pilots.some((p) => p.id === 3));
+  check('...peak counts pilots reporting at once (not hidden)', x.j.fleet.peak === 2, String(x.j.fleet.peak));
+  { /* 0.17.11: landing times from EVE's last jump */
+    const f0 = rooms.get('fleetroom').cfg.fleet.t0, j1 = f0 + 5000;
+    await c('sync', { tok: T.hunt, body: { report: { role: 'hunter', system: 30000144, ship: 22436, jump: j1 } } });
+    await c('sync', { tok: T.hunt, body: { report: { role: 'hunter', system: 30000144, ship: 22436, jump: j1 } } });
+    await c('sync', { tok: T.hunt, body: { report: { role: 'hunter', system: 30000144, ship: 22436, jump: f0 - 60000 } } });
+    await c('sync', { tok: T.hunt, body: { report: { role: 'hunter', system: 30000144, ship: 22436, jump: Date.now() + 3600000 } } });
+    await c('sync', { tok: T.hunt, body: { report: { role: 'hunter', system: 30000144, ship: 22436, jump: 'x' } } });
+    await c('sync', { tok: T.tm, body: { report: { role: 'trouble', system: 30000144, ship: 11957, hidden: true, jump: j1 } } });
+    x = await c('fleet', { tok: T.admin });
+    const jp = x.j.fleet.pilots.find((p) => p.id === 2);
+    check('0.17.11 a jump after Fleet up is kept once, with the system (earlier, future and bad times ignored)', jp && JSON.stringify(jp.jumps) === JSON.stringify([[j1, 30000144]]), JSON.stringify(jp));
+    check('...a HIDDEN pilot\'s jump is never kept', !x.j.fleet.pilots.some((p) => p.id === 3));
+    x = await c('sync', { tok: T.fc, body: {} });
+    check('...jump times are not shown on the map roster', !JSON.stringify(x.j.roster || []).includes(String(j1)));
+  }
+  await c('sync', { tok: T.hunt, body: { report: { role: 'hunter', system: 30000144, ship: 22436, hidden: true } } });
+  x = await c('fleet', { tok: T.admin });
+  check('...a pilot who switches to HIDDEN is taken out of the record', !x.j.fleet.pilots.some((p) => p.id === 2));
+  await c('sync', { tok: T.hunt, body: { report: { role: 'hunter', system: 30000144, ship: 22436 } } });
+  const st = stores.get('fleetroom').get('cfg');
+  check('...the record is stored with the room settings (survives a room restart), without per-pilot systems or blue timers', st.fleet && st.fleet.sys.length === 2 && !JSON.stringify(st.fleet.pilots).includes('3000014') && !JSON.stringify(st).includes('"blue"'));
+  await c('sync', { tok: T.fc, body: { report: { role: 'hunter', system: 30000144 } } }); /* no Ship type permission: no ship */
+  x = await c('fleet', { tok: T.hunt, body: { action: 'ships', members: [{ id: 2, ship: 11957 }] } });
+  check('0.17.6 ships from the EVE fleet list: an ordinary pilot cannot send them (404)', x.s === 404);
+  x = await c('fleet', { tok: T.fc, body: { action: 'ships', members: [{ id: 5, ship: 11957 }, { id: 1, ship: 22430 }, { id: 3, ship: 12034 }, { id: 999, ship: 22428 }, { id: 'x', ship: 1 }, { id: 2, ship: -4 }, null] } });
+  const sp = x.j && x.j.fleet && x.j.fleet.pilots;
+  check('...the FC fills in the ship of a recorded pilot who had none; a ship already known is not doubled', x.s === 200 && x.j.matched === 2 && x.j.added === 1 && sp.find((p) => p.id === 5).ships.join() === '11957' && sp.find((p) => p.id === 1).ships.join() === '22430', JSON.stringify(x.j).slice(0, 300));
+  check('...a HIDDEN pilot and a member with no name stay out; bad entries are ignored', !sp.some((p) => p.id === 3 || p.id === 999));
+  x = await c('fleet', { tok: T.fc, body: { action: 'ships', members: 'nonsense' } });
+  check('...a body without a member list changes nothing', x.s === 200 && x.j.matched === 0 && x.j.added === 0);
+  check('...the filled-in ship is stored', stores.get('fleetroom').get('cfg').fleet.pilots[5].s.join() === '11957');
+  /* 0.17.8: every fleet member is placed from the boss's EVE fleet list */
+  x = await c('fleet', { tok: T.fc, body: { action: 'ships', members: [{ id: 77, ship: 22430, sys: 30000144, name: 'Line\u0007 Pilot' }, { id: 2, ship: 11969, sys: 30000150, name: 'Hunter Pilot' }, { id: 3, ship: 12034, sys: 30000144, name: 'Trouble Pilot' }, { id: 78, ship: 22436, sys: 99, name: 'Odd System' }] } });
+  check('0.17.8 the EVE fleet list places a member who does not use the tool', x.s === 200 && x.j.placed === 2 && x.j.fleet.pilots.some((p) => p.id === 77 && p.name === 'Line  Pilot'.replace('  ', ' ') || p.id === 77) && x.j.fleet.pilots.find((p) => p.id === 77).ships.join() === '22430' && x.j.fleet.sys.includes(30000144), JSON.stringify(x.j).slice(0, 300));
+  let r1 = await c('roster', { tok: T.fc });
+  const e77 = r1.j.roster.find((e) => e.id === 77), e2 = r1.j.roster.find((e) => e.id === 2);
+  check('...the FC sees them on the map as FLEET, from EVE, with system and ship', !!e77 && e77.eve === true && e77.role === 'fleet' && e77.sys === 30000144 && e77.ship === 22430 && !e77.stale, JSON.stringify(r1.j.roster));
+  check('...a pilot reporting live keeps their own entry (not replaced by EVE\'s)', !!e2 && !e2.eve && e2.sys === 30000144);
+  check('...a HIDDEN pilot is never placed', !r1.j.roster.some((e) => e.id === 3 && e.eve) && !x.j.fleet.pilots.some((p) => p.id === 3));
+  check('...a bad system is not used (no location)', r1.j.roster.find((e) => e.id === 78).sys === 0);
+  r1 = await c('roster', { tok: T.hunt });
+  check('...a hunter does not see EVE fleet members (FC/Admin only)', !r1.j.roster.some((e) => e.eve));
+  check('...EVE fleet locations are not stored (memory only)', !JSON.stringify(stores.get('fleetroom').get('cfg')).includes('"eve"'));
+  x = await c('fleet', { tok: T.fc, body: { action: 'ships', members: [{ id: 78, ship: 22436, sys: 30000142, name: 'Odd System' }] } });
+  r1 = await c('roster', { tok: T.fc });
+  check('...a member who left the fleet goes from the map; the record keeps them', !r1.j.roster.some((e) => e.id === 77) && x.j.fleet.pilots.some((p) => p.id === 77) && r1.j.roster.find((e) => e.id === 78).sys === 30000142);
+  { const room = rooms.get('fleetroom'); room.roster.get(78).at -= 200000; }
+  r1 = await c('roster', { tok: T.fc });
+  check('...not read for 2.5 minutes: shown greyed', r1.j.roster.find((e) => e.id === 78).stale === true);
+  { const room = rooms.get('fleetroom'); room.roster.get(78).at -= 500000; }
+  r1 = await c('roster', { tok: T.fc });
+  check('...not read for 10 minutes: no longer listed', !r1.j.roster.some((e) => e.id === 78));
+  const big = Array.from({ length: 300 }, (_, k) => ({ id: 2000000000 + k, ship: 22430, sys: 30000142, name: 'Pilot Name With Long Text ' + k }));
+  x = await c('fleet', { tok: T.fc, body: { action: 'ships', members: big } });
+  check('...a full fleet list (300 members with names) is accepted', x.s === 200 && x.j.placed >= 290, x.s + ' ' + JSON.stringify(x.j).slice(0, 120));
+  x = await c('fleet', { tok: T.fc, body: { action: 'ships', members: [] } });
+  x = await c('fleet', { tok: T.hunt, body: { action: 'down' } });
+  check('...an ordinary pilot cannot stand it down (404)', x.s === 404);
+  x = await c('fleet', { tok: T.admin, body: { action: 'down' } });
+  check('...an Admin stands it down; the end time and who ended it are kept', x.s === 200 && x.j.fleet.t1 > 0 && x.j.fleet.endByName === 'Admin Pilot');
+  const n0 = x.j.fleet.pilots.length;
+  x = await c('fleet', { tok: T.fc, body: { action: 'ships', members: [{ id: 5, ship: 22436 }] } });
+  check('0.17.6 ...no ships are taken after Stand down', x.s === 400 && x.j.error === 'no_fleet');
+  await c('sync', { tok: T.fc, body: { report: { role: 'hunter', system: 30000150, ship: 22430 } } });
+  x = await c('fleet', { tok: T.fc });
+  check('...after Stand down nothing more is recorded', x.j.fleet.pilots.length === n0 && !x.j.fleet.sys.includes(30000150));
+  x = await c('fleet', { tok: T.fc, body: { action: 'down' } });
+  check('...standing down twice is refused', x.s === 400 && x.j.error === 'no_fleet');
+  x = await c('admin', { tok: T.admin });
+  check('...the audit trail has fleet up and stand down, without systems', x.j.audit.some((e) => e.what === 'fleet up') && x.j.audit.some((e) => /^stand down/.test(e.what)) && !JSON.stringify(x.j.audit).includes('3000014'));
+  rooms.get('fleetroom').cfg.fleet.t1 -= 25 * 3600000;
+  x = await c('fleet', { tok: T.fc });
+  check('...the record is forgotten 24 hours after the fleet ended (and dropped from storage)', x.j.fleet === null && !stores.get('fleetroom').get('cfg').fleet);
+  await c('fleet', { tok: T.fc, body: { action: 'up' } });
+  rooms.get('fleetroom').cfg.fleet.t0 -= 13 * 3600000;
+  x = await c('sync', { tok: T.hunt, body: { report: { role: 'hunter', system: 30000160, ship: 22430 } } });
+  check('...a fleet left up ends by itself after 12 hours', x.j.fleet && x.j.fleet.t1 === x.j.fleet.t0 + 12 * 3600000);
+  x = await c('fleet', { tok: T.fc });
+  check('...and records nothing after that', !x.j.fleet.sys.includes(30000160));
+  x = await c('fleet', { tok: T.fc, body: { action: 'forget' } });
+  check('...an FC can forget the record at once', x.s === 200 && x.j.fleet === null && !stores.get('fleetroom').get('cfg').fleet);
+}
+console.log('Saved battle reports (0.17.4)');
+{
+  const K = 'rep room key 12', c = (p, o) => call('/r/reproom/' + p, { key: K, ...o });
+  await c('create', { tok: T.admin, body: {} });
+  await c('admin', { tok: T.admin, body: { op: 'grantFC', id: 5 } });
+  const now = Math.floor(Date.now() / 1000), H = 'a'.repeat(40);
+  const rep = { t0: now - 3600, t1: now - 1800, kills: [[101, H, 5e8], [102, 'B'.repeat(40), 1e6], ['x', H, 1], [103, 'not a hash!', 3]], sys: [30000142, 'x', 30000142],
+    fleet: { byName: 'Fc Pilot', endByName: 'Fc Pilot', peak: 4, sys: [30000142], pilots: [{ id: 2, name: 'Hunter\u0007 Pilot', ships: [22430, 22430, -1], first: (now - 3600) * 1000, last: (now - 1800) * 1000, jumps: [[(now - 3000) * 1000, 30000142], [(now - 3000) * 1000, 'x'], 'junk', [1, 30000142]] }, { id: 'bad' }] }, room: 'reproom', key: K, extra: 'x' };
+  let x = await c('rep', { tok: T.hunt, body: rep });
+  check('saved reports: an ordinary pilot cannot save one (404)', x.s === 404);
+  x = await c('rep', { tok: T.fc, body: { t0: now - 100 * 86400, t1: now - 100 * 86400 + 60, kills: [[1, H, 1]] } });
+  check('...a report older than 90 days is refused', x.s === 400 && x.j.error === 'bad_report');
+  x = await c('rep', { tok: T.fc, body: { t0: now - 3600, t1: now, kills: [] } });
+  check('...a report with no kills and no fleet is refused', x.s === 400);
+  x = await c('rep', { tok: T.fc, body: rep });
+  check('...an FC saves one and gets a 16-character link ID kept 90 days', x.s === 200 && /^[A-Za-z0-9_-]{16}$/.test(x.j.id) && Math.abs(x.j.until - (Date.now() + 90 * 86400000)) < 5000, JSON.stringify(x.j));
+  const id = x.j.id;
+  let g = await call('/rep/' + id);
+  check('...anyone can read it without a login', g.s === 200 && g.j.t0 === rep.t0 && g.j.byName === 'Fc Pilot');
+  check('...bad kills, systems and pilots are dropped; names cleaned; hashes lower case', g.j.kills.length === 2 && g.j.kills[1][1] === 'b'.repeat(40) && g.j.sys.join() === '30000142' && g.j.fleet.pilots.length === 1 && g.j.fleet.pilots[0].name === 'Hunter  Pilot' && g.j.fleet.pilots[0].ships.join() === '22430', JSON.stringify(g.j));
+  check('0.17.11 ...landing times are kept with the saved report (bad ones dropped)', JSON.stringify(g.j.fleet.pilots[0].jumps) === JSON.stringify([[(now - 3000) * 1000, 30000142]]), JSON.stringify(g.j.fleet.pilots[0].jumps));
+  check('...no room name, room key or stray fields are kept', !JSON.stringify(g.j).includes('reproom') && !JSON.stringify(g.j).includes(K) && !('extra' in g.j) && !JSON.stringify([...stores.get('__reports').values()]).includes('reproom'));
+  g = await call('/rep/AAAAAAAAAAAAAAAA');
+  check('...an unknown ID is 404', g.s === 404);
+  g = await call('/rep/' + id, { origin: 'https://evil.example' });
+  check('...another web site is refused (403)', g.s === 403);
+  g = await call('/rep/' + id, { body: { x: 1 } });
+  check('...it cannot be written from outside (POST is 404)', g.s === 404);
+  x = await call('/r/reproom/rep', { tok: T.fc, key: K, body: { ...rep, pad: 'x'.repeat(130000) } });
+  check('...a body over 120 KB is refused', x.s === 413);
+  x = await c('admin', { tok: T.admin });
+  check('...the audit trail notes the save', x.j.audit.some((e) => /saved a battle report \(2 kills, fleet of 1\)/.test(e.what)));
+  rooms.get('reproom').cfg.repDay.n = 20;
+  x = await c('rep', { tok: T.admin, body: rep });
+  check('...at most 20 saves per room per day', x.s === 429 && x.j.error === 'daily_limit');
+  const st = stores.get('__reports'); const r0 = st.get('rep:' + id); r0.at -= 91 * 86400000; st.set('rep:' + id, r0); st.set('idx', st.get('idx').map(([x, at]) => [x, x === id ? at - 91 * 86400000 : at]));
+  g = await call('/rep/' + id);
+  check('...a report older than 90 days is gone', g.s === 404);
+  rooms.get('reproom').cfg.repDay.n = 0;
+  x = await c('rep', { tok: T.admin, body: rep });
+  check('...and old reports are deleted from storage at the next save', x.s === 200 && !st.has('rep:' + id) && st.has('rep:' + x.j.id) && st.get('idx').length === 1);
+}
+console.log('FLEET role, join requests, pilots using the tool (0.17.5)');
+{
+  const K = 'join room key 9', c = (p, o) => call('/r/joinroom/' + p, { key: K, ...o });
+  await c('create', { tok: T.admin, body: {} });
+  await c('admin', { tok: T.admin, body: { op: 'grantFC', id: 5 } });
+  await c('sync', { tok: T.hunt, body: { report: { role: 'fleet', system: 30000142, ship: 22430 } } });
+  await c('sync', { tok: T.tm, body: { report: { role: 'trouble', system: 30000144 } } });
+  let x = await c('sync', { tok: T.fc, body: {} });
+  check('FLEET role: an FC sees fleet pilots with their system', x.j.roster.some((e) => e.id === 2 && e.role === 'fleet' && e.sys === 30000142));
+  x = await c('sync', { tok: T.tm, body: {} });
+  check('...a trouble maker does not see them', !x.j.roster.some((e) => e.id === 2));
+  x = await c('sync', { tok: T.hunt, body: {} });
+  check('...a fleet pilot sees themselves, and trouble makers like a hunter does', x.j.roster.some((e) => e.id === 2 && e.me) && x.j.roster.some((e) => e.id === 3) && x.j.me.role === 'fleet');
+  check('..."who can see me" counts the FC for a fleet pilot', x.j.whoSees.count === 1 && x.j.whoSees.kinds.includes('FC'), JSON.stringify(x.j.whoSees));
+  x = await c('sync', { tok: T.out, body: { report: { role: 'fleet', system: 30000142 } } });
+  check('join request: right key, not on the allow list: "waiting", nothing reported', x.s === 403 && x.j.error === 'waiting' && !rooms.get('joinroom').roster.has(4));
+  x = await c('sync', { tok: T.fc, body: {} });
+  check('...the FC sees the waiting pilot with corp, alliance and wanted role (no location)', x.j.waiting && x.j.waiting.length === 1 && x.j.waiting[0].id === 4 && x.j.waiting[0].name === 'Outsider' && x.j.waiting[0].corp === 777 && x.j.waiting[0].role === 'fleet' && !('sys' in x.j.waiting[0]), JSON.stringify(x.j.waiting));
+  x = await c('sync', { tok: T.hunt, body: {} });
+  check('...an ordinary member does not get the waiting list', !('waiting' in x.j) || x.j.waiting === undefined);
+  x = await c('wait', { tok: T.hunt, body: { op: 'approve', id: 4 } });
+  check('...an ordinary member cannot approve (404)', x.s === 404);
+  x = await call('/r/joinroom/sync', { tok: T.out, key: 'wrong key 123', body: {} });
+  check('...with the wrong key it is still a plain 404 (no waiting entry is made)', x.s === 404);
+  x = await c('wait', { tok: T.fc, body: { op: 'approve', id: 4 } });
+  check('...an FC approves: an allow rule for that character is added', x.s === 200 && x.j.waiting.length === 0 && rooms.get('joinroom').cfg.rules.some((r) => r.kind === 'char' && r.value === 4 && r.name === 'Outsider'));
+  x = await c('sync', { tok: T.out, body: { report: { role: 'fleet', system: 30000142 } } });
+  check('...then the pilot is in', x.s === 200 && x.j.me.role === 'fleet');
+  const K2 = 'deny room key 9', d = (p, o) => call('/r/denyroom/' + p, { key: K2, ...o });
+  await d('create', { tok: T.admin, body: {} });
+  await d('sync', { tok: T.out, body: {} });
+  x = await d('wait', { tok: T.admin, body: { op: 'deny', id: 4 } });
+  check('...an Admin denies', x.s === 200 && x.j.waiting.length === 0);
+  x = await d('sync', { tok: T.out, body: {} });
+  check('...a denied pilot is turned away for 24 hours, without a new waiting entry', x.s === 403 && x.j.error === 'denied' && !Object.keys(rooms.get('denyroom').cfg.waiting).length);
+  x = await d('admin', { tok: T.admin });
+  check('...the audit trail notes the request and the decision', x.j.audit.some((e) => /asked to join/.test(e.what)) && x.j.audit.some((e) => /turned away Outsider/.test(e.what)));
+  const w = rooms.get('denyroom').cfg; w.waiting = { 9: { name: 'Old', corp: 1, alliance: 0, role: 'hunter', at: Date.now() - 25 * 3600000 } };
+  x = await d('wait', { tok: T.admin });
+  check('...waiting entries older than 24 hours are not shown', x.j.waiting.length === 0);
+  x = await call('/r/denyroom/admin', { tok: T.admin, key: K2, body: { op: 'grantFC', id: 77, name: 'New\u0007 Fc' } });
+  check('...Make FC by ID from the pilots list keeps the name', x.s === 200 && rooms.get('denyroom').cfg.fcs.includes(77) && rooms.get('denyroom').cfg.names[77] === 'New  Fc');
+
+  x = await call('/shared?ping=1', { tok: T.hunt });
+  check('pilots using the tool: a check-in answers small', x.s === 200 && x.j.ok && !('ansi' in x.j));
+  await call('/shared', { tok: T.tm });
+  x = await call('/shared?seen=1', { tok: T.hunt });
+  check('...only the page Admin can read the list (404 for others)', x.s === 404);
+  x = await call('/shared?seen=1', { tok: T.admin });
+  check('...the Admin sees counts and names, corp, first and last seen; no locations', x.s === 200 && x.j.now === 3 && x.j.today === 3 && x.j.pilots.some((p) => p.id === 2 && p.name === 'Hunter Pilot' && p.corp === 98335809 && p.first && p.last) && !JSON.stringify(x.j).includes('3000014'), JSON.stringify(x.j).slice(0, 200));
+  x = await call('/shared?seen=1', { tok: T.out });
+  check('...pilots outside the alliance are not seen or let in', x.s === 404);
+  const ss = stores.get('__shared'), v = ss.get('seen:3'); v.last -= 8 * 86400000; ss.set('seen:3', v); rooms.get('__shared').seenMem.delete(3);
+  x = await call('/shared?seen=1', { tok: T.admin });
+  check('...a pilot not seen for 7 days is forgotten (and deleted)', !x.j.pilots.some((p) => p.id === 3) && !ss.has('seen:3'));
+  const before = [...ss.keys()].length; let writes = 0; const put0 = rooms.get('__shared').state.storage.put; rooms.get('__shared').state.storage.put = async (k, v2) => { writes++; return put0(k, v2); };
+  for (let k = 0; k < 5; k++) await call('/shared?ping=1', { tok: T.hunt });
+  check('...check-ins are written at most every 5 minutes per pilot', writes === 0 && [...ss.keys()].length === before, String(writes));
+  rooms.get('__shared').state.storage.put = put0;
+}
+console.log('Alliance bridges and structures (0.17.2)');
+{
+  const S = (tok, body) => call('/shared', { tok, body });
+  let x = await call('/shared');
+  check('no login: nothing (404)', x.s === 404);
+  x = await S(T.out);
+  check('a pilot outside the alliance gets nothing (404)', x.s === 404);
+  x = await S(T.hunt);
+  check('an alliance pilot reads the (empty) list, and is not an editor', x.s === 200 && x.j.ansi === '' && x.j.harb.length === 0 && x.j.admin === false);
+  x = await S(T.hunt, { ansi: '1DQ1-A » T5ZI-S', harb: [[30004759, 'K']] });
+  check('...and cannot change it (404)', x.s === 404);
+  x = await S(T.admin, { ansi: '1DQ1-A » T5ZI-S\n\u0007bad', harb: [[30004759, 'K'], [1, 'K'], [30000142, 'Z'], [30000144, 'F']] });
+  check('the page Admin saves bridges and structures (bad entries dropped)', x.s === 200 && x.j.admin === true && x.j.harb.length === 2 && !/\u0007/.test(x.j.ansi) && x.j.byName === 'Admin Pilot', JSON.stringify(x.j));
+  x = await S(T.fc);
+  check('every alliance pilot now sees them, on any device', x.s === 200 && x.j.harb.some((h) => h[0] === 30004759 && h[1] === 'K') && /1DQ1-A » T5ZI-S/.test(x.j.ansi));
+  rooms.delete('__shared');
+  x = await S(T.hunt);
+  check('kept on the server (survive a restart)', x.s === 200 && x.j.harb.length === 2);
+  check('stored apart from every room', !!stores.get('__shared') && !JSON.stringify(stores.get('northerners').get('cfg')).includes('30004759'));
+  for (const r of rooms.values()) clearTimeout(r.keep);
+}
+console.log('0.17.10: the alliance room N8RTH (no key)');
+{
+  const c = (p, o) => call('/r/n8rth/' + p, o);
+  let x = await c('create', { tok: T.hunt, key: 'some key 123', body: {} });
+  check('N8RTH cannot be created by a pilot (it makes itself)', x.s === 404);
+  x = await c('sync', { tok: T.hunt, body: { report: { role: 'hunter', system: 30000142 } } });
+  check('an alliance pilot is in N8RTH with no key and no link', x.s === 200 && x.j.ok && x.j.me && !x.j.me.admin, JSON.stringify(x.j).slice(0, 200));
+  const cfg = stores.get('n8rth').get('cfg');
+  check('...N8RTH was made on first use: allow rule = the alliance, no key', cfg && cfg.home && cfg.keyHash === '' && cfg.rules.some((r) => r.kind === 'alliance' && r.value === 500));
+  await c('sync', { tok: T.tm, body: { report: { role: 'trouble', system: 30000144 } } });
+  await c('sync', { tok: T.fc, body: { report: { role: 'fleet', system: 30000144 } } });
+  x = await c('sync', { tok: T.hunt, body: { report: { role: 'hunter', system: 30000142 } } });
+  check('...by default a pilot sees only their own pin', x.j.roster.length === 1 && x.j.roster[0].me, JSON.stringify(x.j.roster.map((e) => e.name)));
+  x = await c('sync', { tok: T.admin, body: { report: { role: 'hunter', system: 30000142 } } });
+  check('...the page Admin is Admin of N8RTH and sees everyone', x.j.me.admin === true && x.j.roster.length === 4, JSON.stringify(x.j.me));
+  x = await c('admin', { tok: T.admin, body: { op: 'grantFC', id: 5 } });
+  const y = await c('sync', { tok: T.fc, body: { report: { role: 'fleet', system: 30000144 } } });
+  check('...the Admin makes a pilot FC once; the FC sees everyone', x.s === 200 && y.j.me.fc === true && y.j.roster.length === 4);
+  x = await c('sync', { tok: T.out, body: { report: { role: 'hunter', system: 30000142 } } });
+  check('...a pilot outside the alliance is not let in (waits for an FC or Admin)', x.s === 403 && x.j.error === 'waiting');
+  x = await c('admin', { tok: T.admin, body: { op: 'rotateKey', key: 'new key 12345' } });
+  check('...N8RTH has no key to rotate', x.s === 400 && x.j.error === 'no_key_room');
+  x = await c('sync', { tok: T.hunt, key: 'wrong key 999', body: { report: { role: 'hunter', system: 30000142 } } });
+  check('...a stray key does not matter in N8RTH', x.s === 200);
+  x = await call('/r/fleetroom/roster', { tok: T.hunt });
+  check('other rooms still need their key', x.s === 404);
+}
+console.log('0.17.9: the server reads the EVE fleet itself (fleet key)');
+{
+  const K = 'fleet room key 1', c = (p, o) => call('/r/fleetroom/' + p, { key: K, ...o }), room = () => rooms.get('fleetroom');
+  const F = { tokCalls: [], rts: { 'rt-boss-1': 5 }, boss: 5, inFleet: true, members: [{ character_id: 5, ship_type_id: 22430, solar_system_id: 30000142 }, { character_id: 88, ship_type_id: 12038, solar_system_id: 30000144 }], esiAuth: [] };
+  const f0 = globalThis.fetch;
+  globalThis.fetch = async (u, o = {}) => {
+    u = String(u);
+    if (u.includes('/v2/oauth/token')) {
+      const q = new URLSearchParams(o.body); F.tokCalls.push(q.get('refresh_token'));
+      const id = F.rts[q.get('refresh_token')]; if (!id) return new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 });
+      delete F.rts[q.get('refresh_token')]; const nrt = 'rt-boss-' + (F.tokCalls.length + 1); F.rts[nrt] = id; /* EVE rotates */
+      return new Response(JSON.stringify({ access_token: await token(id, id === 5 ? 'Fc Pilot' : 'Admin Pilot', { scp: F.noScope ? ['esi-location.read_location.v1'] : ['esi-fleets.read_fleet.v1'] }), expires_in: 1199, refresh_token: nrt }));
+    }
+    if (/characters\/\d+\/fleet\//.test(u)) { F.esiAuth.push((o.headers || {}).Authorization || ''); F.fleetReads = (F.fleetReads || 0) + 1; return F.inFleet ? new Response(JSON.stringify({ fleet_id: F.fid || 4242, role: 'fleet_commander', ...(F.bossId ? { fleet_boss_id: F.bossId } : {}) })) : new Response('{}', { status: 404 }); }
+    if (u.includes('/api/v1/ours/full')) { F.intel = (F.intel || 0) + 1; if (F.intelDown) return new Response('', { status: 503 }); const q = new URL(u).searchParams; return new Response(JSON.stringify({ from: +q.get('from'), to: +q.get('to'), alliance: 500, kills: (F.kills || []).filter((k) => k.t >= +q.get('from') && k.t <= +q.get('to')) })); }
+    if (/fleets\/\d+\/members\//.test(u)) { F.memberReads = (F.memberReads || 0) + 1; const id = +/CHARACTER:EVE:(\d+)/.exec(Buffer.from(String((o.headers || {}).Authorization).split('.')[1], 'base64url').toString())[1]; return id === F.boss ? new Response(JSON.stringify(F.members)) : new Response('{}', { status: 403 }); }
+    if (u.includes('/universe/names/')) { F.names = (F.names || 0) + 1; return new Response(JSON.stringify(JSON.parse(o.body).map((id) => ({ id, name: id === 88 ? 'Line Eighty' : 'P' + id, category: 'character' })))); }
+    return f0(u, o);
+  };
+  let x = await c('fleetkey', { tok: T.hunt, body: { rt: 'rt-boss-1', cid: 'client123' } });
+  check('fleet key: an ordinary pilot cannot give one (404)', x.s === 404);
+  x = await c('fleetkey', { tok: T.fc, body: { rt: 'rt-unknown', cid: 'client123' } });
+  check('...a key EVE does not accept is refused', x.s === 400 && x.j.error === 'revoked', JSON.stringify(x.j));
+  x = await c('fleetkey', { tok: T.fc, body: { rt: 'rt-boss-1', cid: 'other-app' } });
+  check('...a key for another EVE app is refused', x.s === 400 && x.j.error === 'bad_key');
+  F.rts['rt-admin-1'] = 1;
+  x = await c('fleetkey', { tok: T.fc, body: { rt: 'rt-admin-1', cid: 'client123' } });
+  check('...a key for another character is refused (an FC cannot give someone else\'s)', x.s === 400 && x.j.error === 'wrong_character', JSON.stringify(x.j));
+  F.noScope = true; F.rts['rt-nofleet'] = 5;
+  x = await c('fleetkey', { tok: T.fc, body: { rt: 'rt-nofleet', cid: 'client123' } });
+  check('...a key without the fleet permission is refused', x.s === 400 && x.j.error === 'no_fleet_scope', JSON.stringify(x.j)); F.noScope = false;
+  x = await c('fleetkey', { tok: T.fc, body: { rt: 'rt-boss-1', cid: 'client123' } });
+  const st = stores.get('fleetroom').get('fk');
+  check('...an FC gives their own fleet key: kept encrypted, never in plain text', x.s === 200 && x.j.fk === true && st && st[5] && !JSON.stringify(stores.get('fleetroom')).includes('rt-boss') && st[5].c && st[5].iv, JSON.stringify(st));
+  check('...the key is not in the room settings and never sent to a page', !JSON.stringify(stores.get('fleetroom').get('cfg')).includes(st[5].c));
+  let r = await c('roster', { tok: T.fc });
+  check('...the FC sees that the server holds their key; hunters see nothing about it', r.j.fk && r.j.fk.mine === true && r.j.fk.names.join() === 'Fc Pilot' && !JSON.stringify(r.j).includes(st[5].c) && (await c('roster', { tok: T.hunt })).j.fk === undefined);
+  { const box = st[5]; const swapped = { ...st, 1: { ...box, name: 'x' } }; stores.get('fleetroom').set('fk', swapped); room().fkTok.clear(); let bad = false; try { await room().fkAccess(1, swapped[1]); } catch (_) { bad = true; } check('...an encrypted key copied to another character cannot be opened', bad); stores.get('fleetroom').set('fk', st); }
+  x = await c('fleet', { tok: T.admin, body: { action: 'up' } });
+  check('Fleet up (by anyone FC/Admin) wakes the server reader', x.s === 200 && alarms.get('fleetroom') > Date.now() - 1000);
+  room().fkTok.clear(); await room().alarm();
+  r = await c('roster', { tok: T.admin });
+  const e88 = r.j.roster.find((e) => e.id === 88);
+  check('...the server reads the boss\'s EVE fleet with no page open: every member on FC/Admin maps', !!e88 && e88.eve && e88.name === 'Line Eighty' && e88.sys === 30000144 && e88.ship === 12038, JSON.stringify(r.j.roster));
+  check('...and in the fleet record', (await c('fleet', { tok: T.admin })).j.fleet.pilots.some((p) => p.id === 88));
+  check('...the status says when and how many (FC/Admin)', r.j.fk.srv && r.j.fk.srv.n === 2 && r.j.fk.srv.by === 'Fc Pilot' && !r.j.fk.srv.err, JSON.stringify(r.j.fk));
+  check('...it wakes again a minute later while the fleet is up', alarms.get('fleetroom') - Date.now() > 50000);
+  check('...EVE\'s new refresh token is kept (encrypted) and the old one is not reused', !JSON.stringify(stores.get('fleetroom').get('fk')).includes('rt-boss') && stores.get('fleetroom').get('fk')[5].c !== st[5].c);
+  const nTok = F.tokCalls.length; await room().alarm();
+  check('...the access token is reused while valid (no new login each minute); names are looked up once', F.tokCalls.length === nTok && F.names === 1, F.tokCalls.length + ' ' + F.names);
+  F.boss = 1; await room().alarm(); r = await c('roster', { tok: T.admin });
+  check('...when the key holder is not boss, the status says so', /not fleet boss/.test(r.j.fk.srv.err), JSON.stringify(r.j.fk.srv)); F.boss = 5;
+  room().fkTok.clear(); F.rts = {}; await room().alarm(); r = await c('roster', { tok: T.admin });
+  check('...a key EVE revoked is deleted and logged', !stores.get('fleetroom').get('fk')[5] && /key no longer works/.test(r.j.fk.srv.err) && stores.get('fleetroom').get('cfg').audit.some((a) => /fleet key removed/.test(a.what || JSON.stringify(a))), JSON.stringify(r.j.fk.srv));
+  F.rts['rt-boss-9'] = 5; await c('fleetkey', { tok: T.fc, body: { rt: 'rt-boss-9', cid: 'client123' } });
+  x = await c('fleetkey', { tok: T.fc, body: { stop: true } });
+  check('Stop deletes the key at once', x.s === 200 && x.j.fk === false && !stores.get('fleetroom').get('fk')[5]);
+  F.rts['rt-boss-10'] = 5; await c('fleetkey', { tok: T.fc, body: { rt: 'rt-boss-10', cid: 'client123' } });
+  { const ks = stores.get('fleetroom').get('fk'); ks[5].used = Date.now() - 31 * 86400000; stores.get('fleetroom').set('fk', ks); }
+  await room().alarm();
+  check('a key unused for 30 days is deleted', !stores.get('fleetroom').get('fk')[5]);
+  console.log('0.17.14 (item 45): fleets start, stand down and save their report by themselves');
+  {
+    const K2 = 'auto room key 1', a = (p, o) => call('/r/autoroom/' + p, { key: K2, ...o }), ar = () => rooms.get('autoroom');
+    await a('create', { tok: T.admin }); await a('admin', { tok: T.admin, body: { op: 'grantFC', id: 5 } });
+    F.inFleet = false; F.rts['rt-auto-1'] = 5; F.fleetReads = 0;
+    let y = await a('fleetkey', { tok: T.fc, body: { rt: 'rt-auto-1', cid: 'client123' } });
+    check('giving a fleet key starts watching at once (no fleet up needed)', y.s === 200 && alarms.get('autoroom') > Date.now() - 1000 && alarms.get('autoroom') - Date.now() < 5000);
+    ar().fkTok.clear(); await ar().alarm();
+    check('...no EVE fleet: nothing starts; it looks again in about 2 minutes', !stores.get('autoroom').get('cfg').fleet && alarms.get('autoroom') - Date.now() > 100000 && F.fleetReads === 1);
+    F.inFleet = true; F.bossId = 1; F.memberReads = 0; await ar().alarm();
+    check('...the key holder is in a fleet but EVE says someone else is boss: nothing starts, the member list is not even asked for', !stores.get('autoroom').get('cfg').fleet && F.memberReads === 0);
+    F.bossId = 5; await ar().alarm();
+    let cfg = stores.get('autoroom').get('cfg'), r2 = await a('roster', { tok: T.admin });
+    check('...the key holder is boss: the fleet record starts by itself and the whole EVE fleet is placed', cfg.fleet && cfg.fleet.auto && cfg.fleet.t1 === 0 && cfg.fleet.pilots[88] && r2.j.fleet && r2.j.fleet.auto === true && r2.j.roster.some((e) => e.id === 88 && e.eve), JSON.stringify(cfg.fleet).slice(0, 200));
+    check('...written to the audit trail, and it now reads every minute', cfg.audit.some((x) => /fleet up \(automatic: Fc Pilot/.test(x.what)) && alarms.get('autoroom') - Date.now() < 65000 && alarms.get('autoroom') - Date.now() > 50000);
+    F.fid = 777; await ar().alarm();
+    check('...the boss forms a NEW fleet: the old record does not take the new fleet\'s pilots', !stores.get('autoroom').get('cfg').fleet.t1 && stores.get('autoroom').get('cfg').fleet.miss === 1); F.fid = 0; await ar().alarm();
+    check('...back in the same fleet: the count of missed reads goes back to 0', stores.get('autoroom').get('cfg').fleet.miss === 0);
+    const tNow = Math.floor(Date.now() / 1000);
+    F.kills = [{ id: 9001, t: tNow, s: 30000144, isk: 250000000, h: 'abc123', v: [7777, 1, 99, 587, 100], a: [[88, 98335809, 500, 12038, 100, 1]] }, { id: 9002, t: tNow, s: 30009999 - 9000, isk: 5, h: 'def', v: [1234, 1, 2, 3, 4], a: [[4321, 1, 2, 3, 4, 1]] }];
+    F.inFleet = false; await ar().alarm(); await ar().alarm();
+    check('...EVE says the fleet is gone twice: still up (EVE can hiccup)', !stores.get('autoroom').get('cfg').fleet.t1);
+    F.esiDown = true; const f1 = globalThis.fetch, f2 = async (u, o) => (/characters\/\d+\/fleet\//.test(String(u)) && F.esiDown ? new Response('', { status: 502 }) : f1(u, o)); globalThis.fetch = f2; await ar().alarm(); globalThis.fetch = f1; F.esiDown = false;
+    check('...an EVE error does not count as "fleet gone"', !stores.get('autoroom').get('cfg').fleet.t1 && stores.get('autoroom').get('cfg').fleet.miss === 2);
+    await ar().alarm(); cfg = stores.get('autoroom').get('cfg');
+    check('...the third time: it stands down by itself and saves the report', cfg.fleet && cfg.fleet.t1 > 0 && /^[A-Za-z0-9_-]{16}$/.test(cfg.fleet.saved || '') && cfg.audit.some((x) => /stand down \(automatic/.test(x.what)) && cfg.audit.some((x) => /saved the battle report automatically \(1 kills/.test(x.what)), JSON.stringify(cfg.fleet).slice(0, 300));
+    const rp = await call('/rep/' + cfg.fleet.saved);
+    check('...the saved report has the fleet\'s kill (not the one elsewhere) and the fleet with the pilot EVE placed', rp.s === 200 && rp.j.kills.length === 1 && rp.j.kills[0][0] === 9001 && rp.j.fleet.pilots.some((p) => p.id === 88) && rp.j.byName === 'Fc Pilot', JSON.stringify(rp.j).slice(0, 200));
+    r2 = await a('roster', { tok: T.fc });
+    check('...FC/Admin see the link of the automatic report; hunters do not', r2.j.fk.auto[0].id === cfg.fleet.saved && r2.j.fleet.saved === cfg.fleet.saved && (await a('roster', { tok: T.hunt })).j.fk === undefined);
+    check('...it goes back to watching every 2 minutes', alarms.get('autoroom') - Date.now() > 100000);
+    F.inFleet = true; await ar().alarm(); F.inFleet = false; F.kills = []; await ar().alarm(); await ar().alarm(); await ar().alarm(); cfg = stores.get('autoroom').get('cfg');
+    check('...a fleet with no kills and no losses: no report is kept and the record is deleted', !cfg.fleet && cfg.audit.some((x) => /no kills or losses/.test(x.what)) && (cfg.autoReps || []).length === 1, JSON.stringify(cfg.autoReps));
+    F.inFleet = true; await ar().alarm(); F.inFleet = false; F.intelDown = true; F.kills = [{ id: 9003, t: Math.floor(Date.now() / 1000), s: 30000144, isk: 1, h: 'aa', v: [1, 1, 1, 1, 1], a: [[88, 1, 500, 1, 1, 1]] }];
+    await ar().alarm(); await ar().alarm(); await ar().alarm(); cfg = stores.get('autoroom').get('cfg');
+    check('...the intel server down: the report waits and it tries again every minute', cfg.fleet && cfg.fleet.t1 && !cfg.fleet.saved && alarms.get('autoroom') - Date.now() < 65000);
+    F.inFleet = true; await ar().alarm(); cfg = stores.get('autoroom').get('cfg');
+    check('...a new EVE fleet does not overwrite a report still being saved', cfg.fleet.t1 && !cfg.fleet.saved);
+    F.inFleet = false; F.intelDown = false; await ar().alarm(); cfg = stores.get('autoroom').get('cfg');
+    check('...the intel server back: the report is saved', /^[A-Za-z0-9_-]{16}$/.test(cfg.fleet.saved || '') && cfg.autoReps.length === 2);
+    await a('fleet', { tok: T.admin, body: { action: 'up' } }); F.inFleet = false; await ar().alarm(); await ar().alarm(); await ar().alarm(); await ar().alarm();
+    check('a fleet started BY HAND is never stood down by itself', !stores.get('autoroom').get('cfg').fleet.t1 && !stores.get('autoroom').get('cfg').fleet.auto);
+    await a('fleet', { tok: T.admin, body: { action: 'down' } }); await ar().alarm();
+    check('...and is not saved by itself either (the FC saves it from Fleet report)', !stores.get('autoroom').get('cfg').fleet.saved);
+    await a('fleetkey', { tok: T.fc, body: { stop: true } }); alarms.delete('autoroom'); await ar().alarm();
+    check('with no fleet key and no fleet up, the room stops waking', !alarms.has('autoroom'));
+    rooms.delete('autoroom'); F.rts['rt-auto-9'] = 5; stores.get('autoroom').set('fk', { 5: { name: 'Fc Pilot', c: 'x', iv: 'y', set: Date.now(), used: Date.now() } }); alarms.delete('autoroom');
+    await a('roster', { tok: T.fc });
+    check('after a server update, the first request to a room with a fleet key starts the watching again', alarms.get('autoroom') > Date.now() - 1000);
+  }
+  await c('fleet', { tok: T.admin, body: { action: 'down' } }); alarms.delete('fleetroom');
+  await room().alarm();
+  check('after Stand down the reader stops (no new wake-up)', !alarms.has('fleetroom'));
+  globalThis.fetch = f0;
+}
+console.log('0.17.7: pilot feedback');
+{
+  let x = await call('/feedback', { body: { text: 'Map is great but the Range button is hard to find', page: 'tool', ver: '0.17.12' } });
+  check('a pilot with no login can send a note', x.s === 200 && x.j.ok);
+  x = await call('/feedback', { tok: T.hunt, body: { text: 'Fleet tab:\nship missing', page: 'tool', ver: 'nope' } });
+  check('a logged-in pilot can send a note', x.s === 200);
+  x = await call('/feedback', { body: { text: ' ' } });
+  check('an empty note is refused', x.s === 400);
+  x = await call('/feedback', { body: { text: 'third' } });
+  x = await call('/feedback', { body: { text: 'fourth in ten minutes' } });
+  check('more than 3 notes in 10 minutes from one address: slow down (429)', x.s === 429);
+  x = await call('/feedback', { origin: 'https://evil.example', body: { text: 'spam' } });
+  check('another web site cannot send (403)', x.s === 403);
+  x = await call('/feedback', {});
+  check('no login: the list is hidden (404)', x.s === 404);
+  x = await call('/feedback', { tok: T.hunt });
+  check('a pilot who is not the page Admin cannot read the list (404)', x.s === 404);
+  x = await call('/feedback', { tok: T.admin });
+  const ns = (x.j && x.j.notes) || [];
+  check('the page Admin reads the notes, newest first', x.s === 200 && ns.length === 3 && ns[0].text === 'third' && ns[2].text.startsWith('Map is great'), JSON.stringify(ns).slice(0, 200));
+  const lg = ns.find((n) => n.name === 'Hunter Pilot');
+  check('a logged-in note keeps the name; a bad version is dropped; line breaks kept', !!lg && lg.cid === 2 && lg.ver === '' && lg.text.includes('\n') && ns[2].name === '' && ns[2].ver === '0.17.12');
+  check('no address or address hash is stored', !/[0-9a-f]{64}|"ip"/i.test(JSON.stringify([...stores.get('__feedback').values()])));
+  x = await call('/feedback?del=' + ns[0].id, { tok: T.hunt, method: 'POST' });
+  check('a pilot cannot delete a note', x.s === 404);
+  x = await call('/feedback?del=' + ns[0].id, { tok: T.admin, method: 'POST' });
+  const y = await call('/feedback', { tok: T.admin });
+  check('the page Admin deletes a note', x.s === 200 && y.j.notes.length === 2 && !stores.get('__feedback').has('fb:' + ns[0].id));
+  x = await call('/feedback', { body: { text: 'x'.repeat(5000) } });
+  check('a huge note is refused', x.s === 413);
+  const fb = rooms.get('__feedback'); fb.fbRate.clear();
+  x = await call('/feedback', { body: { text: 'y'.repeat(1500) } });
+  const z = await call('/feedback', { tok: T.admin });
+  check('a long note is cut to 1000 characters', x.s === 200 && z.j.notes[0].text.length === 1000);
+  const fs2 = stores.get('__feedback'), idx = fs2.get('fbidx'); idx[0][1] -= 91 * 86400000; fs2.set('fbidx', idx); const oldId = idx[0][0]; fb.fbRate.clear();
+  await call('/feedback', { body: { text: 'newer one' } });
+  check('a note older than 90 days is forgotten', !fs2.has('fb:' + oldId) && !(await call('/feedback', { tok: T.admin })).j.notes.some((n) => n.id === oldId));
+  check('stored apart from every room', !JSON.stringify(stores.get('northerners').get('cfg')).includes('newer one'));
+}
+console.log('0.17.12: Discord link cards');
+{
+  const good = { src: 'zk=30003978-202612132000', sys: [30003978], t0: 1797192000, k: 3400.5, l: 225, nk: 2, nl: 1, nd: 3, best: { type: 29988, isk: 3174.41 } };
+  const page = async (path, method = 'GET') => { const res = await handle(new Request('https://relay.example' + path, { method }), env); return { s: res.status, t: await res.text(), h: res.headers }; };
+  let x = await call('/card', { body: good });
+  check('the report page makes a card: 16-character id and a /b/ link', x.s === 200 && /^[A-Za-z0-9_-]{16}$/.test(x.j.id) && x.j.url === 'https://relay.example/b/' + x.j.id, JSON.stringify(x.j));
+  const id = x.j.id, n0 = stores.get('__cards').size;
+  x = await call('/card', { body: good });
+  check('the same numbers give the same card (nothing new stored)', x.j.id === id && stores.get('__cards').size === n0);
+  const pg = await page('/b/' + id);
+  check('Discord can read the card with no Origin: HTML, cached an hour', pg.s === 200 && /text\/html/.test(pg.h.get('content-type')) && /max-age=3600/.test(pg.h.get('cache-control')));
+  const og = (prop) => (new RegExp('property="og:' + prop + '" content="([^"]*)"').exec(pg.t) || [])[1];
+  check('og:title is the page headline for that fight', /P-ZMZV/.test(og('title')) && ['We took P-ZMZV', 'P-ZMZV: came, saw, bridged', 'Bridge over troubled P-ZMZV', 'Black Ops at P-ZMZV, no returns', 'P-ZMZV got the Northern treatment', 'Dark night at P-ZMZV (ours)', 'A massacre at P-ZMZV', 'P-ZMZV will be needing a new paint job', 'Closed for repairs: P-ZMZV', 'Nothing but wrecks at P-ZMZV'].includes(og('title')), og('title'));
+  check('og:description has the ISK, the kill of the night and the counts', /Destroyed 3\.40b · Lost 225m · 94% ISK win rate/.test(og('description')) && /Kill of the night: Proteus \(3\.17b\)/.test(og('description')) && /2 kills, 1 loss · P-ZMZV · 2026-12-13 20:00 EVE/.test(og('description')), og('description'));
+  check('the picture is CCP\'s 512 px render of the kill of the night, shown large', og('image') === 'https://images.evetech.net/types/29988/render?size=512' && /summary_large_image/.test(pg.t));
+  check('a person is sent on to the report page with the same fight', pg.t.includes('http-equiv="refresh" content="0;url=https://pritch1.github.io/N8rth-Black-Ops/report.html?zk=30003978-202612132000"'));
+  check('the card page runs no script', !/<script/i.test(pg.t) && /default-src 'none'/.test(pg.h.get('content-security-policy')));
+  x = await call('/card', { body: { ...good, sys: [30003979] } });
+  const pg2 = await page('/b/' + x.j.id);
+  check('names from EVE are escaped in the page', x.s === 200 && pg2.t.includes('X&quot;&lt;b&gt;y') && !pg2.t.includes('<b>y'));
+  for (const [what, b] of [['a link to another site', { ...good, src: 'zk=https://evil.example' }], ['a javascript: link', { ...good, src: 'javascript:alert(1)' }], ['a made-up report id', { ...good, src: 'rep=short' }], ['no system', { ...good, sys: [] }], ['a system EVE does not know', { ...good, sys: [30009999] }], ['a character passed off as a ship', { ...good, best: { type: 90000001, isk: 5 } }], ['negative ISK', { ...good, k: -5 }]]) {
+    x = await call('/card', { body: b }); check('refused: ' + what, x.s === 400, String(x.s));
+  }
+  /* 0.17.15: links with &all=1 and &s= */
+  const brAll = 'br=1797190000-1797193000-30003978.30003953&all=1&s=99003581:C,99001:A';
+  x = await call('/card', { body: { ...good, src: brAll, k: 501 } });
+  check('0.17.15: a kill-window link with &all=1 and &s= makes a card', x.s === 200 && !!x.j.id, String(x.s));
+  if (x.j.id) { const pa = await page('/b/' + x.j.id); check('...and the card sends people to that same link, settings kept', pa.t.includes('report.html?br=1797190000-1797193000-30003978.30003953&amp;all=1&amp;s=99003581:C,99001:A')); }
+  x = await call('/card', { body: { ...good, src: 'rep=ABCDEFGHIJKLMNOP&s=99003581:B', k: 502 } });
+  check('0.17.15: a saved report link with &s= makes a card', x.s === 200);
+  for (const [what, src] of [['&all=1 on a zKillboard link', 'zk=30003978-202612132000&all=1'], ['a side that is not A, B or C', 'br=1797190000-1797193000-30003978&s=99003581:D'], ['anything else after the link', 'br=1797190000-1797193000-30003978&x=1'], ['a script in &s=', 'br=1797190000-1797193000-30003978&s=<script>'], ['61 side moves', 'br=1797190000-1797193000-30003978&s=' + Array.from({ length: 61 }, (_, i) => (99000000 + i) + ':A').join(',')], ['&s= before &all=1', 'br=1797190000-1797193000-30003978&s=99003581:C&all=1']]) {
+    x = await call('/card', { body: { ...good, src, k: 503 + what.length } }); check('0.17.15 refused: ' + what, x.s === 400, String(x.s));
+  }
+  x = await call('/card', { body: { ...good, src: 'roam=1797190000-1797193000-2112345678.90000001&s=99003581:C', k: 601 } });
+  check('0.17.15: a roam link (Follow me) makes a card', x.s === 200, String(x.s));
+  for (const [what, src] of [['a roam link with no pilots', 'roam=1797190000-1797193000-'], ['a roam link with &all=1', 'roam=1797190000-1797193000-2112345678&all=1'], ['a roam link with 61 pilots', 'roam=1797190000-1797193000-' + Array.from({ length: 61 }, (_, i) => 90000000 + i).join('.')]]) {
+    x = await call('/card', { body: { ...good, src, k: 602 + what.length } }); check('0.17.15 refused: ' + what, x.s === 400, String(x.s));
+  }
+  rooms.get('__cards').cardRate.clear(); cardTries.clear();
+  x = await call('/card', { body: good, origin: 'https://evil.example' });
+  check('another web site cannot make cards (403)', x.s === 403);
+  x = await call('/card');
+  check('GET /card gives nothing', x.s === 404);
+  const miss = await page('/b/AAAAAAAAAAAAAAAA');
+  check('an unknown card is a plain 404 page', miss.s === 404 && /expired or does not exist/.test(miss.t));
+  globalThis.esiDown = true; x = await call('/card', { body: { ...good, sys: [30003980] } }); globalThis.esiDown = false;
+  check('EVE down: the card is not made (503), the page then copies the plain link', x.s === 503);
+  check('no text from the page is stored, only numbers and EVE names', (() => { const c = stores.get('__cards').get('card:' + id); return Object.keys(c).sort().join() === 'at,best,k,l,nd,nk,nl,shipN,src,sys,sysN,t0' && !JSON.stringify(stores.get('northerners').get('cfg')).includes('P-ZMZV'); })());
+  rooms.get('__cards').cardRate.clear(); cardTries.clear(); let lim = 0; for (let i = 0; i < 22; i++) { const y = await call('/card', { body: { ...good, k: 10 + i } }); if (y.s === 429) lim++; }
+  check('one address: at most 20 new cards in 10 minutes', lim === 2, String(lim));
+  rooms.get('__cards').cardRate.clear(); cardTries.clear();
+  const J = fs.readFileSync('./test_card.jpg').toString('base64'), JP = fs.readFileSync('./test_card_prog.jpg').toString('base64'), JS = fs.readFileSync('./test_card_small.jpg').toString('base64');
+  x = await call('/card', { body: { ...good, k: 777, img: J } }); const pid = x.j.id;
+  const pp = await page('/b/' + pid), pic = await handle(new Request('https://relay.example/b/' + pid + '.jpg'), env), bytes = Buffer.from(await pic.arrayBuffer());
+  check('a card with its picture: /b/<id>.jpg is that JPEG, cached a day', x.s === 200 && pic.status === 200 && pic.headers.get('content-type') === 'image/jpeg' && bytes.toString('base64') === J && /max-age=86400/.test(pic.headers.get('cache-control')));
+  check('the card page points Discord at the picture (1200x630, large) and leaves out the text lines', pp.t.includes('property="og:image" content="https://relay.example/b/' + pid + '.jpg"') && pp.t.includes('og:image:width" content="1200"') && !/og:description/.test(pp.t) && /summary_large_image/.test(pp.t));
+  x = await call('/card', { body: { ...good, k: 778, img: JP } });
+  check('a progressive JPEG is fine too', (await handle(new Request('https://relay.example/b/' + x.j.id + '.jpg'), env)).status === 200);
+  for (const [what, img] of [['a JPEG of the wrong size', JS], ['a PNG', fs.readFileSync('./test_card.png').toString('base64')], ['text that is not a picture', Buffer.from('<script>alert(1)</script>').toString('base64')], ['a cut-off JPEG', J.slice(0, 2000)]]) {
+    x = await call('/card', { body: { ...good, k: 779 + what.length, img } });
+    const q = await page('/b/' + x.j.id);
+    check('dropped: ' + what + ' (the card is still made, with the ship picture)', x.s === 200 && (await handle(new Request('https://relay.example/b/' + x.j.id + '.jpg'), env)).status === 404 && /types\/29988\/render/.test(q.t));
+  }
+  x = await call('/card', { body: { ...good, k: 790 } }); const tid = x.j.id; await call('/card', { body: { ...good, k: 790, img: J } });
+  check('a card made without a picture gets it when the same numbers come with one', (await handle(new Request('https://relay.example/b/' + tid + '.jpg'), env)).status === 200);
+  x = await call('/card', { body: { ...good, img: 'A'.repeat(600000) } });
+  check('a huge upload is refused (413)', x.s === 413);
+  check('an unknown picture is a 404', (await handle(new Request('https://relay.example/b/AAAAAAAAAAAAAAAA.jpg'), env)).status === 404);
+  console.log('0.17.13: cards cannot make the relay ask EVE about made-up numbers (security review S2)');
+  cardTries.clear(); cardEsi.length = 0; badIds.clear(); globalThis.namesCalls = 0;
+  x = await call('/card', { body: { ...good, sys: [30009999] } });
+  check('a made-up system (inside the old range) is refused without asking EVE', x.s === 400 && globalThis.namesCalls === 0, x.s + ' / EVE asked ' + globalThis.namesCalls);
+  x = await call('/card', { body: { ...good, sys: [31000123] } }); 
+  check('a wormhole system is a real system: EVE is asked', globalThis.namesCalls === 1);
+  globalThis.namesCalls = 0;
+  x = await call('/card', { body: { ...good, k: 801, best: { type: 424242, isk: 5 } } });
+  const y1 = await call('/card', { body: { ...good, k: 802, best: { type: 424242, isk: 5 } } });
+  check('a ship number EVE does not know: refused, remembered, and EVE is not asked again', x.s === 400 && y1.s === 400 && globalThis.namesCalls === 1, x.s + ',' + y1.s + ' / EVE asked ' + globalThis.namesCalls);
+  x = await call('/card', { body: { ...good, best: { type: 99999999, isk: 5 } } });
+  check('a ship number over 1,000,000 is refused, not dropped', x.s === 400);
+  cardTries.clear(); cardEsi.length = 0; globalThis.namesCalls = 0; let slow = 0, firstSlow = -1;
+  for (let i = 0; i < 34; i++) { const y = await call('/card', { body: { ...good, k: 900 + i, best: { type: 500000 + i, isk: 5 } } }); if (y.s === 429) { slow++; if (firstSlow < 0) firstSlow = i; } }
+  check('one address: 30 tries in 10 minutes, failed ones count too; after that EVE is not asked', slow === 4 && firstSlow === 30 && globalThis.namesCalls === 30, slow + ' slowed from try ' + firstSlow + ' / EVE asked ' + globalThis.namesCalls);
+  cardTries.clear(); cardEsi.length = 0; globalThis.namesCalls = 0; let busy = 0;
+  for (let i = 0; i < 33; i++) { const y = await handle(new Request('https://relay.example/card', { method: 'POST', headers: { Origin: ORIGIN, 'CF-Connecting-IP': '10.0.0.' + i }, body: JSON.stringify({ ...good, k: 950 + i, best: { type: 600000 + i, isk: 5 } }) }), env); if (y.status === 429) busy++; }
+  check('at most 30 EVE look-ups a minute from many addresses', busy === 3 && globalThis.namesCalls === 30, busy + ' / EVE asked ' + globalThis.namesCalls);
+  cardTries.clear(); cardEsi.length = 0; badIds.clear();
+  x = await call('/card', { body: good });
+  check('a real card still works after all that', x.s === 200 && x.j.id === id);
+  const cs = stores.get('__cards'), ci = cs.get('cidx'), j0 = ci.findIndex(([x0]) => x0 === id); ci[j0][1] -= 91 * 86400000; const cc = cs.get('card:' + id); cc.at -= 91 * 86400000; cs.set('card:' + id, cc); cs.set('cidx', ci);
+  check('a card older than 90 days is gone', (await page('/b/' + id)).s === 404);
+}
+
+console.log('0.17.16: security review S1, S3, S5, S8, S9, S12 and loss cards');
+{
+  const good = { src: 'zk=30003978-202612132000', sys: [30003978], t0: 1797192000, k: 3400.5, l: 225, nk: 2, nl: 1, nd: 3, best: { type: 29988, isk: 3174.41 } };
+  const page = async (path) => { const res = await handle(new Request('https://relay.example' + path), env); return { s: res.status, t: await res.text() }; };
+  const viaIp = (ipn, body) => handle(new Request('https://relay.example/card', { method: 'POST', headers: { Origin: ORIGIN, 'CF-Connecting-IP': ipn }, body: JSON.stringify(body) }), env).then(async (r) => ({ s: r.status, j: await r.json() }));
+  cardTries.clear(); cardEsi.length = 0; rooms.get('__cards').cardRate.clear(); if (rooms.get('__cards').picRate) rooms.get('__cards').picRate.clear();
+  /* S9 */
+  for (const o of ['http://localhost:8080', 'http://127.0.0.1:5500']) { const x = await call('/card', { body: good, origin: o }); check('S9: a test address is refused (' + o + ')', x.s === 403, String(x.s)); }
+  const pre = await handle(new Request('https://relay.example/card', { method: 'OPTIONS', headers: { Origin: 'http://localhost:8080' } }), env);
+  check('S9: the browser is not told localhost may read answers', pre.headers.get('access-control-allow-origin') === ORIGIN);
+  /* S3 */
+  globalThis.jwksCalls = 0; const odd = await token(2, 'Hunter Pilot', { kid: 'made-up-key' }), odd2 = await token(3, 'Trouble Pilot', { kid: 'another-made-up' });
+  await call('/feedback', { tok: odd }); await call('/feedback', { tok: odd2 }); await call('/feedback', { tok: odd });
+  check('S3: unknown key IDs load CCP\'s keys at most once a minute', globalThis.jwksCalls <= 1, String(globalThis.jwksCalls));
+  check('S3: a token with an unknown key ID is still refused', (await call('/feedback', { tok: odd })).s === 404);
+  /* loss card */
+  let x = await call('/card', { body: { ...good, k: 1601, loss: true } });
+  const lp = await page('/b/' + x.j.id);
+  check('a loss card says "Lossmail of the night"', x.s === 200 && /Lossmail of the night: Proteus/.test(lp.t) && !/Kill of the night/.test(lp.t));
+  x = await call('/card', { body: { ...good, k: 1602, loss: 'yes' } });
+  check('loss must be exactly true, else it is a normal card', /Kill of the night: Proteus/.test((await page('/b/' + x.j.id)).t));
+  x = await call('/card', { body: { ...good, k: 1603, best: null, loss: true } });
+  check('loss without a ship is ignored (nothing stored for it)', x.s === 200 && !('loss' in stores.get('__cards').get('card:' + x.j.id)));
+  /* S1: 5 pictures a day per address */
+  const J = fs.readFileSync('./test_card.jpg').toString('base64');
+  const got = []; for (let i = 0; i < 7; i++) { const y = await viaIp('10.9.9.9', { ...good, k: 1700 + i, img: J }); got.push(y.s === 200 && (await handle(new Request('https://relay.example/b/' + y.j.id + '.jpg'), env)).status === 200); }
+  check('S1: one address adds at most 5 card pictures a day; the 6th and 7th cards are made without one', got.filter(Boolean).length === 5 && !got[5] && !got[6], got.join());
+  const other = await viaIp('10.9.9.10', { ...good, k: 1710, img: J });
+  check('S1: another address still can', (await handle(new Request('https://relay.example/b/' + other.j.id + '.jpg'), env)).status === 200);
+  /* S1: Admin list and delete */
+  x = await call('/card');
+  check('S1: no login: the picture list is not there (404)', x.s === 404);
+  x = await call('/card', { tok: T.hunt });
+  check('S1: a pilot who is not the page Admin gets 404', x.s === 404);
+  x = await call('/card', { tok: T.admin });
+  check('S1: the page Admin lists card pictures, newest first, with system and ship', x.s === 200 && x.j.cards.length >= 6 && x.j.cards[0].id === other.j.id && x.j.cards[0].sysN[0] === 'P-ZMZV' && x.j.cards[0].shipN === 'Proteus', JSON.stringify(x.j.cards && x.j.cards[0]));
+  x = await call('/card?del=' + other.j.id, { tok: T.hunt, method: 'POST' });
+  check('S1: only the page Admin deletes', x.s === 404 && (await handle(new Request('https://relay.example/b/' + other.j.id + '.jpg'), env)).status === 200);
+  x = await call('/card?del=' + other.j.id, { tok: T.admin });
+  check('S1: delete must be a POST', x.s === 404);
+  x = await call('/card?del=' + other.j.id, { tok: T.admin, method: 'POST' });
+  const after = await page('/b/' + other.j.id);
+  check('S1: the Admin removes a picture: it is gone, the card stays with the ship picture', x.s === 200 && (await handle(new Request('https://relay.example/b/' + other.j.id + '.jpg'), env)).status === 404 && after.s === 200 && /types\/29988\/render/.test(after.t));
+  check('S1: ...and it leaves the list', !(await call('/card', { tok: T.admin })).j.cards.some((c) => c.id === other.j.id));
+  check('S1: deleting it again is a 404', (await call('/card?del=' + other.j.id, { tok: T.admin, method: 'POST' })).s === 404);
+  /* S5 */
+  cardTries.clear(); rooms.get('__cards').cardRate.clear(); let lim = 0;
+  const h7 = await (async () => { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('nbo-card:10.7.7.7')); return [...new Uint8Array(d)].map((v) => v.toString(16).padStart(2, '0')).join(''); })(), cr = rooms.get('__cards').cardRate;
+  for (let i = 0; i < 55; i++) { cardTries.clear(); if (i % 15 === 0) cr.set(h7, (cr.get(h7) || []).map((t) => t - 700000)); /* step past the 10-minute limit */ const y = await viaIp('10.7.7.7', { ...good, k: 1800 + i }); if (y.s === 429) lim++; }
+  check('S5: one address makes at most 50 new cards a day', lim === 5, String(lim));
+  const cs = stores.get('__cards'), ci = cs.get('cidx'), repId0 = ci.find((e) => e[2]);
+  check('S5: saved-report cards are marked in the list', !!repId0, JSON.stringify(ci.filter((e) => e[2]).length));
+  { const now0 = Date.now() - 2 * 86400000, fill = [['REPREPREPREPREP0', now0, 1], ...Array.from({ length: 4999 }, (_, i) => ['fill' + String(i).padStart(12, '0'), now0 + 1 + i])];
+    cs.set('cidx', fill); cs.set('card:REPREPREPREPREP0', { src: 'rep=ABCDEFGHIJKLMNOP', at: now0 }); cs.set('card:fill000000000000', { src: 'zk=1', at: now0 + 1 });
+    cardTries.clear(); cr.clear(); const y = await viaIp('10.6.6.6', { ...good, k: 1900 });
+    const ci2 = cs.get('cidx');
+    check('S5: store full (5000): the oldest card that is NOT a saved report goes, the saved report stays', y.s === 200 && ci2.length === 5000 && ci2[0][0] === 'REPREPREPREPREP0' && cs.has('card:REPREPREPREPREP0') && !cs.has('card:fill000000000000'), JSON.stringify(ci2.slice(0, 2))); }
+  /* S8 */
+  const keep = env.SHARED_ADMINS; env.SHARED_ADMINS = 'admin pilot,1';
+  const fake = await token(99, 'Admin Pilot'); CHARS[99] = { corporation_id: 98335809, alliance_id: 500 };
+  check('S8: with a character ID in the list, the right ID is the page Admin', (await call('/feedback', { tok: T.admin })).s === 200);
+  check('S8: ...and the same NAME on another character is not', (await call('/feedback', { tok: fake })).s === 404 && (await call('/card', { tok: fake })).s === 404);
+  env.SHARED_ADMINS = 'admin pilot';
+  check('S8: an old list with names only still works', (await call('/feedback', { tok: fake })).s === 200);
+  env.SHARED_ADMINS = keep;
+  /* S12 */
+  const fb = rooms.get('__feedback'), fs3 = stores.get('__feedback'); fb.fbRate.clear();
+  fs3.set('fbidx', Array.from({ length: 100 }, (_, i) => ['anon' + String(i).padStart(12, '0'), Date.now() - 1000, 1]));
+  for (let i = 0; i < 100; i++) fs3.set('fb:anon' + String(i).padStart(12, '0'), { at: Date.now() - 1000, text: 'anon ' + i, page: 'tool', ver: '', name: '', cid: 0 });
+  x = await call('/feedback', { body: { text: 'one more anonymous' } });
+  check('S12: 100 notes without a name today: no more without a name', x.s === 429);
+  fb.fbRate.clear(); x = await call('/feedback', { tok: T.hunt, body: { text: 'a named note still gets in' } });
+  check('S12: ...but a logged-in pilot can still send', x.s === 200);
+  const big = Array.from({ length: 300 }, (_, i) => ['note' + String(i).padStart(12, '0'), Date.now() - 2 * 86400000 + i, i < 3 ? undefined : 1].filter((v) => v !== undefined));
+  for (const [id0] of big) fs3.set('fb:' + id0, { at: 1, text: id0, page: '', ver: '', name: '', cid: 0 }); fs3.set('fbidx', big); fb.fbRate.clear();
+  x = await call('/feedback', { tok: T.hunt, body: { text: 'store full' } });
+  const ix = fs3.get('fbidx');
+  check('S12: store full: a note without a name goes, the oldest named ones stay', x.s === 200 && ix.length === 300 && ix.slice(0, 3).every((e) => !e[2]) && !fs3.has('fb:note000000000003'), JSON.stringify(ix.slice(0, 4)));
+}
+console.log('\n' + pass + ' passed, ' + fails + ' failed');
+process.exit(fails ? 1 : 0);

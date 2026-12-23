@@ -1,0 +1,38 @@
+/* 0.17.54 test: the landing page. Everyone not logged in lands on it; a logged-in member goes straight to the map. */
+const { chromium, serve, open, check, summary, LOGO_MOCK, PRICES_MOCK } = require('./harness');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const realErrors = (log) => log.errors.filter((e) => !/^console: Failed to load resource/.test(e));
+(async () => {
+  const { srv, url } = await serve();
+  const browser = await chromium.launch();
+  const c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK] }), page = c.page;
+  await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
+  console.log('Test browsers skip it unless asked');
+  check('a driven browser goes straight to the map (so the other tests are not blocked)', !(await page.isVisible('#land')));
+  await page.goto(url + (url.includes('?') ? '&' : '?') + 'land=1', { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
+  console.log('Landing page');
+  check('?land=1 shows the landing page over the map', await page.isVisible('#land'));
+  const t = await page.textContent('#land');
+  check('it says THE NORTHERNERS, Back to the lobby., the EVE button and the corp note', /THE NORTHERNERS/.test(t) && /Back to the lobby\./.test(t) && /Log in with EVE Online/i.test(t) && /THE NORTHERNERS ONLY/.test(t), t.slice(0, 200));
+  check('the title uses the map font and the runes use the runic font', await page.evaluate(() => getComputedStyle(document.querySelector('#land h1')).fontFamily.includes('NBO Nord') && getComputedStyle(document.querySelector('#lr1')).fontFamily.includes('NBO Runic')));
+  await sleep(3500);
+  check('after a few seconds the words turn to runes (the effect runs)', await page.evaluate(() => document.getElementById('land').classList.contains('go')));
+  check('the login button has no client set up -> says so instead of failing', await (async () => { await page.evaluate(() => window.__nbo.landTest(null, '')); await page.click('#landLogin'); return /not set up/.test(await page.textContent('#landNote')); })());
+  console.log('Logged in');
+  await page.evaluate(() => window.__nbo.landTest('in'));
+  check('a logged-in member does not see it', !(await page.isVisible('#land')));
+  await page.evaluate(() => window.__nbo.landTest('out'));
+  check('logging out brings it back', await page.isVisible('#land'));
+  await page.evaluate(() => window.__nbo.landTest('busy'));
+  check('while the login is finishing the button says so and is disabled', /Logging in/.test(await page.textContent('#landLoginTxt')) && await page.$eval('#landLogin', (b) => b.disabled));
+  const meta = await page.evaluate(() => [...document.querySelectorAll('meta[property^="og:"]')].map((m) => m.getAttribute('property') + '=' + m.content).join(' | '));
+  check('the Discord preview says The Northerners and uses the landing picture', /og:title=The Northerners/.test(meta) && /og-landing\.jpg/.test(meta), meta.slice(0, 300));
+  console.log('One-time logout');
+  const c2 = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], home: true }), p2 = c2.page;
+  await c2.ctx.addInitScript(() => { try { if (!localStorage.getItem('nbo.seeded')) { localStorage.setItem('nbo.seeded', '1'); localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'x', id: 90000001, name: 'Old Pilot', cid: 'x' })); } } catch (_) {} });
+  await p2.goto(url + (url.includes('?') ? '&' : '?') + 'land=1', { waitUntil: 'load' }); await p2.waitForFunction(() => window.__nbo);
+  check('someone logged in before the landing page is logged out once and sees it', await p2.isVisible('#land') && (await p2.evaluate(() => localStorage.getItem('nbo.auth'))) === null && (await p2.evaluate(() => localStorage.getItem('nbo.landed'))) === '1');
+  check('no page errors', realErrors(c.log).length === 0, realErrors(c.log).join(' | ').slice(0, 300));
+  await browser.close(); srv.close();
+  process.exit(summary() ? 0 : 1);
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -1,0 +1,41 @@
+# M16: run every test on each push to main (and by hand from the Actions tab). The page is built, then each milestone test runs
+# in headless Chromium (Playwright); the intel worker and the relay have their own Node tests. Nothing is deployed from here.
+name: tests
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Playwright (Chromium)
+        run: |
+          npm install -g playwright@1
+          npx -y playwright@1 install --with-deps chromium
+      - name: Build
+        run: python3 -I tools/build.py
+      - name: Intel worker and relay tests
+        run: |
+          (cd worker && node test_worker.mjs)
+          (cd relay && node test_relay.mjs)
+      - name: Page tests (one at a time)
+        run: |
+          export NODE_PATH="$(npm root -g)"
+          fail=0
+          for t in $(ls tools/test_M*.js | sort -V); do
+            echo "::group::$t"
+            timeout 600 node "$t" || fail=1
+            echo "::endgroup::"
+          done
+          exit $fail
