@@ -19,3 +19,5 @@ the rows they really read (150,000 an hour), so nobody can use up the day's data
 - 0.17.9: the page that may read is a setting (PAGE_URL), for the test copy.
 - 0.17.10: who may read is in ../server/access.js, one table for both servers.
 - 0.17.11: the one file is now one file per job. Same behaviour.
+- 0.17.12: the shared role table changed (private rooms are gone).
+- 0.17.13: logins work again on Cloudflare; the fault of 0.17.11 and 0.17.12 is told in ../relay/HISTORY.md under 0.17.26.

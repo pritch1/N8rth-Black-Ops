@@ -13,7 +13,7 @@ export const whereCache = new Map(); /* tests look in here */
 async function getKey(kid, o) { /* null = CCP has no such key. An unknown key ID makes CCP's keys load again at most once a minute */
   const unknown = !!jwks && !jwks.keys.some((k) => k.kid === kid);
   if (!jwks || Date.now() - jwksAt > 3600000 || (unknown && Date.now() - jwksAt > 60000)) {
-    const r = await o.fetcher(JWKS_URL, { headers: { Accept: "application/json", "User-Agent": o.agent } });
+    const { fetcher, agent } = o, r = await fetcher(JWKS_URL, { headers: { Accept: "application/json", "User-Agent": agent } }); /* never o.fetcher(...): Cloudflare refuses its own fetch when it is called as part of an object */
     if (!r.ok) throw new Error("jwks " + r.status);
     jwks = await r.json(); jwksAt = Date.now(); keyCache.clear();
   }
@@ -45,7 +45,7 @@ export async function whereIs(id, since, o) {
     if (now - corpFailAt < CORP_RETRY_MS) throw new Error("esi paused");
     let row = null;
     try {
-      const r = await o.fetcher("https://esi.evetech.net/latest/characters/affiliation/", { method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json", "User-Agent": o.agent }, body: JSON.stringify([id]) });
+      const { fetcher, agent } = o, r = await fetcher("https://esi.evetech.net/latest/characters/affiliation/", { method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json", "User-Agent": agent }, body: JSON.stringify([id]) });
       if (!r.ok) throw new Error("esi " + r.status);
       row = (await r.json()).find((x) => +x.character_id === id);
       if (!row || !(+row.corporation_id > 0)) throw new Error("esi: no corporation");

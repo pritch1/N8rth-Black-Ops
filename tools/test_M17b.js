@@ -43,7 +43,7 @@ const handle = async (route, rq) => {
   if (/esi\.evetech\.net\/.*killmails\/301\//.test(u)) { R.esiKm = (R.esiKm || 0) + 1; await f({ killmail_id: 301, killmail_time: new Date(ZK.t * 1000).toISOString(), solar_system_id: O[0], victim: { character_id: 5301, corporation_id: 6100, alliance_id: FRAT, ship_type_id: 587, damage_taken: 10 }, attackers: [{ character_id: 3, corporation_id: 98000001, alliance_id: OWN_ALLI, ship_type_id: 11957, damage_done: 10, final_blow: true }] }); return true; }
   const m = /north-black-ops-relay\.northblackops\.workers\.dev\/r\/([^/]+)\/(\w+)/.exec(u);
   if (m) {
-    if ((rq.headers()['x-room-key'] || '') !== 'secret-key-1') { await f({ error: 'not_found' }, 404); return true; }
+    if (rq.headers()['x-room-key'] !== undefined || !/\/r\/n8rth\//.test(u)) { /* 0.17.75: one room, no key */ await f({ error: 'not_found' }, 404); return true; }
     const body = rq.postData() ? JSON.parse(rq.postData()) : {};
     if (m[2] === 'fleet') {
       if (!R.me.admin && !R.me.fc) { await f({ error: 'not_found' }, 404); return true; }
@@ -87,7 +87,7 @@ const txt = (page, sel) => page.textContent(sel);
   check('Ops has a Fleet part that needs a room; no Fleet up button and nothing sent', /Needs a HUNTERS room/.test(await txt(page, '#opFleet')) && !(await page.$('#opFleetUp')) && !c.log.requests.some((r) => /\/fleet/.test(r.url)));
 
   console.log('Admin: Fleet up');
-  await page.evaluate((cid) => { localStorage.setItem('nbo.hunters', JSON.stringify({ room: 'testroom', joined: true })); localStorage.setItem('nbo.roomkey', 'secret-key-1'); localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'r', id: 90000001, name: 'Test Pilot', cid })); }, CFG.clientId);
+  await page.evaluate((cid) => { localStorage.setItem('nbo.hunters', JSON.stringify({ joined: true })); localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'r', id: 90000001, name: 'Test Pilot', cid })); }, CFG.clientId);
   await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
   await until(async () => page.evaluate(() => __nbo.me().state === 'in'));
   await page.click('#tabs [data-tab="hunters"]'); await sleep(300);
@@ -155,7 +155,7 @@ const txt = (page, sel) => page.textContent(sel);
   check('"Forget" asks the relay to delete the record', R.posts.some((p) => p.action === 'forget') && R.fleet === null);
 
   console.log('Opening a saved link (no login)');
-  await page.evaluate(() => { localStorage.removeItem('nbo.auth'); localStorage.removeItem('nbo.roomkey'); localStorage.removeItem('nbo.hunters'); });
+  await page.evaluate(() => { localStorage.removeItem('nbo.auth'); localStorage.removeItem('nbo.hunters'); });
   await page.goto(url + '?br=1797453933-1797457225-30003978.30004009', { waitUntil: 'commit' }).catch(() => {}); await sleep(1500);
   check('an old map link with ?br= (or ?rep=) now opens the report page, not the map', /report\.html\?br=1797453933-1797457225-30003978\.30004009/.test(page.url()), page.url());
   await page.goto(url + '?map=1&rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
@@ -164,20 +164,6 @@ const txt = (page, sel) => page.textContent(sel);
   check('?rep= opens the saved report for anyone: the fleet part and the kills (one read from EVE by ID and hash)', R.repRead >= 1 && /FC Test Pilot/.test(sb) && /3 kills/.test(sb) && /Saved by Test Pilot/.test(sb), sb.slice(0, 240));
   check('...without a login there is no Save button and no zKillboard button', !(await page.$('#brSave')) && !(await page.$('#brZk')) && await page.isVisible('#brSavedLink'));
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
-
-  console.log('Demo mode');
-  TOKNAME = 'pritch1'; ADMIN = 90000001; await page.evaluate((cid) => { localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'r', id: 90000001, name: 'pritch1', cid })); localStorage.setItem('nbo.hunters', JSON.stringify({ demo: true })); }, CFG.clientId);
-  const before = R.posts.length;
-  await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await sleep(500);
-  await page.click('#tabs [data-tab="blops"]'); await page.click('#subtabs [data-sub="ops"]');
-  if (!(await until(async () => page.isVisible('#opFleetUp'), 9000))) { await page.click('#tabs [data-tab="hunters"]'); await sleep(200); const d = await page.$('#huDemo'); if (d) await d.check(); await page.click('#tabs [data-tab="blops"]'); await page.click('#subtabs [data-sub="ops"]'); }
-  const demoOk = await until(async () => page.isVisible('#opFleetUp'), 4000);
-  if (demoOk) {
-    await page.click('#opFleetUp'); await sleep(200); await page.click('#opFleetDown');
-    await until(async () => page.isVisible('#brFleet'));
-    const d = await txt(page, '#brFleet');
-    check('Demo mode: Fleet up and Stand down work without sending anything; demo ships, Black Ops first', R.posts.length === before && /Black Ops/.test(d) && /You \(demo\)/.test(d), d.slice(0, 160));
-  } else check('Demo mode: Fleet up button shows', false, 'demo did not start');
 
   check('no page errors', realErrors(c.log).length === 0, realErrors(c.log).join(' | ').slice(0, 300));
   await browser.close(); srv.close();

@@ -87,7 +87,7 @@ function renderTwStack() {
   box.textContent = '';
   const row = (name, txt, cls) => { const r = el('div', 'opr' + (cls ? ' ' + cls : '')); r.append(el('b', '', name), el('span', '', txt)); box.append(r); };
   const left = (ms) => (ms > 0 ? fmtDur(ms / MIN) : 'clear');
-  const alts = LG.state === 'in' && !HU.cfg.demo ? HU.alts : [];
+  const alts = LG.state === 'in' ? HU.alts : [];
   if (alts.length) {
     box.append(el('div', 'kbh', 'My characters (blue)'));
     row(LG.name + ' (main)', LG.hasFat ? left(TM.blueEnd - nowT()) : 'no Jump fatigue permission', blueMin() > 0 ? '' : 'ok');
@@ -98,8 +98,8 @@ function renderTwStack() {
       else row(a.name, left(a.blueEnd - Date.now()), a.blueEnd > Date.now() ? '' : 'ok');
     }
   }
-  const lead = (HU.st === 'in' || HU.cfg.demo) && HU.me && (HU.me.fc || HU.me.admin);
-  if (!lead && !HU.cfg.demo) return;
+  const lead = HU.st === 'in' && HU.me && (HU.me.fc || HU.me.admin);
+  if (!lead) return;
   const R = opReadyList(), now = opNow();
   box.append(el('div', 'kbh', 'Fleet (room) · ' + (R.fleetAt === null ? 'no timers shared' : R.ready ? 'READY' : 'ready at ' + new Date(R.fleetAt + (HU.skew || 0)).toISOString().slice(11, 16) + ' EVE')));
   for (const x of R.list) {

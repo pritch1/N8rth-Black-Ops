@@ -26,7 +26,7 @@ const lcPhone = matchMedia('(max-width:700px)');
 /* ---------- switching on and off: the relay's word only ---------- */
 function lcSync() { /* after every room answer */
   if (LG.state !== 'in') { lcOff(); return; }
-  if (!HU.me || HU.cfg.demo) return;
+  if (!HU.me) return;
   if (HU.me.locator && !LC.on) lcOn(); else if (!HU.me.locator && LC.on) lcOff();
 }
 function lcOn() {
@@ -226,7 +226,7 @@ function lcChars(box) { /* called by altSection for holders */
 function lcChooser(box) {
   if (!LC.choose) return;
   const r = el('div', 'row'), a = btn('btn sm', 'Normal character', () => startLogin('alt')), b = btn('btn sm', 'Locator character', () => startLogin('loc')); a.id = 'huAddNormal'; b.id = 'huAddLoc'; r.append(a, b);
-  box.append(r, el('div', 'sub', 'A locator character runs the agents in game. Our server then checks it every 10 minutes, even with your browser closed. EVE has no locator-only permission: this one lets the server read all of that character\'s notifications. It keeps only locate results for listed targets and drops the rest. The character may be outside the corporation and sees nothing here. Remove deletes the key at once.'));
+  box.append(r, el('div', 'sub', 'A locator character runs the agents. Our server reads all of that character\'s notifications every 10 minutes, even with your browser closed, and keeps only results for listed targets. Remove deletes its key.'));
 }
 async function lcKeyReturn(code, rec) { /* called by login.js when EVE sends us back */
   try {

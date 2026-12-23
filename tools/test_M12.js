@@ -30,8 +30,8 @@ const handle = async (route, rq) => {
   if (/workers\.dev/.test(u)) calls.push(rq.method() + ' ' + u.replace(/^https:\/\/[^/]+/, ''));
   const m = /north-black-ops-relay\.northblackops\.workers\.dev\/r\/([^/]+)\/(\w+)/.exec(u);
   if (m) {
-    const auth = rq.headers()['authorization'] || '', key = rq.headers()['x-room-key'] || '';
-    if (!auth.startsWith('Bearer ') || key !== 'secret-key-1' || !R.exists || !R.admitted) { await f({ error: 'not_found' }, 404); return true; }
+    const auth = rq.headers()['authorization'] || '';
+    if (!auth.startsWith('Bearer ') || rq.headers()['x-room-key'] !== undefined || !/\/r\/n8rth\//.test(u) || !R.admitted) { await f({ error: 'not_found' }, 404); return true; }
     const body = rq.postData() ? JSON.parse(rq.postData()) : {};
     const sub = JSON.parse(Buffer.from(auth.slice(7).split('.')[1], 'base64url').toString()).sub;
     if (/90000002/.test(sub)) { if (m[2] === 'report') R.altReports.push(body); if (m[2] === 'sync' && body.report) R.altReports.push(body.report); if (m[2] === 'leave') R.altLeaves++; await f({ ok: true }); return true; }
@@ -74,47 +74,16 @@ const login = async (page, url) => {
   check('not logged in: nothing about pilots, asks to log in', /HUNTERS is private\. Log in with EVE first/.test(await txt(page)) && !/Hunter Two|Trouble Four/.test(await txt(page)));
   check('nothing is sent to the relay without a login', calls.length === 0, calls.join(' | '));
   check('the share chip is hidden outside a room', await page.isHidden('#shareChip'));
-  check('Demo mode is not offered to a logged-out visitor (0.17.50: Admin only)', !(await page.$('#huDemo')));
-
-  console.log('Demo mode (no server, no login)');
-  R.name = 'pritch1'; ADMIN = 90000001; await login(page, url); await page.click('#tabs [data-tab="hunters"]'); await sleep(200); /* 0.17.50: the Admin login comes first */
-  await page.evaluate((o) => __nbo.applyRange(__nbo.idx(o), 0, 5), O[1]);
-  const adminCalls = calls.length;
-  await page.check('#huDemo'); await sleep(500);
-  let t = await txt(page);
-  check('demo shows simulated hunters and trouble makers, clearly labelled', /DEMO: these pilots are not real/.test(t) && /Demo Hunter Alpha/.test(t) && /Demo Trouble One/.test(t));
-  check('demo works with no server (nothing sent to the relay)', calls.length === adminCalls);
-  const dl = await page.evaluate(() => __nbo.hunters.lines());
-  check('a link line runs from each located hunter to the focused trouble maker', dl.length >= 3 && dl.every((l) => l.to === dl[0].to), JSON.stringify(dl.slice(0, 2)));
-  check('demo hunter rows show gate jumps + ly to the trouble maker', /\d+ jumps? · \d+\.\d ly/.test(t));
-  check('a pilot who stopped reporting is greyed as "not reporting"', /not reporting/.test(t) && (await page.$$('#huBody .hur.stale')).length >= 1);
-  check('no moving parts on the map (calm: no animation loop)', !(await page.evaluate(() => __nbo.hunters.anim())));
-  await page.evaluate(() => clearTimeout(__nbo.hunters.HU.demoT)); await sleep(4000); /* let the 'show me' pulse end; pause the demo movement */
-  const f1 = await page.evaluate(() => document.getElementById('cFx').toDataURL()); await sleep(300); const f2 = await page.evaluate(() => document.getElementById('cFx').toDataURL());
-  check('the FX layer stays still between frames', f1 === f2);
-  check('pilots are shown as small portraits (letter when there is no picture)', (await page.$$('#huPins .hpin')).length >= 5 && await page.isVisible('#huPins'));
-  await page.evaluate(() => __nbo.target.fit && 0);
-  await page.screenshot({ path: path.join(SHOTS, 'm12-demo.jpg'), type: 'jpeg', quality: 80 });
-  check('the share chip shows on the tools bar in demo', await page.isVisible('#shareChip') && /DEMO · SHARING ON/.test(await page.textContent('#shareChip')));
-  await page.uncheck('#huDemo'); await sleep(200);
-  check('demo off: the simulated pilots are gone', !/Demo Hunter/.test(await txt(page)) && (await page.evaluate(() => __nbo.hunters.lines())).length === 0);
-
   console.log('Join a room (logged in)');
-  R.name = 'Test Pilot'; ADMIN = 1; await page.evaluate(() => localStorage.setItem('nbo.hunters', JSON.stringify({ demo: true }))); /* a stored demo must not survive for a non-Admin */
-  await login(page, url); await page.click('#tabs [data-tab="hunters"]'); await sleep(1500);
-  check('a stored Demo mode is switched off for a pilot who is not an Admin, and the box is gone', !(await page.$('#huDemo')) && !/Demo Hunter/.test(await txt(page)));
-  await page.evaluate(() => localStorage.removeItem('nbo.hunters')); await login(page, url);
-  await page.click('#tabs [data-tab="hunters"]'); await sleep(200);
-  check('logged in, no room yet: asks for room name and key', /Type your room name and key/.test(await txt(page)) && await page.isVisible('#huRoom'));
-  await page.fill('#huRoom', 'northerners'); await page.fill('#huKey', 'wrong-key-1'); await page.click('#huJoin');
-  await until(async () => /Not admitted/.test(await txt(page)));
-  check('wrong key: not admitted, and the message does not say why (no leak)', /Not admitted\. Either the room name or key is wrong/.test(await txt(page)) && !/Trouble Four/.test(await txt(page)));
-  await page.fill('#huKey', 'secret-key-1'); await page.click('#huJoin');
+  await page.evaluate(() => localStorage.setItem('nbo.hunters', JSON.stringify({ joined: false }))); /* a pilot who left; a new pilot joins by itself (M17h) */
+  await login(page, url); await page.click('#tabs [data-tab="hunters"]'); await sleep(200);
+  check('0.17.75: no room to name, no key, no Demo mode; a pilot who left sees one button', /You are not in N8RTH on this browser/.test(await txt(page)) && await page.isVisible('#huJoin') && !(await page.$('#huRoom')) && !(await page.$('#huKey')) && !(await page.$('#huDemo')));
+  await page.click('#huJoin');
   await until(async () => R.reports.length > 0 && /Trouble Four/.test(await txt(page)));
   check('sharing is ON by default after admission: a report is sent at once as FLEET (0.17.69: Hunter is only given)', R.reports.length >= 1 && R.reports[0].role === 'fleet' && R.reports[0].system === O[0], JSON.stringify(R.reports[0]));
   { await sleep(300); const s0 = R.syncs; await page.evaluate(() => { const h = __nbo.hunters; h.poll(); h.poll(); h.poll(); h.poll(); }); await sleep(1200);
     check('v0.15.2: four quick poll calls make at most two syncs (no second polling loop)', R.syncs - s0 <= 2, String(R.syncs - s0)); }
-  check('one request reports and reads the roster (sync)', calls.some((x) => /POST \/r\/northerners\/sync/.test(x)) && !calls.some((x) => /\/r\/northerners\/(report|roster)/.test(x)));
+  check('one request reports and reads the roster (sync)', calls.some((x) => /POST \/r\/n8rth\/sync/.test(x)) && !calls.some((x) => /\/r\/n8rth\/(report|roster)/.test(x)));
   const s0 = R.syncs; await sleep(10500);
   check('about one request every 10 s while visible', R.syncs - s0 >= 1 && R.syncs - s0 <= 2, String(R.syncs - s0));
   t = await txt(page);
@@ -208,10 +177,10 @@ const login = async (page, url) => {
   const lv1 = R.leaves, al1 = R.altLeaves;
   await page.click('#huLeave');
   await until(async () => R.leaves > lv1 && R.altLeaves > al1);
-  check('"Leave the room on this browser" removes me and my extra characters (key still sent)', R.leaves === lv1 + 1 && R.altLeaves === al1 + 1 && !R.roster.has(1));
+  check('"Leave the room on this browser" removes me and my extra characters', R.leaves === lv1 + 1 && R.altLeaves === al1 + 1 && !R.roster.has(1));
   const nr2 = R.reports.length, nar2 = R.altReports.length; await sleep(12000);
-  check('...nothing more is sent, the key is forgotten and the room box is shown', R.reports.length === nr2 && R.altReports.length === nar2 && await page.evaluate(() => localStorage.getItem('nbo.roomkey') === null) && await page.isVisible('#huRoom'));
-  await page.fill('#huKey', 'secret-key-1'); await page.click('#huJoin'); await until(async () => page.evaluate(() => __nbo.hunters.HU.st === 'in'));
+  check('...nothing more is sent, and the Join button is shown', R.reports.length === nr2 && R.altReports.length === nar2 && await page.isVisible('#huJoin'));
+  await page.click('#huJoin'); await until(async () => page.evaluate(() => __nbo.hunters.HU.st === 'in'));
   check('...after joining again, sharing stays OFF until I switch it on', !R.roster.has(1) && /Share my location: OFF/.test(await txt(page)));
   await page.click('#huShare'); await until(async () => R.roster.has(1));
 
@@ -225,15 +194,11 @@ const login = async (page, url) => {
   R.roster.delete(6); R.roster.delete(7);
 
   console.log('Admin');
-  await page.click('#huAdmin summary'); await until(async () => /Allow rules/.test(await txt(page)));
+  await page.click('#huAdmin summary'); await until(async () => /Audit trail/.test(await txt(page)) && /created the room/.test(await txt(page)));
   t = await txt(page);
-  check('admin panel: rules, key, audit (no locations); roles are in Settings now', /Corporation The Northerners/.test(t) && /Settings › Users and roles/.test(t) && !/Grant FC|see hunters/.test(t) && /Rotate key/.test(t) && /created the room/.test(t));
-  await sleep(800); await page.fill('#huRuleName', 'Fraternity.'); await page.click('#huRuleAdd'); await until(async () => R.adminOps.length >= 1);
-  check('an alliance allow rule is added by name (resolved to its ID)', R.adminOps[0].op === 'addRule' && R.adminOps[0].kind === 'alliance' && R.adminOps[0].value === 99003581);
+  check('admin panel: hidden pilots and the audit trail; roles are in Settings; no allow rules or keys', /See hidden pilots/.test(t) && /Settings › Users and roles/.test(t) && !/Grant FC|see hunters|Allow rules|Rotate key/.test(t));
   await sleep(800); await page.check('#huForce'); await until(async () => calls.some((x) => /sync\?role=\w+&force=1/.test(x)));
   check('Admin "see hidden pilots" override asks the relay for hidden pilots', calls.some((x) => /force=1/.test(x)));
-  await sleep(800); await page.fill('#huNewKey', 'brand-new-key-2'); await page.click('#huBody >> text=Rotate key'); await until(async () => R.adminOps.some((o) => o.op === 'rotateKey') && await page.evaluate(() => localStorage.getItem('nbo.roomkey') === 'brand-new-key-2'));
-  check('rotate key sends the new key and keeps it in this browser', R.adminOps.at(-1).op === 'rotateKey' && R.adminOps.at(-1).key === 'brand-new-key-2' && await page.evaluate(() => localStorage.getItem('nbo.roomkey') === 'brand-new-key-2'));
   await page.screenshot({ path: path.join(SHOTS, 'm12-room.jpg'), type: 'jpeg', quality: 80 });
   check('no page errors', realErrors(c.log).length === 0, realErrors(c.log).join(' | '));
   await c.ctx.close();
@@ -242,9 +207,9 @@ const login = async (page, url) => {
   R.admitted = false;
   c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle }); page = c.page;
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
-  await page.evaluate(() => { localStorage.setItem('nbo.hunters', JSON.stringify({ room: 'northerners', joined: true, share: true })); localStorage.setItem('nbo.roomkey', 'secret-key-1'); });
+  await page.evaluate(() => { localStorage.setItem('nbo.hunters', JSON.stringify({ joined: true, share: true })); });
   await login(page, url); await page.click('#tabs [data-tab="hunters"]');
-  let last = ''; const no = await until(async () => /Not admitted/.test(last = await txt(page)), 20000); /* one look: the page may try once more right after, and says "Joining" meanwhile */
+  let last = ''; const no = await until(async () => /did not let you in/.test(last = await txt(page)), 20000); /* one look: the page may try once more right after, and says "Joining" meanwhile */
   check('a pilot no longer allowed sees nothing', no && !/Trouble Four/.test(last), last.slice(0, 200));
   await c.ctx.close(); R.admitted = true;
 
@@ -252,7 +217,7 @@ const login = async (page, url) => {
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await sleep(300);
   await page.evaluate((o) => __nbo.applyRange(__nbo.idx(o), 0, 5), O[1]);
   R.name = 'pritch1'; ADMIN = 90000001; await login(page, url); await page.evaluate((o) => __nbo.applyRange(__nbo.idx(o), 0, 5), O[1]);
-  await page.click('#tabs [data-tab="hunters"]'); await page.check('#huDemo'); await sleep(600);
+  await page.evaluate(() => localStorage.setItem('nbo.hunters', JSON.stringify({ joined: true, share: 'on' }))); await login(page, url); await page.click('#tabs [data-tab="hunters"]'); await until(async () => /Trouble Four/.test(await txt(page)));
   await page.screenshot({ path: path.join(SHOTS, 'm12-phone.jpg'), type: 'jpeg', quality: 80 });
   check('phone width: no sideways scrolling', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   check('no page errors (phone)', realErrors(c.log).length === 0, realErrors(c.log).join(' | '));
@@ -260,7 +225,7 @@ const login = async (page, url) => {
   const bl = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle, blockStorage: true });
   await bl.page.goto(url, { waitUntil: 'load' }); await bl.page.waitForFunction(() => window.__nbo); await sleep(300);
   await bl.page.click('#tabs [data-tab="hunters"]'); await sleep(400);
-  check('works with storage blocked (no login, so no Demo box)', realErrors(bl.log).length === 0 && !(await bl.page.$('#huDemo')), realErrors(bl.log).join(' | '));
+  check('works with storage blocked', realErrors(bl.log).length === 0, realErrors(bl.log).join(' | '));
   await bl.ctx.close();
   await browser.close(); srv.close();
   process.exit(summary() ? 0 : 1);

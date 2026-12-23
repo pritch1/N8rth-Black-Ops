@@ -143,6 +143,7 @@ export const Fleet = (Base) => class extends Base {
   async alarm() { /* 0.17.9: every minute while a fleet is up. 0.17.14: every 2 minutes while the room holds a fleet key, to start fleets by themselves */
     if (await this.state.storage.get("loc")) return this.locAlarm(Date.now()); /* 0.17.20: the locator store */
     await this.load(); if (!this.cfg) return;
+    if (!this.cfg.home) return this.state.storage.delete("fk"); /* 0.17.25: a private room of the past keeps no EVE key and wakes no more */
     const now = Date.now(), f0 = this.cfg.fleet, up = !!(f0 && !this.fleetEnd(f0));
     const haveKeys = Object.keys((await this.state.storage.get("fk")) || {}).length > 0;
     let res = { boss: null, definite: false };

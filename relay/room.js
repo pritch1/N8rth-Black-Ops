@@ -1,6 +1,4 @@
 /* One room (a Cloudflare Durable Object). The special stores are the same class under a name no room can have. */
-import { ROLES, memberAlliances, memberCorps } from "../server/access.js";
-import { sha256 } from "../server/eve.js";
 import { CardStore } from "./cards.js";
 import { ALERT_KINDS, Discord, HOOK_RE } from "./discord.js";
 import { FeedbackStore } from "./feedback.js";
@@ -13,10 +11,8 @@ import { Roles } from "./roles.js";
 import { SharedStore } from "./shared.js";
 import { FLEET_SAVE_MS, HOME_ROOM, STALE_MS, chosen, useSite } from "./site.js";
 
-export const BAD_KEY_MAX = 10, BAD_KEY_MS = 15 * 60000; /* 0.16.0: wrong-key lock */
 export const KEEP_MS = 90000;             /* 0.15.2: keep the room awake this long after the last request (memory-only roster) */
 export const VIEWER_MS = 40000;           /* someone who polled the roster in the last 40 s counts as "can see me now" */
-export const WAIT_MS = 24 * 3600000, WAIT_MAX = 60, DENY_MS = 24 * 3600000; /* 0.17.5: join requests */
 export const OP_MS = 24 * 3600000;        /* 0.17.0: a shared op is forgotten after 24 h */
 export const OLD_SETTINGS = { fcSeeAll: true, matrix: { hunter: { hunters: false, trouble: false }, trouble: { hunters: false, trouble: false } } }; /* 0.17.19: only so that a page from before v0.17.69 can still draw its Room admin panel */
 
@@ -28,7 +24,6 @@ class Core {
     this.rate = new Map();     /* charId -> [timestamps] */
     this.cfg = null;
     this.keep = 0;             /* 0.15.2: keep-awake timer */
-    this.badKeys = new Map();  /* 0.16.0: charId -> [times of wrong keys] (memory only) */
     this.sent = new Map();     /* 0.17.0: alert kind+key -> time posted (memory only) */
     this.posts = [];           /* 0.17.0: times of Discord posts in the last hour */
   }
@@ -47,10 +42,6 @@ class Core {
     return l.length > 40;
   }
   opNow() { const o = this.cfg.op; return o && Date.now() - o.at < OP_MS ? o : null; }
-  allowed(who) {
-    if (this.may(who, "rooms.any")) return true;
-    return this.cfg.rules.some((r) => r.on && ((r.kind === "char" && r.value === who.id) || (r.kind === "corp" && r.value === who.corp) || (r.kind === "alliance" && who.alliance && r.value === who.alliance)));
-  }
   view(who, role) { /* the same rule in words, for the page's texts; what is sent is decided by sees() */
     const all = this.may(who, "see.all");
     return { hunters: all || (role !== "fleet" && this.roles().approved.includes(who.id)), trouble: all || role === "hunter" ? "all" : "own", all };
@@ -70,7 +61,6 @@ class Core {
     (this.lastWho = this.lastWho || new Map()).set(who.id, who);
     if (this.limited(who.id)) return this.out({ error: "slow_down" }, 429);
     if (path === "shared") return this.onShared({ request, who });
-    const keyHash = request.headers.get("X-NBO-KeyHash") || "";
     let body = {}; if (request.method === "POST") { try { body = JSON.parse(await request.text() || "{}"); } catch (_) { body = {}; } }
     await this.load();
     if (path === "gone") { /* 0.17.18: sent by the relay when a pilot is not (or no longer) in the corporation */
@@ -79,54 +69,14 @@ class Core {
       return this.out({ ok: true });
     }
     if (this.cfg && !this.watchChecked && this.state.storage.getAlarm) { this.watchChecked = true; try { if (!(await this.state.storage.getAlarm()) && Object.keys((await this.state.storage.get("fk")) || {}).length) await this.state.storage.setAlarm(Date.now() + 2000); } catch (_) { /* next request */ } } /* 0.17.14 */
-    const home = request.headers.get("X-NBO-Room") === HOME_ROOM; /* 0.17.10: the room for everyone, no key */
-    if (!this.may(who, home ? "home" : "rooms")) return this.out({ error: "not_found" }, 404);
-    if (path === "create") {
-      if (this.cfg || home) return this.out({ error: "not_found" }, 404); /* 0.17.10: N8RTH makes itself */
-      const creators = String(this.env.CREATORS || "").split(",").map((s) => +s.trim()).filter(Boolean);
-      if (!keyHash || !creators.length || !(creators.includes(who.corp) || creators.includes(who.alliance) || creators.includes(who.id))) return this.out({ error: "not_found" }, 404);
-      this.cfg = { created: Date.now(), keyHash, names: { [who.id]: who.name },
-        rules: [{ id: 1, kind: "corp", value: who.corp, name: "your corporation", on: true }], nextRule: 2,
-        settings: {}, audit: [] };
-      this.audit(who, "created the room; allow rule: corporation " + who.corp);
-      await this.save();
-      return this.out({ ok: true, created: true });
-    }
-    if (home) {
-      const want = [...(ROLES.member.can.includes("home") ? memberCorps(this.env).map((v) => ["corp", v, "the corporation"]) : []), ...(ROLES.ally.can.includes("home") ? memberAlliances(this.env).map((v) => ["alliance", v, "the alliance"]) : [])];
-      let ch = false;
-      if (!this.cfg) { this.cfg = { created: Date.now(), home: true, keyHash: "", admins: [], fcs: [], hunters: [], approved: [], names: {}, rules: [], nextRule: 1, settings: {}, audit: [] }; this.audit(who, "the room N8RTH was created (first use)"); ch = true; }
-      const gone = (x) => x.kind === "alliance" && !want.some((w) => w[0] === x.kind && w[1] === x.value);
-      if (this.cfg.rules.some(gone)) { this.cfg.rules = this.cfg.rules.filter((x) => !gone(x)); this.audit(who, "N8RTH is no longer for an alliance (rule removed)"); ch = true; } /* 0.17.18 */
-      for (const [kind, value, name] of want) if (!this.cfg.rules.some((x) => x.kind === kind && x.value === value)) { this.cfg.rules.push({ id: this.cfg.nextRule++, kind, value, name, on: true }); ch = true; }
+    if (request.headers.get("X-NBO-Room") !== HOME_ROOM || !this.may(who, "home")) return this.out({ error: "not_found" }, 404); /* 0.17.25: N8RTH is the one room */
+    { let ch = false;
+      if (!this.cfg) { this.cfg = { created: Date.now(), home: true, admins: [], fcs: [], hunters: [], approved: [], names: {}, rules: [], nextRule: 1, settings: {}, audit: [] }; this.audit(who, "the room N8RTH was created (first use)"); ch = true; }
+      for (const k of ["waiting", "denied"]) if (k in this.cfg) { delete this.cfg[k]; ch = true; } /* 0.17.25: pilots who waited to join. The old allow rules stay unread: relay 0.17.24 and older needs the list if we ever go back */
       if (this.isOwner(who) && !this.cfg.admins.includes(who.id)) { this.cfg.admins.push(who.id); this.cfg.names[who.id] = who.name; this.audit(who, "is Admin of N8RTH (page Admin)"); ch = true; }
-      if (ch) await this.save();
-    }
-    if (!this.cfg) return this.out({ error: "not_found" }, 404);
-    const bad = (this.badKeys.get(who.id) || []).filter((t) => Date.now() - t < BAD_KEY_MS);
-    if (bad.length >= BAD_KEY_MAX) return this.out({ error: "not_found" }, 404); /* locked: the right key does not help either */
-    if (!home && (!keyHash || keyHash !== this.cfg.keyHash)) {
-      bad.push(Date.now()); this.badKeys.set(who.id, bad); if (this.badKeys.size > 500) this.badKeys.delete(this.badKeys.keys().next().value);
-      if (bad.length === BAD_KEY_MAX) { this.audit(who, "locked out for 15 minutes after " + BAD_KEY_MAX + " wrong room keys"); await this.save(); }
-      return this.out({ error: "not_found" }, 404);
-    }
-    const now = Date.now(), ask = { request, who, body, now, home };
-    if (!home && !(await this.syncRoles(now))) return this.out({ error: "try_again" }, 503); /* 0.17.19 */
+      if (ch) await this.save(); }
+    const now = Date.now(), ask = { request, who, body, now };
     if (path === "roles") return this.onRoles(ask);
-    if (!this.allowed(who)) { /* 0.17.5: right key, not on the allow list: wait for an FC or Admin */
-      this.cfg.waiting = this.cfg.waiting || {}; this.cfg.denied = this.cfg.denied || {};
-      if ((this.cfg.denied[who.id] || 0) > now) return this.out({ error: "denied" }, 403);
-      if (path === "leave") { if (this.cfg.waiting[who.id]) { delete this.cfg.waiting[who.id]; await this.save(); } return this.out({ ok: true }); }
-      const w = this.cfg.waiting[who.id], wantRole = chosen(body.role || (body.report || {}).role || (w && w.role));
-      if (!w || w.role !== wantRole || now - w.at > 3600000) {
-        for (const [id, x] of Object.entries(this.cfg.waiting)) if (now - x.at > WAIT_MS) delete this.cfg.waiting[id];
-        if (!w && Object.keys(this.cfg.waiting).length >= WAIT_MAX) return this.out({ error: "waiting_full" }, 403);
-        this.cfg.waiting[who.id] = { name: who.name, corp: who.corp || 0, alliance: who.alliance || 0, role: wantRole, at: now };
-        if (!w) this.audit(who, "asked to join (not on the allow list)");
-        await this.save();
-      }
-      return this.out({ error: "waiting" }, 403);
-    }
     if (this.cfg.names[who.id] !== who.name) { this.cfg.names[who.id] = who.name; await this.save(); }
     if (path === "leave") { this.roster.delete(who.id); return this.out({ ok: true }); }
     /* 0.13.1 "sync" = report (if body.report) + roster in ONE request: halves the Cloudflare free-plan request use */
@@ -159,14 +109,13 @@ class Core {
         if (this.sees(id, this.roleOf({ id, role: x.role }), mine)) { canSee++; kinds.add(this.isAdmin({ id }) ? "Admin" : this.isFc({ id }) ? "FC" : x.role === "trouble" ? "Trouble maker" : "Hunter"); }
       }
       let fk; if (this.may(who, "fleet.key")) { const keys = (await this.state.storage.get("fk")) || {}; fk = { mine: !!keys[who.id], names: Object.values(keys).map((k) => k.name).slice(0, FK_MAX), srv: this.srvFleet || null, auto: (this.cfg.autoReps || []).slice(0, 3) }; } /* 0.17.9 */
-      return this.out({ ok: true, now, fk, op: this.opNow(), fleet: this.fleetBrief(), waiting: this.may(who, "wait.decide") ? this.waitList(now) : undefined, me: { id: who.id, name: who.name, admin: this.isAdmin(who), fc: this.isFc(who), sharing: !!mine, hidden: !!(mine && mine.hidden), role: myRole, roleLock: myRole === "hunter" ? "hunter" : null, approved: this.roles().approved.includes(who.id), locator: this.may(who, "locator") || undefined, view: v, force },
+      return this.out({ ok: true, now, fk, op: this.opNow(), fleet: this.fleetBrief(), me: { id: who.id, name: who.name, admin: this.isAdmin(who), fc: this.isFc(who), sharing: !!mine, hidden: !!(mine && mine.hidden), role: myRole, roleLock: myRole === "hunter" ? "hunter" : null, approved: this.roles().approved.includes(who.id), locator: this.may(who, "locator") || undefined, view: v, force },
         whoSees: { count: canSee, kinds: [...kinds], fcView: true, hidden: !!(mine && mine.hidden) }, roster: list });
     }
     if (path === "op") return this.onOp(ask);
     if (path === "fleetkey") return this.onFleetKey(ask);
     if (path === "fleet") return this.onFleet(ask);
     if (path === "rep") return this.onReport(ask);
-    if (path === "wait") return this.onWait(ask);
     if (path === "alert") return this.onAlert(ask);
     if (path === "admin") return this.onAdmin(ask);
     return this.out({ error: "not_found" }, 404);
@@ -183,41 +132,12 @@ class Core {
     }
     await this.save();
     return this.out({ ok: true, op: this.opNow() });
-
-  }
-  async onWait({ request, who, body, now }) { /* 0.17.5: FC/Admin approve or deny pilots waiting to join */
-    if (!this.may(who, "wait.decide")) return this.out({ error: "not_found" }, 404);
-    if (request.method === "POST") {
-      const id = +body.id || 0, w = (this.cfg.waiting || {})[id];
-      if (!w) return this.out({ error: "not_waiting" }, 400);
-      delete this.cfg.waiting[id];
-      if (body.op === "approve") {
-        this.cfg.rules.push({ id: this.cfg.nextRule++, kind: "char", value: id, name: w.name, on: true });
-        this.cfg.names[id] = w.name;
-        this.audit(who, "let in " + w.name + " (allow rule for the character)");
-      } else if (body.op === "deny") {
-        this.cfg.denied = this.cfg.denied || {}; this.cfg.denied[id] = now + DENY_MS;
-        for (const [x, t] of Object.entries(this.cfg.denied)) if (t < now) delete this.cfg.denied[x];
-        this.audit(who, "turned away " + w.name + " (24 hours)");
-      } else return this.out({ error: "bad_op" }, 400);
-      await this.save();
-    }
-    return this.out({ ok: true, waiting: this.waitList(now) });
-
   }
   async onAdmin({ request, who, body }) {
     if (!this.may(who, "room.admin")) return this.out({ error: "not_found" }, 404);
-    if (request.method === "GET") return this.out({ ok: true, rules: this.cfg.rules, admins: [], fcs: [], members: [], settings: { ...this.cfg.settings, ...OLD_SETTINGS }, hook: !!this.cfg.hook, audit: this.cfg.audit.slice(0, 50) }); /* never locations; never the webhook address */
-    const op = String(body.op || ""), id = +body.id || 0, nm = (x) => this.cfg.names[x] || "#" + x;
-    if (op === "addRule") {
-      const kind = ["char", "corp", "alliance"].includes(body.kind) ? body.kind : null, value = Number.isSafeInteger(+body.value) && +body.value > 0 ? +body.value : 0;
-      if (!kind || !value) return this.out({ error: "bad_rule" }, 400);
-      this.cfg.rules.push({ id: this.cfg.nextRule++, kind, value, name: String(body.name || "").slice(0, 60), on: true }); this.audit(who, "added allow rule " + kind + " " + value + (body.name ? " (" + String(body.name).slice(0, 60) + ")" : ""));
-    } else if (op === "delRule" || op === "toggleRule") {
-      const r = this.cfg.rules.find((x) => x.id === id); if (!r) return this.out({ error: "no_rule" }, 400);
-      if (op === "delRule") this.cfg.rules = this.cfg.rules.filter((x) => x.id !== id); else r.on = !r.on;
-      this.audit(who, (op === "delRule" ? "removed" : r.on ? "switched on" : "switched off") + " allow rule " + r.kind + " " + r.value);
-    } else if (op === "setHook") { /* 0.17.0 */
+    if (request.method === "GET") return this.out({ ok: true, rules: [], admins: [], fcs: [], members: [], settings: { ...this.cfg.settings, ...OLD_SETTINGS }, hook: !!this.cfg.hook, audit: this.cfg.audit.slice(0, 50) }); /* never locations; never the webhook address */
+    const op = String(body.op || "");
+    if (op === "setHook") { /* 0.17.0 */
       const u = String(body.url || "").trim(); if (!HOOK_RE.test(u)) return this.out({ error: "bad_webhook" }, 400);
       this.cfg.hook = u; this.audit(who, "set the Discord webhook");
     } else if (op === "clearHook") { this.cfg.hook = ""; this.audit(who, "removed the Discord webhook"); }
@@ -227,18 +147,9 @@ class Core {
     } else if (op === "discord") {
       const d = this.cfg.settings.discord = this.cfg.settings.discord || {};
       for (const k of ["trouble", "camp", "ready"]) if (typeof body[k] === "boolean" && (d[k] ?? true) !== body[k]) { d[k] = body[k]; this.audit(who, "Discord alert \"" + ALERT_KINDS[k] + "\": " + (body[k] ? "ON" : "OFF")); }
-    } else if (op === "rotateKey" && this.cfg.home) { return this.out({ error: "no_key_room" }, 400); /* 0.17.10: N8RTH has no key */
-    } else if (op === "rotateKey") {
-      const key = String(body.key || ""); if (key.length < 8 || key.length > 100) return this.out({ error: "bad_key" }, 400);
-      this.cfg.keyHash = await sha256("nbo-room:" + (request.headers.get("X-NBO-Room") || "") + ":" + key); this.roster.clear(); this.viewers.clear(); this.audit(who, "rotated the room key (everyone must use the new key)");
     } else return this.out({ error: "bad_op" }, 400);
-    /* anyone no longer allowed is removed from the roster at once */
-    for (const [cid] of this.roster) if (!this.stillAllowed(cid)) this.roster.delete(cid);
     await this.save();
     return this.out({ ok: true });
-
   }
-  waitList(now) { return Object.entries(this.cfg.waiting || {}).filter(([id, w]) => now - w.at <= WAIT_MS && !this.allowed({ id: +id, corp: w.corp, alliance: w.alliance })).map(([id, w]) => ({ id: +id, name: w.name, corp: w.corp, alliance: w.alliance, role: w.role, at: w.at })).sort((a, b) => a.at - b.at); }
-  stillAllowed(cid) { const w = this.lastWho && this.lastWho.get(cid); if (!w) return true; return this.allowed(w); }
 }
 export class Room extends LocatorStore(CardStore(LinkStore(ReportStore(FeedbackStore(SharedStore(Discord(Fleet(Keys(Roles(Core)))))))))) {}

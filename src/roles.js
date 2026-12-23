@@ -4,7 +4,7 @@
    what this page hides or shows is only for comfort. */
 const UR = { data: null, open: 0, filter: 'All', ask: '', busy: false, err: '', from: null };
 const UR_TAGS = ['Admin', 'FC', 'Locator', 'Hunter', 'Trouble maker', 'Fleet'];
-const urMay = () => LG.state === 'in' && (SH.admin || !!(HU.me && !HU.cfg.demo && (HU.me.admin || HU.me.fc)));
+const urMay = () => LG.state === 'in' && (SH.admin || !!(HU.me && (HU.me.admin || HU.me.fc)));
 const urTags = (p) => [p.admin ? 'Admin' : '', p.fc ? 'FC' : '', p.locator ? 'Locator' : '', p.hunter ? 'Hunter' : p.role === 'trouble' ? 'Trouble maker' : p.last ? 'Fleet' : ''].filter(Boolean);
 const urAgo = (t) => { if (!t) return 'not seen in the last 7 days'; const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return 'seen ' + (m < 15 ? 'now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'); };
 const UR_ERR = { not_allowed: 'Your role does not allow that.', owner: 'The owner cannot be changed.', last_admin: 'That is the last Admin.', not_found: 'Only an FC or Admin can open this list.', slow_down: 'Too many requests just now. Try again in a few seconds.', eve_unreachable: 'EVE could not confirm your corporation just now. Try again in a minute.' };
@@ -48,7 +48,7 @@ function urEdit(p, me) {
 function urRender() {
   const D = UR.data, me = (D && D.me) || {}, st = $('urState'), F = $('urFilters'), R = $('urRows'), A = $('urAll'); if (!st) return;
   st.className = 'sub' + (UR.err ? ' warnl' : '');
-  st.textContent = UR.err || (!D ? 'Loading…' : (me.admin ? 'A role counts on the whole site, in every room. ' : 'As an FC you give Hunter and approve pilots to see hunters. ') + 'Active now: ' + D.now + ' · today: ' + D.today + ' · last 7 days: ' + D.week + '.');
+  st.textContent = UR.err || (!D ? 'Loading…' : 'Active now: ' + D.now + ' · today: ' + D.today + ' · last 7 days: ' + D.week + '.');
   F.textContent = ''; R.textContent = ''; A.textContent = ''; if (!D) return;
   for (const f of ['All', ...UR_TAGS]) F.append(urBtn(f, UR.filter === f, () => { UR.filter = f; urRender(); }));
   const grp = (t) => { const h = (Date.now() - t) / 3600000; return !t ? 3 : h < 0.25 ? 0 : h < 24 ? 1 : 2; }; /* now, last day, last week, not seen: by name inside each, so rows do not jump while you tap */

@@ -20,8 +20,8 @@ It is one HTML file (`index.html`). The map works on its own; login and the two 
 | BLOPS › Fleet | Bridge and conduit fuel from a pasted d-scan or your fleet |
 | BLOPS › Timers | Blue and red timers, alert under 10 minutes |
 | BLOPS › Intel | Intel chat feed, camps and gangs, markers, harbours, blues, avoid list |
-| BLOPS › Ops | Shared op target and route, Fleet up / Stand down with a fleet report, ready check, Discord alerts, watchlist, Local / d-scan reader, our fights with one-click battle reports and replay, after-action summary, phone app |
-| HUNTERS | Private rooms: live hunters, fleet pilots (FC/Admin only) and trouble makers, distances, alerts, join links |
+| BLOPS › Ops | Shared op target and route, Fleet up / Stand down with a fleet report, ready check, Discord alerts, watchlist, Local / d-scan reader, our fights with one-click battle reports and replay, phone app |
+| HUNTERS | The corporation's room, N8RTH: live hunters, fleet pilots (FC/Admin only) and trouble makers, distances, alerts, join links |
 | PULSE | Activity patterns, ratting, camps, bubble-camp planner (estimates, never certain) |
 | Tools bar | Kills, System, Links, Pins, Settings (with server status) |
 
@@ -30,7 +30,7 @@ It is one HTML file (`index.html`). The map works on its own; login and the two 
 ## Using it (pilots)
 
 1. Open the live page and press **Log in with EVE**.
-2. For HUNTERS: open the join link your FC or Admin posted (or open the **HUNTERS** tab, type the **Room name** and **Room key**, press **Join**). A link asks first: press **Join and share**. Pilots not on the room's allow list wait until an FC or Admin presses **Approve**.
+2. You are in the corporation's room, N8RTH, when you log in. A link an FC posted can set your role: it asks first, then press **Join and share**.
 3. Sharing is now **ON**. Press **Share my location** to switch it **OFF**.
 4. **Switch to OFF (or log out) before you close the page.** Closing the page alone leaves your last position in the room.
 
@@ -55,14 +55,10 @@ Each extra permission must be ticked on the EVE app first. Then tick it in the l
 | Notifications | `esi-characters.read_notifications.v1` | only for some roles, in a login of its own |
 | Structures | `esi-search.search_structures.v1`, `esi-universe.read_structures.v1` | Ansiblex import (experimental) |
 
-### Rooms (Admins)
+### The room (Admins)
 
-- **Create room:** type a new name (3–40 letters, digits or `-`) and a key (8–100 characters). Only allowed corporations can create one; your FCs and Admins run it, as in every room.
-- **Corporation only:** the relay and the intel server answer pilots of `MEMBER_CORPS` only, whatever a room's allow rules say. The corporation is checked again every 30 minutes and at each login renewal (EVE itself can lag up to an hour). Battle report links stay open to anyone. In `worker/feed.js` the same corporation is `TRACK_CORP` (or set the `MEMBER_CORPS` variable), and in `worker/lock.js` `CLIENT_IDS` is your EVE app.
-- **Allow rules:** by pilot, corporation or alliance, among those pilots. Share the key privately.
+- **Corporation only:** the relay and the intel server answer pilots of `MEMBER_CORPS` only. The corporation is checked again every 30 minutes and at each login renewal (EVE itself can lag up to an hour). Battle report links stay open to anyone. In `worker/feed.js` the same corporation is `TRACK_CORP` (or set the `MEMBER_CORPS` variable), and in `worker/lock.js` `CLIENT_IDS` is your EVE app.
 - **Roles:** **Settings › Users and roles** (FC and above). One set of roles for the whole site. FCs give **Hunter** and **Approved to see hunters**; Admins also give **Admin** and **FC**. Nobody can choose Hunter, and each extra character needs its own. The page Admin (`SHARED_ADMINS`) is the owner and cannot be changed by others.
-- **Rotate key** if it leaks: everyone must use the new one.
-- 10 wrong keys from one pilot in 15 minutes lock that pilot out for 15 minutes.
 - **Shared op (FC/Admin):** set a target in Route, then **BLOPS › Ops › Share my target and route**.
 - **Corp bridges and structures:** the page Admin's Ansiblex bridges and pinned Keepstars/Fortizars are saved on the relay and shown to every logged-in pilot of the corporation (relay settings `MEMBER_CORPS`, `SHARED_ADMINS`).
 - **Fleet up / Stand down (FC/Admin):** **BLOPS › Ops › Fleet up** when the fleet forms; the room records who reports, their ship types and the fleet's systems. **Stand down** opens the fleet report (fleet by ship type, Black Ops first, pilots and ships, and the kills: a fleet pilot on the killmail during their time in the fleet, or our kills in the fleet's systems, 30 seconds either side; zKillboard is used when our intel server cannot be read, or with **Check zKillboard too**). Pilots need the Ship type permission for their ship to show.
@@ -98,13 +94,13 @@ A double-clicked `index.html` shows the map, but EVE login needs an `https://` a
 
 ## Server setup (optional, Cloudflare free plan)
 
-Skip both and the page still works: the kill feed falls back to zKillboard and HUNTERS has Demo mode only. Clear `intelUrl` and `relayUrl` in `data/config.json` in that case.
+Skip both and the page still works: the kill feed falls back to zKillboard and HUNTERS stays empty. Clear `intelUrl` and `relayUrl` in `data/config.json` in that case.
 
 In both `wrangler.toml` files, add `PAGE_URL` under `[vars]` with your page's full address (for example `https://yourname.github.io/your-repo/`), and in the relay's also `INTEL_URL` (your intel server's address).
 
 ### HUNTERS relay (`relay/`)
 
-1. In `relay/wrangler.toml` set `MEMBER_CORPS` (corporation IDs that may use the tool at all; pilots of any other corporation are refused), `CREATORS` (corporation, alliance or character IDs that may create rooms) and `CLIENT_IDS` (your Client ID).
+1. In `relay/wrangler.toml` set `MEMBER_CORPS` (corporation IDs that may use the tool at all; pilots of any other corporation are refused), and `CLIENT_IDS` (your Client ID).
 2. Run `npx wrangler deploy` in `relay/`.
 3. Put the address it prints in `data/config.json` (`relayUrl`).
 
@@ -129,8 +125,8 @@ These server steps describe the files in this repository; they have not been tri
 The full text is in the page (**Privacy** at the bottom). In short:
 
 - Without a login, nothing about you is sent.
-- Your location is shared only inside a HUNTERS room you joined, and is **ON** there until you switch it **OFF**.
-- **FC and Admin** see everyone sharing, in every room.
+- Your location is shared only in the corporation's room, N8RTH, and is **ON** there until you switch it **OFF**.
+- **FC and Admin** see everyone sharing.
 - Your blue-timer end goes to the room only if you gave the Jump fatigue permission.
 - Discord alerts are seen by everyone in that Discord channel.
 - **HIDDEN** hides you from members and FCs. A room Admin can still see you; that is written to the audit trail, and you are not told on screen.
