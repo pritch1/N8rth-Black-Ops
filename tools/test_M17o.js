@@ -29,7 +29,10 @@ const LOC = { [OWN]: D, 201: D, 202: sysId('T5ZI-S'), 203: sysId('8QT-H4'), 204:
   console.log('The owner');
   const tom = await pilot(204, { hu: { room: 'n8rth', role: 'trouble', share: 'on', joined: true } });
   const fern = await pilot(201), lina = await pilot(205, { alts: [{ id: 206, name: P[206], rt: 'rt-206', cid: CFG.clientId, share: 'on', role: 'hunter' }] });
-  await until(() => stores.get('__shared') && stores.get('__shared').has('seen:206') && stores.get('__shared').has('seen:204'));
+  await until(async () => { /* an extra character read before its main was in the room is only told to the relay 20 s later: ask now */
+    if (stores.get('__shared') && stores.get('__shared').has('seen:206') && stores.get('__shared').has('seen:204')) return true;
+    await lina.page.evaluate(() => __nbo.hunters.altTick()); return false;
+  });
   const own = await pilot(OWN);
   await own.settings(); await own.page.click('#urOpen'); await until(() => row(own, 204).count());
   check('the list opens from Settings: the owner on top, Admin and FC, marked Owner', (await own.page.locator('#urRows .ur').first().getAttribute('data-pilot')) === String(OWN) && /Owner/.test(await row(own, OWN).textContent()) && (await tags(own, OWN)) === 'Admin,FC,Locator,Fleet');
