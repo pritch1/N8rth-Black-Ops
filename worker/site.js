@@ -1,5 +1,5 @@
 /* Settings and small helpers: which page may read, answers, checks of numbers. */
-export const VERSION = "0.17.12";
+export const VERSION = "0.17.13";
 export const USER_AGENT = "NORTH-BLACK-OPS-collector/" + VERSION + " (+https://github.com/pritch1/N8rth-Black-Ops)";
 export const LIVE_PAGE = "https://pritch1.github.io/N8rth-Black-Ops/"; let siteOrigin = new URL(LIVE_PAGE).origin; /* 0.17.9: the one page that may read; the test copy sets PAGE_URL */
 export function useSite(env) { siteOrigin = new URL((env && env.PAGE_URL) || LIVE_PAGE).origin; }

@@ -38,13 +38,14 @@ Special stores in the relay (Durable Object names; no room can have such a name)
 ## Build and test
 ```
 python3 -I tools/build.py && cp dist/index.html index.html
-export NODE_PATH="$(npm root -g)"        # needs: npm i -g playwright, npx playwright install chromium
+export NODE_PATH="$(npm root -g)"        # needs: npm i -g playwright miniflare@4.20260730.0, npx playwright install chromium
 node tools/run_tests.js                  # everything, several at a time
 node tools/run_tests.js M12 M17o relay   # only these
 ```
 - `VERSION` and the top line of `CHANGELOG.md` must match (`version | date | text`). Raise it for anything that changes a built page.
 - Small change: run the tests that touch it. Before a pull request: run everything.
 - Tests must never reach a real server; the harness blocks that. Pages expose `window.__nbo` for tests: keep it working.
+- `engine` runs both servers whole on Cloudflare's own engine. Node forgives things the real one refuses (23 Dec 2026: `o.fetcher(...)` locked every pilot out while all Node tests were green), so a new server address gets a line there too.
 - A test that fails now and then is a bug in the test. Fix it; do not add a retry.
 
 ## Pull request and release

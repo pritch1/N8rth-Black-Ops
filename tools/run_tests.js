@@ -11,7 +11,7 @@ const SLOW = ['M12', 'M8', 'M6', 'M3', 'M17i', 'M17c', 'M17j', 'M17', 'M4', 'M17
 const GHA = !!process.env.GITHUB_ACTIONS;
 
 const tests = fs.readdirSync(__dirname).map((f) => /^test_(M\w+)\.js$/.exec(f)).filter(Boolean).map((m) => ({ name: m[1], cwd: ROOT, file: path.join('tools', m[0]) }));
-tests.push({ name: 'relay', cwd: path.join(ROOT, 'relay'), file: 'test_relay.mjs' }, { name: 'worker', cwd: path.join(ROOT, 'worker'), file: 'test_worker.mjs' }, { name: 'testcopy', cwd: path.join(ROOT, 'testcopy'), file: 'test_page.mjs' }, { name: 'access', cwd: path.join(ROOT, 'server'), file: 'test_access.mjs' });
+tests.push({ name: 'relay', cwd: path.join(ROOT, 'relay'), file: 'test_relay.mjs' }, { name: 'worker', cwd: path.join(ROOT, 'worker'), file: 'test_worker.mjs' }, { name: 'testcopy', cwd: path.join(ROOT, 'testcopy'), file: 'test_page.mjs' }, { name: 'access', cwd: path.join(ROOT, 'server'), file: 'test_access.mjs' }, { name: 'engine', cwd: path.join(ROOT, 'server'), file: 'test_engine.mjs' });
 const want = process.argv.slice(2).map((s) => s.replace(/^.*test_/, '').replace(/\.m?js$/, ''));
 const wrong = want.filter((w) => !tests.some((t) => t.name === w));
 if (wrong.length) { console.error('No such test: ' + wrong.join(', ') + '\nThere are: ' + tests.map((t) => t.name).join(' ')); process.exit(2); }

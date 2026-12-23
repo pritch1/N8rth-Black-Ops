@@ -120,3 +120,5 @@ What each part does and why. Newest rules win over older lines.
   Same behaviour, but for one thing: with no CLIENT_IDS set, no login is accepted (before: a login of any EVE app).
 - 0.17.25 (23 Dec 2026): N8RTH is the one room. Private rooms are gone, and with them room keys, allow rules, the waiting list and the wrong-key
   lock (the owner's choice). Any other room name gives a plain 404; an old room keeps no EVE key and wakes no more.
+- 0.17.26 (23 Dec 2026): 0.17.24 and 0.17.25 refused every login on Cloudflare (seen on the test copy, never live): server/eve.js called EVE as
+  `o.fetcher(...)`, which the real engine refuses ("Illegal invocation") and Node does not. server/test_engine.mjs now runs both servers on that engine.
