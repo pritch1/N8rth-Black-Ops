@@ -1,3 +1,4 @@
+/* offers: UR, urShow, urCall, urClose, bindRoles */
 /* roles: "Users and roles" (v0.17.69). One list of the pilots who use the tool and one set of roles for the whole site
    (kept on our relay, GET/POST /roles). FC and above open it from Settings. FCs give Hunter and approve pilots to see hunters; Admins
    also give Admin and FC; only the owner gives Locator. The owner (page Admin) is always on top and nobody else can change them. The relay checks every change:

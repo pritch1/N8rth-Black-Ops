@@ -1,3 +1,4 @@
+/* offers: PU_SHAPE, PU, puRecord, puPredict, puArea, puRatting, puThird, ansiSplitLine, parseAnsi, findExact, puEdgeFlow, puBubbleArea, puBubbleSys, renderPulse, drawPulse, puStart, bindPulse */
 /* pulse: PULSE activity analytics (M13, brief Part 7 + Part 11). Heuristics, labelled as such; predictions are never certain.
    History: each UTC hour while the page is open (after PULSE was opened once) the hourly ESI kills/jumps of every non-high-sec system with
    activity are added to per-system, per-hour sums in this browser (one shared sample counter per hour). Our server's hourly history
@@ -162,11 +163,11 @@ function findExact(t) { const i = nameIdx.get(String(t).trim().toLowerCase()); r
 function ansiFactors() { /* edge key "a:b" (a<b) -> factor */
   if (PU.ansiEdge) return PU.ansiEdge;
   const m = new Map(), key = (a, b) => (a < b ? a + ':' + b : b + ':' + a);
-  if (!adjS) buildAdj();
+  if (!ADJ.s) buildAdj();
   for (const [a, b] of PU.ansi) {
     const p = gatePath(a, b);
     if (p) for (let k = 1; k < p.length; k++) m.set(key(p[k - 1], p[k]), (m.get(key(p[k - 1], p[k])) || 1) * 0.7); /* gates parallel to the bridge */
-    for (const s of [a, b]) for (let e = adjS[s]; e < adjS[s + 1]; e++) { const k = key(s, adjL[e]); m.set(k, (m.get(k) || 1) * 1.3); } /* exit funnels */
+    for (const s of [a, b]) for (let e = ADJ.s[s]; e < ADJ.s[s + 1]; e++) { const k = key(s, ADJ.l[e]); m.set(k, (m.get(k) || 1) * 1.3); } /* exit funnels */
   }
   return (PU.ansiEdge = m);
 }
@@ -174,7 +175,7 @@ function ansiFactors() { /* edge key "a:b" (a<b) -> factor */
 /* ---------- bubble camp ---------- */
 function puJumpsAt(i, h, memo) { const k = i * 24 + h; if (memo.has(k)) return memo.get(k); const v = puPredict(i, 3, h).v; memo.set(k, v); return v; }
 function puEdgeFlow(u, v, h, memo) {
-  const share = (x, y) => { let sum = 0, wy = 0; for (let e = adjS[x]; e < adjS[x + 1]; e++) { const z = adjL[e], w = Math.pow(puJumpsAt(z, h, memo) + 1, 0.7); sum += w; if (z === y) wy = w; } return sum ? puJumpsAt(x, h, memo) * wy / sum : 0; };
+  const share = (x, y) => { let sum = 0, wy = 0; for (let e = ADJ.s[x]; e < ADJ.s[x + 1]; e++) { const z = ADJ.l[e], w = Math.pow(puJumpsAt(z, h, memo) + 1, 0.7); sum += w; if (z === y) wy = w; } return sum ? puJumpsAt(x, h, memo) * wy / sum : 0; };
   const f = (share(u, v) + share(v, u)) / 2, af = ansiFactors().get(u < v ? u + ':' + v : v + ':' + u) || 1;
   return f * af;
 }
@@ -188,18 +189,18 @@ function puGate(u, v, memo) {
   return { u, v, start, flow: best / 3, per, n: p.n, assumed: p.assumed, end: ends[0], other: ends[1] === undefined ? -1 : ends[1], hot: ends.map(hostile) };
 }
 function puBubbleArea(A, limit = 5) {
-  if (!adjS) buildAdj();
+  if (!ADJ.s) buildAdj();
   const memo = new Map(), out = [];
   for (let u = 0; u < N; u++) {
     if (!(!A.set || A.set[u])) continue;
-    for (let e = adjS[u]; e < adjS[u + 1]; e++) { const v = adjL[e]; if (v < u && (!A.set || A.set[v])) continue; if (sHigh[u] && sHigh[v]) continue; out.push(puGate(u, v, memo)); }
+    for (let e = ADJ.s[u]; e < ADJ.s[u + 1]; e++) { const v = ADJ.l[e]; if (v < u && (!A.set || A.set[v])) continue; if (sHigh[u] && sHigh[v]) continue; out.push(puGate(u, v, memo)); }
   }
   return out.sort((a, b) => b.flow - a.flow).slice(0, limit);
 }
 function puBubbleSys(i) {
-  if (!adjS) buildAdj();
+  if (!ADJ.s) buildAdj();
   const memo = new Map(), out = [];
-  for (let e = adjS[i]; e < adjS[i + 1]; e++) out.push(puGate(i, adjL[e], memo));
+  for (let e = ADJ.s[i]; e < ADJ.s[i + 1]; e++) out.push(puGate(i, ADJ.l[e], memo));
   return out.sort((a, b) => b.flow - a.flow);
 }
 const hh = (h) => String(((h % 24) + 24) % 24).padStart(2, '0') + ':00';

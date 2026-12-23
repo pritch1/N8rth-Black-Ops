@@ -1,3 +1,4 @@
+/* offers: PL, NPC, plEl, plShip, plAdj, plContext, plClass, plDijkstra, plTiming, computePlan, plShown, renderPlan, drawPlan, replan, bindPlan */
 /* plan: safe jump route planner (M10, brief Part 7 + Part 11).
    Destination = the Target (Route tab). Every landing gets a tier and a penalty (lower is safer):
      Harbour 0 (blue sov or pinned citadel; supers/titans need a Keepstar), NPC station 3 (Black Ops only), Quiet 8, Unknown 14, Foreign sov 22.

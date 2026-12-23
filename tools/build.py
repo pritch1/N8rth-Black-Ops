@@ -70,6 +70,16 @@ def report_csp(html, login=False):
                       "connect-src " + " ".join(dict.fromkeys(connect)), "base-uri 'none'", "form-action 'none'", "object-src 'none'"])
 
 
+def map_part(name):
+    """A script of the map page, closed off from the others: only the names on its first line, /* offers: a, b */, can be used in other files.
+    tools/test_names.js finds a name that is used elsewhere but not offered, and one that is offered for nobody."""
+    first, _, body = read("src", name).partition("\n")
+    m = re.fullmatch(r"/\* offers: (.+) \*/", first)
+    assert m, "src/%s: the first line must be /* offers: ... */ (or: nothing)" % name
+    names = "" if m.group(1) == "nothing" else m.group(1)
+    return "/* ===== %s ===== */\n%s(() => {\n%s\n%s})();" % (name, "const { %s } = " % names if names else "", body, "return { %s };\n" % names if names else "")
+
+
 def report_part(name):
     """A .css or .js file of the report page, without its first line: the comment that says what the file is for."""
     first, _, rest = read("src", "report", name).partition("\n")
@@ -115,7 +125,7 @@ def main():
         "FONT_RUNIC": base64.b64encode(open(os.path.join(ROOT, "src", "fonts", "NotoSansRunic-subset.woff2"), "rb").read()).decode(),
         "PHOENIX": base64.b64encode(open(os.path.join(ROOT, "src", "phoenix.webp"), "rb").read()).decode(),
         "CSS": "\n".join(read("src", f) for f in CSS),
-        "JS": "(function(){'use strict';\n" + "\n".join(read("src", f) for f in JS) + "\n})();",
+        "JS": "(function(){'use strict';\n" + "\n".join(map_part(f) for f in JS) + "\n})();",
         "DATA": json.dumps(json.load(open(os.path.join(ROOT, "data", "universe.json"), encoding="utf-8")),
                            ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c"),
         "CHANGELOG": safe_json(log),

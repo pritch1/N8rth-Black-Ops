@@ -1,3 +1,4 @@
+/* offers: LC, lcSys, lcSync, lcOff, lcLoad, drawLocator, lcChars, lcChooser, lcKeyReturn, bindLocator */
 /* locator (v0.17.70): only for pilots with the Locator role (given by the owner). The relay decides: without the role it answers 404 and
    this file draws nothing. One shared list of target pilots with where, when and in what ship each was last seen, from locator agents
    (read by the server from linked characters) and public killmails. Nothing of it is kept in this browser.

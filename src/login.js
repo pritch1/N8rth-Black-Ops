@@ -1,3 +1,4 @@
+/* offers: SSO, SCOPE_FAT, SCOPE_KM, SCOPE_SHIP, PERMS, ESI_BASE, idById, store, LG, isAdmin, advancedVisible, defaultCallback, saveCfg, setStatus, enc, readIdentity, tokenCall, intelHead, ensureToken, startLogin, logout, revokeLogin, locUrls, pollNow, esiAuth, shipRead, bindLogin, initLogin */
 /* login: EVE SSO (PKCE), tokens, location polling (M3). No client secret exists anywhere in this page. */
 const SSO = { auth: 'https://login.eveonline.com/v2/oauth/authorize', token: 'https://login.eveonline.com/v2/oauth/token', revoke: 'https://login.eveonline.com/v2/oauth/revoke', scope: 'esi-location.read_location.v1' };
 const SCOPE_FAT = 'esi-characters.read_fatigue.v1';

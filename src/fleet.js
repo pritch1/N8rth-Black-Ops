@@ -1,3 +1,4 @@
+/* offers: SDB, FL, parseScan, fleetCalc, renderFleet, fleetRead, bindFleet */
 /* fleet: d-scan reader, bridge and conduit fuel (M7).
    Bridge (per passenger, by mass): fuel = massKg x massFactor x fuelPerLy x (1 - 0.1 x JFC) x ly. Black Ops factor 1.35e-7, Titan 1e-9.
    Conduit (flat per jump, whatever the mass): ly x fuel per ly x (1 - 0.1 x JFC), one conduit per 30 passengers (editable).

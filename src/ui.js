@@ -1,5 +1,7 @@
+/* offers: tipOpen, showTip, hideTip, maskField, flash, updateModeUi, bindUi */
 /* ui: header, search, tooltip, version history (M1) */
 const tip = $('tip'), msgEl = $('msg'), qEl = $('q');
+const tipOpen = () => tipSticky;
 let tipSticky = false; /* true while the click/tap system card (with "Set as origin") is open */
 
 function showTip(i, x, y, sticky) {

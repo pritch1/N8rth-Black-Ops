@@ -1,3 +1,4 @@
+/* offers: ST, statusCheck, renderStatus, bindStatus */
 /* status (M16): server status panel in Settings. Intel server: health, version, collector times, last error and its own D1 use
    today against the free plan. Relay: health and version. Read only when Settings opens (at most once a minute) or on "Check now". */
 const ST = { at: 0, busy: false, intel: null, sum: null, relay: null };

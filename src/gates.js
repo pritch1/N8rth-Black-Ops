@@ -1,3 +1,4 @@
+/* offers: ANSI_COL, ansiOk, ansiAdj, ansiForJump, driveJumps, hopsWord, ansiNote, ansiChanged, ansiNameSplit, ansiImport, GT, computeGates, gtShown, renderGates, drawGates, bindGates */
 /* gates (M15): Ansiblex bridges as free hops in routes, Ansiblex import from EVE (experimental), and the stargate route planner.
    Ansiblex rules used here (CCP, "Force Projection" dev blogs, September 2026 update; NOT yet checked in the game by this tool):
      - carriers, dreadnoughts, FAX, supercarriers and titans cannot use Ansiblex bridges; Black Ops, Jump Freighters and subcaps can;
@@ -119,7 +120,7 @@ function gtWarn(i, cap) { /* [{t: text, lvl: 'bad'|'warn'|'info', pen}] for one 
   return w;
 }
 function gtDijkstra(o, goal, cost, blocked, ax) {
-  if (!adjS) buildAdj();
+  if (!ADJ.s) buildAdj();
   const dist = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), via = new Uint8Array(N), done = new Uint8Array(N), hc = [], hv = [];
   const push = (c, v) => { let n = hc.length; hc.push(c); hv.push(v); while (n > 0) { const p = (n - 1) >> 1; if (hc[p] <= hc[n]) break; [hc[p], hc[n]] = [hc[n], hc[p]]; [hv[p], hv[n]] = [hv[n], hv[p]]; n = p; } };
   const pop = () => { const v = hv[0], c = hc[0], lc = hc.pop(), lv = hv.pop(); if (hc.length) { hc[0] = lc; hv[0] = lv; let n = 0; for (;;) { const l = 2 * n + 1, r = l + 1; let m = n; if (l < hc.length && hc[l] < hc[m]) m = l; if (r < hc.length && hc[r] < hc[m]) m = r; if (m === n) break; [hc[m], hc[n]] = [hc[n], hc[m]]; [hv[m], hv[n]] = [hv[n], hv[m]]; n = m; } } return [c, v]; };
@@ -127,7 +128,7 @@ function gtDijkstra(o, goal, cost, blocked, ax) {
   dist[o] = 0; push(0, o);
   while (hc.length) {
     const [c, u] = pop(); if (done[u]) continue; done[u] = 1; if (u === goal) break;
-    for (let e = adjS[u]; e < adjS[u + 1]; e++) relax(u, c, adjL[e], false);
+    for (let e = ADJ.s[u]; e < ADJ.s[u + 1]; e++) relax(u, c, ADJ.l[e], false);
     if (ax) { const l = ax.get(u); if (l) for (const v of l) relax(u, c, v, true); }
   }
   if (dist[goal] === Infinity) return null;

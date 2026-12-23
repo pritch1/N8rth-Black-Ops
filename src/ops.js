@@ -1,3 +1,4 @@
+/* offers: OP, opNow, opBlue, opShare, opFleetKeyReturn, opReadyList, opsAfterRoster, opsOnKills, opRead, renderOps, drawOps, bindOps */
 /* ops: BLOPS › Ops (M17). Everything that needs the room rides on the existing 10-second HUNTERS sync: no new polling loops.
    - Shared op: FC/Admin share their target and planned jump route through the relay; every member sees it (map, Route, Ops).
    - Ready check: each pilot's blue-timer end goes with their report (only with the Jump fatigue permission); "fleet ready at".

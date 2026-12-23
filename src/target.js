@@ -1,3 +1,4 @@
+/* offers: TG, tgEl, tdist, ADJ, buildAdj, gateHops, pickGoal, sortStage, computeTarget, setTarget, setPickTarget, pickTargetAt, fitToTarget, tgMk, ly1, ly2, legFuel, fuelTotalText, jumpsWord, gatesWord, renderTarget, fxText, diamond, drawTarget, bindTarget */
 /* target: target system, midpoint, ranked staging systems and a multi-hop jump path (M5).
    All distances are TRUE 3D distances (never the 2D schematic). High-sec can never be a landing. Legs are never longer than the range
    of the chosen ship class and Jump Drive Calibration level. Gate counts come from the stargate map (breadth-first search). */
@@ -16,20 +17,20 @@ const TG_COL = '#ff5d8f', TG_PATH = '#ffe08a', TG_STAGE = '#b48cff', TG_MID = '#
 function tdist(a, b) { const dx = tX[a] - tX[b], dy = tY[a] - tY[b], dz = tZ[a] - tZ[b]; return Math.sqrt(dx * dx + dy * dy + dz * dz); }
 
 /* ---------- stargate jumps from one system to all others (breadth-first search) ---------- */
-let adjS = null, adjL = null;
+const ADJ = { s: null, l: null }; /* gates of system i: l[s[i]] to l[s[i + 1] - 1]; filled by buildAdj() at the first use */
 function buildAdj() {
-  adjS = new Int32Array(N + 1);
-  for (let k = 0; k < G; k++) { adjS[gA[k] + 1]++; adjS[gB[k] + 1]++; }
-  for (let i = 0; i < N; i++) adjS[i + 1] += adjS[i];
-  adjL = new Int32Array(2 * G);
-  const f = adjS.slice(0, N);
-  for (let k = 0; k < G; k++) { adjL[f[gA[k]]++] = gB[k]; adjL[f[gB[k]]++] = gA[k]; }
+  ADJ.s = new Int32Array(N + 1);
+  for (let k = 0; k < G; k++) { ADJ.s[gA[k] + 1]++; ADJ.s[gB[k] + 1]++; }
+  for (let i = 0; i < N; i++) ADJ.s[i + 1] += ADJ.s[i];
+  ADJ.l = new Int32Array(2 * G);
+  const f = ADJ.s.slice(0, N);
+  for (let k = 0; k < G; k++) { ADJ.l[f[gA[k]]++] = gB[k]; ADJ.l[f[gB[k]]++] = gA[k]; }
 }
 function gateHops(src) {
-  if (!adjS) buildAdj();
+  if (!ADJ.s) buildAdj();
   const h = new Int16Array(N).fill(-1), q = new Int32Array(N);
   let a = 0, b = 0; h[src] = 0; q[b++] = src;
-  while (a < b) { const u = q[a++]; for (let e = adjS[u]; e < adjS[u + 1]; e++) { const v = adjL[e]; if (h[v] < 0) { h[v] = h[u] + 1; q[b++] = v; } } }
+  while (a < b) { const u = q[a++]; for (let e = ADJ.s[u]; e < ADJ.s[u + 1]; e++) { const v = ADJ.l[e]; if (h[v] < 0) { h[v] = h[u] + 1; q[b++] = v; } } }
   return h;
 }
 
@@ -124,7 +125,7 @@ function computeTarget0() {
 
 /* ---------- set / clear ---------- */
 function setTarget(i, how) {
-  if (tipSticky) hideTip();
+  if (tipOpen()) hideTip();
   if (TG.pick) setPickTarget(false);
   if (i >= 0 && i === RG.origin) { flash('That is your origin. Pick a different system as the target.'); tgEl.input.value = TG.t >= 0 ? sName[TG.t] : ''; renderTarget(); return; }
   TG.t = i; TG.shown = 8;
