@@ -34,7 +34,7 @@ async function open(browser, opts = {}) {
     deviceScaleFactor: opts.dpr || 1, hasTouch: !!opts.touch, isMobile: !!opts.mobile,
     serviceWorkers: opts.sw ? 'allow' : 'block', /* M17: the phone-app service worker only where a test asks for it */
   });
-  if (!opts.home) await ctx.addInitScript(() => { try { if (!localStorage.getItem('nbo.home1')) localStorage.setItem('nbo.home1', '1'); if (!localStorage.getItem('nbo.landed')) localStorage.setItem('nbo.landed', '1'); } catch (_) { /* storage blocked */ } }); /* 0.17.21: older tests keep their own rooms; opts.home tests the move to N8RTH */
+  if (!opts.home) await ctx.addInitScript(() => { try { if (!localStorage.getItem('nbo.landed')) localStorage.setItem('nbo.landed', '1'); } catch (_) { /* storage blocked */ } });
   if (opts.blockStorage) await ctx.addInitScript(() => {
     for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, { get() { throw new Error('storage blocked'); } });
   });
@@ -49,6 +49,7 @@ async function open(browser, opts = {}) {
     if (m) { log.mocked.push(u); return route.fulfill({ status: m.status || 200, headers: m.headers || { 'access-control-allow-origin': '*' }, body: (typeof m.body === 'string' || Buffer.isBuffer(m.body)) ? m.body : JSON.stringify(m.body) }); }
     if (/workers\.dev\/shared(\?ping=1&role=(trouble|fleet))?$/.test(u)) { log.mocked.push(u); return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: '{"ok":true,"admin":false,"ansi":"","harb":[],"at":0}' }); } /* v0.17.2: an empty alliance list unless a test answers it */
     if (/login\.eveonline\.com\/v2\/oauth\/revoke/.test(u)) { log.mocked.push(u); return route.fulfill({ status: 200, body: '' }); } /* 0.17.74: log out cancels the login */
+    if (/north-black-ops-relay\.northblackops\.workers\.dev\/r\/n8rth\/(sync|leave)/.test(u)) { log.mocked.push(u); return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: JSON.stringify({ ok: true, now: Date.now(), op: null, fleet: null, me: { id: 0, name: 'Nobody', admin: false, fc: false, role: 'fleet', view: {} }, roster: [] }) }); } /* 0.17.76: every login is in HUNTERS; for tests about something else */
     log.external.push(u); return route.abort();
   });
   const page = await ctx.newPage();

@@ -75,12 +75,12 @@ const login = async (page, url) => {
   check('nothing is sent to the relay without a login', calls.length === 0, calls.join(' | '));
   check('the share chip is hidden outside a room', await page.isHidden('#shareChip'));
   console.log('Join a room (logged in)');
-  await page.evaluate(() => localStorage.setItem('nbo.hunters', JSON.stringify({ joined: false }))); /* a pilot who left; a new pilot joins by itself (M17h) */
-  await login(page, url); await page.click('#tabs [data-tab="hunters"]'); await sleep(200);
-  check('0.17.75: no room to name, no key, no Demo mode; a pilot who left sees one button', /You are not in N8RTH on this browser/.test(await txt(page)) && await page.isVisible('#huJoin') && !(await page.$('#huRoom')) && !(await page.$('#huKey')) && !(await page.$('#huDemo')));
-  await page.click('#huJoin');
+  await page.evaluate(() => localStorage.setItem('nbo.hunters', JSON.stringify({ joined: false, share: 'on' }))); /* 0.17.75 and older: a pilot who had left the room */
+  await login(page, url); await page.click('#tabs [data-tab="hunters"]'); await until(async () => R.syncs > 0); await sleep(300);
+  check('0.17.76: nothing to join or leave; a pilot who had left is connected but shares nothing', R.reports.length === 0 && /Share my location: OFF/.test(await txt(page)) && !/room|N8RTH/i.test(await txt(page)) && !(await page.$('#huJoin')) && !(await page.$('#huLeave')));
+  await page.evaluate(() => localStorage.removeItem('nbo.hunters')); await login(page, url); await page.click('#tabs [data-tab="hunters"]');
   await until(async () => R.reports.length > 0 && /Trouble Four/.test(await txt(page)));
-  check('sharing is ON by default after admission: a report is sent at once as FLEET (0.17.69: Hunter is only given)', R.reports.length >= 1 && R.reports[0].role === 'fleet' && R.reports[0].system === O[0], JSON.stringify(R.reports[0]));
+  check('sharing is ON by default after admission: a report is sent at once as FLEET (0.17.69: Hunter is only given)', R.reports[0].role === 'fleet' && await until(async () => R.reports.at(-1).system === O[0], 12000), JSON.stringify(R.reports.slice(0, 3)));
   { await sleep(300); const s0 = R.syncs; await page.evaluate(() => { const h = __nbo.hunters; h.poll(); h.poll(); h.poll(); h.poll(); }); await sleep(1200);
     check('v0.15.2: four quick poll calls make at most two syncs (no second polling loop)', R.syncs - s0 <= 2, String(R.syncs - s0)); }
   check('one request reports and reads the roster (sync)', calls.some((x) => /POST \/r\/n8rth\/sync/.test(x)) && !calls.some((x) => /\/r\/n8rth\/(report|roster)/.test(x)));
@@ -144,7 +144,7 @@ const login = async (page, url) => {
   let n0 = R.reports.length;
   await page.click('#huHide'); await until(async () => R.reports.length > n0 && R.reports.at(-1).hidden === true);
   check('HIDDEN: still reporting, flagged hidden', R.reports.at(-1).hidden === true);
-  check('HIDDEN: the pilot is told nobody sees them and Admins can override', /HIDDEN: your location still goes to the room/.test(await txt(page)) && /SHARING HIDDEN/.test(await page.textContent('#shareChip')));
+  check('HIDDEN: the pilot is told nobody sees them and Admins can override', /HIDDEN: your location is still sent/.test(await txt(page)) && /SHARING HIDDEN/.test(await page.textContent('#shareChip')));
   await page.click('#huHide'); await until(async () => R.reports.at(-1).hidden === false);
   check('stop hiding: back to ON', R.reports.at(-1).hidden === false);
   await page.evaluate((cid) => localStorage.setItem('nbo.alts', JSON.stringify([{ id: 90000002, name: 'Alt Pilot', rt: 'r2', cid, share: 'on', role: 'hunter' }])), CFG.clientId);
@@ -162,7 +162,7 @@ const login = async (page, url) => {
   const na = R.altReports.length; await sleep(6500);
   check('...and it stops reporting', R.altReports.length === na);
 
-  console.log('Log out and Leave the room (v0.16.2)');
+  console.log('Log out and OFF (v0.16.2)');
   await page.click('[data-alt-share="90000002:on"]'); await until(async () => R.altReports.length > na);
   await until(async () => R.roster.has(1)); const lv0 = R.leaves, al0 = R.altLeaves;
   await page.click('#acctBtn'); await page.click('#logoutBtn');
@@ -174,14 +174,8 @@ const login = async (page, url) => {
   await login(page, url); await page.click('#tabs [data-tab="hunters"]');
   await until(async () => R.roster.has(1) && R.altReports.length > nar, 12000);
   check('logging in again rejoins the room with sharing as it was', R.roster.has(1) && R.altReports.length > nar && /Share my location: ON/.test(await txt(page)));
-  const lv1 = R.leaves, al1 = R.altLeaves;
-  await page.click('#huLeave');
-  await until(async () => R.leaves > lv1 && R.altLeaves > al1);
-  check('"Leave the room on this browser" removes me and my extra characters', R.leaves === lv1 + 1 && R.altLeaves === al1 + 1 && !R.roster.has(1));
-  const nr2 = R.reports.length, nar2 = R.altReports.length; await sleep(12000);
-  check('...nothing more is sent, and the Join button is shown', R.reports.length === nr2 && R.altReports.length === nar2 && await page.isVisible('#huJoin'));
-  await page.click('#huJoin'); await until(async () => page.evaluate(() => __nbo.hunters.HU.st === 'in'));
-  check('...after joining again, sharing stays OFF until I switch it on', !R.roster.has(1) && /Share my location: OFF/.test(await txt(page)));
+  const lv1 = R.leaves; await page.click('#huShare'); await until(async () => R.leaves > lv1); const nr2 = R.reports.length; await sleep(12000);
+  check('OFF takes me off the list and nothing more is sent', !R.roster.has(1) && R.reports.length === nr2 && /Share my location: OFF/.test(await txt(page)));
   await page.click('#huShare'); await until(async () => R.roster.has(1));
 
   console.log('Busy system');

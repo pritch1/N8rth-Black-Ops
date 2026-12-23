@@ -31,7 +31,6 @@ const handle = async (route, rq) => {
   const first = R.calls[0];
   check('a logged-in pilot is placed in N8RTH by themselves (even if they were in another room)', first && first.room === 'n8rth' && R.calls.every((x) => x.room === 'n8rth'), JSON.stringify(R.calls.slice(0, 3)));
   check('...with no room key, and the old key is gone from the browser', (await page.evaluate(() => localStorage.getItem('nbo.roomkey'))) === null && R.calls.every((x) => x.key === ''), JSON.stringify(R.calls.slice(0, 2)));
-  check('...and it happens only once (the choice is remembered)', await page.evaluate(() => localStorage.getItem('nbo.home1') === '1'));
   const inv = await page.evaluate(() => __nbo.hunters && __nbo.hunters.invite ? __nbo.hunters.invite('fleet') : null);
   if (inv !== null) check('a N8RTH fleet link carries no key', /#join=n8rth&role=fleet$/.test(inv), inv);
   await page.evaluate(() => { location.hash = 'join=oldroom&k=old-room-key-1&role=hunter'; }); await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);

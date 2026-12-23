@@ -159,14 +159,14 @@ async function brOpenFleet(rec, zk) { /* zk: also ask zKillboard */
 /* ---------- 0.17.4: saved reports (FC/Admin save on the relay; anyone with the link reads it; 90 days) ---------- */
 async function brSave() {
   const B = BR.cur; if (!B || !B.kills || B.saving) return;
-  if (!(HU.me && (HU.me.fc || HU.me.admin))) { flash('Only an FC or Admin in a HUNTERS room saves reports.'); return; }
+  if (!(HU.me && (HU.me.fc || HU.me.admin))) { flash('Only an FC or Admin saves reports.'); return; }
   const F = B.fleet, body = { t0: F ? F.t0 : B.t0, t1: F ? F.t1 : B.t1, kills: B.kills.slice(0, 600).map((k) => [k.id, k.h || '', Math.round(k.isk)]), sys: [...B.sys.keys()].map(sysId),
     fleet: F ? { byName: F.rec.byName, endByName: F.rec.endByName || '', peak: F.rec.peak || 0, sys: F.rec.sys, pilots: F.rec.pilots } : null };
   B.saving = true; renderBrWin();
   try {
     const { s, j } = await huCall('rep', body);
     if (s === 200 && j && j.ok) { B.saved = { id: j.id, until: j.until }; brCopy(brSavedUrl(j.id)); flash('Report saved for 90 days. Link copied.'); }
-    else flash(j && j.error === 'daily_limit' ? 'This room has saved 20 reports today (the daily limit).' : 'The relay refused that (' + ((j && j.error) || s) + ').');
+    else flash(j && j.error === 'daily_limit' ? '20 reports were saved today (the daily limit).' : 'The relay refused that (' + ((j && j.error) || s) + ').');
   } catch (_) { flash('The relay could not be reached.'); }
   B.saving = false; renderBrWin();
 }
@@ -260,7 +260,7 @@ function brText() {
     L.push('', (x === 'A' ? 'Us' : x === 'B' ? 'Enemy' : 'Third party') + ': ' + s.pilots.size + ' pilots seen, lost ' + s.lost + ' ships (' + iskText(s.iskLost) + ')' + (s.eff !== null ? ', efficiency ' + s.eff + '%' : ''));
     L.push('  ' + [...s.groups].sort((a, b) => b[1].size - a[1].size).slice(0, 8).map(([g, p]) => kbName(g) + ' ' + p.size).join(', '));
   }
-  L.push('', 'Pilots seen = on a killmail. Public killmail data.' + (B.fleet ? ' Fleet = the room\'s reports while the fleet was up.' : '') + ' ' + (B.saved ? brSavedUrl(B.saved.id) : brShareUrl()));
+  L.push('', 'Pilots seen = on a killmail. Public killmail data.' + (B.fleet ? ' Fleet = what pilots shared while the fleet was up.' : '') + ' ' + (B.saved ? brSavedUrl(B.saved.id) : brShareUrl()));
   return L.join('\n');
 }
 
@@ -374,7 +374,7 @@ function renderBrFleet(box) { /* 0.17.3: the fleet part (FC/Admin only: the reco
   if (C.n) fb.append(brMk('div', 'sub', 'Black Ops bridge: ' + C.bridge + ' can take it · ' + C.conduit + ' conduit only · ' + C.neither + ' cannot be bridged.'));
   const d = brMk('details'), sm = brMk('summary', '', 'Pilots (' + C.pilots + ')'); d.append(sm);
   for (const p of R.pilots) { const r = brMk('div', 'opr'); r.append(brMk('b', '', p.name), brMk('span', '', p.ships.length ? p.ships.map((t) => (SDB.id.get(+t) || [0, kbName(+t, 'ship')])[1]).join(', ') : 'no ship type')); d.append(r); }
-  fb.append(d, brMk('div', 'sub', 'From the room\'s reports while the fleet was up (pilots who were OFF or HIDDEN are not in it). A pilot who changed ship counts once per ship type.'));
+  fb.append(d, brMk('div', 'sub', 'From what pilots shared while the fleet was up (pilots who were OFF or HIDDEN are not in it). A pilot who changed ship counts once per ship type.'));
   fb.append(brMk('div', 'sub', 'Kills: a fleet pilot on the killmail during their time in the fleet (any system), or our kills in the fleet\'s systems during the fleet; 30 seconds either side.'));
   if (F.kerr) fb.append(brMk('div', 'sub warnl', 'Kills: ' + F.kerr + '.'));
   if (F.znote) fb.append(brMk('div', 'sub', F.znote + '.'));

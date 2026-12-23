@@ -71,7 +71,7 @@
         <li><b>Location</b> · your system on the map</li>
         <li id="fatRow"><b>Jump fatigue</b> · your blue timer in the Timers window and the route timing <i class="pst" data-perm="Fat"></i></li>
         <li id="kmRow"><b>Killmails</b> · your recent kills and losses in My stats <i class="pst" data-perm="Km"></i></li>
-        <li id="shipRow"><b>Ship type</b> · the ship class follows the ship you fly; HUNTERS shows it to your room <i class="pst" data-perm="Ship"></i></li>
+        <li id="shipRow"><b>Ship type</b> · the ship class follows the ship you fly; HUNTERS shows it to those who may see you <i class="pst" data-perm="Ship"></i></li>
         <li id="wpRow"><b>Waypoints</b> · set your autopilot destination in the game from this page <i class="pst" data-perm="Wp"></i></li>
         <li id="fleetRow"><b>Fleet</b> · read your fleet into the Fleet tab (EVE gives the list to the fleet boss only) <i class="pst" data-perm="Fleet"></i></li>
         <li id="structRow"><b>Structures</b> · find the Ansiblex bridges you can see in the game (experimental) <i class="pst" data-perm="Struct"></i></li>
@@ -107,7 +107,7 @@
       <section class="win" id="win-br" aria-label="Battle report" hidden><div class="wh"><h2>Battle report</h2><button type="button" class="wx" aria-label="Close Battle report">✕</button></div><div id="brBody" class="wb"></div></section>
       <section class="win" id="win-stats" aria-label="My stats" hidden><div class="wh"><h2>My stats</h2><button type="button" class="wx" aria-label="Close My stats">✕</button></div><div id="statsBody" class="wb"></div></section>
       <section class="win" id="win-system" data-win="system" aria-label="System" hidden><div class="wh"><h2>System</h2><button type="button" class="wx" aria-label="Close System">✕</button></div><div class="wb"><div id="sysBody"></div></div></section>
-      <section class="win" id="win-links" data-win="links" aria-label="Links" hidden><div class="wh"><h2>Links</h2><button type="button" class="wx" aria-label="Close Links">✕</button></div><div class="wb"><label class="chk"><input type="checkbox" data-layer="huLines" checked> Hunter → trouble maker lines</label><label class="chk"><input type="checkbox" data-layer="ansiblex" checked> Ansiblex bridges</label><button id="lkAnsi" class="btn sm" type="button">Edit Ansiblex bridges (PULSE)</button><p class="sub">Hunter lines appear when you are in a HUNTERS room (or Demo). Bridges are typed in PULSE.</p><h3 class="sh">Battle reports</h3><div class="row"><button id="lkFights" class="btn sm" type="button">Our fights</button><button id="lkBr" class="btn sm pri" type="button">Latest battle report</button></div></div></section>
+      <section class="win" id="win-links" data-win="links" aria-label="Links" hidden><div class="wh"><h2>Links</h2><button type="button" class="wx" aria-label="Close Links">✕</button></div><div class="wb"><label class="chk"><input type="checkbox" data-layer="huLines" checked> Hunter → trouble maker lines</label><label class="chk"><input type="checkbox" data-layer="ansiblex" checked> Ansiblex bridges</label><button id="lkAnsi" class="btn sm" type="button">Edit Ansiblex bridges (PULSE)</button><p class="sub">Bridges are typed in PULSE.</p><h3 class="sh">Battle reports</h3><div class="row"><button id="lkFights" class="btn sm" type="button">Our fights</button><button id="lkBr" class="btn sm pri" type="button">Latest battle report</button></div></div></section>
       <section class="win" id="win-pin" data-win="pin" aria-label="Pins" hidden><div class="wh"><h2>Pins</h2><button type="button" class="wx" aria-label="Close Pins">✕</button></div><div class="wb"><div id="pinBody"></div></div></section>
       <section class="win" id="win-settings" data-win="settings" aria-label="Settings" hidden><div class="wh"><h2>Settings</h2><button type="button" class="wx" aria-label="Close Settings">✕</button></div><div class="wb"><div class="kbh">Feedback</div><div class="fbrow"><button id="fbSend" class="btn sm pri" type="button">Send feedback</button><span id="fbWho" class="sub"></span><span id="fbCount" class="sub">0 / 1000</span></div><textarea id="fbText" maxlength="1000" rows="3" aria-label="Your feedback" placeholder="What is broken, confusing or missing?"></textarea><div id="urWrap" hidden><div class="kbh">Pilots</div><button id="urOpen" class="btn sm" type="button">Users and roles</button></div><div class="kbh" id="charsHead">My characters</div><div id="acctAlts" class="acctalts"></div><details id="fbAdminWrap" class="stfold" hidden><summary>Admin: feedback and card pictures</summary><button id="fbLoad" class="btn sm" type="button">Show notes</button> <button id="fbCopy" class="btn sm" type="button">Copy all</button><div id="fbBox" class="stbox" aria-live="polite"></div><button id="cpLoad" class="btn sm" type="button">Show card pictures</button><div id="cpBox" class="stbox" aria-live="polite"></div></details><details id="stWrap" class="stfold" hidden><summary>Admin: server status</summary><div id="stBox" class="stbox" aria-live="polite"></div><button id="stCheck" class="btn sm" type="button">Check now</button></details><div class="kbh">Help</div><p class="sub">Map keys: arrows move, + and − zoom, 0 shows everything, Esc closes.</p><button type="button" class="btn sm" data-about>About and privacy</button></div></section>
     </div>
@@ -333,8 +333,8 @@
 </div>
 <div id="invite" class="overlay" hidden>
   <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="inviteT" aria-describedby="inviteTx">
-    <div class="dh"><h2 id="inviteT">Join room?</h2></div>
-    <div class="users"><p id="inviteTx"></p><div class="row"><button id="inviteYes" class="btn pri" type="button">Join and share</button><button id="inviteNo" class="btn" type="button">Not now</button></div></div>
+    <div class="dh"><h2 id="inviteT">Share?</h2></div>
+    <div class="users"><p id="inviteTx"></p><div class="row"><button id="inviteYes" class="btn pri" type="button">Share</button><button id="inviteNo" class="btn" type="button">Not now</button></div></div>
   </div>
 </div>
 <div id="users" class="overlay" hidden>
@@ -352,9 +352,9 @@
       <h3>The short version</h3>
       <ul>
         <li>The map works without logging in.</li>
-        <li>With a login, your location is read by this page in your browser. It goes to nobody else but the corporation's room, N8RTH (HUNTERS tab).</li>
-        <li>In a room, sharing is <b>ON</b> until you switch it <b>OFF</b>.</li>
-        <li><b>Closing the page does not switch it off.</b> Switch to OFF, log out or leave the room first.</li>
+        <li>With a login, your location is read by this page in your browser. It goes to nobody but our server, for the HUNTERS tab of the corporation.</li>
+        <li>Sharing is <b>ON</b> from your first login until you switch it <b>OFF</b>.</li>
+        <li><b>Closing the page does not switch it off.</b> Switch to OFF or log out first.</li>
       </ul>
 
       <h3>Without a login</h3>
@@ -364,23 +364,23 @@
       <ul>
         <li>EVE always asks for your location. Every other permission is your choice.</li>
         <li>The login is kept in this browser. Your location is read about every 6 seconds (every 30 while the page is hidden).</li>
-        <li>Fatigue, killmails, fleet, structures and waypoints are used by this page in your browser. Ship type is too, and HUNTERS shows it to your room.</li>
+        <li>Fatigue, killmails, fleet, structures and waypoints are used by this page in your browser. Ship type is too, and HUNTERS shows it to those who may see you.</li>
         <li>My stats and the Kills window ask zKillboard about your character, corporation or alliance by ID number. Portraits come from CCP's image server.</li>
         <li>Intel chat: your chat log is read in your browser and is never sent. The same goes for a pasted d-scan.</li>
       </ul>
 
       <h3>HUNTERS: what is shared</h3>
-      <p>Only in N8RTH, the one room of the corporation. You are in it when you log in, and sharing starts by itself, also after a reload, until you choose OFF.</p>
+      <p>Only pilots of the corporation are in it. Sharing starts by itself when you log in, also after a reload, until you choose OFF.</p>
       <ul>
-        <li>Sent to the room: your character name and ID, role (fleet, trouble maker or hunter), solar system, ship type (if you gave that permission), when your blue timer ends (if you gave the Jump fatigue permission), whether you are hidden, and the time.</li>
-        <li>The servers look up your public corporation and alliance: only pilots of The Northerners get an answer. This is asked again about every 30 minutes and each time your login is renewed. If you leave the corporation you are taken out of the room.</li>
+        <li>Sent to our server: your character name and ID, role (fleet, trouble maker or hunter), solar system, ship type (if you gave that permission), when your blue timer ends (if you gave the Jump fatigue permission), whether you are hidden, and the time.</li>
+        <li>The servers look up your public corporation and alliance: only pilots of The Northerners get an answer. This is asked again about every 30 minutes and each time your login is renewed. If you leave the corporation you are taken off the list.</li>
         <li>Each request carries your short-lived EVE login pass (about 20 minutes) to prove who you are. The server code checks it and does not store it. The pass holds whatever permissions you ticked.</li>
       </ul>
 
       <h3>Who sees it</h3>
       <ul>
         <li><b>FC and Admin</b> see everyone who is sharing.</li>
-        <li><b>Hunters are protected.</b> Hunter is a role an FC or Admin gives; nobody can choose it. Besides FCs and Admins, only trouble makers an FC or Admin approved see them, and approved hunters see each other.</li>
+        <li><b>Hunters are protected.</b> Hunter is a role an FC or Admin gives; only an Admin can choose it. Besides FCs and Admins, only trouble makers an FC or Admin approved see them, and approved hunters see each other.</li>
         <li>A <b>hunter</b> sees approved trouble makers. Everyone else (fleet pilots, trouble makers without approval) sees only their own entry.</li>
         <li>What you are shown follows your main login on this page, not your extra characters.</li>
         <li>The HUNTERS tab shows how many people can see you now.</li>
@@ -388,38 +388,38 @@
 
       <h3>HIDDEN, and the Admin override</h3>
       <p>HIDDEN still sends your location to the server, but members and FCs do not see you.</p>
-      <p><b>A room Admin can still see you</b> by ticking "See hidden pilots". This is written to the room's audit trail with the Admin's name and the time. <b>You are not told on screen</b>, and only Admins can read the audit trail.</p>
+      <p><b>An Admin can still see you</b> by ticking "See hidden pilots". This is written to the audit trail with the Admin's name and the time. <b>You are not told on screen</b>, and only Admins can read the audit trail.</p>
 
       <h3>OFF</h3>
       <ul>
-        <li>OFF removes you from the room at once and nothing more is sent.</li>
+        <li>OFF takes you off the list at once and nothing more is sent.</li>
         <li>Each extra character on this browser has its own switch. Set every one to OFF.</li>
-        <li><b>Log out</b> and <b>Leave the room on this browser</b> also take you and every extra character on this browser out of the room at once. After Log out, logging in again rejoins with sharing as it was. After Leave, sharing stays OFF.</li>
-        <li>If you close the page while ON or HIDDEN, your last position stays in the room, marked "not reporting" (hidden pilots stay hidden). It is forgotten once nobody in the room has been online for a few minutes.</li>
+        <li><b>Log out</b> also takes you and every extra character on this browser off the list at once. Logging in again brings sharing back as it was.</li>
+        <li>If you close the page while ON or HIDDEN, your last position stays on the list, marked "not reporting" (hidden pilots stay hidden). It is forgotten once nobody has been online for a few minutes.</li>
       </ul>
 
       <h3>Ops: shared op and Discord</h3>
       <ul>
-        <li>An FC or Admin can share a target and planned jump route with the room. Every member sees it. It is kept with the room settings for up to 24 hours.</li>
+        <li>An FC or Admin can share a target and planned jump route. Every member sees it. It is kept for up to 24 hours.</li>
         <li><b>FLEET role:</b> line pilots who share as FLEET are seen only by FCs and Admins (system, ship, jumps).</li>
-        <li><b>Links with a role:</b> opening one asks you first. Nothing is joined or shared by opening a link.</li>
+        <li><b>Links with a role:</b> opening one asks you first. Nothing is shared by opening a link.</li>
         <li><b>Pilots using the tool:</b> when a pilot of the corporation opens the page (and every 5 minutes while it is open), the relay notes their name, corporation, alliance, whether they chose fleet or trouble maker, and when they were first and last seen. The same goes for each extra character. No location. FCs and Admins can read the list (Settings › Users and roles); a pilot not seen for 7 days is deleted, unless they hold a role: then the name and role stay.</li>
-        <li><b>Fleet up:</b> while an FC or Admin has a fleet up (at most 12 hours), the room records the name of every pilot who reports, the ship types they fly, and the list of systems the fleet passes through (not who was where). HIDDEN and OFF pilots are not recorded. Only FC and Admin can read it, for the fleet report; members see only that a fleet is up. It is kept with the room settings until 24 hours after the fleet ends, or until an FC or Admin presses Forget.</li>
-        <li>A room Admin can store a Discord webhook on the relay. FC and Admin pages then post short alerts there (trouble maker in range, camp on the op route, fleet ready), with system and pilot names. <b>Anyone who can read that Discord channel sees them.</b> The webhook address is never sent back to any page.</li>
+        <li><b>Fleet up:</b> while an FC or Admin has a fleet up (at most 12 hours), our server records the name of every pilot who reports, the ship types they fly, and the list of systems the fleet passes through (not who was where). HIDDEN and OFF pilots are not recorded. Only FC and Admin can read it, for the fleet report; members see only that a fleet is up. It is kept until 24 hours after the fleet ends, or until an FC or Admin presses Forget.</li>
+        <li>An Admin can store a Discord webhook on the relay. FC and Admin pages then post short alerts there (trouble maker in range, camp on the op route, fleet ready), with system and pilot names. <b>Anyone who can read that Discord channel sees them.</b> The webhook address is never sent back to any page.</li>
         <li>The watchlist stays in this browser. Names pasted into the Local reader are sent to EVE (ESI) to look up their corporations; a d-scan stays in this browser.</li>
         <li>The installed phone app keeps a copy of this page on your device, so the map opens offline. Nothing else is kept.</li>
         <li>Battle reports use public killmails only. A battle report link is a random code: the times, systems, pilot IDs and side changes it stands for are kept by our relay, not in the address. <b>Anyone who has the link can open the report</b>, and a Discord card shows the system and time as text. Fleet reports may ask zKillboard and EVE for public killmails from your browser.</li>
-        <li><b>Saved reports:</b> an FC or Admin can save a battle or fleet report on the relay for 90 days. <b>Anyone with its link can open it without logging in</b>: the kills and, for a fleet report, the pilot names and the ship types they flew. It holds no room name, room key or locations.</li>
+        <li><b>Saved reports:</b> an FC or Admin can save a battle or fleet report on the relay for 90 days. <b>Anyone with its link can open it without logging in</b>: the kills and, for a fleet report, the pilot names and the ship types they flew. It holds no locations.</li>
       </ul>
 
       <h3>What the servers keep, and for how long</h3>
       <ul>
-        <li><b>Locations and blue timers:</b> HUNTERS keeps them in memory only, never on disk. They go when you switch OFF, or when the room goes to sleep.</li>
-        <li><b>Fleet up</b> (FC/Admin): while a fleet is up, the in-game fleet boss's page reads EVE's fleet member list once a minute and shows every member's system and ship to the room's FC and Admin only (members who choose HIDDEN are left out). Systems are kept in the room's memory only; the fleet record keeps names, ships and the fleet's systems.</li>
-        <li><b>N8RTH</b> (the corp room): when you log in with EVE you are placed in it and share your location there (switch it OFF or HIDDEN in HUNTERS at any time). Other pilots see only their own pin; the FCs and the Admin see everyone.</li>
+        <li><b>Locations and blue timers:</b> HUNTERS keeps them in memory only, never on disk. They go when you switch OFF, or when nobody has been online for a few minutes.</li>
+        <li><b>Fleet up</b> (FC/Admin): while a fleet is up, the in-game fleet boss's page reads EVE's fleet member list once a minute and shows every member's system and ship to FCs and Admins only (members who choose HIDDEN are left out). Systems are kept in the server's memory only; the fleet record keeps names, ships and the fleet's systems.</li>
+        <li><b>HUNTERS</b>: when you log in with EVE you share your location there (switch it OFF or HIDDEN at any time). Other pilots see only their own pin; the FCs and the Admin see everyone.</li>
         <li><b>Server fleet read</b> (fleet bosses who choose it, Ops › Let the server read my fleet): a second EVE login that asks only for the fleet permission. Its key is kept by our server, encrypted, used only to read that pilot's fleet once a minute while a fleet is up, and deleted on Stop, when EVE revokes it (you can revoke it on EVE's own site), or after 30 days unused. Your main login still stays in this browser.</li>
         <li><b>Feedback</b> (Settings › Send feedback): your note, the page version, and your character name if you are logged in. Only the page Admin reads it; kept 90 days. Your address is used only to limit how many notes are sent and is not stored.</li>
-        <li><b>Room settings</b> (kept until changed, with no automatic expiry): settings, the Discord webhook address (if set), and the name and ID of every pilot who has been admitted. The shared op is kept for up to 24 hours. A fleet record (pilot names, ship types, the fleet's systems) is kept until 24 hours after the fleet ends.</li>
+        <li><b>Settings of HUNTERS and Ops</b> (kept until changed, with no automatic expiry): settings, the Discord webhook address (if set), and the name and ID of every pilot who has used it. The shared op is kept for up to 24 hours. A fleet record (pilot names, ship types, the fleet's systems) is kept until 24 hours after the fleet ends.</li>
         <li><b>Roles</b> (one list for the whole site, kept until changed): the ID and name of every pilot who was given a role or approved.</li>
         <li class="lconly" hidden><b>Locator</b> (you see this because you have the role): the target list, who added each target, where and in what ship each was seen (public killmails and locate results) for 90 days, who was on the same public kills (for company), the last alerts and which of them you closed, the Discord webhook address if the owner set one (encrypted), and an encrypted key for each linked locator character with the main it belongs to. The key lets the server read that character's EVE notifications; only locate results for listed targets are kept. It is deleted on Remove, when EVE revokes it, or when the main loses the role or leaves the corporation. Only pilots with the role see the list; alerts go to those who are also FC or Admin, and to the owner's Discord channel if set. Usual hours, home systems and company come from public killmails only (zKillboard and EVE). The owner also sees which characters are linked to whom.</li>
         <li><b>Saved reports:</b> kept 90 days from saving, then deleted. Each holds the kill IDs and values, the systems, the name of who saved it and, for a fleet report, the pilot names and ship types.</li>

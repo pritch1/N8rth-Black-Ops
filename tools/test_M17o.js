@@ -35,7 +35,7 @@ const LOC = { [OWN]: D, 201: D, 202: sysId('T5ZI-S'), 203: sysId('8QT-H4'), 204:
   });
   const own = await pilot(OWN);
   await own.settings(); await own.page.click('#urOpen'); await until(() => row(own, 204).count());
-  check('the list opens from Settings: the owner on top, Admin and FC, marked Owner', (await own.page.locator('#urRows .ur').first().getAttribute('data-pilot')) === String(OWN) && /Owner/.test(await row(own, OWN).textContent()) && (await tags(own, OWN)) === 'Admin,FC,Locator,Fleet');
+  check('the list opens from Settings: the owner on top, Admin and FC, marked Owner', (await own.page.locator('#urRows .ur').first().getAttribute('data-pilot')) === String(OWN) && /Owner/.test(await row(own, OWN).textContent()) && (await tags(own, OWN)) === 'Admin');
   check('...with every pilot who opened the page, extra characters too, and what they chose', (await tags(own, 204)) === 'Trouble maker' && (await tags(own, 205)) === 'Fleet' && (await tags(own, 206)) === 'Fleet');
   await press(own, 201, 'fc'); await until(async () => /FC/.test(await tags(own, 201)));
   check('one tap gives FC', (await tags(own, 201)) === 'FC,Fleet');
@@ -84,9 +84,12 @@ const LOC = { [OWN]: D, 201: D, 202: sysId('T5ZI-S'), 203: sysId('8QT-H4'), 204:
   await press(fc, 202, 'hunter'); await until(async () => !/Hunter/.test(await tags(fc, 202)));
   await hugo.poll(); check('Hunter taken away: back to FLEET, and nobody else is sent', (await hugo.names()) === '' && (await hugo.page.evaluate(() => __nbo.hunters.HU.me.role)) === 'fleet' && !/approved/.test(await row(fc, 202).textContent()));
   await own.page.click('#urOpen'); await until(() => own.page.locator('[data-ur="allfc"]').count()); await own.page.click('[data-ur="allfc"]'); await own.page.click('#urAll [data-ur="yes"]'); await until(async () => !/FC/.test(await tags(own, 201)));
-  await fc.poll(); check('"Revoke all FC": the owner keeps it; the open list closes on the former FC\'s page', /FC/.test(await tags(own, OWN)) && await until(async () => !(await fc.page.isVisible('#users')) && !(await fc.page.isVisible('#urWrap'))));
-  await own.page.click('#usersX'); await own.page.click('#tabs [data-tab="hunters"]'); await own.page.click('#huAdmin summary'); await until(async () => /Allow rules/.test(await own.body()));
+  await fc.poll(); check('"Revoke all FC": the owner stays Admin; the open list closes on the former FC\'s page', /Admin/.test(await tags(own, OWN)) && await until(async () => !(await fc.page.isVisible('#users')) && !(await fc.page.isVisible('#urWrap'))));
+  await own.page.click('#usersX'); await own.page.click('#tabs [data-tab="hunters"]'); await own.page.click('#huAdmin summary'); await until(async () => /Audit trail/.test(await own.body()));
   check('Room admin has no role buttons or "Who sees what" any more; it points to Settings', !/Grant FC|Who sees what|Make Admin/.test(await own.body()) && /Users and roles/.test(await own.body()));
+  await own.page.click('#huBody [data-role="hunter"]'); check('0.17.76: an Admin can show as Hunter: the server lists them as one', await until(async () => stores.get('n8rth').get('cfg').hunters.includes(OWN) && (await own.page.evaluate(() => __nbo.hunters.HU.me.role)) === 'hunter' && (await own.page.getAttribute('#huBody [data-role="hunter"]', 'aria-pressed')) === 'true'));
+  await own.page.click('#huBody [data-role="trouble"]'); check('...and go back to Trouble maker in one press', await until(async () => !stores.get('n8rth').get('cfg').hunters.includes(OWN) && (await own.page.evaluate(() => __nbo.hunters.HU.me.role)) === 'trouble'));
+  await own.settings(); await own.page.click('#urOpen'); await until(() => row(own, OWN).count()); await row(own, OWN).locator('.urh').click(); check('the Admin row has one tag and no list of roles to tick', (await tags(own, OWN)) === 'Admin' && !(await row(own, OWN).locator('[data-ur]').count()) && /has every role/.test(await row(own, OWN).textContent())); await own.page.click('#usersX'); await own.page.click('#tabs [data-tab="hunters"]');
   check('invite links: fleet and trouble maker, no hunter link', (await own.page.$$eval('#huInvite [data-invite]', (l) => l.map((x) => x.dataset.invite).join())) === 'fleet,trouble');
   const err = all.flatMap((c) => c.log.errors.filter((e) => !/^console: Failed to load resource/.test(e))); check('no page errors', err.length === 0, err.join(' | ').slice(0, 300));
   await browser.close(); srv.close(); for (const r of rooms.values()) clearTimeout(r.keep);
