@@ -1,0 +1,117 @@
+/* Colours, header, menu, result, trophies, pictures and the kill card. */
+[hidden]{display:none!important}
+@font-face{font-family:"NBO Nord";src:url(data:font/woff2;base64,__FONT__) format("woff2");font-display:swap}
+:root{
+  --bg:#05080d; --panel:#0a1019; --panel2:#0d1724; --line:#1c2b3c; --line2:#2a4058;
+  --text:#d6e2ee; --muted:#7f93a8; --accent:#4fd1e8; --amber:#ffb454; --red:#ff5d5d; --green:#5bd68a;
+  --font:"NBO Nord",system-ui,sans-serif;
+  --nord:"NBO Nord",Bahnschrift,"Segoe UI",system-ui,sans-serif;
+  --mono:"NBO Nord",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:56px}
+body{margin:0;background:var(--bg);color:var(--text);font:15.5px/1.45 var(--font);-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:920px;margin:0 auto;padding:0 12px 40px}
+header.top{background:linear-gradient(#0b121c,#080d15);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;padding-top:10px;padding-bottom:10px}
+h1{margin:0;font:400 19px/1 var(--nord);letter-spacing:.09em;white-space:nowrap}
+h1 i{font-style:normal;color:var(--accent);opacity:.75}
+.sub{color:var(--muted);font-size:13.5px}
+.chip{display:inline-block;font:600 12.5px var(--mono);letter-spacing:.04em;padding:3px 8px;border-radius:999px;border:1px solid var(--line2);background:#0d1624;color:var(--accent)}
+.brand{display:flex;align-items:center;gap:10px}.brand .home{display:block;width:36px;height:36px;flex:none}.brand .home img{display:block;width:36px;height:36px;border-radius:7px}
+a.chip.back{text-decoration:none;border-color:var(--accent);padding:5px 12px}
+.podrow{display:flex;justify-content:flex-end;margin-top:10px}.podb{display:flex;align-items:center;gap:9px;border:1px solid var(--amber);border-radius:10px;padding:6px 12px 6px 8px;background:#1a1409;color:inherit;text-decoration:none;font-size:14px;line-height:1.35}.podb .pic,.podb .pic>*{display:block;width:40px;height:40px}.podb b{color:var(--amber);font-weight:400;text-transform:uppercase;letter-spacing:.07em}
+.chip.demo{color:var(--amber);border-color:#6b4a1c;background:#1a1409}
+.banner{margin:12px 0 0;padding:8px 10px;border:1px solid #6b4a1c;background:#1a1409;border-radius:8px;color:#f3d9ad;font-size:14px}
+nav.mini{position:sticky;top:0;z-index:20;background:rgba(5,8,13,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+nav.mini .wrap{display:flex;gap:6px;overflow-x:auto;padding-top:7px;padding-bottom:7px;scrollbar-width:none}
+nav.mini a{flex:none;color:var(--text);text-decoration:none;font-size:14px;padding:5px 11px;border:1px solid var(--line2);border-radius:999px;background:#0a111b}
+nav.mini a:hover,nav.mini a.on{border-color:var(--accent);color:var(--accent)}
+section{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+section>h2{margin:0 0 2px;font:400 17px/1.2 var(--nord);letter-spacing:.08em;text-transform:uppercase}
+section>.sub{margin:0 0 10px}
+/* hero */
+#hero{background:linear-gradient(160deg,#0d1b2b,#0a1019 60%);border-color:var(--line2)}
+.kick{font:600 13.5px var(--mono);letter-spacing:.06em;color:var(--accent);text-transform:uppercase}
+.headline{margin:4px 0 6px;font:400 31px/1.08 var(--nord);letter-spacing:.04em}
+.deck{margin:0 0 10px;font-size:16.5px;color:#c3d3e3}
+.bigs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.big{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 10px 8px;text-align:center}
+.big b{display:block;font:400 30px/1.05 var(--nord);letter-spacing:.03em}
+.big span{font-size:13.5px;color:var(--muted)}
+.effbar{height:14px;border-radius:7px;overflow:hidden;display:flex;margin:10px 0 2px;background:#1c2b3c}
+.effbar i{display:block;height:100%}
+/* trophies */
+.trophies{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:10px}
+.tro{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;gap:10px;align-items:center;min-width:0}
+.tro .tt{font:600 12px var(--mono);letter-spacing:.07em;color:var(--amber);text-transform:uppercase}
+.tro .tn{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tro .ts{color:var(--muted);font-size:13.5px}
+.tro>div:last-child{min-width:0}
+.tro .ico{width:57px;height:57px;font-size:18px}
+/* 0.17.29: best drop. Box and tag in EVE's own rarity colour (EVE's dark tone as fill, a lighter edge so it reads here); gold tile from 1b */
+.tro .ico.loot{width:62px;height:62px;border-width:3px;border-radius:7px;background:#101c2b;border-color:var(--amber)}
+.rar{display:none;font-style:normal;color:#fff;border:1px solid;border-radius:2px;padding:0 5px;margin-right:6px}
+.tro.r2 .ico.loot,.r2 .rar{background:#9e6101;border-color:#d99a2b}.tro.r4 .ico.loot,.r4 .rar{background:#11470d;border-color:#3fae35}
+.tro.r6 .ico.loot,.r6 .rar{background:#29478b;border-color:#5b86e0}.tro.r5 .ico.loot,.r5 .rar{background:#340e73;border-color:#9a5cf0}
+.tro.r15 .ico.loot,.r15 .rar{background:#872020;border-color:#d94a4a}
+.r2 .rar,.r4 .rar,.r5 .rar,.r6 .rar,.r15 .rar{display:inline-block}
+.tro.gold{border:2px solid #ffc83d;box-shadow:0 0 14px #ffc83d66;background:linear-gradient(135deg,#2a2009,var(--panel2) 65%)}
+.tro .ico img,.prow .ico img,.hull .ico img{filter:brightness(1.35)}
+#tlsvg image{filter:brightness(1.35)}
+/* portraits and ship icons (placeholders in the demo; the real page loads CCP's images) */
+.port,.ico{position:relative;overflow:hidden}
+.port img,.ico img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.port{flex:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:600 16.5px var(--mono);color:#e9f3fb;border:2px solid var(--line2)}
+.port.big{width:64px;height:64px;font-size:22px}
+.port.sm{width:30px;height:30px;font-size:12.5px;border-width:1px}
+.ico{flex:none;width:44px;height:44px;border-radius:9px;display:flex;align-items:center;justify-content:center;font:700 15.5px var(--mono);border:2px solid;color:#06121a}
+.ico.sm{width:30px;height:30px;font-size:12.5px;border-width:1.5px;border-radius:7px}
+.ico.xl{width:84px;height:84px;font-size:26px;border-radius:14px}
+.ico.foe{background:#3a1518;border-color:var(--red);color:#ffd3d3}
+/* victim card */
+.vc{border:1px solid var(--line2);border-radius:14px;background:linear-gradient(180deg,#0e1a29,#0a1019);padding:12px}
+.vhead{display:flex;gap:10px;align-items:center}
+.vhead .vn{overflow-wrap:anywhere}
+.vhead .vn{font:400 20px/1.1 var(--nord);letter-spacing:.04em}
+.vhead .vval{margin-left:auto;text-align:right;font:400 22px/1 var(--nord);color:var(--amber);white-space:nowrap}
+.hl{position:relative;display:flex;gap:12px;align-items:center;background:#0b1522;border:1px solid var(--line);border-radius:12px;padding:8px;min-width:0}
+.vhl{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px}
+.hl .tag{font:600 12.5px var(--mono);letter-spacing:.06em;color:var(--amber);display:block;margin-bottom:4px}
+.hl .nm{font-weight:600;font-size:18px;overflow-wrap:anywhere}
+.hl>.hltx{min-width:0;flex:1;align-self:flex-start;padding-top:4px}
+.hlpic{flex:none;width:176px;min-width:0}
+.hlpic .shipbox{position:relative}
+.hlpic .ico.hx{width:176px;height:176px;font-size:40px;border-radius:12px}
+.hlpic .port{position:absolute;right:-8px;bottom:-8px;width:54px;height:54px;background-clip:border-box}
+.hld{font:400 24px/1.2 var(--nord);color:var(--amber);letter-spacing:.03em;margin-top:6px}
+.hld span{display:block;font:13.5px var(--font);color:var(--muted);letter-spacing:0}
+.cap{display:flex;flex-wrap:wrap;align-items:center;gap:4px 7px;margin-top:10px;color:#9db0c3;font-size:14px;min-height:19px}
+.cap em,.hull em{font-style:normal;font-size:12.5px;line-height:16px;color:#fff;padding:0 6px;border-radius:2px}
+em.tf{background:#1f5a2a}em.t2{background:#7a4a0c}em.t3{background:#7a2320}
+.ci{flex:none;display:inline-block;width:16px;height:16px;background:#c8d6e2;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;vertical-align:-3px}
+.cap:empty{min-height:0;margin-top:8px}
+.sn{display:block;font:400 22px/1.15 var(--nord);letter-spacing:.07em;text-transform:uppercase;overflow-wrap:anywhere}
+a.pl{color:inherit;text-decoration:none}a.pl:hover{color:var(--accent)}
+.nr{color:var(--muted);font-style:italic}
+.vc.k{padding:14px;border-color:var(--amber)}
+.kgrid{display:grid;grid-template-columns:200px 200px minmax(0,1fr) 210px;gap:14px;align-items:start;margin-bottom:12px}
+.vc.k .ico.xl{width:200px;height:200px;font-size:56px;border-radius:14px}
+.vc.k .port.vp{width:200px;height:200px;font-size:60px;border-radius:18px;border-width:2px}
+.kwho .vn{font:400 30px/1.1 var(--nord);letter-spacing:.04em;overflow-wrap:anywhere}
+a.org{color:var(--accent);text-underline-offset:3px}
+.org2{display:flex;gap:8px;align-items:center;margin-top:8px;min-width:0;overflow-wrap:anywhere}
+.org2 img{flex:none;width:36px;height:36px;border-radius:8px}
+.tagline{font:400 19px/1.2 var(--nord);letter-spacing:.05em;margin-top:12px;color:var(--accent)}
+.kisk{text-align:right}
+.kisk .vval{font:400 42px/1 var(--nord);color:var(--amber);white-space:nowrap}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;text-align:left}
+.tile{background:#0b1522;border:1px solid var(--line);border-radius:9px;padding:6px 8px;min-width:0}
+.tile b{display:block;font:400 20px/1.1 var(--nord);letter-spacing:.03em}
+.tile span{font-size:12.5px;color:var(--muted)}
+.vc.k .roast{margin-top:10px;font-style:italic;color:var(--amber);font-size:15.5px}
+@media(max-width:900px){.kgrid{grid-template-columns:1fr 1fr}.kwho,.kisk{grid-column:1/-1}.kisk{text-align:left}.tiles{grid-template-columns:repeat(4,1fr)}
+  .vc.k .ico.xl,.vc.k .port.vp{width:100%;height:auto;aspect-ratio:1}.kwho .vn{font-size:24px}.kisk .vval{font-size:34px}}
+@media(max-width:640px){.vhl{grid-template-columns:1fr}.hlpic{width:132px}.hlpic .ico.hx{width:132px;height:132px}.hlpic .port{width:44px;height:44px}.sn{font-size:18px}.tiles{grid-template-columns:1fr 1fr}}
