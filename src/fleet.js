@@ -77,7 +77,7 @@ function renderFleet() {
   if (!m.flat && !FL.portal) add('sub', 'Fuel check only: this is what the bridger would burn. Tick "I am the bridger" if you are opening the bridge.');
   const c = fleetCalc(FL.rows, m, d.ly), price = isoPrice(), cost = (u) => u.toLocaleString('en-GB') + ' ' + ISOTOPES[FU.iso].name + (price ? ' ≈ ' + fmtIsk(u * price) + ' ISK' : ''), many = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
   add('sub', SHIPS[m.ship].name + ' · ' + d.ly.toFixed(2) + ' ly (' + d.src + ') · Jump Fuel Conservation ' + JDC_ROMAN[FU.jfc] + (price ? '' : ' · no isotope price yet'));
-  const line = (label, u, best) => { const t = add('tot' + (best ? ' best' : '')); t.append(el('b', '', label), document.createTextNode(cost(u))); if (best) t.append(el('span', 'bst', 'cheapest')); };
+  const line = (label, u, best) => { const t = add('tot' + (best ? ' best' : '')); t.append(el('b', '', label), document.createTextNode(cost(u))); if (best) t.append(el('span', 'bst', 'cheaper')); };
   const conduits = (x) => many(x.ok, 'ship') + (x.ok === 1 ? ' needs ' : ' need ') + many(x.conduits, 'conduit') + ' (' + FL.cap + ' each). Fuel: ';
   if (m.id === 'bobridge' || m.id === 'boconduit') { /* both ways side by side, so nobody has to switch to compare */
     const br = m.flat ? fleetCalc(FL.rows, FMODES[0], d.ly) : c, co = m.flat ? c : fleetCalc(FL.rows, FMODES[2], d.ly);

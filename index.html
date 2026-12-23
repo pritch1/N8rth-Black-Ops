@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-C/yU4jH5eNFdhJgCKwVpN5u3CUpOc9k1ATEOCOtblxY='; style-src 'unsafe-inline'; img-src 'self' data: blob: https://images.evetech.net https://north-black-ops-relay.northblackops.workers.dev; font-src data:; connect-src 'self' https://esi.evetech.net https://login.eveonline.com https://zkillboard.com https://r2z2.zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1ohwHkQfiQxYY57NwJ6cW9J6nhBe5g1EhPGEOwrwzxE='; style-src 'unsafe-inline'; img-src 'self' data: blob: https://images.evetech.net https://north-black-ops-relay.northblackops.workers.dev; font-src data:; connect-src 'self' https://esi.evetech.net https://login.eveonline.com https://zkillboard.com https://r2z2.zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#05080d">
@@ -2527,14 +2527,14 @@ function restoreSession() {
   return true;
 }
 function logout(reason) {
-  const keep = { tok: LG.at && Date.now() < LG.atExp ? LG.at : '', rt: reason === 'expired' ? '' : LG.rt, cid: LG.clientId }; /* v0.16.2: for the HUNTERS leave */
+  const keep = { tok: LG.at && Date.now() < LG.atExp ? LG.at : '', rt: reason === 'expired' ? '' : LG.rt, cid: LG.clientId, id: LG.id }; /* v0.16.2: for the HUNTERS leave */
   LG.gen++; clearTimeout(LG.timer); LG.timer = 0;
   LG.state = 'out'; LG.at = ''; LG.atExp = 0; LG.rt = ''; LG.id = 0; LG.name = ''; LG.busy = false; LG.stopped = false; LG.verified = false; for (const p of PERMS) LG['has' + p.key] = false; LG.ship = 0; clearTimeout(LG.shipT); LG.shipT = 0;
   LG.loc = { sys: -1, kind: 'none', at: 0, id: 0 };
   store.del('nbo.auth');
   if (reason === 'expired') setStatus('bad', 'Your EVE login expired.', 'Please log in again.', 'login'); else setStatus('', '');
   renderAcct(); invalidateFx();
-  huLoggedOut(keep.tok, keep.rt, keep.cid).catch(() => {}).then(() => revokeLogin(keep.rt, keep.cid)); /* v0.16.2: leave the HUNTERS room (every character on this browser) and stop reporting; only then, as leaving may need the login */
+  huLoggedOut(keep.tok, keep.rt, keep.cid, keep.id).catch(() => {}).then(() => revokeLogin(keep.rt, keep.cid)); /* v0.16.2: leave the HUNTERS room (every character on this browser) and stop reporting; only then, as leaving may need the login */
 }
 /* 0.17.74 (S7): cancel a login at EVE, so a copied one is worthless after Log out. EVE's answer cannot be read from a web page (no-cors), and
    logging out works the same without it. */
@@ -3256,7 +3256,7 @@ function renderFleet() {
   if (!m.flat && !FL.portal) add('sub', 'Fuel check only: this is what the bridger would burn. Tick "I am the bridger" if you are opening the bridge.');
   const c = fleetCalc(FL.rows, m, d.ly), price = isoPrice(), cost = (u) => u.toLocaleString('en-GB') + ' ' + ISOTOPES[FU.iso].name + (price ? ' ≈ ' + fmtIsk(u * price) + ' ISK' : ''), many = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
   add('sub', SHIPS[m.ship].name + ' · ' + d.ly.toFixed(2) + ' ly (' + d.src + ') · Jump Fuel Conservation ' + JDC_ROMAN[FU.jfc] + (price ? '' : ' · no isotope price yet'));
-  const line = (label, u, best) => { const t = add('tot' + (best ? ' best' : '')); t.append(el('b', '', label), document.createTextNode(cost(u))); if (best) t.append(el('span', 'bst', 'cheapest')); };
+  const line = (label, u, best) => { const t = add('tot' + (best ? ' best' : '')); t.append(el('b', '', label), document.createTextNode(cost(u))); if (best) t.append(el('span', 'bst', 'cheaper')); };
   const conduits = (x) => many(x.ok, 'ship') + (x.ok === 1 ? ' needs ' : ' need ') + many(x.conduits, 'conduit') + ' (' + FL.cap + ' each). Fuel: ';
   if (m.id === 'bobridge' || m.id === 'boconduit') { /* both ways side by side, so nobody has to switch to compare */
     const br = m.flat ? fleetCalc(FL.rows, FMODES[0], d.ly) : c, co = m.flat ? c : fleetCalc(FL.rows, FMODES[2], d.ly);
@@ -5189,28 +5189,29 @@ function huReport() { huPoll(); }
 const huOwe = () => { const o = readJson('nbo.owe'); return Array.isArray(o) ? o : []; };
 const huOwes = (id) => huOwe().includes(+id);
 function huOweSet(id, on) { const o = huOwe().filter((x) => x !== +id); if (on) o.push(+id); if (o.length) store.set('nbo.owe', JSON.stringify(o.slice(-20))); else store.del('nbo.owe'); }
-async function huLeave(a) { const id = a ? a.id : LG.id; let ok = false; huOweSet(id, true); try { ok = (await huCall('leave', {}, 'POST', a || null)).s === 200; } catch (_) { /* owed */ } if (ok) huOweSet(id, false); renderToolsChip(); return ok; }
+async function huLeave(a) { const id = a ? a.id : LG.id; let ok = false; huOweSet(id, true); try { const r = await huCall('leave', {}, 'POST', a || null); ok = r.s === 200 || (r.s === 403 && !!r.j && r.j.error === 'not_corp'); /* the server takes such a pilot off by itself */ } catch (_) { /* owed */ } if (ok) huOweSet(id, false); renderToolsChip(); return ok; }
 /* v0.16.2: take every character on this browser out of the room and stop reporting. Waits for requests already on their way (so
    they cannot put a pilot back after the leave) and sends the leaves while the logins are still here.
    Returns true if the relay accepted every leave that was sent. */
-async function huLeaveAll(mainTok) {
+async function huLeaveAll(mainTok, mainId) {
   HU.leaving = true; HU.again = false; huStop();
   try {
     if (HU.pollP) { try { await HU.pollP; } catch (_) { /* finished */ } }
     for (let t = 0; HU.alts.some((a) => a.busy) && t < 50; t++) await new Promise((r) => setTimeout(r, 100));
     huStop();
     const jobs = [];
-    if (HU.cfg.share !== 'off') jobs.push(huCall('leave', {}, 'POST', null, mainTok));
-    for (const a of HU.alts) if (a.share !== 'off') jobs.push(huCall('leave', {}, 'POST', a));
+    const go = (id, p) => jobs.push(p.then((r) => { if (r.s === 200) huOweSet(id, false); return r; }));
+    if (HU.cfg.share !== 'off' || huOwes(mainId)) go(mainId, huCall('leave', {}, 'POST', null, mainTok));
+    for (const a of HU.alts) if (a.share !== 'off' || huOwes(a.id)) go(a.id, huCall('leave', {}, 'POST', a));
     const res = await Promise.all(jobs.map((p) => p.then((r) => r.s === 200, () => false)));
     return res.every(Boolean);
   } finally { HU.leaving = false; HU.roster = []; HU.lines = []; HU.me = null; HU.whoSees = null; HU.op = null; HU.fleet = null; invalidateFx(); renderOps(); }
 }
 /* called by login.js after Log out (or an expired login). tok/rt: the main login from just before it was cleared */
-async function huLoggedOut(tok, rt, cid) {
-  if (HU.st !== 'in' && HU.st !== 'joining' && !HU.pollP) { huStop(); return; } /* pollP: a try that is on its way could still put the pilot on the list */
+async function huLoggedOut(tok, rt, cid, id) {
+  if (HU.st !== 'in' && HU.st !== 'joining' && !HU.pollP && !huOwes(id)) { huStop(); return; } /* pollP: a try that is on its way could still put the pilot on the list */
   if (!tok && rt) { try { tok = (await tokenCall({ grant_type: 'refresh_token', refresh_token: rt, client_id: cid })).access_token; } catch (_) { tok = ''; } }
-  const ok = await huLeaveAll(tok || 'none');
+  const ok = await huLeaveAll(tok || 'none', id);
   HU.st = 'idle';
   if (!ok && !GATE.msg) flash('Logged out, but the relay could not be told: your last position shows as "not reporting" until everyone has been offline for a few minutes.');
   renderHunters(); renderToolsChip();
@@ -5439,7 +5440,7 @@ async function altReport(a) {
 }
 async function setAltShare(a, state) {
   a.share = SHARE_TXT[state] ? state : 'on'; saveAlts();
-  if (a.share === 'off') { if (HU.st === 'in') await huLeave(a); } else { huOweSet(a.id, false); altReport(a); }
+  if (a.share === 'off') { if (HU.st === 'in') await huLeave(a); else huOweSet(a.id, true); /* told once connected */ } else { huOweSet(a.id, false); altReport(a); }
   renderHunters(); renderToolsChip();
 }
 function setAltRole(a, role) { a.role = huRoleOk(role); a.pingAt = 0; saveAlts(); altReport(a); renderHunters(); }

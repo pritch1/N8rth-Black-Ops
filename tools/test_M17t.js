@@ -99,6 +99,10 @@ const messy = (p, root) => p.evaluate((sel) => {
   await p.fill('#opHookUrl', 'https://discord.com/api/webhooks/1/half'); await p.evaluate(() => __nbo.hunters.poll()); await sleep(400); check('the Discord address stays while you type', (await p.inputValue('#opHookUrl')) === 'https://discord.com/api/webhooks/1/half'); await p.evaluate(() => document.activeElement.blur());
   { const m = await messy(p, '#win-settings'); check('Settings: no text over a button, no squashed box', m.length === 0, m.slice(0, 5).join(' | ')); }
   check('the version is here on a phone', /^Version 0\.\d+\.\d+$/.test(await p.textContent('#stVer')));
+  console.log('Log out with an OFF the server has not heard');
+  await p.click('#win-settings .wx'); await p.click('#acctBtn'); R.down = true; await p.click('[data-share="off"]'); await sleep(300); R.down = false; R.bodies.length = 0;
+  await p.evaluate(() => document.getElementById('logoutBtn').click()); await until(async () => R.bodies.some((b) => b[0] === 'leave'));
+  check('the log out tells it, and nothing is owed any more', R.bodies.filter((b) => b[0] === 'leave').length === 1 && await until(() => p.evaluate(() => localStorage.getItem('nbo.owe') === null)));
   check('no page errors', realErrors(c.log).length === 0, realErrors(c.log).join(' | ')); await c.ctx.close();
 
   console.log('PC: the intel folder is remembered');

@@ -93,28 +93,29 @@ function huReport() { huPoll(); }
 const huOwe = () => { const o = readJson('nbo.owe'); return Array.isArray(o) ? o : []; };
 const huOwes = (id) => huOwe().includes(+id);
 function huOweSet(id, on) { const o = huOwe().filter((x) => x !== +id); if (on) o.push(+id); if (o.length) store.set('nbo.owe', JSON.stringify(o.slice(-20))); else store.del('nbo.owe'); }
-async function huLeave(a) { const id = a ? a.id : LG.id; let ok = false; huOweSet(id, true); try { ok = (await huCall('leave', {}, 'POST', a || null)).s === 200; } catch (_) { /* owed */ } if (ok) huOweSet(id, false); renderToolsChip(); return ok; }
+async function huLeave(a) { const id = a ? a.id : LG.id; let ok = false; huOweSet(id, true); try { const r = await huCall('leave', {}, 'POST', a || null); ok = r.s === 200 || (r.s === 403 && !!r.j && r.j.error === 'not_corp'); /* the server takes such a pilot off by itself */ } catch (_) { /* owed */ } if (ok) huOweSet(id, false); renderToolsChip(); return ok; }
 /* v0.16.2: take every character on this browser out of the room and stop reporting. Waits for requests already on their way (so
    they cannot put a pilot back after the leave) and sends the leaves while the logins are still here.
    Returns true if the relay accepted every leave that was sent. */
-async function huLeaveAll(mainTok) {
+async function huLeaveAll(mainTok, mainId) {
   HU.leaving = true; HU.again = false; huStop();
   try {
     if (HU.pollP) { try { await HU.pollP; } catch (_) { /* finished */ } }
     for (let t = 0; HU.alts.some((a) => a.busy) && t < 50; t++) await new Promise((r) => setTimeout(r, 100));
     huStop();
     const jobs = [];
-    if (HU.cfg.share !== 'off') jobs.push(huCall('leave', {}, 'POST', null, mainTok));
-    for (const a of HU.alts) if (a.share !== 'off') jobs.push(huCall('leave', {}, 'POST', a));
+    const go = (id, p) => jobs.push(p.then((r) => { if (r.s === 200) huOweSet(id, false); return r; }));
+    if (HU.cfg.share !== 'off' || huOwes(mainId)) go(mainId, huCall('leave', {}, 'POST', null, mainTok));
+    for (const a of HU.alts) if (a.share !== 'off' || huOwes(a.id)) go(a.id, huCall('leave', {}, 'POST', a));
     const res = await Promise.all(jobs.map((p) => p.then((r) => r.s === 200, () => false)));
     return res.every(Boolean);
   } finally { HU.leaving = false; HU.roster = []; HU.lines = []; HU.me = null; HU.whoSees = null; HU.op = null; HU.fleet = null; invalidateFx(); renderOps(); }
 }
 /* called by login.js after Log out (or an expired login). tok/rt: the main login from just before it was cleared */
-async function huLoggedOut(tok, rt, cid) {
-  if (HU.st !== 'in' && HU.st !== 'joining' && !HU.pollP) { huStop(); return; } /* pollP: a try that is on its way could still put the pilot on the list */
+async function huLoggedOut(tok, rt, cid, id) {
+  if (HU.st !== 'in' && HU.st !== 'joining' && !HU.pollP && !huOwes(id)) { huStop(); return; } /* pollP: a try that is on its way could still put the pilot on the list */
   if (!tok && rt) { try { tok = (await tokenCall({ grant_type: 'refresh_token', refresh_token: rt, client_id: cid })).access_token; } catch (_) { tok = ''; } }
-  const ok = await huLeaveAll(tok || 'none');
+  const ok = await huLeaveAll(tok || 'none', id);
   HU.st = 'idle';
   if (!ok && !GATE.msg) flash('Logged out, but the relay could not be told: your last position shows as "not reporting" until everyone has been offline for a few minutes.');
   renderHunters(); renderToolsChip();
@@ -343,7 +344,7 @@ async function altReport(a) {
 }
 async function setAltShare(a, state) {
   a.share = SHARE_TXT[state] ? state : 'on'; saveAlts();
-  if (a.share === 'off') { if (HU.st === 'in') await huLeave(a); } else { huOweSet(a.id, false); altReport(a); }
+  if (a.share === 'off') { if (HU.st === 'in') await huLeave(a); else huOweSet(a.id, true); /* told once connected */ } else { huOweSet(a.id, false); altReport(a); }
   renderHunters(); renderToolsChip();
 }
 function setAltRole(a, role) { a.role = huRoleOk(role); a.pingAt = 0; saveAlts(); altReport(a); renderHunters(); }
