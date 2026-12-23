@@ -99,7 +99,7 @@ const dashes = (page) => page.evaluate(() => __nbo.ops.dashes());
   console.log('Ops tab without a room');
   check('BLOPS has an "Ops" sub-tab', (await page.$('#subtabs [data-sub="ops"]')) !== null);
   await page.click('#subtabs [data-sub="ops"]'); await sleep(200);
-  check('without a room it says to join one; nothing is sent', /Join a HUNTERS room/.test(await txt(page, '#opShared')) && !c.log.requests.some((r) => /relay/.test(r.url)));
+  check('without a login it says so; nothing is sent', /Not connected yet/.test(await txt(page, '#opShared')) && !c.log.requests.some((r) => /relay/.test(r.url)));
   check('the page links its app manifest and allows only its own service worker (CSP)', await page.evaluate(() => !!document.querySelector('link[rel="manifest"]') && /worker-src 'self'/.test(document.querySelector('meta[http-equiv="Content-Security-Policy"]').content)));
 
   console.log('In a room: readiness, shared op, Discord');

@@ -84,7 +84,7 @@ const txt = (page, sel) => page.textContent(sel);
 
   console.log('Without a room');
   await page.click('#subtabs [data-sub="ops"]'); await sleep(200);
-  check('Ops has a Fleet part that needs a room; no Fleet up button and nothing sent', /Needs a HUNTERS room/.test(await txt(page, '#opFleet')) && !(await page.$('#opFleetUp')) && !c.log.requests.some((r) => /\/fleet/.test(r.url)));
+  check('Ops has a Fleet part that needs a login; no Fleet up button and nothing sent', /Not connected yet/.test(await txt(page, '#opFleet')) && !(await page.$('#opFleetUp')) && !c.log.requests.some((r) => /\/fleet/.test(r.url)));
 
   console.log('Admin: Fleet up');
   await page.evaluate((cid) => { localStorage.setItem('nbo.hunters', JSON.stringify({ joined: true })); localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'r', id: 90000001, name: 'Test Pilot', cid })); }, CFG.clientId);
@@ -122,7 +122,7 @@ const txt = (page, sel) => page.textContent(sel);
   const body = await txt(page, '#brBody');
   check('...kill rule: our kill in the fleet system, and a fleet pilot\'s kill elsewhere, are in; elsewhere without a fleet pilot, before a pilot\'s time, and after the fleet are out', /2 kills · 380\.0M ISK destroyed/.test(body) && !R.zk.length, body.slice(0, 300));
   const rt = await page.inputValue('#brText');
-  check('...the copy text has the fleet part and the kills', /Fleet: .* FC Test Pilot, 6 pilots \(peak 5 at once\), 1 system\b/.test(rt) && /2x Black Ops: Sin, Widow/.test(rt) && /Pilots: Test Pilot \(Sin\), Hunter Two \(Widow\/Arazu\)/.test(rt) && /2 kills/.test(rt) && /Fleet = the room's reports/.test(rt), rt.slice(0, 400));
+  check('...the copy text has the fleet part and the kills', /Fleet: .* FC Test Pilot, 6 pilots \(peak 5 at once\), 1 system\b/.test(rt) && /2x Black Ops: Sin, Widow/.test(rt) && /Pilots: Test Pilot \(Sin\), Hunter Two \(Widow\/Arazu\)/.test(rt) && /2 kills/.test(rt) && /Fleet = what pilots shared/.test(rt), rt.slice(0, 400));
   check('...the kills still have the share link and the replay', await page.isVisible('#brShare') && await page.isVisible('#brPlay'));
 
   console.log('zKillboard (0.17.4)');

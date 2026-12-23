@@ -101,7 +101,7 @@ function renderTwStack() {
   const lead = HU.st === 'in' && HU.me && (HU.me.fc || HU.me.admin);
   if (!lead) return;
   const R = opReadyList(), now = opNow();
-  box.append(el('div', 'kbh', 'Fleet (room) · ' + (R.fleetAt === null ? 'no timers shared' : R.ready ? 'READY' : 'ready at ' + new Date(R.fleetAt + (HU.skew || 0)).toISOString().slice(11, 16) + ' EVE')));
+  box.append(el('div', 'kbh', 'Fleet · ' + (R.fleetAt === null ? 'no timers shared' : R.ready ? 'READY' : 'ready at ' + new Date(R.fleetAt + (HU.skew || 0)).toISOString().slice(11, 16) + ' EVE')));
   for (const x of R.list) {
     if (x.e.blue === null || x.e.blue === undefined) { row(x.e.name, 'not shared'); continue; }
     const ms = +x.e.blue - now;

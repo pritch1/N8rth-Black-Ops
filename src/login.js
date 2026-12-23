@@ -9,7 +9,7 @@ const SCOPE_FLEET = 'esi-fleets.read_fleet.v1', SCOPE_STRUCT = 'esi-search.searc
 const PERMS = [
   { key: 'Fat', box: 'fatChk', st: 'nbo.fatigue', scope: SCOPE_FAT, name: 'Jump fatigue', why: 'your blue timer in the Timers window and the route timing' },
   { key: 'Km', box: 'kmChk', st: 'nbo.killmails', scope: SCOPE_KM, name: 'Killmails', why: 'your recent kills and losses in My stats' },
-  { key: 'Ship', box: 'shipChk', st: 'nbo.ship', scope: SCOPE_SHIP, name: 'Ship type', why: 'the ship class follows the ship you fly; HUNTERS shows it to your room' },
+  { key: 'Ship', box: 'shipChk', st: 'nbo.ship', scope: SCOPE_SHIP, name: 'Ship type', why: 'the ship class follows the ship you fly; HUNTERS shows it to those who may see you' },
   { key: 'Wp', box: 'wpChk', st: 'nbo.wp', scope: SCOPE_WP, name: 'Waypoints', why: 'set your autopilot destination in the game from this page' },
   { key: 'Fleet', box: 'fleetChk', st: 'nbo.fleetperm', scope: SCOPE_FLEET, name: 'Fleet', why: 'read your fleet into the Fleet tab (EVE gives the list to the fleet boss only)' },
   { key: 'Struct', box: 'structChk', st: 'nbo.struct', scope: SCOPE_STRUCT, name: 'Structures', why: 'find the Ansiblex bridges you can see in the game (experimental)' },

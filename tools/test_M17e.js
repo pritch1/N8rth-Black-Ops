@@ -67,7 +67,6 @@ const txt = (page, sel) => page.textContent(sel);
   const al = await page.evaluate(() => __nbo.hunters.HU.alts.map((a) => ({ n: a.name, sys: a.sys, ship: a.ship || 0, blue: a.blueEnd })));
   check('outside a room, each extra character is read: location, ship and jump fatigue', al[0].sys >= 0 && al[0].ship === BLOPS && al[0].blue > Date.now() + 40 * 60000 && al[1].sys >= 0, JSON.stringify(al));
   check('...a character added without the ship/fatigue permissions is still located, and not asked for them', al[1].ship === 0 && al[1].blue === undefined);
-  check('...nothing goes to the relay without a room', !E.reports.length && !E.syncs.length);
   await page.click('#tabs [data-tab="hunters"]'); await sleep(300);
   const hb = await page.evaluate(() => document.getElementById('acctAlts').innerText); /* 0.17.9: the list is in the EVE login box */
   check('the EVE login box shows My characters outside a room, with ship, blue and a hint for missing permissions', /Alt Pilot · Amamake · Sin · blue \d+:\d\d|Alt Pilot · Amamake · Sin · blue 4\d:\d\d/.test(hb) && /Old Alt · Tama · no ship\/fatigue permission: remove and add again/.test(hb), hb.slice(0, 400));
@@ -96,7 +95,7 @@ const txt = (page, sel) => page.textContent(sel);
   await until(async () => /My characters/.test(await txt(page, '#twStack')));
   const ts = await txt(page, '#twStack');
   check('stacked blue timers: main, each extra character, and a hint for the one without permission', /My characters \(blue\)/.test(ts) && /Test Pilot \(main\)\s*\d:\d\d/.test(ts) && /Alt Pilot\s*4\d:\d\d/.test(ts) && /Old Alt\s*no fatigue permission/.test(ts), ts.slice(0, 300));
-  check('...no Fleet list outside a room', !/Fleet \(room\)/.test(ts));
+  check('...no Fleet list for an ordinary pilot', !/Fleet ·/.test(ts));
 
   console.log('In a room (FC/Admin)');
   E.lead = true;
@@ -106,9 +105,9 @@ const txt = (page, sel) => page.textContent(sel);
   const rep = E.reports.find((r) => r.ship === BLOPS);
   check('in a room, an extra character reports its ship and blue timer too', rep && rep.ship === BLOPS && rep.blue > Date.now() + 40 * 60000, JSON.stringify(rep));
   await page.evaluate(() => { const b = document.querySelector('[data-sub="timers"]'); if (b) b.click(); }); await page.click('#tmOpen').catch(() => {});
-  await until(async () => /Fleet \(room\)/.test(await txt(page, '#twStack')));
+  await until(async () => /Fleet ·/.test(await txt(page, '#twStack')));
   const fs2 = await txt(page, '#twStack');
-  check('FC/Admin: the Timers window lists the fleet\'s blue timers, soonest first, and who has not shared', /Fleet \(room\) · ready at \d\d:\d\d EVE/.test(fs2) && fs2.indexOf('Test Pilot (you)') < fs2.indexOf('Fleet Seven') && /Fleet Eight\s*not shared/.test(fs2), fs2.slice(0, 400));
+  check('FC/Admin: the Timers window lists the fleet\'s blue timers, soonest first, and who has not shared', /Fleet · ready at \d\d:\d\d EVE/.test(fs2) && fs2.indexOf('Test Pilot (you)') < fs2.indexOf('Fleet Seven') && /Fleet Eight\s*not shared/.test(fs2), fs2.slice(0, 400));
 
   console.log('Sharing chip');
   await until(async () => page.isVisible('#shareChip'));

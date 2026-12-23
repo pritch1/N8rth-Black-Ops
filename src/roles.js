@@ -1,11 +1,11 @@
-/* roles: "Users and roles" (v0.17.69). One list of the pilots who use the tool and one set of roles for the whole site, every room
+/* roles: "Users and roles" (v0.17.69). One list of the pilots who use the tool and one set of roles for the whole site
    (kept on our relay, GET/POST /roles). FC and above open it from Settings. FCs give Hunter and approve pilots to see hunters; Admins
    also give Admin and FC; only the owner gives Locator. The owner (page Admin) is always on top and nobody else can change them. The relay checks every change:
    what this page hides or shows is only for comfort. */
 const UR = { data: null, open: 0, filter: 'All', ask: '', busy: false, err: '', from: null };
 const UR_TAGS = ['Admin', 'FC', 'Locator', 'Hunter', 'Trouble maker', 'Fleet'];
 const urMay = () => LG.state === 'in' && (SH.admin || !!(HU.me && (HU.me.admin || HU.me.fc)));
-const urTags = (p) => [p.admin ? 'Admin' : '', p.fc ? 'FC' : '', p.locator ? 'Locator' : '', p.hunter ? 'Hunter' : p.role === 'trouble' ? 'Trouble maker' : p.last ? 'Fleet' : ''].filter(Boolean);
+const urTags = (p) => p.admin ? ['Admin', ...(p.locator && !p.owner ? ['Locator'] : [])] : [p.fc ? 'FC' : '', p.locator ? 'Locator' : '', p.hunter ? 'Hunter' : p.role === 'trouble' ? 'Trouble maker' : p.last ? 'Fleet' : ''].filter(Boolean);
 const urAgo = (t) => { if (!t) return 'not seen in the last 7 days'; const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return 'seen ' + (m < 15 ? 'now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'); };
 const UR_ERR = { not_allowed: 'Your role does not allow that.', owner: 'The owner cannot be changed.', last_admin: 'That is the last Admin.', not_found: 'Only an FC or Admin can open this list.', slow_down: 'Too many requests just now. Try again in a few seconds.', eve_unreachable: 'EVE could not confirm your corporation just now. Try again in a minute.' };
 function urShow() { const w = $('urWrap'); if (w) w.hidden = !urMay(); if (!urMay() && $('users') && !$('users').hidden) urClose(); }
@@ -30,15 +30,16 @@ function urBtn(label, on, fn, key) { const b = el('button', 'btn sm', label); b.
 function urAsk(text, yes, go) { const d = el('div', 'row urask'); d.append(el('span', 'warnl', text), urBtn(yes, null, go, 'yes'), urBtn('Cancel', null, () => { UR.ask = ''; urRender(); }, 'no')); return d; }
 function urEdit(p, me) {
   const box = el('div', 'ured'), row = (label, ...b) => { const r = el('div', 'row'); r.append(...b); box.append(el('div', 'sub', label), r); };
-  row('Hunter (given only; hidden from other pilots)', urBtn('Hunter', p.hunter, () => urSet(p.hunter ? 'revokeHunter' : 'grantHunter', p), 'hunter'));
-  if (p.owner) { box.append(el('div', 'sub', 'Only you can change your own Hunter role. Your other roles are fixed.')); return box; }
-  if (p.hunter || p.role === 'trouble' || p.approved) {
+  if (p.admin) box.append(el('div', 'sub', 'An Admin has every role' + (p.owner ? '.' : ' except Locator, which only the owner gives.') + ' They choose what to show as in HUNTERS.'));
+  else row('Hunter (given only; hidden from other pilots)', urBtn('Hunter', p.hunter, () => urSet(p.hunter ? 'revokeHunter' : 'grantHunter', p), 'hunter'));
+  if (p.owner) return box;
+  if (!p.admin && (p.hunter || p.role === 'trouble' || p.approved)) {
     row(p.hunter ? 'Approved: this hunter and the other approved hunters see each other.' : 'Approved: this pilot sees your hunters, and hunters see them while they are a trouble maker.',
       urBtn('Approved to see hunters', p.approved, () => urSet(p.approved ? 'unapprove' : 'approve', p), 'approved'));
   }
-  if (!p.hunter) box.append(el('div', 'sub', 'Trouble maker or Fleet is the pilot\'s own choice.'));
+  if (!p.hunter && !p.admin) box.append(el('div', 'sub', 'Trouble maker or Fleet is the pilot\'s own choice.'));
   if (me.admin) {
-    row('Access', urBtn('Admin', p.admin, () => { if (p.admin) urSet('revokeAdmin', p); else { UR.ask = 'admin:' + p.id; urRender(); } }, 'admin'), urBtn('FC', p.fc, () => urSet(p.fc ? 'revokeFC' : 'grantFC', p), 'fc'), ...(me.owner ? [urBtn('Locator', p.locator, () => { UR.ask = 'loc:' + p.id; urRender(); }, 'locator')] : []));
+    row('Access', urBtn('Admin', p.admin, () => { if (p.admin) urSet('revokeAdmin', p); else { UR.ask = 'admin:' + p.id; urRender(); } }, 'admin'), ...(p.admin ? [] : [urBtn('FC', p.fc, () => urSet(p.fc ? 'revokeFC' : 'grantFC', p), 'fc')]), ...(me.owner ? [urBtn('Locator', p.locator, () => { UR.ask = 'loc:' + p.id; urRender(); }, 'locator')] : []));
     if (UR.ask === 'loc:' + p.id) box.append(p.locator ? urAsk('Take Locator from ' + p.name + '? The keys of their locator characters are deleted.', 'Yes, take it', () => urSet('revokeLocator', p)) : urAsk('Give Locator to ' + p.name + '? They see and change the whole target list.', 'Yes, give it', () => urSet('grantLocator', p)));
     if (me.owner && p.alts) box.append(el('div', 'sub', 'Locator characters: ' + p.alts.join(', ') + '.'));
     if (UR.ask === 'admin:' + p.id) box.append(urAsk('Make ' + p.name + ' an Admin?', 'Yes, make Admin', () => urSet('grantAdmin', p)));
