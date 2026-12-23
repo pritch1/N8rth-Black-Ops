@@ -31,6 +31,8 @@ An intel map and battle report tool for EVE Online, Black Ops first. Corporation
 Map scripts are joined in the order of the `JS` list in `tools/build.py`. They share one scope: a name defined in one file is visible in all of them.
 `index.html`, `report.html`, `build.html`, `sw.js`, the icons and the manifest in the root are **built files**. Never edit them.
 
+Servers: `relay/index.js` and `worker/index.js` only say what Cloudflare may call; the other files there hold one job each (first line of each file says which). A room is one class put together from parts: `room.js` lists them. `server/` is used by both: `access.js` (who may do what), `eve.js` (checks the EVE login). `HISTORY.md` in each folder tells why things are as they are.
+
 Special stores in the relay (Durable Object names; no room can have such a name): `__shared` bridges, structures, who opened the page; `__feedback` pilot notes; `__cards` Discord cards; `__links` private report links; `__reports` saved reports; `__locator` locator data. Room `n8rth` holds the site-wide roles.
 
 ## Build and test
@@ -52,11 +54,11 @@ node tools/run_tests.js M12 M17o relay   # only these
 
 ## Server deploy (after the owner's yes)
 1. Server first, page second. New server code must work with the page that is live, and with one open since before the deploy.
-2. Through the Cloudflare API: GET `/accounts/{id}/workers/scripts/{name}/content/v2` and check that the live code's SHA-256 is the last one deployed (START-HERE has it). If not, stop: someone else deployed.
-3. PUT the new code with the same bindings, plus `keep_bindings: ["secret_text"]`, or the secrets are lost. No migrations unless a new class was added.
-4. Check `/health` shows the new version, then record version, hash and undo version.
+2. Push the commit. Run `python3 -I tools/pack_server.py relay fetch` (or `worker`) and give what it prints to the Cloudflare connector's `execute`. It fetches the files of that commit.
+3. A minute or two later the same with `upload --to <script> --expect <commit that is live now>`. It checks every file by SHA-256, stops if someone else deployed, and keeps bindings and secrets. Without `--to` it goes to the test copy: always do that first.
+4. Check `/health` shows the new version, then record version, commit and the commit to go back to.
 - The free plan's daily limits (100,000 requests; 5M rows read, 100,000 written) are shared by the whole Cloudflare account.
-- Both servers import `server/access.js`: upload it with them (module names `relay/index.js` or `worker/index.js`, and `server/access.js`), and deploy both when it changes.
+- When a file in `server/` changes, deploy both servers. No migrations unless a new Durable Object class was added.
 - `wrangler.toml` files are a record of the live settings, not what deploys them.
 
 ## Things EVE taught us

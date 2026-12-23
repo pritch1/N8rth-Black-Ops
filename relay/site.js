@@ -1,0 +1,38 @@
+/* Settings and small helpers every part of the relay uses: which page it serves, answers, checks of numbers and text. */
+export const VERSION = "0.17.24";
+/* 0.17.22: the page this relay serves and the intel server beside it. The live relay uses these defaults; the test copy sets PAGE_URL and INTEL_URL. */
+export const SITE = { page: "https://pritch1.github.io/N8rth-Black-Ops/", intel: "https://north-black-ops-intel.northblackops.workers.dev" };
+export const LIVE = { ...SITE };
+export function useSite(env) { SITE.page = (env && env.PAGE_URL) || LIVE.page; SITE.intel = ((env && env.INTEL_URL) || LIVE.intel).replace(/\/$/, ""); }
+export const siteOrigin = () => new URL(SITE.page).origin, reportPage = () => new URL("report.html", SITE.page).href;
+export const ESI = "https://esi.evetech.net/latest";
+export const UA = "NORTH-BLACK-OPS-relay/" + VERSION + " (+https://github.com/pritch1/N8rth-Black-Ops)";
+export const STALE_MS = 75000;            /* a pilot who has not reported for 75 s is shown greyed as "not reporting" (never removed) */
+export const chosen = (x) => (x === "trouble" ? "trouble" : "fleet"); /* 0.17.19: what a pilot may choose; Hunter is only ever given */
+export const FLEET_PILOTS = 300, FLEET_SYS = 300, FLEET_SHIPS = 8, FLEET_SAVE_MS = 120000, FLEET_JUMPS = 12; /* 0.17.11 */
+export const DAY_MS = 86400000;
+export const HOME_ROOM = "n8rth"; /* 0.17.10 */
+
+export function cors(request) {
+  /* only our own page; 0.17.16 (S9): no test addresses */
+  return { "Access-Control-Allow-Origin": siteOrigin(), "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Room-Key", "Access-Control-Max-Age": "86400", "Vary": "Origin" };
+}
+export const originOk = (request) => { const o = request.headers.get("Origin"); return !o || o === siteOrigin(); };
+export function json(request, data, status = 200) { return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors(request) } }); }
+export const nothing = (request) => json(request, { error: "not_found" }, 404);
+export const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/* ---------- 0.17.4: saved battle reports ---------- */
+export const okSys = (x) => Number.isSafeInteger(+x) && +x >= 30000000 && +x < 33000000;
+export const okInt = (x, lo, hi) => Number.isSafeInteger(+x) && +x >= lo && +x <= hi;
+export const plain = (t, n) => String(t || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
+
+/* ---------- 0.17.9: fleet keys, encrypted at rest ---------- */
+export const b64e = (u8) => btoa(String.fromCharCode(...u8));
+export const b64d = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+export async function bodyOf(request, max) { /* the text sent along ("" for GET), null when it is too big */
+  if (+(request.headers.get("Content-Length") || 0) > max) return null; /* refused before it is read */
+  const t = request.method === "POST" ? await request.text() : ""; return t.length > max ? null : t;
+}
+export const tooBig = (request) => json(request, { error: "too_big" }, 413);
+export const passOn = (request, r) => new Response(r.body, { status: r.status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors(request) } }); /* a store's or room's answer, readable by our page */

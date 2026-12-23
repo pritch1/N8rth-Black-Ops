@@ -1,7 +1,8 @@
 /* Who may do what: every kind of pilot tries every ability, against the real code of both servers (EVE and the database are pretended).
    EXPECT is written out by hand on purpose. If you change ROLES in access.js, this test fails until you change the line here too. */
-import fs from 'node:fs'; import { createRequire } from 'node:module';
+import { createRequire } from 'node:module';
 import { ROLES } from './access.js';
+import W from '../worker/index.js';
 const { e2e } = createRequire(import.meta.url)('../tools/e2e.js');
 let pass = 0, fails = 0; const check = (n, ok, d = '') => { console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (d ? '  (' + d + ')' : '')); ok ? pass++ : fails++; };
 const OWN = 1086224349, OURS = 98335809, ALLY = 99010468, WHERE = { 9: [555, 1], 8: [555, 1], 7: [556, ALLY], 6: [557, ALLY] }; /* the rest fly for the corporation */
@@ -12,8 +13,6 @@ const T = {}; for (const id of Object.keys(P)) T[id] = await token(+id);
 const ask = async (id, path, body, key) => { const r = await relay(new Request('https://relay.example' + path, { method: body ? 'POST' : 'GET', headers: { Origin: 'https://pritch1.github.io', Authorization: 'Bearer ' + T[id], ...(key ? { 'X-Room-Key': key } : {}) }, body: body ? JSON.stringify(body) : undefined }), env); return { s: r.status, j: await r.json().catch(() => null) }; };
 
 /* the intel server */
-const tmp = new URL('../worker/.test_access.mjs', import.meta.url); fs.writeFileSync(tmp, fs.readFileSync(new URL('../worker/index.js', import.meta.url), 'utf8'));
-const W = (await import(tmp.href)).default; fs.rmSync(tmp);
 const db = { prepare: () => ({ bind() { return this; }, first: async () => null, all: async () => ({ results: [] }), run: async () => ({ meta: {} }) }), batch: async () => [] };
 const intel = async (id, path) => (await W.fetch(new Request('https://intel.example' + path, { headers: { Authorization: 'Bearer ' + T[id] } }), { DB: db, CLIENT_IDS: env.CLIENT_IDS, ...(env.MEMBER_ALLIANCES ? { MEMBER_ALLIANCES: env.MEMBER_ALLIANCES } : {}) })).status === 200;
 

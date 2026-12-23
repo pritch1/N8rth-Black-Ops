@@ -9,9 +9,7 @@ const J = { 'access-control-allow-origin': '*', 'content-type': 'application/jso
 const { subtle } = globalThis.crypto, b64u = (x) => Buffer.from(x).toString('base64url');
 async function e2e({ P, LOC, OWN, browser, url, server, client, scopes = {} }) {
   /* the relay */
-  const tmp = path.join(ROOT, 'relay', '.test_e2e_' + process.pid + '.mjs'); process.on('exit', () => fs.rmSync(tmp, { force: true })); /* beside the relay, so its imports work */
-  fs.writeFileSync(tmp, fs.readFileSync(path.join(ROOT, 'relay', 'index.js'), 'utf8') + '\nexport { handle };\n');
-  const { handle: relay, Room } = await import(pathToFileURL(tmp).href);
+  const at = (f) => import(pathToFileURL(path.join(ROOT, 'relay', f)).href), { handle: relay } = await at('router.js'), { Room } = await at('room.js');
   const kp = await subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
   const pub = await subtle.exportKey('jwk', kp.publicKey);
   const token = async (id) => {
