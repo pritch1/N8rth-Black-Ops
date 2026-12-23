@@ -72,7 +72,7 @@ const txt = (page, sel) => page.textContent(sel);
   check('the EVE login box shows My characters outside a room, with ship, blue and a hint for missing permissions', /Alt Pilot · Amamake · Sin · blue \d+:\d\d|Alt Pilot · Amamake · Sin · blue 4\d:\d\d/.test(hb) && /Old Alt · Tama · no ship\/fatigue permission: remove and add again/.test(hb), hb.slice(0, 400));
 
   console.log('Range from');
-  await page.click('#tabs [data-tab="blops"]').catch(() => {}); await page.evaluate(() => { const b = document.querySelector('[data-sub="range"]'); if (b) b.click(); });
+  await page.click('#tabs [data-tab="blops"]').catch(() => {}); await page.evaluate(() => { const b = document.querySelector('[data-sub="range"]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); });
   check('Range tab: "Range from" lists me and my characters with system and ship', await until(async () => page.isVisible('#rgFrom')) && (await page.$$eval('#rgFrom option', (l) => l.map((o) => o.textContent))).join('|').match(/^Me: Test Pilot · 1DQ1-A.*\|Alt Pilot · Amamake · Sin\|Old Alt · Tama$/) !== null, (await page.$$eval('#rgFrom option', (l) => l.map((o) => o.textContent))).join('|'));
   await page.selectOption('#rgFrom', '90000002'); await sleep(300);
   let st = await page.evaluate(() => ({ o: __nbo.RG.origin >= 0 ? __nbo.N && document.getElementById('origin').value : '', ship: __nbo.RG.ship, follow: __nbo.me().follow }));
@@ -91,7 +91,7 @@ const txt = (page, sel) => page.textContent(sel);
 
   console.log('Timers window');
   await page.evaluate(() => __nbo.timers && __nbo.timers.open ? __nbo.timers.open() : document.getElementById('tmOpen') && document.getElementById('tmOpen').click());
-  if (!(await page.isVisible('#twStack'))) { await page.evaluate(() => { const b = document.querySelector('[data-sub="fleet"]'); if (b) b.click(); }); await page.click('#tmOpen'); }
+  if (!(await page.isVisible('#twStack'))) { await page.evaluate(() => { const b = document.querySelector('[data-sub="fleet"]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); }); await page.click('#tmOpen'); }
   await until(async () => /My characters/.test(await txt(page, '#twStack')));
   const ts = await txt(page, '#twStack');
   check('stacked blue timers: main, each extra character, and a hint for the one without permission', /My characters \(blue\)/.test(ts) && /Test Pilot \(main\)\s*\d:\d\d/.test(ts) && /Alt Pilot\s*4\d:\d\d/.test(ts) && /Old Alt\s*no fatigue permission/.test(ts), ts.slice(0, 300));
@@ -104,7 +104,7 @@ const txt = (page, sel) => page.textContent(sel);
   await until(() => E.syncs.length > 0 && E.reports.some((r) => r.ship === BLOPS), 12000);
   const rep = E.reports.find((r) => r.ship === BLOPS);
   check('in a room, an extra character reports its ship and blue timer too', rep && rep.ship === BLOPS && rep.blue > Date.now() + 40 * 60000, JSON.stringify(rep));
-  await page.evaluate(() => { const b = document.querySelector('[data-sub="fleet"]'); if (b) b.click(); }); await page.click('#tmOpen').catch(() => {});
+  await page.evaluate(() => { const b = document.querySelector('[data-sub="fleet"]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); }); await page.click('#tmOpen').catch(() => {});
   await until(async () => /Fleet ·/.test(await txt(page, '#twStack')));
   const fs2 = await txt(page, '#twStack');
   check('FC/Admin: the Timers window lists the fleet\'s blue timers, soonest first, and who has not shared', /Fleet · ready at \d\d:\d\d EVE/.test(fs2) && fs2.indexOf('Test Pilot (you)') < fs2.indexOf('Fleet Seven') && /Fleet Eight\s*not shared/.test(fs2), fs2.slice(0, 400));

@@ -126,3 +126,7 @@ What each part does and why. Newest rules win over older lines.
   longer "no login" (404), and no longer costs an FC the fleet key or a holder the locator key; a fleet key stopped or given while a fleet read is
   on its way stays as the pilot left it; the number of an automatic report goes to FCs and Admins only; faults are written to Cloudflare's log; an Admin counts as
   approved to see and be seen by hunters.
+- 0.17.28 (23 Dec 2026): blues and enemy Ansiblex bridges are one list for every pilot, kept next to the bridges and structures (`__shared`). Same
+  rights: every pilot reads, the Admin writes. They are changed one step at a time (`blue: { add | del | eve }`, `foe: { add | del }`) and the
+  server works the step into its list; a page never sends the whole list. `blues: null` means nobody ever set one. The five-minute check-in answers
+  with the time of the last change, so open pages fetch a new list by themselves. Going back to 0.17.27 drops both at the Admin's next bridge save.

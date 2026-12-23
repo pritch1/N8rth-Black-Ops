@@ -20,7 +20,7 @@ try {
   bindHunters();
   bindOps();
   bindBr();
-  bindPulse();
+  bindPulse(); bindFoe();
   setBlend(0);
   buildGrid();
   bindInput();
@@ -60,6 +60,7 @@ try {
     openSystem,
     pulse: { PU, record: puRecord, predict: puPredict, ratting: () => puRatting(puArea()), third: () => puThird(puArea()), bubbleArea: () => puBubbleArea(puArea()), bubbleSys: (n) => puBubbleSys(nameIdx.get(n.toLowerCase())), flow: (a, b, h) => puEdgeFlow(nameIdx.get(a.toLowerCase()), nameIdx.get(b.toLowerCase()), h, new Map()), ansi: () => PU.ansi.map(([a, b]) => [sName[a], sName[b]]), render: renderPulse, start: puStart, shape: PU_SHAPE },
     locator: { LC, load: lcLoad, draw: drawLocator, show: (id) => { LC.sel = id; const i = lcSys(LC.T.find((x) => x.id === id)); focusSystem(i); M.cx = curX[i]; M.cy = curY[i]; } },
+    foe: { FOE, of: (n) => foeOf(nameIdx.get(n.toLowerCase())).map((i) => sName[i]) },
     shared: { SH, load: shLoad, apply: shApply, pingMs: (ms) => { SH.pingMs = ms; shPing(); } },
     br: { BR, load: brLoad, group: brGroup, open: brOpen, build: brBuild, text: brText, share: brShareUrl, play: brPlay, anim: brAnim },
     status: { ST, render: () => renderStatus() }, /* 0.17.17 test hook */
@@ -67,7 +68,7 @@ try {
     statusRender: renderStatus, hunters: { HU, join: huJoin, poll: huPoll, invite: huInvite, altTick, RF, share: setShare, role: setRole, path: gatePath, dashes: () => { let n = 0; const o = CanvasRenderingContext2D.prototype.setLineDash; CanvasRenderingContext2D.prototype.setLineDash = function (d) { if (d && d[0] === 7 && this.canvas.id === 'cFx') n++; return o.call(this, d); }; try { drawHunters(); } finally { CanvasRenderingContext2D.prototype.setLineDash = o; } return n; }, lines: () => HU.lines.map((l) => ({ jumps: l.jumps, ly: l.ly, from: sName[l.path[0]], to: sName[l.path[l.path.length - 1]] })), anim: huAnim },
     kills: { KB, put: (d) => kbPut(kbFromDoc(d)), fromSummary: kbFromSummary, tiles: () => kbTiles(kbArea()), area: kbArea, tick: kbTick, stats: openStats, me: loadMe, render: renderKills },
     plan: { PL, compute: computePlan, res: () => PL.res, cls: (n) => plClass(sName.indexOf(n), plContext()), timing: plTiming, set: (mode, extra) => { if (mode) PL.mode = mode; if (extra !== undefined) PL.extra = extra; plEl.mode.value = PL.mode; plEl.extra.value = PL.extra; replan(); }, names: () => PL.res ? PL.res.path.map((i) => sName[i]) : [] },
-    timers: { TM, calc: fatigueAfter, setEnds: (b, r) => setEnds(b, r, 'test'), tick: tmTick, fetch: fatigueRead, fmt: fmtDur, text: fleetText },
+    timers: { TM, calc: fatigueAfter, red: redFrom, setEnds: (b, r) => setEnds(b, r, 'test'), tick: tmTick, fetch: fatigueRead, jumped: onJumpDetected, fmt: fmtDur, text: fleetText },
     fleet: { parse: parseScan, calc: fleetCalc, FL, SDB },
     gates: { GT, compute: computeGates, res: () => GT.res, render: renderGates, ansiOk, ansiAdj, setAnsi: (text) => { PU.cfg.ansi = text; $('puAnsi').value = text; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg)); parseAnsi(); }, shipRead, shipClass: shipClassOf, fleetRead, ansiImport, nameSplit: ansiNameSplit }, /* M15 */
     shell: { UI, LY, pins: () => PINS.map((i) => sName[i]), hud: () => hudSys(), ctx: openCtx, ACT },

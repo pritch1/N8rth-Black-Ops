@@ -99,15 +99,15 @@ const login = async (page, url) => {
   /* v0.16.3: the Links switch hides the lines only; the Layers switch hides the pilots */
   const pinsOn = async () => page.evaluate(() => !document.getElementById('huPins').hidden && [...document.querySelectorAll('#huPins .hpin')].some((p) => !p.hidden));
   const d0 = await page.evaluate(() => __nbo.hunters.dashes());
-  await page.click('[data-tool="links"] .tb'); await page.uncheck('#win-links [data-layer="huLines"]'); await sleep(200);
+  await page.click('[data-tool="layers"] .tb'); await page.uncheck('#win-layers [data-layer="huLines"]'); await sleep(200);
   const d1 = await page.evaluate(() => __nbo.hunters.dashes());
   check('Links: switching off the lines hides the lines but keeps the pilot portraits', d0 >= 2 && d1 === 0 && await pinsOn(), d0 + ' -> ' + d1);
-  await page.check('#win-links [data-layer="huLines"]'); await sleep(200);
+  await page.check('#win-layers [data-layer="huLines"]'); await sleep(200);
   check('...and switching them on draws them again', (await page.evaluate(() => __nbo.hunters.dashes())) === d0);
-  await page.click('[data-tool="layers"] .tb'); await page.uncheck('#win-layers [data-layer="hunters"]'); await sleep(200);
+  await page.uncheck('#win-layers [data-layer="hunters"]'); await sleep(200);
   check('Layers: "Hunters and trouble makers" off hides the portraits and the lines', !(await pinsOn()) && (await page.evaluate(() => __nbo.hunters.dashes())) === 0);
   await page.check('#win-layers [data-layer="hunters"]'); await sleep(200);
-  for (const w of ['links', 'layers']) if (await page.isVisible('#win-' + w)) await page.click('#win-' + w + ' .wx');
+  for (const w of ['layers']) if (await page.isVisible('#win-' + w)) await page.click('#win-' + w + ' .wx');
   check('stale hunter (over 75 s without a report) is greyed', (await page.$$('#huBody .hur.stale')).length === 1);
   check('alert: a trouble maker within 5 jumps is announced once', /Trouble maker Trouble Four in/.test(t));
   await page.waitForTimeout(10600);

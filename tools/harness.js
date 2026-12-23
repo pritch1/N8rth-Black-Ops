@@ -53,6 +53,8 @@ async function open(browser, opts = {}) {
     log.external.push(u); return route.abort();
   });
   const page = await ctx.newPage();
+  /* 0.17.81: pressing the tab that is open folds the panel away. In a test, clicking a tab means "go there", so a tab that is open already is left alone. (test_M17u tries the folding itself, with a finger.) */
+  for (const how of ['click', 'tap']) { const real = page[how].bind(page); page[how] = async (sel, o) => { if (/\[data-(tab|sub)=/.test(sel) && await page.evaluate((q) => { const b = document.querySelector(q), p = document.getElementById('rpBody'); return !!b && !!p && b.getAttribute('aria-pressed') === 'true' && !p.hidden; }, sel).catch(() => false)) return; return real(sel, o); }; }
   page.on('pageerror', (e) => log.errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') log.errors.push('console: ' + m.text()); });
   return { ctx, page, log };
@@ -65,9 +67,12 @@ const PRICES = [{ type_id: 34, average_price: 5.5, adjusted_price: 5.1 }, { type
   { type_id: 17887, average_price: 650.25, adjusted_price: 640 }, { type_id: 17889, average_price: 120, adjusted_price: 118 }];
 const PRICES_MOCK = { match: /esi\.evetech\.net\/(latest\/)?markets\/prices/, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: PRICES };
 
-/* M6: the 2D / true space switch moved into the "2D/3D" tool on the map tools bar */
+/* M6: the 2D / true space switch is in the Map tool (0.17.81) */
 async function setView(page, mode) {
-  await page.click('[data-tool="view"] .tb'); await page.click(mode === '3d' ? '#m3d' : '#m2d'); await page.click('[data-tool="view"] .tb');
+  const was = await page.isVisible('#win-layers');
+  if (!was) await page.click('[data-tool="layers"] .tb');
+  await page.click(mode === '3d' ? '#m3d' : '#m2d');
+  if (!was) await page.click('[data-tool="layers"] .tb');
 }
 
 /* 0.17.74: the page Admin is known by character ID; this makes a test pilot the Admin */

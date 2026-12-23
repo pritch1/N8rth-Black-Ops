@@ -423,6 +423,35 @@ console.log('Alliance bridges and structures (0.17.2)');
   rooms.delete('__shared');
   x = await S(T.hunt);
   check('kept on the server (survive a restart)', x.s === 200 && x.j.harb.length === 2);
+  /* 0.17.28: blues and enemy bridges, one list for everyone, changed one step at a time */
+  check('blues: "never set" is null, so the page can tell it from an empty list', x.j.blues === null && x.j.bluesAt === 0 && Array.isArray(x.j.foe) && x.j.foe.length === 0);
+  const now = Date.now(), ids = (l) => l.map((r) => r[0] + r[3]).join();
+  x = await S(T.hunt, { blue: { add: [[1, 'a', 'X', 'h']] } }); check('...a pilot who is no Admin cannot set them', x.s === 404);
+  x = await S(T.fc, { foe: { add: [[30004759, 30000142]] } }); check('...an FC neither, nor the enemy bridges', x.s === 404);
+  x = await S(T.admin, { blue: { add: [[98000001, 'c', 'Test <b>Corp</b>\u0007', 'x'], [98000001, 'c', 'Twice'], [0, 'a', 'Zero'], ['x', 'a', 'Text'], [5, 'z', 'Kind'], null] } });
+  check('...the Admin adds one; doubles, bad kinds and control signs are dropped', x.s === 200 && JSON.stringify(x.j.blues) === JSON.stringify([[98000001, 'c', 'Test  b Corp /b', 'h']]) && x.j.harb.length === 2, JSON.stringify(x.j.blues));
+  x = await S(T.admin, { blue: { eve: [[101, 'a', 'One'], [102, 'a', 'Two']], at: now } });
+  check('...the list read from EVE joins the ones by hand', ids(x.j.blues) === '98000001h,101e,102e' && x.j.bluesAt === now, ids(x.j.blues));
+  x = await S(T.admin, { blue: { add: [[7, 'a', 'Phone', 'h']] } });
+  check('...one added from another, older page does not undo that', ids(x.j.blues) === '7h,98000001h,101e,102e', ids(x.j.blues));
+  x = await S(T.admin, { blue: { eve: [[102, 'a', 'Two'], [103, 'a', 'Three']], at: now + 9e9 } });
+  check('...reading EVE again replaces only what came from EVE; a time in the future is ignored', ids(x.j.blues) === '7h,98000001h,102e,103e' && x.j.bluesAt === now, ids(x.j.blues));
+  rooms.delete('__shared'); x = await S(T.hunt); check('...every pilot reads them, also after a restart', x.j.blues.length === 4 && x.j.bluesAt === now);
+  x = await S(T.admin, { ansi: '1DQ1-A » T5ZI-S', harb: [[30004759, 'K'], [30000144, 'F']] }); const at = x.j.at;
+  check('...a bridge save, from this version or an older one, leaves them alone', x.j.blues.length === 4 && x.j.harb.length === 2);
+  x = await call('/shared?ping=1', { tok: T.hunt }); check('...the five-minute check-in says when the list last changed, and nothing else', x.j.at === at && Object.keys(x.j).sort().join() === 'at,ok', JSON.stringify(x.j));
+  x = await S(T.admin, { blue: { eve: Array.from({ length: 1200 }, (_, k) => [1000 + k, 'a', 'Alliance with quite a long name indeed ' + k]), at: now } });
+  check('...1,000 at most, in one message, and those by hand are kept first', x.s === 200 && x.j.blues.length === 1000 && ids(x.j.blues).startsWith('7h,98000001h,1000e'), x.s + ' ' + (x.j.blues || []).length);
+  for (const id of [7, 98000001]) x = await S(T.admin, { blue: { del: id } }); x = await S(T.admin, { blue: { eve: [], at: now } });
+  check('...all taken off: an empty list, not "never set"', Array.isArray(x.j.blues) && x.j.blues.length === 0);
+  x = await S(T.admin, { foe: { add: [[30004759, 30000142], [30000142, 30004759], [30000142, 30000142], [31000005, 30000142], ['a', 1], null] } });
+  check('enemy bridges: saved once whichever way round; the same system twice, wormholes and rubbish dropped', JSON.stringify(x.j.foe) === '[[30000142,30004759]]', JSON.stringify(x.j.foe));
+  x = await S(T.hunt); check('...every pilot reads them, apart from ours', x.j.foe.length === 1 && !/T5ZI-S.*30000142/.test(x.j.ansi));
+  x = await S(T.admin, { foe: { del: [[30004759, 30000142]] } }); check('...and off again', x.j.foe.length === 0 && x.j.blues.length === 0 && x.j.harb.length === 2);
+  await Promise.all(Array.from({ length: 15 }, (_, k) => S(T.admin, { blue: { add: [[500 + k, 'a', 'B' + k, 'h']] } }))); x = await S(T.hunt);
+  check('fifteen saves at the same moment: all fifteen are kept', x.j.blues.length === 15, String(x.j.blues.length));
+  { const a0 = x.j.at; x = await S(T.admin, { blue: { del: 500 } }); const a1 = x.j.at; x = await S(T.admin, { blue: { del: 501 } }); check('...and every save has a later time than the one before', a1 > a0 && x.j.at > a1); }
+  x = await S(T.out); check('...a pilot outside the corporation still gets nothing', x.s === 403 && !('blues' in x.j) && !('foe' in x.j));
   check('stored apart from every room', !!stores.get('__shared') && !JSON.stringify(stores.get('n8rth').get('cfg')).includes('30004759'));
   for (const r of rooms.values()) clearTimeout(r.keep);
 }

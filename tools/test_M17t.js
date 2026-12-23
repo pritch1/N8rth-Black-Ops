@@ -47,7 +47,7 @@ const messy = (p, root) => p.evaluate((sel) => {
   check('the header is two rows (it was three)', g.top < 112, String(Math.round(g.top)));
   check('four tabs, REPORT looks like the others, all on screen and thumb high', g.tabs.map((x) => x[0]).join() === 'BLOPS,HUNTERS,PULSE,REPORT' && g.tabs.every((x) => x[1] >= 44 && x[2] <= 346), JSON.stringify(g.tabs));
   check('REPORT opens its own page', (await p.getAttribute('#buildLink', 'href')) === 'build.html' && (await p.getAttribute('#buildLink', 'target')) === '_blank' && (await p.$$('#tabs a')).length === 1);
-  check('no tool name is cut off, and each is thumb high', g.tools.length === 8 && g.tools.every((x) => x[1] >= 44 && !x[2]), JSON.stringify(g.tools));
+  check('no tool name is cut off, and each is thumb high', g.tools.length === 5 && g.tools.every((x) => x[1] >= 44 && !x[2]), JSON.stringify(g.tools));
   check('the map keeps at least 470 px while the panel is folded', g.map >= 470, String(Math.round(g.map)));
   for (const w of [360, 390, 430]) { await p.setViewportSize({ width: w, height: 844 }); await sleep(120); check('nothing is wider than the screen at ' + w, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); }
   await p.setViewportSize({ width: 390, height: 844 });
@@ -124,7 +124,8 @@ const messy = (p, root) => p.evaluate((sel) => {
   check('logged out before that click: it does not ask', await q.evaluate(() => !window.__asks)); await q.evaluate(([cid]) => { localStorage.setItem('nbo.landed', '1'); localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'rt-1', id: 90000001, name: 'Test Pilot', cid })); }, [CFG.clientId]);
   await q.evaluate(() => { localStorage.setItem('t.perm', 'prompt'); localStorage.setItem('t.answer', 'denied'); }); await load(); await q.click('[data-sub="route"]'); await sleep(300); await q.click('[data-sub="intel"]'); await sleep(200);
   check('refused: it says so and does not ask on every click', /did not allow/.test(await q.textContent('#chStat')) && await q.evaluate(() => window.__asks === 1));
-  await q.click('#chStop'); await q.evaluate(() => { localStorage.removeItem('t.perm'); localStorage.removeItem('t.answer'); }); await load(); await sleep(400);
+  await q.click('#chStop'); await until(() => q.evaluate(() => new Promise((ok) => { const r = indexedDB.open('nbo', 1); r.onsuccess = () => { const g = r.result.transaction('kv').objectStore('kv').get('chatdir'); g.onsuccess = () => { r.result.close(); ok(g.result === undefined); }; }; }))); /* the browser deletes it in its own time; a reload before that would find it again */
+  await q.evaluate(() => { localStorage.removeItem('t.perm'); localStorage.removeItem('t.answer'); }); await load(); await sleep(400);
   check('"Forget the folder" really forgets it', /Watch my Chatlogs folder/.test(await q.textContent('#chDir')) && !(await q.isVisible('#chStop')) && !/Scout/.test(await q.textContent('#chList')));
   { const a = await messy(q, '[data-page="intel"]'); await q.click('[data-sub="fleet"]'); await sleep(200); const b = await messy(q, '[data-page="fleet"]'); check('PC: no text over a button in Intel and Fleet', a.length + b.length === 0, a.concat(b).slice(0, 5).join(' | ')); }
   check('no page errors', realErrors(d.log).length === 0, realErrors(d.log).join(' | ')); await d.ctx.close();

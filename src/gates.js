@@ -60,7 +60,7 @@ async function ansiImport() {
     let own = 0; try { own = await ansiOwnAlliance(); } catch (_) { own = 0; }
     if (!own) { say('Could not find your alliance (EVE did not answer, or your character is not in one), so nothing was imported.'); return; }
     const have = new Set(PU.ansi.map(([a, b]) => (a < b ? a + ':' + b : b + ':' + a))), lines = [], foreign = new Set();
-    let seen = 0, denied = 0, stop = false, other = 0, unknown = 0;
+    let seen = 0, enemy = 0, denied = 0, stop = false, other = 0, unknown = 0;
     for (let k = 0; k < ids.length && !stop; k += 5) {
       const part = await Promise.all(ids.slice(k, k + 5).map((id) => esiAuth('/universe/structures/' + id).catch(() => ({ status: 0, json: null }))));
       for (const r of part) {
@@ -73,6 +73,7 @@ async function ansiImport() {
         if (al < 0) { unknown++; continue; }
         if (al !== own) { other++; foreign.add(key); continue; }
         seen++;
+        if (foeHas(a, b)) { enemy++; continue; }
         if (!have.has(key)) { have.add(key); lines.push(sName[a] + ' » ' + sName[b]); }
       }
       say('Reading structures… ' + Math.min(ids.length, k + 5) + ' of ' + ids.length);
@@ -85,6 +86,7 @@ async function ansiImport() {
     }
     say('Found ' + seen + ' Ansiblex bridge' + (seen === 1 ? '' : 's') + ' of your alliance (' + lines.length + ' new, added to the list)' +
       (other ? '; ' + other + ' of other alliances skipped' + (removed ? ' (' + removed + ' removed from the list)' : '') : '') +
+      (enemy ? '; ' + enemy + ' marked as enemy left out' : '') +
       (unknown ? '; ' + unknown + ' with an unknown owner skipped' : '') +
       (denied ? '; ' + denied + ' structure' + (denied === 1 ? '' : 's') + ' could not be read' + (stop ? ' (stopped early to stay inside ESI\'s error allowance)' : '') : '') + '. Experimental: check the list.');
   } catch (e) { say('Could not reach EVE (ESI): ' + (e && e.message || e) + '.'); }

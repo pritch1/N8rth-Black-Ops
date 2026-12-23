@@ -32,11 +32,11 @@ const ratio = (a, b) => { const x = Lum(a), y = Lum(b); return (Math.max(x, y) +
   check('the map can be reached with Tab and says how to use it', (await page.getAttribute('#stage', 'tabindex')) === '0' && /Arrow keys pan/.test(await page.getAttribute('#stage', 'aria-label')));
   await page.click('[data-tool="settings"] .tb');
   check('Settings lists the keyboard keys', /arrows move, \+ and − zoom, 0 shows everything/.test(await page.textContent('#win-settings')));
-  await page.click('[data-tool="links"] .tb');
-  check('Links is no longer empty: line switches and a way to the bridges', (await page.$$('#win-links [data-layer]')).length === 2 && (await page.$('#win-links [data-layer="huLines"]')) !== null && await page.isVisible('#lkAnsi'));
-  await page.uncheck('#win-links [data-layer="ansiblex"]');
-  check('a switch in Links and the same one in Layers stay in step', !(await page.isChecked('#win-layers [data-layer="ansiblex"]')) && await page.evaluate(() => JSON.parse(localStorage.getItem('nbo.layers')).ansiblex === false));
-  await page.check('#win-links [data-layer="ansiblex"]');
+  await page.click('[data-tool="layers"] .tb');
+  check('the Map window has 2D/3D, the line switches and a way to the bridges (0.17.81)', await page.isVisible('#win-layers #m3d') && (await page.$('#win-layers [data-layer="huLines"]')) !== null && await page.isVisible('#lkAnsi'));
+  await page.uncheck('#win-layers [data-layer="ansiblex"]');
+  check('a line switch is remembered', !(await page.isChecked('#win-layers [data-layer="ansiblex"]')) && await page.evaluate(() => JSON.parse(localStorage.getItem('nbo.layers')).ansiblex === false));
+  await page.check('#win-layers [data-layer="ansiblex"]');
   await page.click('#lkAnsi'); await sleep(300);
   check('"Edit Ansiblex bridges" opens PULSE at the bridges box', await page.isVisible('#puAnsi'));
 

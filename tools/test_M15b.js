@@ -59,7 +59,7 @@ const ts = (d) => { const p = (n) => String(n).padStart(2, '0'); return d.getUTC
     '[ ' + ts(now) + ' ] EVE System > Channel changed',
   ];
   await page.click('#subtabs [data-sub="intel"]').catch(() => {});
-  await page.evaluate(() => { document.querySelector('#chBox .chp').open = true; });
+  await page.evaluate(() => { document.getElementById('chBox').open = true; document.getElementById('chSet').open = true; document.querySelector('#chSet .chp').open = true; });
   await page.fill('#chPaste', lines.join('\n')); await page.click('#chPasteGo');
   const ch = await page.evaluate(() => ({ n: __nbo.chat.CH.msgs.length, sys: __nbo.chat.CH.msgs.map((m) => m.sys.map(__nbo.name).join('+') + (m.clear ? ':clr' : '')), rep: [...__nbo.chat.CH.rep.keys()].map(__nbo.name).sort() }));
   check('pasted lines: 3 messages (EVE System ignored), "1dq" matched to 1DQ1-A, "clr" marks clear', ch.n === 3 && JSON.stringify(ch.sys) === JSON.stringify(['MJ-5F9', '1DQ1-A', 'T5ZI-S:clr']) && ch.rep.join() === '1DQ1-A,MJ-5F9,T5ZI-S', JSON.stringify(ch));

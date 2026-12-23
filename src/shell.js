@@ -1,21 +1,15 @@
-/* offers: UI, PINS, readJson, el, btn, TITLES, renderTabs, showSub, setPanelOpen, openTool, closeOnce, onMapClick, ACT, loadActivity, hereSys, hudSys, select, openSystem, renderSystem, drawPins, ctxOpen, closeCtx, openCtx, renderShell, bindShell */
-/* shell: tabs, map tools (TOGGLE / STAY / ONCE), layers, HUD, System panel, pins, right-click menu (M6) */
+/* offers: UI, PINS, readJson, el, btn, TITLES, renderTabs, showSub, setPanelOpen, openTool, closeTop, onMapClick, ACT, loadActivity, hereSys, hudSys, select, openSystem, renderSystem, drawPins, ctxOpen, closeCtx, openCtx, renderShell, bindShell */
+/* shell: tabs, map tools, layers, HUD, System panel, pins, right-click menu (M6) */
 const ICON = {
-  me: '<circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
-  view: '<path d="M12 3 21 8v8l-9 5-9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
-  layers: '<path d="M12 4 21 9l-9 5-9-5z"/><path d="M3 14l9 5 9-5"/>',
-  kills: '<circle cx="12" cy="12" r="7"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/>',
-  system: '<circle cx="12" cy="12" r="3.5"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-25 12 12)"/>',
-  links: '<path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/>',
-  pin: '<path d="m12 3 2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9l-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8z"/>',
-  settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  layers: '<path d="M3 6l6-2.5 6 2.5 6-2.5v14.5L15 20.5 9 18l-6 2.5z"/><path d="M9 3.5V18M15 6v14.5"/>',
+  kills: '<path d="M12 3c-4.7 0-8 3.2-8 7.4 0 2.6 1.3 4.6 3.2 5.8V20h9.6v-3.8c1.9-1.2 3.2-3.2 3.2-5.8C20 6.2 16.7 3 12 3z"/><circle cx="9" cy="11" r="1.7"/><circle cx="15" cy="11" r="1.7"/><path d="M10.6 20v-2.4M13.4 20v-2.4"/>',
+  system: '<g transform="rotate(-24 12 12)"><path d="M12 12c1.2-2.6 5.4-2.4 6.6.2 1.4 3-1.8 5.8-6.2 5.8C6.600 18 2 15.500 2 12M12 12c-1.200 2.600-5.400 2.400-6.600-.200C4 8.800 7.200 6 11.600 6 17.400 6 22 8.500 22 12"/><circle cx="12" cy="12" r="1.700" fill="currentColor"/></g><path d="M19.500 3.600v2M18.500 4.600h2M4.500 18.800v1.600M3.700 19.600h1.600" stroke-width="1.300"/>',
+  pin: '<path d="M12 21.500s7-6.400 7-11.700A7 7 0 0 0 5 9.800c0 5.300 7 11.700 7 11.700z"/><circle cx="12" cy="9.800" r="2.500"/>',
+  settings: '<circle cx="12" cy="12" r="3.200"/><path d="M12 2.800l1.200 2.900 3-1.100 1 3.100 3.100 1-1.100 3 2.900 1.200-2.900 1.200 1.100 3-3.100 1-1 3.100-3-1.100-1.200 2.900-1.200-2.900-3 1.100-1-3.100-3.100-1 1.100-3L1.900 12.900l2.900-1.200-1.100-3 3.100-1 1-3.100 3 1.100z" transform="translate(0 -.9)"/>',
 };
-const TOOLS = [['me', 'Me', 'once'], ['view', '2D/3D', 'toggle'], ['layers', 'Layers', 'toggle'], ['kills', 'Kills', 'toggle'],
-  ['system', 'System', 'stay'], ['links', 'Links', 'toggle'], ['pin', 'Pin', 'toggle'], ['settings', 'Settings', 'toggle']];
-const MODES = ['toggle', 'stay', 'once'];
-const MODE_HELP = { toggle: 'closes when you click the tool again', stay: 'stays open until you press its X', once: 'closes on the next map click or Esc' };
-const UI = { modes: {}, open: new Set(), tab: 'blops', sub: 'range', sel: -1, sys: -1 };
-for (const t of TOOLS) UI.modes[t[0]] = t[2];
+/* 0.17.81: five tools (they were eight; 2D/3D, Layers and Links are one window, "Me" is the round portrait button). Each closes when pressed again */
+const TOOLS = [['layers', 'Map'], ['kills', 'Kills'], ['system', 'System'], ['pin', 'Pins'], ['settings', 'Settings']];
+const UI = { open: new Set(), tab: 'blops', sub: 'range', sel: -1, sys: -1 };
 const PINS = [];
 const toolEl = {};
 const readJson = (k) => { try { return JSON.parse(store.get(k) || 'null'); } catch (_) { return null; } };
@@ -39,13 +33,10 @@ function setPanelOpen(open) { rpEl.body.hidden = !open; rpEl.head.setAttribute('
 
 /* ---------- tools ---------- */
 function renderTools() {
-  for (const [id, label] of TOOLS) {
-    const t = toolEl[id], m = UI.modes[id], on = UI.open.has(id);
+  for (const [id] of TOOLS) {
+    const t = toolEl[id], on = UI.open.has(id);
     t.box.classList.toggle('open', on);
     t.main.setAttribute('aria-expanded', String(on));
-    t.badge.textContent = m.toUpperCase();
-    t.badge.title = label + ' ' + MODE_HELP[m] + '. Click to change.';
-    t.badge.setAttribute('aria-label', label + ' mode: ' + m + '. Click to change.');
     $('win-' + id).hidden = !on;
   }
 }
@@ -59,26 +50,23 @@ function openTool(id) {
 }
 function closeTool(id) { UI.open.delete(id); renderTools(); }
 function pressTool(id) {
-  if (UI.open.has(id) && UI.modes[id] !== 'stay') { closeTool(id); return; }
+  if (UI.open.has(id)) { closeTool(id); return; }
   if (id === 'system') UI.sys = hudSys();
   openTool(id);
-  if (id === 'me' && LG.state === 'in') locateMe();
 }
-function cycleMode(id) {
-  UI.modes[id] = MODES[(MODES.indexOf(UI.modes[id]) + 1) % MODES.length];
-  store.set('nbo.tools', JSON.stringify(UI.modes));
-  renderTools();
-  flash(TOOLS.find((t) => t[0] === id)[1] + ': ' + UI.modes[id].toUpperCase() + ', ' + MODE_HELP[UI.modes[id]]);
-}
-function closeOnce() { for (const id of [...UI.open]) if (UI.modes[id] === 'once') closeTool(id); }
-function onMapClick() { closeCtx(); closeOnce(); }
+function closeTop() { const id = [...UI.open].pop(); if (id) closeTool(id); } /* Esc: the window opened last */
+function onMapClick() { closeCtx(); }
 
 /* ---------- system activity (public ESI, no login; covers the last hour) ---------- */
-const ACT = { jumps: null, kills: null, at: 0, tried: 0, busy: false, failed: false };
-async function loadActivity() {
+const ACT = { jumps: null, kills: null, at: 0, tried: 0, busy: null, failed: false };
+function loadActivity() { /* whoever asks while it is being read waits for the same answer */
   const now = Date.now();
-  if (ACT.busy || (ACT.at && now - ACT.at < 3600000) || (ACT.tried && now - ACT.tried < 300000)) return;
-  ACT.busy = true; ACT.tried = now;
+  if (ACT.busy) return ACT.busy;
+  if ((ACT.at && now - ACT.at < 3600000) || (ACT.tried && now - ACT.tried < 300000)) return Promise.resolve();
+  ACT.tried = now;
+  return (ACT.busy = readActivity());
+}
+async function readActivity() {
   const q = '?compatibility_date=' + CONFIG.esiDate + '&user_agent=' + enc('NORTH-BLACK-OPS/' + VERSION + ' (unofficial fan tool)');
   const get = async (p) => {
     const opt = { headers: { Accept: 'application/json' } };
@@ -91,7 +79,7 @@ async function loadActivity() {
     const [j, k] = await Promise.all([get('system_jumps'), get('system_kills')]);
     ACT.jumps = j; ACT.kills = k; ACT.at = Date.now(); ACT.failed = false;
   } catch (_) { ACT.failed = true; }
-  ACT.busy = false;
+  ACT.busy = null; /* before drawing: the panel says "loading" while this is set */
   renderShell();
 }
 function activityOf(i) { /* a system that is not in ESI's list had none */
@@ -133,7 +121,7 @@ function renderSystem() {
   const a = activityOf(i);
   if (a) { kv('Jumps, last hour', String(a.jumps)); kv('Ship kills, last hour', String(a.ship)); }
   else kv('Kills and jumps', ACT.failed && !ACT.busy ? 'could not be loaded' : 'loading…');
-  intelRows(i, kv);
+  intelRows(i, kv); foeRows(i, kv);
   kbSystem(i, box, kv); /* M11 */
   const row = el('div', 'row');
   for (const [label, fn] of actions(i)) if (label !== 'Inspect') row.append(btn('btn sm', label, fn));
@@ -144,7 +132,7 @@ function actions(i) {
   const a = [['Inspect', () => openSystem(i)], [PINS.includes(i) ? 'Unpin' : 'Pin', () => togglePin(i)]];
   if (RG.origin !== i) a.push(['Set origin', () => { setOrigin(i, 'pick'); invalidateFx(); flash('Origin: ' + sName[i]); }],
     [TG.t === i ? 'Clear target' : 'Set target', () => { setTarget(TG.t === i ? -1 : i, 'card'); invalidateFx(); }]);
-  a.push(...intelActions(i), ['Centre', () => focusSystem(i)]);
+  a.push(...intelActions(i), ...foeActions(i), ['Centre', () => focusSystem(i)]);
   return a;
 }
 
@@ -208,39 +196,30 @@ function renderShell() {
   if (UI.open.has('pin')) renderPinWin();
   if (UI.open.has('kills')) renderKills(); /* M11 */
   if (UI.tab === 'pulse' && PU.started && PU.lastSel !== hudSys()) { PU.lastSel = hudSys(); if (PU.sys < 0) renderPulse(); } /* M13: follows the selected system */
-  if (UI.open.has('me')) {
-    const inn = LG.state === 'in';
-    $('meTxt').textContent = inn ? LG.name + ': ' + whereText() : 'Log in with EVE to see where you are.';
-    $('meFollowRow').hidden = !inn; $('meGo').hidden = !inn; $('meLogin').hidden = inn; $('meFollow').checked = LG.follow;
-  }
 }
 
 function bindShell() {
-  const modes = readJson('nbo.tools'), layers = readJson('nbo.layers'), pins = readJson('nbo.pins');
-  if (modes) for (const k in UI.modes) if (MODES.includes(modes[k])) UI.modes[k] = modes[k];
+  const layers = readJson('nbo.layers'), pins = readJson('nbo.pins');
   if (layers) for (const k in LY) if (typeof layers[k] === 'boolean') LY[k] = layers[k];
   if (Array.isArray(pins)) for (const id of pins) { const i = idById.get(id); if (i !== undefined && !PINS.includes(i)) PINS.push(i); }
 
   for (const [id, label] of TOOLS) {
-    const box = el('div', 'tool'), main = btn('tb', undefined, () => pressTool(id)), badge = btn('md', '', () => cycleMode(id));
+    const box = el('div', 'tool'), main = btn('tb', undefined, () => pressTool(id));
     box.dataset.tool = id;
     main.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[id] + '</svg>';
     main.append(el('span', '', label));
-    box.append(main, badge); $('tools').append(box);
-    toolEl[id] = { box, main, badge };
+    box.append(main); $('tools').append(box);
+    toolEl[id] = { box, main };
     $('win-' + id).querySelector('.wx').addEventListener('click', () => closeTool(id));
   }
   for (const c of document.querySelectorAll('[data-layer]')) {
     c.checked = LY[c.dataset.layer];
     c.addEventListener('change', () => { LY[c.dataset.layer] = c.checked; for (const x of document.querySelectorAll('[data-layer="' + c.dataset.layer + '"]')) x.checked = c.checked; store.set('nbo.layers', JSON.stringify(LY)); invalidate(); });
   }
-  $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { UI.tab = b.dataset.tab; setPanelOpen(true); renderTabs(); } });
-  $('subtabs').addEventListener('click', (e) => { const b = e.target.closest('[data-sub]'); if (b) { setPanelOpen(true); showSub(b.dataset.sub); } });
+  $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; const same = UI.tab === b.dataset.tab && !rpEl.body.hidden; UI.tab = b.dataset.tab; setPanelOpen(!same); renderTabs(); }); /* 0.17.81: the same button folds the panel away again */
+  $('subtabs').addEventListener('click', (e) => { const b = e.target.closest('[data-sub]'); if (!b) return; const same = UI.sub === b.dataset.sub && !rpEl.body.hidden; setPanelOpen(!same); showSub(b.dataset.sub); });
   $('routeEdit').addEventListener('click', () => showSub('range'));
-  $('hud').addEventListener('click', () => { if (UI.open.has('system') && UI.modes.system !== 'stay') closeTool('system'); else openSystem(hudSys()); });
-  $('meGo').addEventListener('click', locateMe);
-  $('meLogin').addEventListener('click', openAcct);
-  $('meFollow').addEventListener('change', () => setFollow($('meFollow').checked, false));
+  $('hud').addEventListener('click', () => { if (UI.open.has('system')) closeTool('system'); else openSystem(hudSys()); });
   document.addEventListener('pointerdown', (e) => { if (ctxOpen() && !$('ctx').contains(e.target)) closeCtx(); });
   renderTabs(); renderTools(); renderPins(); renderShell();
 }
