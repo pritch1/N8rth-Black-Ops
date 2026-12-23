@@ -939,10 +939,10 @@ console.log('0.17.20: locator');
   check('...it is read within seconds', alarms.get('__locator') - Date.now() < 5000);
   check('...the alt itself gets nothing', (await loc('alt')).j.error === 'not_corp');
   x = await call('/roles', { tok: K.own }); check('...the owner sees which characters belong to which main; an FC does not', JSON.stringify(x.j.pilots.find((p) => p.id === 80).alts) === '["Loc Alt"]' && !JSON.stringify((await call('/roles', { tok: K.fc })).j).includes('Loc Alt'));
-  N.notes = [note(11, 0.05, yaml(501, 30000200, true)), note(12, 0.04, yaml(888, 30000201)), { notification_id: 13, type: 'CorpNewsMsg', timestamp: iso(0), text: 'body: private words' }, note(14, 0.03, 'something: else')];
+  N.notes = [note(11, 0.05, yaml(501, 30000200, true)), note(12, 0.04, yaml(990000888, 30000201)), { notification_id: 13, type: 'CorpNewsMsg', timestamp: iso(0), text: 'body: private words' }, note(14, 0.03, 'something: else')];
   await lr().alarm(); x = await loc('loc'); t = x.j.targets[0];
   check('a locate result moves the target (docked)', t.sys === 30000200 && t.how === 'locate' && t.st === 1 && t.ship === 22430, JSON.stringify(t));
-  check('...results for other pilots and other notifications are not kept anywhere', !/888|30000201|private words/.test(JSON.stringify([...store()])));
+  check('...results for other pilots and other notifications are not kept anywhere', !/990000888|30000201|private words/.test(JSON.stringify([...store()])));
   check('...a result in an unknown layout is counted, so the pilot can report it', x.j.mine[0].odd === 1 && x.j.mine[0].ok > 0);
   check('...the next read is in 10 minutes', alarms.get('__locator') - Date.now() > 9 * 60000);
   for (const [n, text] of [['quoted keys, as other EVE tools see it', "agentLocation: \n  '3': 10000031\n  '5': 30000001\n  '15': 60100008\ncharacterID: 501\nmessageIndex: 1\ntargetLocation: \n  '3': 10000032\n  '4': 20000322\n  '5': 30000210\n  '15': 60100009\n"], ['one line', 'agentLocation: {3: 1, 5: 30000001}\ncharacterID: 501\nmessageIndex: 0\ntargetLocation: {3: 10000032, 5: 30000210}\n'], ['agent last, Windows line ends', 'characterID: 501\r\ntargetLocation:\r\n  3: 10000032\r\n  5: 30000210\r\nagentLocation:\r\n  5: 30000001\r\n']]) {
