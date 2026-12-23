@@ -52,6 +52,7 @@ Each extra permission must be ticked on the EVE app first. Then tick it in the l
 | Ship type | `esi-location.read_ship_type.v1` | ship class follows your ship; shown to your room |
 | Waypoints | `esi-ui.write_waypoint.v1` | set autopilot destination |
 | Fleet | `esi-fleets.read_fleet.v1` | read your fleet (EVE may allow the fleet boss only) |
+| Notifications | `esi-characters.read_notifications.v1` | only for some roles, in a login of its own |
 | Structures | `esi-search.search_structures.v1`, `esi-universe.read_structures.v1` | Ansiblex import (experimental) |
 
 ### Rooms (Admins)
