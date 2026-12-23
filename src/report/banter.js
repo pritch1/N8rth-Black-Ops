@@ -5,7 +5,7 @@
 const COL = { A: '#4fd1e8', B: '#ff5d5d', C: '#ffb454' };
 const ROLE_RANK = { 'Black Ops': 0, 'Force Recon Ship': 1 };
 /* 0.17.22: banter. Comms-style ribbing about the play, never about the person. bant() is deterministic per report so a link reads the same every time. */
-const bant = (arr, seed) => arr[hue(String(seed)) * 7 % arr.length];
+const bant = (arr, seed) => arr[hue(String(seed)) * (arr.length % 7 ? 7 : 1) % arr.length]; /* 0.17.78: times 7 always gave the first line of a list of 7 */
 const PUN = { win: (m, bo) => ['We took ' + m, m + ' got the Northern treatment', 'Dark night at ' + m + ' (ours)'].concat(bo ? [m + ': came, saw, bridged', 'Bridge over troubled ' + m, 'Black Ops at ' + m + ', no returns'] : []), big: (m) => ['A massacre at ' + m, m + ' will be needing a new paint job', 'Closed for repairs: ' + m, 'Nothing but wrecks at ' + m], brawl: (m) => ['A brawl at ' + m, 'Handbags at dawn in ' + m, m + ': it got spicy'], bad: (m) => ['Rough night at ' + m, m + ' did not go to plan', 'We do not talk about ' + m, 'Lessons were learned at ' + m], quiet: (m) => ['Quiet at ' + m, 'Nothing to see at ' + m + ' (that is the point)'] };
 const ROAST_SPOON = ['was mostly there for moral support', 'brought the guns but forgot the ammo', 'tickled the target, nothing more', 'was admiring the scenery', 'did the damage of a sneeze', 'was on a very long reload', 'has been told that the guns go pew pew'];
 const ROAST_OUCH = ['did not fly what they could afford to lose', 'can someone ask if they can have the stuff?', 'was last seen as a very expensive firework', 'gave the other side an early Christmas', 'paid the tax on a very bold line', 'is now a conversation piece at the bottom of the killboard', 'went out with a very loud bang'];

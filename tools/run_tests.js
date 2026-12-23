@@ -7,7 +7,7 @@
 const { spawn } = require('child_process'), fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.join(__dirname, '..'), LIMIT_MS = 600000;
 const ALONE = ['M5', 'M1', 'M2', 'M10', 'worker']; /* these measure speed (panning, route plans): nothing else may run beside them */
-const SLOW = ['M12', 'M8', 'M6', 'M3', 'M17i', 'M17c', 'M17j', 'M17', 'M4', 'M17l', 'M17m', 'M17p', 'M17h']; /* longest first, so one long test is not left for last */
+const SLOW = ['M17r', 'M12', 'M8', 'M6', 'M3', 'M17i', 'M17c', 'M17j', 'M17', 'M4', 'M17l', 'M17m', 'M17p', 'M17h']; /* longest first, so one long test is not left for last */
 const GHA = !!process.env.GITHUB_ACTIONS;
 
 const tests = fs.readdirSync(__dirname).map((f) => /^test_(M\w+)\.js$/.exec(f)).filter(Boolean).map((m) => ({ name: m[1], cwd: ROOT, file: path.join('tools', m[0]) }));
