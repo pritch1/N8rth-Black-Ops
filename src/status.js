@@ -22,7 +22,7 @@ function stBar(box, label, used, free) {
 }
 function renderStatus() { if (typeof fbRender === 'function') fbRender(); urShow();
   const box = $('stBox'); if (!box) return;
-  $('stWrap').hidden = $('stNote').hidden = !advancedVisible(); if (!advancedVisible()) return;
+  $('stWrap').hidden = !advancedVisible(); if (!advancedVisible()) return;
   box.textContent = ''; $('stCheck').disabled = ST.busy;
   if (ST.busy && !ST.at) { box.append(el('p', 'sub', 'Checking…')); return; }
   if (!ST.at) { box.append(el('p', 'sub', 'Not checked yet.')); return; }

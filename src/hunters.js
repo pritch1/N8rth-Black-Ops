@@ -366,7 +366,7 @@ function altSection(box) {
   }
   if (LC.on) lcChars(box);
   const add = huBtn('+ Add character', () => { if (!LC.on) { startLogin('alt'); return; } LC.choose = !LC.choose; renderHunters(); }); add.id = 'huAddAlt'; if (LC.on) add.setAttribute('aria-expanded', String(LC.choose)); box.append(add); if (LC.on) lcChooser(box);
-  box.append(huMk('div', 'sub', 'Extra characters are read every 20 seconds (location, ship, jump fatigue) for Range from and the Timers window, room or not. Each one needs its own EVE login once; it is kept only in this browser. On EVE\'s page pick the character; for a character on another EVE account, log out on EVE\'s page first. Only characters in the corporation can be shared to a room. Hunter is given to each character by an FC or Admin.'));
+  box.append(huMk('div', 'sub', 'Each character logs in at EVE once; the login stays in this browser. For another EVE account, log out on EVE\'s page first.'));
 }
 
 /* ---------- panel ---------- */

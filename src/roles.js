@@ -48,7 +48,7 @@ function urEdit(p, me) {
 function urRender() {
   const D = UR.data, me = (D && D.me) || {}, st = $('urState'), F = $('urFilters'), R = $('urRows'), A = $('urAll'); if (!st) return;
   st.className = 'sub' + (UR.err ? ' warnl' : '');
-  st.textContent = UR.err || (!D ? 'Loading…' : (me.admin ? 'A role counts on the whole site, in every room. ' : 'As an FC you give Hunter and approve pilots to see hunters. ') + 'Active now: ' + D.now + ' · today: ' + D.today + ' · last 7 days: ' + D.week + '.');
+  st.textContent = UR.err || (!D ? 'Loading…' : 'Active now: ' + D.now + ' · today: ' + D.today + ' · last 7 days: ' + D.week + '.');
   F.textContent = ''; R.textContent = ''; A.textContent = ''; if (!D) return;
   for (const f of ['All', ...UR_TAGS]) F.append(urBtn(f, UR.filter === f, () => { UR.filter = f; urRender(); }));
   const grp = (t) => { const h = (Date.now() - t) / 3600000; return !t ? 3 : h < 0.25 ? 0 : h < 24 ? 1 : 2; }; /* now, last day, last week, not seen: by name inside each, so rows do not jump while you tap */

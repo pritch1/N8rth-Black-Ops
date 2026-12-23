@@ -47,7 +47,7 @@ const showSettings = (page) => page.evaluate(() => { document.getElementById('wi
   await page.setViewportSize({ width: 390, height: 520 }); await showSettings(page); await page.focus('#fbText');
   const vis = await page.evaluate(() => { const b = document.getElementById('fbSend').getBoundingClientRect(), t = document.getElementById('fbText').getBoundingClientRect(); return b.bottom <= t.top + 1; });
   check('on a phone the Send button sits above the text box (stays in view with the keyboard open)', vis);
-  const top = await page.evaluate(() => { const w = document.querySelector('#win-settings .wb'), r = (q) => document.querySelector(q).getBoundingClientRect(); return r('#fbText').bottom < r('#win-settings [data-about]').top && w.firstElementChild.textContent === 'Send feedback'; });
+  const top = await page.evaluate(() => { const w = document.querySelector('#win-settings .wb'), r = (q) => document.querySelector(q).getBoundingClientRect(); return r('#fbText').bottom < r('#win-settings [data-about]').top && w.firstElementChild.textContent === 'Feedback'; });
   check('Send feedback is first in Settings, above About and privacy', top);
   const scr = await page.evaluate(() => { const w = document.getElementById('wins'), b = document.getElementById('fbText'); const ev = new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'touch', pointerId: 7 }); b.dispatchEvent(ev); const wh = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 200 }); b.dispatchEvent(wh); return { tooTall: w.scrollHeight > w.clientHeight, pd: ev.defaultPrevented, wd: wh.defaultPrevented, ta: getComputedStyle(w).touchAction }; });
   check('on a phone the window stack scrolls: the map leaves touches and the wheel over a window alone', scr.tooTall && !scr.pd && !scr.wd && /pan-y/.test(scr.ta), JSON.stringify(scr));
@@ -75,7 +75,7 @@ const showSettings = (page) => page.evaluate(() => { document.getElementById('wi
   await page.fill('#fbText', 'logged in note'); await page.click('#fbSend'); await until(async () => R.posts.length === 3);
   check('a logged-in note is sent with the EVE login (so the relay adds the name)', /^Bearer /.test(R.posts[2].auth));
   check('the page Admin sees Feedback from pilots', await page.isVisible('#fbAdminWrap'));
-  await page.click('#fbLoad'); await until(async () => (await page.$$('#fbBox .fbn')).length === 2);
+  await page.click('#fbAdminWrap summary'); await page.click('#fbLoad'); await until(async () => (await page.$$('#fbBox .fbn')).length === 2);
   const box = await page.textContent('#fbBox');
   check('Show notes lists every note with time, name, version and text', /2 notes/.test(box) && /Hunter Two · v0\.17\.12 · tool/.test(box) && /no name/.test(box) && /Love the report page/.test(box), box.slice(0, 200));
   await page.click('[data-fb="AAAAAAAAAAAAAAAA"] button'); await until(async () => (await page.$$('#fbBox .fbn')).length === 1);

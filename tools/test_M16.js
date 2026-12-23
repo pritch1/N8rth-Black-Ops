@@ -51,7 +51,7 @@ const J = { 'access-control-allow-origin': '*', 'content-type': 'application/jso
   const asks = () => c.log.mocked.filter((u) => /\/health|\/summary/.test(u)).length;
   const n0 = asks(); await page.click('[data-tool="settings"] .tb'); await sleep(150); await page.click('[data-tool="settings"] .tb'); await sleep(300);
   check('reopening Settings within a minute does not ask the servers again', asks() === n0, String(asks() - n0));
-  await page.click('#stCheck'); await until(() => page.evaluate(() => !document.getElementById('stCheck').disabled));
+  await page.click('#stWrap summary'); await page.click('#stCheck'); await until(() => page.evaluate(() => !document.getElementById('stCheck').disabled));
   check('"Check now" asks again', asks() > n0);
   await page.screenshot({ path: path.join(SHOTS, 'status.jpg'), type: 'jpeg', quality: 80 });
   check('no CSP violations while using the panel', viol.length === 0, viol.join(' | '));

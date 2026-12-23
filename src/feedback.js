@@ -8,7 +8,7 @@ async function fbHeaders(json) {
   return h;
 }
 function fbRender() {
-  const nm = $('fbWho'); if (nm) nm.textContent = LG.state === 'in' ? 'Sent with your character name (' + LG.name + ') and the page version. Nothing else.' : 'Sent without a name (log in with EVE to add your character name). Only the note and the page version are sent.';
+  const nm = $('fbWho'); if (nm) nm.textContent = LG.state === 'in' ? 'Sent as ' + LG.name + '.' : 'Sent without a name.';
   const n = $('fbText'), c = $('fbCount'); if (n && c) c.textContent = n.value.length + ' / 1000';
   const w = $('fbAdminWrap'); if (w) w.hidden = !(LG.state === 'in' && (SH.admin || isAdmin())); /* 0.17.16: page Admin too (the relay still checks) */
 }

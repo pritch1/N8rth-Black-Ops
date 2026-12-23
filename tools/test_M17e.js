@@ -118,7 +118,7 @@ const txt = (page, sel) => page.textContent(sel);
 
   console.log('Settings › Server status');
   await page.evaluate(() => { document.getElementById('win-settings').hidden = false; });
-  check('a standard member does not see Server status', !(await page.isVisible('#stWrap')) && !(await page.isVisible('#stNote')));
+  check('a standard member does not see Server status', !(await page.isVisible('#stWrap')));
   check('no page errors', realErrors(c.log).length === 0, realErrors(c.log).join(' | ').slice(0, 300));
   await c.ctx.close();
 
@@ -128,7 +128,7 @@ const txt = (page, sel) => page.textContent(sel);
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo && __nbo.me().state === 'in');
   await until(async () => page.evaluate(() => __nbo.me().admin), 8000);
   await page.evaluate(() => { document.getElementById('win-settings').hidden = false; __nbo.statusRender(); });
-  check('...the page Admin sees it', await page.isVisible('#stWrap') && await page.isVisible('#stCheck'));
+  check('...the page Admin sees it', await page.isVisible('#stWrap') && !(await page.isVisible('#stCheck')) && (await page.click('#stWrap summary'), await page.isVisible('#stCheck')));
   await browser.close(); srv.close();
   process.exit(summary() ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(1); });
