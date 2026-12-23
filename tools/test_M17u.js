@@ -9,20 +9,21 @@ const realErrors = (log) => log.errors.filter((e) => !/^console: Failed to load 
 const J = { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'x-pages', 'content-type': 'application/json' }, b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = (scp) => b64({ alg: 'RS256' }) + '.' + b64({ scp, sub: 'CHARACTER:EVE:90000001', name: 'Test Pilot', aud: [CFG.clientId, 'EVE Online'], iss: 'https://login.eveonline.com', exp: Math.floor(Date.now() / 1000) + 1199 }) + '.x';
 const NAMES = { 1001: 'Alpha Friends', 1002: 'Bravo Corp', 1003: 'Charlie Friends', 1004: 'Delta Foes', 1005: 'Some Pilot' };
-const S = {};
-const reset = (o) => Object.assign(S, { knows: true, admin: true, blues: null, bluesAt: 0, posts: [], scope: '', deny: '', contacts: 200, revoked: [], tokens: 0, pages: [
+const S = {}; let clean;
+const reset = (o) => Object.assign(S, { knows: true, at: 1, foe: [], ansi: '', harb: [], postFails: false, alt: 0, admin: true, blues: null, bluesAt: 0, posts: [], scope: '', deny: '', contacts: 200, revoked: [], tokens: 0, pages: [
   [{ contact_id: 1001, contact_type: 'alliance', standing: 10 }, { contact_id: 1004, contact_type: 'alliance', standing: -10 }, { contact_id: 1005, contact_type: 'character', standing: 10 }],
   [{ contact_id: 1002, contact_type: 'corporation', standing: 5 }, { contact_id: 1003, contact_type: 'alliance', standing: 0.5 }]] }, o);
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200, h = {}) => route.fulfill({ status: s, headers: { ...J, ...h }, body: JSON.stringify(b) });
   if (/relay[^/]*\/shared/.test(u)) {
-    if (rq.method() === 'POST') { const b = JSON.parse(rq.postData()); S.posts.push(b); if (S.knows && Array.isArray(b.blues)) { S.blues = b.blues; S.bluesAt = b.bluesAt || S.bluesAt; } S.ansi = b.ansi; S.harb = b.harb; }
-    await f({ ok: true, member: true, admin: S.admin, ansi: S.ansi || '', harb: S.harb || [], at: 1, byName: 'Test Pilot', ...(S.knows ? { blues: S.blues, bluesAt: S.bluesAt } : {}) }); return true;
+    if (rq.method() === 'POST') { const b = JSON.parse(rq.postData()); S.posts.push(b); if (S.postFails) { await f({ error: 'x' }, 500); return true; } Object.assign(S, S.knows ? clean(b, S) : { ansi: b.ansi, harb: b.harb }); S.at++; } /* the relay's own code works the change in */
+    if (/ping=1/.test(u)) { await f(S.knows ? { ok: true, at: S.at } : { ok: true }); return true; }
+    await f({ ok: true, member: true, admin: S.admin, ansi: S.ansi || '', harb: S.harb || [], at: S.at, byName: 'Test Pilot', ...(S.knows ? { blues: S.blues, bluesAt: S.bluesAt, foe: S.foe || [] } : {}) }); return true;
   }
   if (/relay[^/]*\/r\//.test(u)) { await f({ ok: true, now: Date.now(), me: { id: 90000001, name: 'Test Pilot', admin: S.admin, fc: S.admin, view: {} }, whoSees: { count: 0, kinds: [] }, op: null, fleet: null, roster: [] }); return true; }
   if (/oauth\/authorize/.test(u)) { const q = new URL(u).searchParams; S.scope = q.get('scope'); await route.fulfill({ status: 302, headers: { location: q.get('redirect_uri') + (S.deny ? '?error=' + S.deny : '?code=c1') + '&state=' + q.get('state') } }); return true; }
   if (/oauth\/revoke/.test(u)) { S.revoked.push(rq.postData()); await f({}); return true; }
-  if (/oauth\/token/.test(u)) { const one = /authorization_code/.test(rq.postData()); S.tokens++; await f({ access_token: jwt(one ? S.scope : ['esi-location.read_location.v1']), refresh_token: one ? 'rt-blues' : 'rt-main', expires_in: 1199 }); return true; }
+  if (/oauth\/token/.test(u)) { const one = /authorization_code/.test(rq.postData()); S.tokens++; await f({ access_token: one && S.alt ? jwt(S.scope).replace(/\.[^.]+\./, '.' + b64({ scp: S.scope, sub: 'CHARACTER:EVE:90000009', name: 'Alt Char', aud: [CFG.clientId, 'EVE Online'], iss: 'https://login.eveonline.com', exp: Math.floor(Date.now() / 1000) + 1199 }) + '.') : jwt(one ? S.scope : ['esi-location.read_location.v1']), refresh_token: one ? 'rt-blues' : 'rt-main', expires_in: 1199 }); return true; }
   if (/alliances\/99010468\/contacts/.test(u)) { const n = +new URL(u).searchParams.get('page') || 1; if (S.contacts !== 200 && n >= (S.failAt || 1)) { await f({ error: 'no' }, S.contacts); return true; } await f(S.pages[n - 1] || [], 200, { 'x-pages': String(S.pages.length) }); return true; }
   if (/workers\.dev\/health/.test(u)) { await f({ ok: true, version: '0.17.28' }); return true; }
   if (/universe\/names/.test(u)) { await f(JSON.parse(rq.postData()).map((id) => ({ id, name: NAMES[id], category: 'alliance' }))); return true; }
@@ -30,6 +31,7 @@ const handle = async (route, rq) => {
   if (/universe\/system_kills/.test(u)) { await f([['Amamake', 4, 2], ['Osoggur', 15, 0], ['Dal', 4, 1], ['Siseide', 5, 1], ['Vard', 16, 3], ['Hofjaldgund', 4, 1], ['Lasleinur', 4, 1], ['Bosboger', 5, 2]].map(([n, s, p]) => ({ system_id: ID[n], ship_kills: s, pod_kills: p, npc_kills: 300 }))); return true; }
   if (/universe\/system_jumps/.test(u)) { await f([{ system_id: ID.Amamake, ship_jumps: 90 }]); return true; }
   if (/characters\/90000001\/location/.test(u)) { await f({ solar_system_id: ID.Amamake }); return true; }
+  if (/characters\/90000009(\?|$|\/\?)/.test(u)) { await f({ name: 'Alt Char', corporation_id: 1, alliance_id: 99000666 }); return true; }
   if (/characters\/90000001(\?|$|\/\?)/.test(u)) { await f({ name: 'Test Pilot', corporation_id: 98335809, alliance_id: 99010468 }); return true; }
   if (/alliances\/99010468/.test(u)) { await f({ name: 'Our Alliance', ticker: 'OURS' }); return true; }
   if (/sovereignty/.test(u)) { await f([]); return true; }
@@ -38,6 +40,7 @@ const handle = async (route, rq) => {
   return false;
 };
 (async () => {
+  clean = (await import(path.join(__dirname, '..', 'relay', 'shared.js'))).cleanShared;
   const { srv, url } = await serve(asAdmin(90000001)), browser = await chromium.launch();
   const start = async (local, o = {}) => { const c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle, ...o }), p = c.page; await p.goto(url + 'build.html');
     await p.evaluate(([cid, l]) => { localStorage.setItem('nbo.landed', '1'); localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'rt-1', id: 90000001, name: 'Test Pilot', cid })); if (l) localStorage.setItem('nbo.intel', JSON.stringify(l)); }, [CFG.clientId, local]);
@@ -51,36 +54,59 @@ const handle = async (route, rq) => {
   check('a pilot gets the list of the corporation, in place of what this browser had', (await blues(p)) === 'Alpha Friends:a:e', await blues(p));
   await p.click('#tabs [data-tab="pulse"]'); await until(() => p.evaluate(() => __nbo.intel.IN.started));
   check('...sends nothing; and opening PULSE does not switch the live intel on for good', S.posts.length === 0 && await p.evaluate(() => __nbo.intel.IN.started && !__nbo.intel.IN.cfg.auto && !(JSON.parse(localStorage.getItem('nbo.intel')) || {}).auto)); await c.ctx.close();
+  const names = () => (S.blues || []).map((x) => x[2] + ':' + x[3]).join();
   reset({ blues: null }); c = await start(HAND); p = c.page; await until(async () => S.posts.length > 0, 5000);
-  check('Admin, and nobody ever saved a list: this browser\'s own is offered once', S.posts.length === 1 && JSON.stringify(S.posts[0].blues) === '[[1008,"a","Local Friend","h"]]', JSON.stringify(S.posts)); await c.ctx.close();
-  reset({ blues: null }); c = await start(null); await sleep(1500);
-  check('...but an empty one is not offered: it would wipe the list of the Admin\'s other computer', !S.posts.some((b) => 'blues' in b), JSON.stringify(S.posts)); await c.ctx.close();
-  reset({ knows: false }); c = await start(HAND); await sleep(1500);
-  check('a server that does not know blues yet is not sent any, and the browser\'s list stays', !S.posts.some((b) => 'blues' in b) && (await blues(c.page)) === 'Local Friend:a', JSON.stringify(S.posts)); await c.ctx.close();
-  reset({ blues: [], bluesAt: 0 }); c = await start(HAND); p = c.page;
-  check('an empty list on the server is a list: the old local blue does not come back', (await blues(p)) === '' && !S.posts.length, await blues(p));
+  check('Admin, and nobody ever saved a list: what this browser had is added, once', S.posts.length === 1 && names() === 'Local Friend:h', JSON.stringify(S.posts));
+  await p.reload({ waitUntil: 'load' }); await until(() => p.evaluate(() => __nbo.shared.SH.loaded), 15000); await sleep(400); check('...and not again', S.posts.length === 1); await c.ctx.close();
+  reset({ blues: [[1001, 'a', 'Alpha Friends', 'e']], bluesAt: 5 }); c = await start(HAND); await until(async () => S.posts.length > 0, 5000);
+  check('the Admin\'s second computer joins its blues to the list; it does not replace it', names() === 'Local Friend:h,Alpha Friends:e' && (await blues(c.page)) === 'Alpha Friends:a:e,Local Friend:a', names()); await c.ctx.close();
+  reset({ blues: null }); c = await start(null); await sleep(1200); check('nothing here: nothing is sent', !S.posts.length, JSON.stringify(S.posts)); await c.ctx.close();
+  reset({ knows: false }); c = await start(HAND); await sleep(1200);
+  check('a server that does not know blues yet is not sent any, and the browser\'s list stays', !S.posts.some((b) => 'blue' in b || 'blues' in b) && (await blues(c.page)) === 'Local Friend:a', JSON.stringify(S.posts)); await c.ctx.close();
+  reset({ blues: [[1001, 'a', 'Alpha Friends', 'e']] }); c = await start(null); p = c.page;
 
   console.log('Settings: by hand');
   await p.click('[data-tool="settings"] .tb'); await p.evaluate(() => { document.getElementById('blWrap').open = true; });
-  await p.fill('#inBlueName', 'By Hand'); await p.click('#inBlueAdd'); await until(async () => S.posts.length > 0, 5000);
-  check('a blue typed by the Admin is saved for everyone', S.posts.length === 1 && JSON.stringify(S.blues) === '[[1009,"a","By Hand","h"]]', JSON.stringify(S.posts));
-  await sleep(1800); check('...once', S.posts.length === 1, String(S.posts.length));
-  S.blues = [[1009, 'a', 'By Hand', 'h'], [1001, 'a', 'Alpha Friends', 'e']]; S.posts.length = 0; /* changed on another computer meanwhile */
-  await p.evaluate(() => __nbo.gates.setAnsi('1DQ1-A » T5ZI-S')); await until(async () => S.posts.length > 0, 5000);
-  check('a page left open that changes a bridge does not put its older blues back', S.posts.length === 1 && !('blues' in S.posts[0]) && S.blues.length === 2, JSON.stringify(S.posts));
+  S.blues = [[1001, 'a', 'Alpha Friends', 'e'], [1002, 'c', 'Bravo Corp', 'e']]; /* read again on another computer; this page has not heard */
+  await p.fill('#inBlueName', 'By Hand'); await p.click('#inBlueAdd'); await until(async () => /blue for every pilot/.test(await p.textContent('#inBlueMsg')));
+  check('a blue typed on a page with an older list: added, and nothing of the newer list is lost', names() === 'By Hand:h,Alpha Friends:e,Bravo Corp:e' && (await blues(p)).split(',').length === 3 && S.posts.length === 1, names());
+  S.postFails = true; await p.evaluate(() => { document.getElementById('inBlueAll').open = true; }); await p.locator('#inBlues button', { hasText: '✕' }).first().click(); await until(async () => /Not saved/.test(await p.textContent('#inBlueMsg')));
+  check('the server fails: it says "Not saved" and the list on the page stays as it is on the server', /Not saved: the server answered 500/.test(await p.textContent('#inBlueMsg')) && (await blues(p)).split(',').length === 3, await p.textContent('#inBlueMsg')); S.postFails = false;
+  S.posts.length = 0; await p.evaluate(() => __nbo.gates.setAnsi('1DQ1-A » T5ZI-S')); await until(async () => S.posts.length > 0, 5000);
+  check('a bridge change sends bridges only', S.posts.length === 1 && Object.keys(S.posts[0]).sort().join() === 'ansi,harb' && S.blues.length === 3, JSON.stringify(S.posts));
+  S.blues = [[1009, 'a', 'By Hand', 'h']]; S.at = 50; await p.evaluate(() => __nbo.shared.pingMs(200)); const heard = await until(async () => (await blues(p)) === 'By Hand:a'); await p.evaluate(() => __nbo.shared.pingMs(300000));
+  check('a page left open gets a changed list at its next check-in, without a reload', heard, await blues(p));
+
+  console.log('Enemy Ansiblex bridges');
+  S.posts.length = 0; await p.click('#win-settings .wx').catch(() => {}); await p.click('#tabs [data-tab="pulse"]'); await p.evaluate(() => { document.getElementById('foeBox').open = true; });
+  await p.fill('#foeIn', '1DQ1-A » T5ZI-S\nNowhere » Jita'); await p.click('#foeAdd'); check('a line that is not two systems: says so, saves nothing', /Not understood: Nowhere/.test(await p.textContent('#foeMsg')) && !S.posts.length);
+  const had = await p.evaluate(() => __nbo.pulse.PU.ansi.length); await p.fill('#foeIn', '1DQ1-A » T5ZI-S'); await p.click('#foeAdd'); await until(async () => S.foe.length === 1 && /saved for every pilot/.test(await p.textContent('#foeMsg')));
+  check('the Admin\'s enemy bridge is saved for every pilot and listed as Enemy', S.foe.length === 1 && /Enemy(1DQ1-A » T5ZI-S|T5ZI-S » 1DQ1-A)/.test(await p.textContent('#foeList')) && /saved for every pilot/.test(await p.textContent('#foeMsg')), await p.textContent('#foeList'));
+  check('...and is not used in a route, even when it was typed as one of ours', had === 1 && (await p.evaluate(() => __nbo.pulse.PU.ansi.length)) === 0 && (await p.evaluate(() => __nbo.gates.ansiAdj().size === undefined || __nbo.gates.ansiAdj().size === 0)));
+  await p.evaluate(() => __nbo.openSystem(__nbo.idx('T5ZI-S'))); check('the System panel names it', /ENEMY Ansiblexto 1DQ1-A \(\d+\.\d ly\)/.test(await p.textContent('#sysBody')), (await p.textContent('#sysBody')).slice(0, 200));
+  const redPx = () => p.evaluate(() => { const c = document.getElementById('cFx'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] > 220 && d[k + 1] > 60 && d[k + 1] < 105 && d[k + 2] > 60 && d[k + 2] < 105 && d[k + 3] > 150) n++; return n; });
+  await p.click('#win-system .wx'); await p.fill('#q', '1DQ1-A'); await p.press('#q', 'Enter'); await until(async () => (await redPx()) > 40); const on = await redPx();
+  await p.click('[data-tool="layers"] .tb'); await p.uncheck('[data-layer="foe"]'); await sleep(300); const off = await redPx();
+  check('drawn in red on the map, with a switch of its own', on > 40 && off < on / 2, on + ' -> ' + off); await p.check('[data-layer="foe"]'); await p.click('#win-layers .wx');
+  await p.evaluate(() => __nbo.shell.ctx(__nbo.idx('Amamake'), 300, 300)); await p.click('#ctx button:text-is("Enemy Ansiblex from here")'); await p.evaluate(() => __nbo.shell.ctx(__nbo.idx('Osoggur'), 300, 300)); await p.click('#ctx button:text-is("Enemy Ansiblex: Amamake » here")');
+  check('or two right-clicks on the map', await until(async () => S.foe.length === 2 && JSON.stringify(await p.evaluate(() => __nbo.foe.of('Osoggur'))) === '["Amamake"]'));
+  await p.click('#foeList .foer:has-text("1DQ1-A") .x'); check('taken off again for everyone; ours counts again', await until(async () => S.foe.length === 1) && await until(async () => (await p.evaluate(() => __nbo.pulse.PU.ansi.length)) === 1));
+  await p.click('[data-tool="settings"] .tb'); await p.evaluate(() => { document.getElementById('blWrap').open = true; });
 
   console.log('Read from EVE');
   S.posts.length = 0; await p.click('#inBlueEve');
-  const got = await until(async () => S.posts.some((b) => (b.blues || []).length === 4), 15000);
+  const got = await until(async () => S.blues.length === 4, 15000); await sleep(300);
   check('one press: asks EVE for one permission only', S.scope === 'esi-alliances.read_contacts.v1', S.scope);
-  check('both pages are read; only alliances and corporations with good standing; the one typed by hand stays', got && (await blues(p)) === 'Alpha Friends:a:e,Bravo Corp:c:e,Charlie Friends:a:e,By Hand:a', await blues(p));
+  check('both pages are read; only alliances and corporations with good standing; the one typed by hand stays', got && (await blues(p)) === 'Alpha Friends:a:e,Bravo Corp:c:e,By Hand:a,Charlie Friends:a:e', await blues(p));
   check('...saved for every pilot, with the time', S.blues.length === 4 && Math.abs(S.bluesAt - Date.now()) < 60000);
   check('...and the pass is given back to EVE, the pilot\'s own login stays', await until(async () => S.revoked.some((x) => /rt-blues/.test(x))) && !S.revoked.some((x) => /rt-main|rt-1/.test(x)) && await p.evaluate(() => __nbo.me().state === 'in' && !/rt-blues/.test(JSON.stringify(localStorage))));
   await until(() => p.isVisible('#inBlueSum')); check('Settings opens again and says how many and when', /3 blues read/.test(await p.textContent('#inBlueMsg')) && /3 from EVE \(\d{4}-\d\d-\d\d\), 1 by hand/.test(await p.textContent('#inBlueSum')), await p.textContent('#inBlueSum'));
   const same = async (what, o, msg) => { Object.assign(S, { deny: '', contacts: 200, failAt: 1 }, o); const n = S.posts.length = 0; await p.click('[data-tool="settings"] .tb').catch(() => {}); if (!(await p.isVisible('#win-settings'))) await p.click('[data-tool="settings"] .tb'); await p.evaluate(() => { document.getElementById('blWrap').open = true; }); await p.click('#inBlueEve');
-    let t = ''; await until(async () => { t = await p.evaluate(() => document.body.innerText); return msg.test(t); }, 12000); check(what, msg.test(t) && (await blues(p)).split(',').length === 4 && !S.posts.some((b) => 'blues' in b) && (await p.evaluate(() => __nbo.me().state)) === 'in', (msg.exec(t) || [''])[0] + ' | ' + await blues(p)); return n; };
+    let t = ''; await until(async () => { t = await p.evaluate(() => document.body.innerText); return msg.test(t); }, 12000); check(what, msg.test(t) && (await blues(p)).split(',').length === 4 && (o.postFails || !S.posts.some((b) => 'blue' in b)) && S.blues.length === 4 && (await p.evaluate(() => __nbo.me().state)) === 'in', (msg.exec(t) || [''])[0] + ' | ' + await blues(p)); return n; };
   await same('EVE says no (403): the list stays, and it says so', { contacts: 403 }, /EVE did not allow it for Test Pilot/);
   await same('the second page fails: half a list is never used', { contacts: 502, failAt: 2 }, /EVE answered 502/);
+  await same('a character of another alliance: refused, its friends do not become ours', { alt: 1 }, /Alt Char is in another alliance\. Pick Test Pilot/); S.alt = 0;
+  await same('the server does not save it: says so, the list stays', { postFails: true }, /Not saved: the server answered 500/); S.postFails = false;
   await same('cancelled at EVE: nothing changed', { deny: 'access_denied' }, /Cancelled at EVE\. Nothing was changed/);
   await same('the EVE app misses the permission: says which one to tick', { deny: 'invalid_scope' }, /Tick esi-alliances\.read_contacts\.v1/);
   check('no page errors', !realErrors(c.log).length && !c.log.external.length, realErrors(c.log).concat(c.log.external).join(' | ')); await c.ctx.close();

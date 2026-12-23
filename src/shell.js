@@ -121,7 +121,7 @@ function renderSystem() {
   const a = activityOf(i);
   if (a) { kv('Jumps, last hour', String(a.jumps)); kv('Ship kills, last hour', String(a.ship)); }
   else kv('Kills and jumps', ACT.failed && !ACT.busy ? 'could not be loaded' : 'loading…');
-  intelRows(i, kv);
+  intelRows(i, kv); foeRows(i, kv);
   kbSystem(i, box, kv); /* M11 */
   const row = el('div', 'row');
   for (const [label, fn] of actions(i)) if (label !== 'Inspect') row.append(btn('btn sm', label, fn));
@@ -132,7 +132,7 @@ function actions(i) {
   const a = [['Inspect', () => openSystem(i)], [PINS.includes(i) ? 'Unpin' : 'Pin', () => togglePin(i)]];
   if (RG.origin !== i) a.push(['Set origin', () => { setOrigin(i, 'pick'); invalidateFx(); flash('Origin: ' + sName[i]); }],
     [TG.t === i ? 'Clear target' : 'Set target', () => { setTarget(TG.t === i ? -1 : i, 'card'); invalidateFx(); }]);
-  a.push(...intelActions(i), ['Centre', () => focusSystem(i)]);
+  a.push(...intelActions(i), ...foeActions(i), ['Centre', () => focusSystem(i)]);
   return a;
 }
 

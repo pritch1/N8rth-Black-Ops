@@ -108,8 +108,10 @@ const flagsOf = (page) => page.evaluate(() => Object.fromEntries(__nbo.intel.fla
   await page.evaluate(() => __nbo.setup(true));
   await page.fill('#inBlueName', 'Nobody Here'); await page.click('#inBlueAdd'); await sleep(200);
   check('unknown blue name: plain message', /No alliance or corporation called/.test(await page.textContent('#msg')));
-  await page.fill('#inBlueName', 'Test Alliance'); await page.click('#inBlueAdd'); await until(async () => /Test Alliance \(alliance\)/.test(await page.textContent('#inBlues')));
-  check('blue added by name (resolved to an ID by ESI)', /Test Alliance \(alliance\)/.test(await page.textContent('#inBlues')) && /1 blue sov systems count as harbours/.test(await page.textContent('#inSovN')));
+  await page.fill('#inBlueName', 'Test Alliance'); await page.click('#inBlueAdd'); await until(async () => /Not saved/.test(await page.textContent('#inBlueMsg')));
+  check('0.17.81: without the server a blue is not saved, and it says so', /Not saved: the server has not answered/.test(await page.textContent('#inBlueMsg')) && await page.evaluate(() => __nbo.intel.IN.cfg.blues.length === 0));
+  await page.evaluate(() => { __nbo.intel.IN.cfg.blues = [{ id: 99001, name: 'Test Alliance', kind: 'alliance' }]; __nbo.intel.changed(); });
+  check('a blue on the list turns its systems into harbours', /Test Alliance \(alliance\)/.test(await page.textContent('#inBlues')) && /1 blue sov systems count as harbours/.test(await page.textContent('#inSovN')));
   await page.click('#win-settings .wx');
   await page.fill('#inAvoidSys', A[1]); await page.click('#inAvoidAdd');
   check('avoid list', (await page.textContent('#inAvoids')).includes(A[1]));

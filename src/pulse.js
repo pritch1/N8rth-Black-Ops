@@ -152,6 +152,7 @@ function parseAnsi() {
   for (const raw of (String(PU.cfg.ansi || '') + '\n' + shAnsiText()).split(/\n+/)) {
     const line = raw.trim(); if (!line) continue;
     const p = ansiSplitLine(line);
+    if (p && foeHas(p[0], p[1])) continue; /* marked as enemy: never ours, never in a route */
     if (p) { const k = Math.min(p[0], p[1]) + ':' + Math.max(p[0], p[1]); if (!seen.has(k)) { seen.add(k); PU.ansi.push(p); } } else bad.push(line);
   }
   PU.ansiBad = bad;
@@ -164,7 +165,7 @@ function ansiFactors() { /* edge key "a:b" (a<b) -> factor */
   if (PU.ansiEdge) return PU.ansiEdge;
   const m = new Map(), key = (a, b) => (a < b ? a + ':' + b : b + ':' + a);
   if (!ADJ.s) buildAdj();
-  for (const [a, b] of PU.ansi) {
+  for (const [a, b] of PU.ansi.concat(FOE.all.map((f) => [f.a, f.b]))) { /* the enemy's bridges move the enemy's traffic too */
     const p = gatePath(a, b);
     if (p) for (let k = 1; k < p.length; k++) m.set(key(p[k - 1], p[k]), (m.get(key(p[k - 1], p[k])) || 1) * 0.7); /* gates parallel to the bridge */
     for (const s of [a, b]) for (let e = ADJ.s[s]; e < ADJ.s[s + 1]; e++) { const k = key(s, ADJ.l[e]); m.set(k, (m.get(k) || 1) * 1.3); } /* exit funnels */
@@ -241,11 +242,11 @@ function puSysView(box, sys) {
   for (let h = 0; h < 24; h++) { const a = puPredict(sys, 0, h), k = puPredict(sys, 1, h); day[0].push(a.v); day[1].push(puPredict(sys, 3, h).v); day[2].push(k.v + puPredict(sys, 2, h).v); n += a.n; }
   const now = [puCurrent(sys, 0), puCurrent(sys, 3), puCurrent(sys, 1) + puCurrent(sys, 2)], tiles = el('div', 'putiles'); tiles.id = 'puTiles';
   PU_M.forEach(([name, unit], k) => { const best = day[k].indexOf(Math.max(...day[k])), b = el('button', 'putile'); b.type = 'button'; b.dataset.pm = k; b.setAttribute('aria-pressed', String(k === PU.metric)); b.title = unit;
-    b.append(el('span', '', name), el('b', '', ACT.at ? String(Math.round(now[k])) : '–'), el('small', '', day[k][best] > 0 ? 'busiest ' + hh(best) : 'quiet')); tiles.append(b); });
+    b.append(el('span', '', name), el('b', '', ACT.at ? String(Math.round(now[k])) : '–'), el('small', '', day[k][best] > 0 ? 'busiest ' + hh(best) : ACT.at || n ? 'quiet' : 'no data')); tiles.append(b); });
   box.append(tiles);
   const act = el('div', 'kbb'); act.id = 'puAct'; act.append(puBars(day[PU.metric], PU_M[PU.metric][0] + ' through the day', n >= 24 ? 'From ' + Math.floor(n / 24) + ' recorded day' + (n < 48 ? '' : 's') + '.' : n ? 'Few hours recorded yet, the rest is assumed.' : 'No history here yet: ASSUMED daily shape.')); box.append(act);
   const bb = el('div', 'kbb'); bb.id = 'puBubble'; const G = sHigh[sys] ? [] : puBubbleSys(sys);
-  if (G.length) { box.append(el('h3', 'sh', 'Best gate to camp')); puGateRow(bb, G[0]); if (G.length > 1) { const d = el('details'), l = el('div', 'kbb'); d.open = !!PU.more; d.addEventListener('toggle', () => { PU.more = d.open; }); d.append(el('summary', '', 'Other gates (' + (G.length - 1) + ')'), l); for (const g of G.slice(1, 6)) puGateRow(l, g); bb.append(d); } }
+  if (G.length && (ACT.at || n)) { box.append(el('h3', 'sh', 'Best gate to camp')); puGateRow(bb, G[0]); if (G.length > 1) { const d = el('details'), l = el('div', 'kbb'); d.open = !!PU.more; d.addEventListener('toggle', () => { PU.more = d.open; }); d.append(el('summary', '', 'Other gates (' + (G.length - 1) + ')'), l); for (const g of G.slice(1, 6)) puGateRow(l, g); bb.append(d); } }
   box.append(bb);
   const row = el('div', 'row'); row.append(btn('btn sm', 'Everything about ' + sName[sys], () => openSystem(sys))); box.append(row);
 }
@@ -339,7 +340,7 @@ function bindPulse() {
   });
   $('puSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-pv]'); if (!b) return; PU.cfg.view = b.dataset.pv; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg)); renderPulse(); });
   $('puBody').addEventListener('click', (e) => {
-    const m = e.target.closest('[data-pm]'); if (m) { PU.metric = +m.dataset.pm; renderPulse(); return; }
+    const m = e.target.closest('[data-pm]'); if (m) { PU.metric = +m.dataset.pm; renderPulse(); const f = document.querySelector('[data-pm="' + PU.metric + '"]'); if (f) f.focus({ preventScroll: true }); return; }
     const b = e.target.closest('.kbr'); if (!b) return;
     if (b.dataset.gate) { PU.bubble = b.dataset.gate.split(':').map(Number); invalidateFx(); }
     if (b.dataset.i !== undefined && +b.dataset.i >= 0) focusSystem(+b.dataset.i);

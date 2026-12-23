@@ -103,7 +103,7 @@ const inkCount = (page) => page.evaluate(() => { const c = document.getElementBy
   const menu = async () => { p = await at(page, 'Amamake'); await page.mouse.click(p.x, p.y, { button: 'right' }); await sleep(100); };
   const item = async (label) => { await menu(); await page.click('#ctx button:text-is("' + label + '")'); await sleep(150); await settle(page); };
   await menu();
-  check('menu: Inspect, Pin, Set origin, Set target, Mark…, Avoid, Add Keepstar/Fortizar/other, Centre', (await page.$$eval('#ctx button', (b) => b.map((x) => x.textContent).join())) === 'Inspect,Pin,Set origin,Set target,Mark…,Avoid,Add Keepstar,Add Fortizar,Add other citadel,Centre');
+  check('menu: Inspect, Pin, Set origin, Set target, Mark…, Avoid, Add Keepstar/Fortizar/other, Centre', (await page.$$eval('#ctx button', (b) => b.map((x) => x.textContent).join())) === 'Inspect,Pin,Set origin,Set target,Mark…,Avoid,Add Keepstar,Add Fortizar,Add other citadel,Enemy Ansiblex from here,Centre');
   await shot(page, 'NBO-M6-menu.jpg');
   await page.keyboard.press('Escape'); check('Esc closes the menu', !(await page.isVisible('#ctx')));
   await item('Inspect'); check('Inspect opens the System panel', await isOpen(page, 'system') && /Amamake/.test(await page.textContent('#sysBody')));

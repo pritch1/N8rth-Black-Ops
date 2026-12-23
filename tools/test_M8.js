@@ -30,8 +30,9 @@ const near = (a, b, t = 0.01) => Math.abs(a - b) <= t;
   r = await calc(0, 10, 0.9);
   check('Jump Freighter 10 ly (-90%): counts as 1 ly: blue 20, red 2', near(r.blue, 20) && near(r.red, 2));
   r = await calc(290, 8, 0);
-  const red = (a, z) => page.evaluate(([x, y]) => __nbo.timers.red(x, y === null ? undefined : y), [a, z]);
-  check('red from EVE\'s blue: from nothing, from 25 min, from 100 min, and when the blue before is not known', near(await red(25, 0), 2.5) && near(await red(62.5, 25), 2.5) && near(await red(150, 100), 10) && near(await red(300, null), 30) && (await red(0, 5)) === 0, [await red(25, 0), await red(62.5, 25), await red(150, 100), await red(300, null)].join());
+  const red = (a, z, l) => page.evaluate(([x, y, m]) => { const r = __nbo.timers.red(x, y === null ? undefined : y, m || undefined); return r.red + (r.most ? 1000 : 0); }, [a, z, l]); /* 1000 + = "at most" */
+  const rr = [await red(25, 0), await red(62.5, 25), await red(150, 100), await red(240, 60), await red(300, null), await red(300, 50, 8), await red(300, 50, 4), await red(0, 5)];
+  check('reactivation from EVE\'s fatigue: from nothing, 25, 100 and 60 min; "at most" when the fatigue before is not known, or when 5 hours hides the distance', near(rr[0], 2.5) && near(rr[1], 2.5) && near(rr[2], 10) && near(rr[3], 6) && near(rr[4], 1030) && near(rr[5], 1008) && near(rr[6], 6) && rr[7] === 0, rr.join());
   check('blue is capped at 5 hours (300) and red at 30', near(r.blue, 300) && near(r.red, 29) && near((await calc(300, 8, 0)).red, 30));
   r = await calc(8, 4, 0.75);
   check('under 10 minutes of blue a further jump does not stack: blue = 10 x (1+L)', near(r.blue, 10 * 2) && near(r.red, 2), JSON.stringify(r));
@@ -62,7 +63,7 @@ const near = (a, b, t = 0.01) => Math.abs(a - b) <= t;
   await page.fill('#twBlueIn', 'soon'); await page.click('#twSet');
   check('nonsense is refused', /Type minutes/.test(await page.textContent('#msg')));
   const ft = await page.inputValue('#twFleet');
-  check('the fleet chat text has both timers and the 10-minute point', /Jump timers: blue 1h 30m, orange 2:\d\d\./.test(ft) && /Blue under 10 min in 1h 20m/.test(ft), ft);
+  check('the fleet chat text has both timers and the 10-minute point', /Jump fatigue 1h 30m, reactivation 2:\d\d\./.test(ft) && /Fatigue under 10 min in 1h 20m/.test(ft), ft);
   await page.click('#twCopy'); await sleep(100);
   check('Copy does not break (copied, or tells you to press Ctrl+C)', /Copied|Ctrl\+C/.test(await page.textContent('#msg')));
   await page.evaluate(() => { const T = __nbo.timers; T.setEnds(90, 2.5); });
@@ -72,10 +73,10 @@ const near = (a, b, t = 0.01) => Math.abs(a - b) <= t;
   await page.evaluate(() => { const T = __nbo.timers.TM, n = Date.now() + T.skew; T.blueEnd = n + 387000; T.blueTot = 774000; T.redEnd = 0; __nbo.timers.tick(); });
   const rg = await page.evaluate(() => ({ t: document.getElementById('gBlueT').textContent, rot: +/rotate\(([\d.]+)/.exec(document.querySelector('#gBlueR .trn').getAttribute('transform'))[1], arc: parseFloat(document.querySelector('#gBlueR .arc').getAttribute('stroke-dasharray')), next: document.getElementById('twNext').textContent, off: getComputedStyle(document.querySelector('#gRedR .trn')).display }));
   check('half the time gone: 00:06:27, half a ring left, the hand at the bottom; the other ring is empty', /^00:06:2[67]$/.test(rg.t) && near(rg.rot, 180, 1.5) && near(rg.arc, 50, 0.5) && rg.off === 'none', JSON.stringify(rg));
-  check('"Jump now" gives the span EVE gives for a Black Ops: 1:00 to 3:00', /orange 1:00 to 3:00 \(Black Ops\)/.test(rg.next), rg.next);
+  check('"Jump now" gives the span EVE gives for a Black Ops: 1:00 to 3:00', /reactivation 1:00 to 3:00 \(Black Ops\)/.test(rg.next), rg.next);
   await page.evaluate(() => __nbo.timers.setEnds(90, 2.5));
   await page.click('#twX'); check('X closes the window', !(await page.isVisible('#timerWin')));
-  check('the tab summary shows the timers while closed', /Blue 1h 30m · orange 2:/.test(await page.textContent('#tmSum')));
+  check('the tab summary shows the timers while closed', /Fatigue 1h 30m · reactivation 2:/.test(await page.textContent('#tmSum')));
 
   console.log('Movable window');
   await page.click('#tmOpen'); await page.click('#twManBox summary'); await page.click('#twX');
@@ -146,7 +147,7 @@ const near = (a, b, t = 0.01) => Math.abs(a - b) <= t;
   check('the blue gauge shows what EVE says (about 1h 35m) and says where it came from', /^01:3[45]:\d\d$/.test(bt) && /^From EVE \d\d:\d\d$/.test(await page.textContent('#twSrc')) && (await page.textContent('#gRedT')) === 'clear', bt);
   check('the "read again" button sits next to Clear', await page.isVisible('#twRead'));
   await page.click('#twX');
-  await page.evaluate(() => __nbo.timers.setEnds(0, 0)); await sleep(1100);
+  S.exp = Date.now(); await page.evaluate(() => __nbo.timers.fetch('manual')); await sleep(1100);
   S.lj = Date.now(); S.exp = S.lj + 25 * 60000; S.sys = ID.Jita; const n0 = S.calls.length;
   await page.evaluate(() => __nbo.pollNow());
   await until(() => page.isVisible('#timerWin'));
@@ -163,6 +164,16 @@ const near = (a, b, t = 0.01) => Math.abs(a - b) <= t;
     await until(() => page.isVisible('#timerWin'), 40000);
     check('page hidden (EVE in front): a jump is still noticed and the timers window is open when you look back', await page.isVisible('#timerWin') && S.calls.length > n1 && /^00:(39|40):\d\d$/.test(await page.textContent('#gBlueT')), await page.textContent('#gBlueT'));
     await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  }
+  { /* 0.17.81: what the reviewer found. m(x) = x minutes from now */
+    const m = (x) => Date.now() + x * 60000, rd = async (lj, exp) => { S.lj = lj; S.exp = exp; await page.evaluate(() => __nbo.timers.fetch('manual')); return page.evaluate(() => { const T = __nbo.timers.TM; return [(T.redEnd - T.eveJump) / 60000, T.redMost ? 'most' : 'est']; }); };
+    const old = m(-90); await rd(old, m(60)); await rd(old, m(60)); /* EVE still gives its old answer after the jump */
+    let r = await rd(m(0), m(120)); check('EVE answers late: the fatigue before the jump is still known (4 ly, 60 before: 6 min, not 12)', near(r[0], 6, 0.1) && r[1] === 'est', r.join());
+    await page.evaluate(() => { const T = __nbo.timers.TM; T.eveAt -= 20 * 60000; }); r = await rd(m(0.1), m(146));
+    check('a reading from long before the jump: perhaps another jump in between, so the longest it can be, marked "at most"', near(r[0], 14.6, 0.1) && (await page.textContent('#gRedE')) === 'at most', r.join() + ' ' + await page.textContent('#gRedE'));
+    await page.evaluate(() => { document.getElementById('twManBox').open = true; }); await page.fill('#twBlueIn', '100'); await page.fill('#twRedIn', '4'); const lj = Date.now() - 1000; await page.click('#twSet'); r = await rd(lj, m(120));
+    check('set by hand after a jump: the next reading leaves the reactivation timer alone', await page.evaluate(() => Math.abs(__nbo.timers.TM.redEnd - Date.now() - 240000) < 3000), r.join());
+    await page.evaluate(() => { document.getElementById('twManBox').open = false; });
   }
   S.status = 403; await page.click('#twRead'); await sleep(300);
   check('403 from ESI: plain message about the missing permission, page keeps working', /did not allow reading your jump fatigue/.test(await page.textContent('#twSrc')) && !realErrors(c.log).length, realErrors(c.log).join(' | '));
