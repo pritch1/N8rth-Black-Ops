@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.75 | 2026-12-23 | Tidied away: private rooms (everyone is in N8RTH), Demo mode and the after-action summary (use Our fights and the report page). A pilot who left N8RTH stays out until they press Join: opening the HUNTERS tab no longer puts them back.
 0.17.74 | 2026-12-23 | Safer: a join link now asks before you join a room and share your location. Log out (and removing an extra character) also cancels that login at EVE. The page talks to our own two servers only. Who may do what is now one table on the servers.
 0.17.73 | 2026-12-23 | PULSE: activity history from our server now shows as soon as it arrives, also on a slow connection.
 0.17.72 | 2026-12-23 | Report page: moving a group to the other side no longer reloads the page or reads the kills again; the report is added up again on the spot. Your browser now keeps each killmail it has read, so reopening a report is quicker.

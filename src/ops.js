@@ -2,11 +2,11 @@
    - Shared op: FC/Admin share their target and planned jump route through the relay; every member sees it (map, Route, Ops).
    - Ready check: each pilot's blue-timer end goes with their report (only with the Jump fatigue permission); "fleet ready at".
    - Discord: the room Admin stores a webhook on the relay (never sent back); FC/Admin pages ask the relay to post alerts.
-   - Watchlist (this browser only), local / d-scan reader (names looked up at EVE), after-action summary (our server's kill store).
+   - Watchlist (this browser only), local / d-scan reader (names looked up at EVE).
    - Phone app: install button / instructions (the service worker itself is sw.js, registered in main.js). */
 const OP = {
-  cfg: { watch: [], watchN: 5, watchOn: true, readyMin: 10, discord: true, aarHours: 2, aarArea: 'op', aarN: 3 },
-  seen: new Set(), hits: [], sent: new Map(), wasReady: false, local: null, aar: null, busy: false, install: null,
+  cfg: { watch: [], watchN: 5, watchOn: true, readyMin: 10, discord: true },
+  seen: new Set(), hits: [], sent: new Map(), wasReady: false, local: null, busy: false, install: null,
 };
 const OP_COL = '#7cf5c8';
 function saveOps() { store.set('nbo.ops', JSON.stringify(OP.cfg)); }
@@ -17,14 +17,11 @@ function loadOps() {
   if (Number.isInteger(o.watchN) && o.watchN >= 0 && o.watchN <= 30) c.watchN = o.watchN;
   c.watchOn = o.watchOn !== false; c.discord = o.discord !== false;
   if ([0, 5, 10].includes(o.readyMin)) c.readyMin = o.readyMin;
-  if (Number.isInteger(o.aarHours) && o.aarHours >= 1 && o.aarHours <= 6) c.aarHours = o.aarHours;
-  if (['op', 'near'].includes(o.aarArea)) c.aarArea = o.aarArea;
-  if (Number.isInteger(o.aarN) && o.aarN >= 0 && o.aarN <= 10) c.aarN = o.aarN;
   const s = readJson('nbo.opsSeen'); if (Array.isArray(s)) for (const k of s.slice(-1000)) OP.seen.add(k);
 }
-const opInRoom = () => HU.cfg.demo || HU.st === 'in';
-const opLead = () => HU.cfg.demo || !!(HU.me && (HU.me.fc || HU.me.admin));
-const opNow = () => Date.now() - (HU.cfg.demo ? 0 : HU.skew || 0); /* relay time */
+const opInRoom = () => HU.st === 'in';
+const opLead = () => !!(HU.me && (HU.me.fc || HU.me.admin));
+const opNow = () => Date.now() - (HU.skew || 0); /* relay time */
 const opT = (ms) => { const d = new Date(ms); return d.toISOString().slice(11, 16) + ' EVE (' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + ' local)'; };
 const opSys = () => { const o = HU.op; if (!o) return null; const t = idById.get(+o.target); if (t === undefined) return null; return { t, route: (o.route || []).map((x) => idById.get(+x)).filter((i) => i !== undefined) }; };
 
@@ -44,7 +41,6 @@ async function opShare(clear) {
     const p = plShown() ? PL.res.path : TG.res && TG.res.path ? TG.res.path : [];
     body = { target: sysId(TG.t), route: p.map(sysId).slice(0, 60), ship: (SHIPS[RG.ship] || {}).name || '' };
   }
-  if (HU.cfg.demo) { HU.op = clear ? null : { ...body, by: 1, byName: 'You (demo)', at: Date.now() }; opChanged(); flash(clear ? 'Shared op cleared (demo).' : 'Shared op set (demo: not sent).'); return; }
   try {
     const { s, j } = await huCall('op', body);
     if (s !== 200 || !j || !j.ok) { flash('The relay refused that (' + ((j && j.error) || s) + ').'); return; }
@@ -57,18 +53,6 @@ function opChanged() { renderOps(); invalidateFx(); }
 /* ---------- 0.17.3: Fleet up / Stand down (FC/Admin). While a fleet is up the room records who reports, the ship types they fly and
    the systems the fleet passes through; Stand down ends it and opens the fleet report (battle report window). Members see only that a
    fleet is up. The record goes 24 h after the end. ---------- */
-const OP_DEMO_SHIPS = [22430, 22436, 11969, 12038, 11957, 22440];
-function opDemoFleet(action) {
-  const now = Date.now(), D = OP.demoFleet;
-  if (action === 'up') {
-    const pilots = HU.roster.filter((e) => !e.stale).map((e, k) => ({ id: e.id, name: e.name, ships: [OP_DEMO_SHIPS[k % OP_DEMO_SHIPS.length]], first: now, last: now }));
-    OP.demoFleet = { t0: now, t1: 0, byName: 'You (demo)', endByName: '', peak: pilots.length, sys: [...new Set(HU.roster.filter((e) => !e.stale).map((e) => e.sys))], pilots };
-    flash('Fleet up (demo: nothing is sent).');
-  } else if (action === 'down') { if (!D || D.t1) return; D.t1 = now; D.endByName = 'You (demo)'; brOpenFleet(D); }
-  else if (action === 'read') { if (D) brOpenFleet(D); }
-  else if (action === 'forget') OP.demoFleet = null;
-  const F = OP.demoFleet; HU.fleet = F ? { t0: F.t0, t1: F.t1, byName: F.byName, n: F.pilots.length } : null; renderOps();
-}
 /* 0.17.6 + 0.17.8: EVE's fleet list (EVE gives it to the fleet boss only, Fleet permission). The boss's page sends every member's
    ship, system and name once a minute; the relay places members who do not report themselves on FC/Admin maps (as FLEET, "EVE fleet")
    and in the fleet record. Only the boss needs the page open. */
@@ -79,7 +63,7 @@ async function opFleetNames(ids) {
 }
 async function opFleetShips(force) {
   const F = HU.fleet, now = Date.now(), st = OP.fleetShips || (OP.fleetShips = { at: 0 });
-  if (HU.cfg.demo || !opLead() || !F || F.t1 || LG.state !== 'in') return;
+  if (!opLead() || !F || F.t1 || LG.state !== 'in') return;
   if (!LG.hasFleet) { if (st.why !== 'perm') { st.why = 'perm'; renderOps(); } return; }
   if (st.busy || (!force && now - st.at < 60000)) return;
   st.busy = true; st.at = now;
@@ -114,7 +98,6 @@ function opFleetShipsLine() {
 }
 async function opFleet(action) {
   if (!opLead()) { flash('Only an FC or Admin runs Fleet up.'); return; }
-  if (HU.cfg.demo) { opDemoFleet(action); return; }
   if (OP.fleetBusy) return;
   OP.fleetBusy = true; renderOps();
   try {
@@ -185,14 +168,14 @@ function renderOpFleet() {
     B.append(r);
     if (!F) B.append(opMk('div', 'sub', 'Fleet up records who reports in this room, their ship types and the systems the fleet passes through. Stand down opens the fleet report: the fleet by ship type, and the kills its pilots were on, with ISK. An FC or Admin can save the report with its own link for 90 days.'));
   }
-  if (lead && HU.me && !HU.cfg.demo) { /* 0.17.9 */
+  if (lead && HU.me) { /* 0.17.9 */
     const K = HU.fk || {}, r2 = opMk('div', 'row');
     r2.append(K.mine ? opBtn('Stop server fleet read', opFleetKeyStop, '', 'opFkStop') : opBtn('Let the server read my fleet', () => startLogin('fleetkey'), '', 'opFkGive'));
     B.append(r2);
     B.append(opMk('div', 'sub', K.mine ? 'The server holds your fleet-only EVE key (encrypted). When you are fleet boss in EVE, the fleet record starts by itself and shows the whole fleet with nobody\'s page open; when the EVE fleet closes it stands down and saves the report (a fleet with no kills or losses is not kept). Give the key in one room only.' : 'Fleet bosses: press this once (an EVE login that asks only for the fleet permission). Then every fleet you are boss of is recorded and its report saved by itself, even with your page closed.'));
   }
   if (up && lead && opFleetSrvLine()) B.append(opMk('div', 'sub', opFleetSrvLine()));
-  if (lead && !HU.cfg.demo) opAutoLines(B);
+  if (lead) opAutoLines(B);
   if (up && lead && opFleetShipsLine()) B.append(opMk('div', 'sub', opFleetShipsLine()));
   if (up && !lead) B.append(opMk('div', 'sub', 'While the fleet is up, your name and ship type are recorded for the FC\'s fleet report (kept 24 hours after it ends). HIDDEN and OFF are not recorded.'));
 }
@@ -213,7 +196,7 @@ function opReadyList() {
 
 /* ---------- Discord alerts (sent by FC/Admin pages only; the relay rate-limits and de-duplicates) ---------- */
 async function opPost(kind, key, text) {
-  if (HU.cfg.demo || !OP.cfg.discord || !(HU.me && (HU.me.fc || HU.me.admin))) return;
+  if (!OP.cfg.discord || !(HU.me && (HU.me.fc || HU.me.admin))) return;
   const k = kind + ':' + key, t = OP.sent.get(k) || 0; if (Date.now() - t < 15 * 60000) return;
   OP.sent.set(k, Date.now()); if (OP.sent.size > 300) OP.sent.delete(OP.sent.keys().next().value);
   try { const { j } = await huCall('alert', { kind, key, text }); if (j && j.sent) OP.lastPost = { at: Date.now(), text }; else if (j && j.why === 'no_webhook') OP.cfg.discordNone = true; } catch (_) { /* best effort */ }
@@ -228,7 +211,7 @@ function opsAfterRoster() {
     opPost('ready', String(HU.op ? HU.op.at : Math.floor(Date.now() / 1800000)), text);
   }
   OP.wasReady = R.ready;
-  if (opLead() && !HU.cfg.demo) {
+  if (opLead()) {
     if (RG.origin >= 0) for (const e of HU.roster) {
       if (e.role !== 'trouble' || e.stale || e.me) continue;
       const s = huSys(e); if (s === undefined || !RG.inR[s] || sHigh[s]) continue;
@@ -316,53 +299,6 @@ async function opOwn() { /* my corporation and alliance (public; loaded once) */
 }
 const opThreat = (k) => (k >= 5 ? ['high', '#ff5d5d'] : k >= 1 ? ['some', '#ffb454'] : ['none seen', '#8aa0b4']);
 
-/* ---------- after-action summary ---------- */
-function opAarDefault() { const o = HU.op; const t = o ? o.at - 30 * 60000 : Date.now() - OP.cfg.aarHours * 3600000; return new Date(t).toISOString().slice(0, 16).replace('T', ' '); }
-function opArea() {
-  if (OP.cfg.aarArea === 'op') { const o = opSys(); return o ? { set: new Set([...o.route, o.t]), label: 'op systems (' + (o.route.length || 1) + ')' } : null; }
-  const c = sysFrom('opAarSys'), at = c >= 0 ? c : hereSys() >= 0 ? hereSys() : RG.origin; if (at < 0) return null;
-  const h = gateHops(at), set = new Set(); for (let i = 0; i < N; i++) if (h[i] >= 0 && h[i] <= OP.cfg.aarN) set.add(i);
-  return { set, label: 'within ' + OP.cfg.aarN + ' jumps of ' + sName[at] };
-}
-async function opAar() {
-  const from = Date.parse($('opAarFrom').value.trim().replace(' ', 'T') + ':00Z');
-  if (!Number.isFinite(from)) { flash('Start time: YYYY-MM-DD HH:MM (EVE time).'); return; }
-  const area = opArea(); if (!area) { flash(OP.cfg.aarArea === 'op' ? 'There is no shared op. Pick "Within N jumps of a system" instead.' : 'Type a system (or log in, or set an origin).'); return; }
-  const to = Math.min(from + OP.cfg.aarHours * 3600000, Date.now());
-  OP.aar = { busy: true }; renderOps();
-  let rows = null, src = 'our server (7-day kill store)';
-  try {
-    const u = inUrl(); if (!u) throw new Error('no server');
-    const r = await fetch(u + '/api/v1/kills?from=' + Math.floor(from / 60000) + '&to=' + Math.ceil(to / 60000), { headers: await intelHead(), cache: 'no-store' });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const j = await r.json(); if (!Array.isArray(j.kills)) throw new Error('bad answer');
-    rows = j.kills.map((k) => ({ id: k[0], t: k[1] * 1000, s: idById.get(+k[2]), isk: (+k[5] || 0) * 1e6, va: +k[11] || 0, vco: +k[10] || 0, sides: (k[8] || []).filter((x) => x !== (+k[11] || +k[10])), aco: k[13] || [] }));
-  } catch (e) {
-    src = 'kills seen by this page this session (the server could not be read: ' + (e && e.message || e) + ')';
-    rows = [...KB.kills.values()].map((r) => ({ id: r.id, t: r.t, s: r.s, isk: r.isk, va: r.va, vco: r.vco, sides: r.sides, aco: r.aco }));
-  }
-  const own = await opOwn(), blues = blueAlliances(), ours = (x) => !!x && (blues.has(x) || x === own.corp);
-  const S = { n: 0, isk: 0, won: 0, wonIsk: 0, lost: 0, lostIsk: 0, sys: new Map(), big: null };
-  for (const r of rows) {
-    if (r.s === undefined || !area.set.has(r.s) || r.t < from || r.t > to) continue;
-    S.n++; S.isk += r.isk; S.sys.set(r.s, (S.sys.get(r.s) || 0) + 1); if (!S.big || r.isk > S.big.isk) S.big = r;
-    if (ours(r.va) || r.vco === own.corp) { S.lost++; S.lostIsk += r.isk; } else if (r.sides.some(ours) || r.aco.includes(own.corp)) { S.won++; S.wonIsk += r.isk; }
-  }
-  const top = [...S.sys].sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const lines = ['NØRTH-BLACK-OPS after-action', new Date(from).toISOString().slice(0, 16).replace('T', ' ') + ' to ' + new Date(to).toISOString().slice(11, 16) + ' EVE, ' + area.label,
-    'Kills in area: ' + S.n + ' (' + iskText(S.isk) + ')', 'Won: ' + S.won + ' (' + iskText(S.wonIsk) + ')', 'Lost: ' + S.lost + ' (' + iskText(S.lostIsk) + ')',
-    'Efficiency: ' + (S.wonIsk + S.lostIsk > 0 ? Math.round(100 * S.wonIsk / (S.wonIsk + S.lostIsk)) + '%' : 'n/a'),
-    top.length ? 'Busiest: ' + top.map(([i, n]) => sName[i] + ' ' + n).join(', ') : 'No kills in the area.',
-    S.big ? 'Biggest: ' + iskText(S.big.isk) + ' in ' + sName[S.big.s] + ' (zkillboard.com/kill/' + S.big.id + '/)' : '',
-    'Won/lost counts your alliance, your corporation and your blues. Source: ' + src + '.'].filter(Boolean);
-  OP.aar = { S, text: lines.join('\n'), src };
-  renderOps();
-}
-async function opCopy() {
-  const t = $('opAarText'); if (!t) return;
-  try { await navigator.clipboard.writeText(t.value); flash('Copied.'); } catch (_) { t.focus(); t.select(); flash('Selected: press Ctrl+C (or long-press › Copy).'); }
-}
-
 /* ---------- Discord settings (room Admin) ---------- */
 async function opHook(op, extra) {
   if (!(HU.me && HU.me.admin)) return;
@@ -400,7 +336,7 @@ function renderOps() {
   if (opInRoom() && opLead()) {
     const r = opMk('div', 'row');
     r.append(opBtn('Share my target and route', () => opShare(false), 'pri', 'opSet')); if (o) r.append(opBtn('Clear the op', () => opShare(true), '', 'opClear'));
-    B.append(r, opMk('div', 'sub', 'You are ' + (HU.cfg.demo ? 'in Demo mode' : HU.me.admin ? 'Admin' : 'FC') + ': this shares your current target and jump route (Route tab) with the room.'));
+    B.append(r, opMk('div', 'sub', 'You are ' + (HU.me.admin ? 'Admin' : 'FC') + ': this shares your current target and jump route (Route tab) with the room.'));
   }
   renderOpFleet(); /* 0.17.3 */
   /* ready check */
@@ -415,11 +351,11 @@ function renderOps() {
       RB.append(row);
     }
     if (R.unknown) RB.append(opMk('div', 'sub', 'Pilots show a timer only when they log in with the Jump fatigue permission. Only the pilots you can see are listed (FC and Admin see everyone).'));
-    if (!(LG.state === 'in' && LG.hasFat) && !HU.cfg.demo) RB.append(opMk('div', 'sub warnl', 'Your own timer is not shared: this login has no Jump fatigue permission; log out and in again.'));
+    if (!(LG.state === 'in' && LG.hasFat)) RB.append(opMk('div', 'sub warnl', 'Your own timer is not shared: this login has no Jump fatigue permission; log out and in again.'));
   }
   /* Discord (Admin) */
-  const D = $('opDiscord'), DB = $('opDiscordBody'), isAd = !!(HU.me && HU.me.admin && !HU.cfg.demo);
-  D.hidden = !(opInRoom() && opLead() && !HU.cfg.demo); DB.textContent = '';
+  const D = $('opDiscord'), DB = $('opDiscordBody'), isAd = !!(HU.me && HU.me.admin);
+  D.hidden = !(opInRoom() && opLead()); DB.textContent = '';
   if (!D.hidden) {
     const l = opMk('label', 'chk sm'), c = opMk('input'); c.type = 'checkbox'; c.id = 'opDiscordOn'; c.checked = OP.cfg.discord; c.addEventListener('change', () => { OP.cfg.discord = c.checked; saveOps(); });
     l.append(c, document.createTextNode(' Send Discord alerts from this browser (FC/Admin)')); DB.append(l);
@@ -469,13 +405,6 @@ function renderOps() {
     }
     L.append(opMk('div', 'sub', 'Threat is rough: kills these pilots made in the last 24 h that this page has seen. zKillboard stats are best-effort.'));
   }
-  /* after-action */
-  if (!$('opAarFrom').value) $('opAarFrom').value = opAarDefault();
-  $('opAarSysRow').hidden = OP.cfg.aarArea !== 'near';
-  const AB = $('opAar'); AB.textContent = ''; const Y = OP.aar;
-  $('opAarOut').hidden = !(Y && Y.text);
-  if (Y && Y.busy) AB.append(opMk('div', 'sub', 'Reading kills…'));
-  else if (Y && Y.text) { $('opAarText').value = Y.text; const S = Y.S; AB.append(opMk('div', 'tgs', S.n + ' kills · won ' + S.won + ' (' + iskText(S.wonIsk) + ') · lost ' + S.lost + ' (' + iskText(S.lostIsk) + ')')); }
   /* phone app */
   const P = $('opApp'); P.textContent = '';
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -503,11 +432,6 @@ function bindOps() {
   $('opWOn').checked = OP.cfg.watchOn; $('opWOn').addEventListener('change', () => { OP.cfg.watchOn = $('opWOn').checked; saveOps(); });
   $('opRead').addEventListener('click', opRead);
   $('opPasteClear').addEventListener('click', () => { $('opPaste').value = ''; OP.local = null; renderOps(); });
-  $('opAarHours').value = String(OP.cfg.aarHours); $('opAarHours').addEventListener('change', () => { OP.cfg.aarHours = +$('opAarHours').value; saveOps(); });
-  $('opAarArea').value = OP.cfg.aarArea; $('opAarArea').addEventListener('change', () => { OP.cfg.aarArea = $('opAarArea').value; saveOps(); renderOps(); });
-  $('opAarN').value = String(OP.cfg.aarN); $('opAarN').addEventListener('change', () => { const n = parseInt($('opAarN').value, 10); if (n >= 0 && n <= 10) { OP.cfg.aarN = n; saveOps(); } else $('opAarN').value = String(OP.cfg.aarN); });
-  $('opAarGo').addEventListener('click', opAar);
-  $('opAarCopy').addEventListener('click', opCopy);
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); OP.install = e; renderOps(); });
   if (OP.cfg.watch.length) kbStart();
   OP.bound = true; renderOps();

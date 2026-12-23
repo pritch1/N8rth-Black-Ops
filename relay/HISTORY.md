@@ -118,3 +118,5 @@ What each part does and why. Newest rules win over older lines.
 - 0.17.23 (23 Dec 2026): who may do what is one table, server/access.js, shared with the intel server. Same rules as before.
 - 0.17.24 (23 Dec 2026): the one file is now one file per job; the EVE login check is shared with the intel server (../server/eve.js).
   Same behaviour, but for one thing: with no CLIENT_IDS set, no login is accepted (before: a login of any EVE app).
+- 0.17.25 (23 Dec 2026): N8RTH is the one room. Private rooms are gone, and with them room keys, allow rules, the waiting list and the wrong-key
+  lock (the owner's choice). Any other room name gives a plain 404; an old room keeps no EVE key and wakes no more.

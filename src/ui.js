@@ -30,7 +30,7 @@ function showTip(i, x, y, sticky) {
 function hideTip() { tip.hidden = true; tipSticky = false; tip.classList.remove('sticky'); stage.classList.remove('over'); }
 
 let msgTimer = 0;
-/* 0.17.21: secret fields (room key, webhook) are masked text boxes, not type=password, so the browser's password manager
+/* 0.17.21: secret fields (webhook) are masked text boxes, not type=password, so the browser's password manager
    does not pair them with the nearest text box (the search boxes) and fill that with a saved name. Old browsers without the CSS fall back to a password box that is told it is new. */
 function maskField(i) {
   i.autocomplete = 'off'; i.spellcheck = false; i.setAttribute('data-lpignore', 'true'); i.setAttribute('data-1p-ignore', ''); i.setAttribute('data-bwignore', 'true'); i.setAttribute('data-form-type', 'other');

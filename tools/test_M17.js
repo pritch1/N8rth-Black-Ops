@@ -53,7 +53,7 @@ const handle = async (route, rq) => {
   }
   const m = /north-black-ops-relay\.northblackops\.workers\.dev\/r\/([^/]+)\/(\w+)/.exec(u);
   if (m) {
-    if ((rq.headers()['x-room-key'] || '') !== 'secret-key-1') { await f({ error: 'not_found' }, 404); return true; }
+    if (rq.headers()['x-room-key'] !== undefined || !/\/r\/n8rth\//.test(u)) { /* 0.17.75: one room, no key */ await f({ error: 'not_found' }, 404); return true; }
     const body = rq.postData() ? JSON.parse(rq.postData()) : {};
     if (m[2] === 'op') { R.ops.push(body); R.op = body.clear ? null : { target: body.target, route: body.route, ship: body.ship, by: 1, byName: 'Test Pilot', at: Date.now() }; await f({ ok: true, op: R.op }); return true; }
     if (m[2] === 'alert') { R.alerts.push(body); await f({ ok: true, sent: true }); return true; }
@@ -103,7 +103,7 @@ const dashes = (page) => page.evaluate(() => __nbo.ops.dashes());
   check('the page links its app manifest and allows only its own service worker (CSP)', await page.evaluate(() => !!document.querySelector('link[rel="manifest"]') && /worker-src 'self'/.test(document.querySelector('meta[http-equiv="Content-Security-Policy"]').content)));
 
   console.log('In a room: readiness, shared op, Discord');
-  await page.evaluate((cid) => { localStorage.setItem('nbo.hunters', JSON.stringify({ room: 'testroom', joined: true })); localStorage.setItem('nbo.roomkey', 'secret-key-1'); localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'r', id: 90000001, name: 'Test Pilot', cid })); }, CFG.clientId);
+  await page.evaluate((cid) => { localStorage.setItem('nbo.hunters', JSON.stringify({ joined: true })); localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'r', id: 90000001, name: 'Test Pilot', cid })); }, CFG.clientId);
   await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
   await until(async () => page.evaluate(() => __nbo.me().state === 'in'));
   await page.click('#tabs [data-tab="hunters"]');
@@ -172,16 +172,8 @@ const dashes = (page) => page.evaluate(() => __nbo.ops.dashes());
   t = await txt(page, '#opLocal');
   check('d-scan: ship classes counted and dangerous hulls called out', /4 ships on d-scan/.test(t) && /Watch out: .*Revelation/.test(t) && /Sabre/.test(t), t.slice(0, 200));
 
-  console.log('After-action summary');
-  await page.click('#opAarBox summary'); await page.selectOption('#opAarArea', 'near'); await page.fill('#opAarSys', O[1]); await page.fill('#opAarN', '2'); await page.dispatchEvent('#opAarN', 'change');
-  await page.fill('#opAarFrom', new Date(Date.now() - 2 * 3600000).toISOString().slice(0, 16).replace('T', ' ')); await page.click('#opAarGo');
-  await until(async () => !(await page.isHidden('#opAarOut')));
-  const aar = await page.inputValue('#opAarText');
-  check('kills in the window and area from our server (one outside the area left out)', /Kills in area: 3/.test(aar) && R.aarUrl && /from=\d+&to=\d+/.test(R.aarUrl), aar);
-  check('won / lost counted for my alliance and corp; efficiency; copy-out text', /Won: 1 \(100/.test(aar) && /Lost: 1 \(50/.test(aar) && /Efficiency: 67%/.test(aar), aar);
-  await page.click('#opAarCopy');
   check('no page errors so far', !realErrors(c.log).length, realErrors(c.log).join(' | '));
-  await page.click('#opAarBox summary'); await page.click('#opLocalBox summary');
+  await page.click('#opLocalBox summary');
   await page.evaluate(() => { document.querySelector('[data-page="ops"]').scrollTop = 0; });
   await page.screenshot({ path: path.join(SHOTS, 'ops-laptop.jpg'), type: 'jpeg', quality: 80 });
   await c.ctx.close();

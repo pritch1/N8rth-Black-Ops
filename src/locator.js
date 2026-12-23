@@ -26,7 +26,7 @@ const lcPhone = matchMedia('(max-width:700px)');
 /* ---------- switching on and off: the relay's word only ---------- */
 function lcSync() { /* after every room answer */
   if (LG.state !== 'in') { lcOff(); return; }
-  if (!HU.me || HU.cfg.demo) return;
+  if (!HU.me) return;
   if (HU.me.locator && !LC.on) lcOn(); else if (!HU.me.locator && LC.on) lcOff();
 }
 function lcOn() {

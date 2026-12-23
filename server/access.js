@@ -8,22 +8,21 @@
    A pilot who fits no corp or alliance row is refused before anything else is looked at, whatever else they hold.
 
    Abilities
-     home            be in room N8RTH, which needs no key          rooms          join other rooms (with their key)
-     bridges         read the shared bridges and structures        intel          kills, camps, gangs, activity
-     fights          list our recent fights                        rooms.any      enter a room without being on its allow list
+     home            be in the room (N8RTH)                        bridges        read the shared bridges and structures
+     intel           kills, camps, gangs, activity                 fights         list our recent fights
      see.all         see every pilot who shares                    see.hidden     see HIDDEN pilots too (written to the audit trail)
      op.set          share a target and route                      fleet.run      Fleet up, Stand down, the fleet record
      fleet.key       let the server read their EVE fleet           report.save    save a battle report
-     alert.send      send room alerts to Discord                   wait.decide    approve or deny pilots who wait to join
-     room.admin      allow rules, room key, Discord address        users.read     the list "Users and roles"
-     roles.hunter    give Hunter and "approved"                    roles.staff    give FC and Admin
-     roles.locator   give Locator                                  locator        the Locator section
-     locator.alerts  its alerts (with "locator")                   owner          the page's own upkeep: write bridges, feedback, card pictures, Locator Discord
+     alert.send      send room alerts to Discord                   room.admin     audit trail, Discord address and alerts
+     users.read      the list "Users and roles"                    roles.hunter   give Hunter and "approved"
+     roles.staff     give FC and Admin                             roles.locator  give Locator
+     locator         the Locator section                           locator.alerts its alerts (with "locator")
+     owner           the page's own upkeep: write bridges, feedback, card pictures, Locator Discord
    What hunters and trouble makers see of each other is not here: see sees() in the relay. */
-const FC = ["rooms.any", "see.all", "op.set", "fleet.run", "fleet.key", "report.save", "alert.send", "wait.decide", "users.read", "roles.hunter", "locator.alerts"];
+const FC = ["see.all", "op.set", "fleet.run", "fleet.key", "report.save", "alert.send", "users.read", "roles.hunter", "locator.alerts"];
 const ADMIN = [...FC, "see.hidden", "room.admin", "roles.staff"];
 export const ROLES = {
-  member: { fits: "corp", can: ["home", "rooms", "bridges", "intel", "fights"] },
+  member: { fits: "corp", can: ["home", "bridges", "intel", "fights"] },
   ally: { fits: "alliance", can: ["home"] }, /* nobody today: MEMBER_ALLIANCES is not set. Agree this row with the owner before setting it */
   fc: { fits: "given", list: "fcs", can: FC },
   admin: { fits: "given", list: "admins", can: ADMIN },

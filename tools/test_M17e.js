@@ -100,7 +100,7 @@ const txt = (page, sel) => page.textContent(sel);
 
   console.log('In a room (FC/Admin)');
   E.lead = true;
-  await page.evaluate(() => { localStorage.setItem('nbo.hunters', JSON.stringify({ room: 'timer-room', joined: true, share: 'on' })); localStorage.setItem('nbo.roomkey', 'room-key-123'); });
+  await page.evaluate(() => { localStorage.setItem('nbo.hunters', JSON.stringify({ joined: true, share: 'on' })); });
   await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo && __nbo.me().state === 'in');
   await until(() => E.syncs.length > 0 && E.reports.some((r) => r.ship === BLOPS), 12000);
   const rep = E.reports.find((r) => r.ship === BLOPS);

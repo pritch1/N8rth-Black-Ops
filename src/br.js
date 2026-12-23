@@ -144,7 +144,7 @@ async function brOpenFleet(rec, zk) { /* zk: also ask zKillboard */
   let kills = [], kerr = '', znote = '';
   try { kills = await brServerWindow(t0 - BR_GRACE, t1 + BR_GRACE); } catch (e) { kerr = 'our kills could not be read from the intel server (' + (e && e.message || e) + ')'; }
   if (req !== BR.req) return;
-  if ((kerr || zk) && rec.sys.length && !HU.cfg.demo) {
+  if ((kerr || zk) && rec.sys.length) {
     try { const z = await brZkill(rec.sys, t0 - BR_GRACE, t1 + BR_GRACE, new Set(kills.map((k) => k.id))); kills = kills.concat(z.list); znote = z.note; if (kerr) kerr += '; used zKillboard instead'; }
     catch (e) { znote = 'zKillboard could not be read (' + (e && e.message || e) + ')'; }
   }
@@ -159,7 +159,7 @@ async function brOpenFleet(rec, zk) { /* zk: also ask zKillboard */
 /* ---------- 0.17.4: saved reports (FC/Admin save on the relay; anyone with the link reads it; 90 days) ---------- */
 async function brSave() {
   const B = BR.cur; if (!B || !B.kills || B.saving) return;
-  if (!(HU.me && (HU.me.fc || HU.me.admin)) || HU.cfg.demo) { flash('Only an FC or Admin in a HUNTERS room saves reports.'); return; }
+  if (!(HU.me && (HU.me.fc || HU.me.admin))) { flash('Only an FC or Admin in a HUNTERS room saves reports.'); return; }
   const F = B.fleet, body = { t0: F ? F.t0 : B.t0, t1: F ? F.t1 : B.t1, kills: B.kills.slice(0, 600).map((k) => [k.id, k.h || '', Math.round(k.isk)]), sys: [...B.sys.keys()].map(sysId),
     fleet: F ? { byName: F.rec.byName, endByName: F.rec.endByName || '', peak: F.rec.peak || 0, sys: F.rec.sys, pilots: F.rec.pilots } : null };
   B.saving = true; renderBrWin();
@@ -358,7 +358,7 @@ function brTextBox(box) { /* text, share */
   const cr = brMk('div', 'row'), B = BR.cur;
   cr.append(brBtn('Copy report', () => brCopy(ta.value, ta), '', 'brCopy'));
   if (B.saved) cr.append(brBtn('Copy saved link', () => brCopy(brSavedUrl(B.saved.id)), 'pri', 'brSavedLink'));
-  else if (HU.me && (HU.me.fc || HU.me.admin) && !HU.cfg.demo) { const b = brBtn(B.saving ? 'Saving…' : 'Save report', brSave, 'pri', 'brSave'); b.disabled = !!B.saving; cr.append(b); }
+  else if (HU.me && (HU.me.fc || HU.me.admin)) { const b = brBtn(B.saving ? 'Saving…' : 'Save report', brSave, 'pri', 'brSave'); b.disabled = !!B.saving; cr.append(b); }
   if (B.kills && B.kills.length) cr.append(brBtn('Copy share link', brShareCopy, '', 'brShare'));
   box.append(ta, cr);
   if (!B.saved && !B.codeAsked) { B.codeAsked = true; brGetCode(B); } /* 0.17.66: once by itself; the button tries again */

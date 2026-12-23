@@ -42,7 +42,7 @@ const handle = async (route, rq) => {
   if (/esi\.evetech\.net\/.*killmails\/301\//.test(u)) { R.esiKm = (R.esiKm || 0) + 1; await f({ killmail_id: 301, killmail_time: new Date(ZK.t * 1000).toISOString(), solar_system_id: O[0], victim: { character_id: 5301, corporation_id: 6100, alliance_id: FRAT, ship_type_id: 587, damage_taken: 10 }, attackers: [{ character_id: 3, corporation_id: 98000001, alliance_id: OWN_ALLI, ship_type_id: 11957, damage_done: 10, final_blow: true }] }); return true; }
   const m = /north-black-ops-relay\.northblackops\.workers\.dev\/r\/([^/]+)\/(\w+)/.exec(u);
   if (m) {
-    if ((rq.headers()['x-room-key'] || '') !== 'secret-key-1') { await f({ error: 'not_found' }, 404); return true; }
+    if (rq.headers()['x-room-key'] !== undefined || !/\/r\/n8rth\//.test(u)) { /* 0.17.75: one room, no key */ await f({ error: 'not_found' }, 404); return true; }
     const body = rq.postData() ? JSON.parse(rq.postData()) : {};
     if (m[2] === 'fleet') {
       if (!R.me.admin && !R.me.fc) { await f({ error: 'not_found' }, 404); return true; }
@@ -87,7 +87,7 @@ const txt = (page, sel) => page.textContent(sel);
   const c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle }), page = c.page;
   R.members = [{ character_id: 1, ship_type_id: 22430, solar_system_id: O[0] }, { character_id: 2, ship_type_id: 11957, solar_system_id: O[0] }, { character_id: 77, ship_type_id: 12038, solar_system_id: O[0] }];
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
-  await page.evaluate((cid) => { localStorage.setItem('nbo.hunters', JSON.stringify({ room: 'testroom', joined: true })); localStorage.setItem('nbo.roomkey', 'secret-key-1'); localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'r', id: 90000001, name: 'Test Pilot', cid })); }, CFG.clientId);
+  await page.evaluate((cid) => { localStorage.setItem('nbo.hunters', JSON.stringify({ joined: true })); localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'r', id: 90000001, name: 'Test Pilot', cid })); }, CFG.clientId);
   await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
   await until(async () => page.evaluate(() => __nbo.me().state === 'in'));
   await page.click('#tabs [data-tab="hunters"]'); await sleep(300);

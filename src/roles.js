@@ -4,7 +4,7 @@
    what this page hides or shows is only for comfort. */
 const UR = { data: null, open: 0, filter: 'All', ask: '', busy: false, err: '', from: null };
 const UR_TAGS = ['Admin', 'FC', 'Locator', 'Hunter', 'Trouble maker', 'Fleet'];
-const urMay = () => LG.state === 'in' && (SH.admin || !!(HU.me && !HU.cfg.demo && (HU.me.admin || HU.me.fc)));
+const urMay = () => LG.state === 'in' && (SH.admin || !!(HU.me && (HU.me.admin || HU.me.fc)));
 const urTags = (p) => [p.admin ? 'Admin' : '', p.fc ? 'FC' : '', p.locator ? 'Locator' : '', p.hunter ? 'Hunter' : p.role === 'trouble' ? 'Trouble maker' : p.last ? 'Fleet' : ''].filter(Boolean);
 const urAgo = (t) => { if (!t) return 'not seen in the last 7 days'; const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return 'seen ' + (m < 15 ? 'now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'); };
 const UR_ERR = { not_allowed: 'Your role does not allow that.', owner: 'The owner cannot be changed.', last_admin: 'That is the last Admin.', not_found: 'Only an FC or Admin can open this list.', slow_down: 'Too many requests just now. Try again in a few seconds.', eve_unreachable: 'EVE could not confirm your corporation just now. Try again in a minute.' };

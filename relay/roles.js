@@ -26,7 +26,7 @@ export async function roles(request, env, fetcher) { /* GET: every pilot seen in
 export const Roles = (Base) => class extends Base {
   /* ---------- 0.17.19: roles, the same in every room ---------- */
   roles() { const c = this.cfg && this.cfg.home ? this.cfg : this.site || {}; return Object.fromEntries(ROLE_LISTS.map((k) => [k, c[k] || []])); }
-  async syncRoles(now) { /* a room other than N8RTH: ask N8RTH. false = no answer and nothing recent, so nobody is let in */
+  async syncRoles(now) { /* the locator store asks N8RTH. false = no answer and nothing recent, so nobody is let in */
     if (this.site && now - this.siteAt < ROLES_MS) return true;
     try {
       const r = await this.env.ROOMS.get(this.env.ROOMS.idFromName(HOME_ROOM)).fetch(new Request("https://room/role-snap"));
@@ -70,8 +70,8 @@ export const Roles = (Base) => class extends Base {
     this.audit(who, O.say + (c.names[id] || "#" + id));
     return "";
   }
-  async onRoles({ request, who, body, home }) { /* 0.17.19: N8RTH only; see roles() above for the list the page gets */
-    if (!home || !this.may(who, "users.read")) return this.out({ error: "not_found" }, 404);
+  async onRoles({ request, who, body }) { /* 0.17.19: N8RTH only; see roles() above for the list the page gets */
+    if (!this.may(who, "users.read")) return this.out({ error: "not_found" }, 404);
     if (request.method === "POST") {
       const err = this.roleOp(who, String(body.op || ""), +body.id || 0, body.name);
       if (err) return this.out({ error: err }, err === "not_allowed" || err === "owner" ? 403 : 400);

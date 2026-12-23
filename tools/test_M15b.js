@@ -117,12 +117,7 @@ const ts = (d) => { const p = (n) => String(n).padStart(2, '0'); return d.getUTC
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo && __nbo.me().sys === 'Amamake');
   await page.click('#tabs [data-tab="hunters"]'); await sleep(300);
   const hb = await page.textContent('#huBody');
-  check('logged in: HUNTERS no longer says "log in", the room fields are open', !/Log in with EVE first/.test(hb) && await page.isEnabled('#huRoom') && await page.isEnabled('#huKey'), hb.slice(0, 120));
-  await page.fill('#huRoom', 'The Northerners'); await page.fill('#huKey', 'short'); await page.click('#huJoin'); await sleep(200);
-  const msg1 = await page.textContent('#huBody');
-  check('a room name with a space is cleaned to "the-northerners"; a short key gets its own message', (await page.inputValue('#huRoom')) === 'the-northerners' && /Room key: 8 or more characters \(yours has 5\)/.test(msg1), msg1.slice(0, 200));
-  await page.fill('#huRoom', 'ab'); await page.fill('#huKey', 'longenoughkey'); await page.click('#huCreate'); await sleep(200);
-  check('a too-short room name says exactly that (no "log in")', /Room name: 3 to 40 letters/.test(await page.textContent('#huBody')) && !/Log in, then/.test(await page.textContent('#msg')));
+  check('logged in: HUNTERS no longer says "log in" and offers the one room', !/Log in with EVE first/.test(hb) && await page.isVisible('#huJoin'), hb.slice(0, 120));
   check('the Admin label reads "Admin" (no "Role:")', (await page.textContent('#whoRole')).trim() === 'Admin');
   check('no page errors (logged in)', !realErrors(c.log).length, realErrors(c.log).join(' | '));
   await c.ctx.close();

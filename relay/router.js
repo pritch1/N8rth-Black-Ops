@@ -1,5 +1,4 @@
 /* Every address the relay answers: checks who is asking, then hands the request to a store or a room. */
-import { sha256 } from "../server/eve.js";
 import { card, cardImage, cardPage } from "./cards.js";
 import { feedback } from "./feedback.js";
 import { linkMake, linkRead } from "./links.js";
@@ -8,7 +7,7 @@ import { signedIn } from "./login.js";
 import { REP_MAX_BYTES } from "./reports.js";
 import { roles } from "./roles.js";
 import { shared } from "./shared.js";
-import { VERSION, bodyOf, cors, json, nothing, originOk, passOn, tooBig, useSite } from "./site.js";
+import { HOME_ROOM, VERSION, bodyOf, cors, json, nothing, originOk, passOn, tooBig, useSite } from "./site.js";
 
 /* ---------- Worker: checks the login, then hands the request to the room ---------- */
 export async function handle(request, env, fetcher = fetch) {
@@ -34,18 +33,17 @@ export async function handle(request, env, fetcher = fetch) {
     const r = await env.ROOMS.get(env.ROOMS.idFromName("__reports")).fetch(new Request("https://room/rep-get?id=" + rp[1]));
     return new Response(r.body, { status: r.status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": r.status === 200 ? "public, max-age=300" : "no-store", ...cors(request) } });
   }
-  const m = /^\/r\/([a-z0-9-]{3,40})\/(report|roster|sync|leave|create|admin|me|op|alert|fleet|fleetkey|rep|wait)$/.exec(url.pathname);
-  if (!m) return nothing(request);
+  const m = /^\/r\/([a-z0-9-]{3,40})\/(report|roster|sync|leave|admin|me|op|alert|fleet|fleetkey|rep)$/.exec(url.pathname);
+  if (!m || m[1] !== HOME_ROOM) return nothing(request); /* 0.17.25: private rooms are gone; the name stays in the address for pages from before */
   const { who, stop, left } = await signedIn(request, env, fetcher);
   if (left) { /* 0.17.18: no longer in the corporation: off the roster at once, and no fleet key is kept */
     try { await env.ROOMS.get(env.ROOMS.idFromName(m[1])).fetch(new Request("https://room/gone", { method: "POST", headers: { "X-NBO-Who": JSON.stringify(left) } })); } catch (_) { /* the refusal stands anyway */ }
   }
   if (stop) return stop;
-  const raw = request.headers.get("X-Room-Key") || "", key = raw.length >= 8 && raw.length <= 100 ? raw : ""; /* 0.16.0: same rule as the page */
   const maxBody = m[2] === "rep" ? REP_MAX_BYTES : m[2] === "fleet" ? 32000 : 4000; /* 0.17.8: fleet list of up to 300 */ /* 0.17.4: a saved report may be larger */
   const stub = env.ROOMS.get(env.ROOMS.idFromName(m[1]));
   const body = await bodyOf(request, maxBody); if (body === null) return tooBig(request);
-  const inner = new Request("https://room/" + m[2] + url.search, { method: request.method, headers: { "Content-Type": "application/json", "X-NBO-Who": JSON.stringify(who), "X-NBO-KeyHash": key ? await sha256("nbo-room:" + m[1] + ":" + key) : "", "X-NBO-Room": m[1] }, body: request.method === "POST" ? body : undefined });
+  const inner = new Request("https://room/" + m[2] + url.search, { method: request.method, headers: { "Content-Type": "application/json", "X-NBO-Who": JSON.stringify(who), "X-NBO-Room": m[1] }, body: request.method === "POST" ? body : undefined });
   const r = await stub.fetch(inner);
   return passOn(request, r);
 }
