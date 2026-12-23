@@ -5,9 +5,10 @@
 const SB = { box: null, inp: null, l: [], at: -1 };
 function sbClose() { if (!SB.box) return; SB.box.hidden = true; if (SB.inp) { SB.inp.setAttribute('aria-expanded', 'false'); SB.inp.removeAttribute('aria-activedescendant'); } SB.l = []; SB.at = -1; }
 function sbPlace() {
-  const r = SB.inp.getBoundingClientRect(), h = SB.box.offsetHeight, vh = window.visualViewport ? window.visualViewport.height : innerHeight, below = vh - r.bottom - 8, w = Math.min(Math.max(r.width, 230), innerWidth - 12);
+  SB.box.style.maxHeight = ''; const r = SB.inp.getBoundingClientRect(), h = SB.box.offsetHeight, vh = window.visualViewport ? window.visualViewport.height : innerHeight, below = vh - r.bottom - 8, w = Math.min(Math.max(r.width, 230), innerWidth - 12);
   SB.box.style.width = w + 'px'; SB.box.style.left = Math.max(6, Math.min(r.left, innerWidth - w - 6)) + 'px';
-  SB.box.style.top = (below < Math.min(h, 160) && r.top > below ? Math.max(6, r.top - h - 4) : r.bottom + 4) + 'px';
+  const up = below < Math.min(h, 160) && r.top > below; if (h > (up ? r.top - 10 : below)) SB.box.style.maxHeight = Math.max(90, up ? r.top - 10 : below) + 'px'; /* never past the edge: it scrolls instead */
+  SB.box.style.top = (up ? r.top - SB.box.offsetHeight - 4 : r.bottom + 4) + 'px';
 }
 function sbMark(k) {
   SB.at = k; [...SB.box.children].forEach((e, n) => { e.setAttribute('aria-selected', String(n === k)); if (n === k) e.scrollIntoView({ block: 'nearest' }); });

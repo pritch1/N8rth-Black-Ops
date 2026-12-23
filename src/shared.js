@@ -43,7 +43,7 @@ async function shLoad() {
     if (SH.admin) { /* the Admin's browser and the alliance list become one: merge both, then save if anything was only here */
       const lines = new Set(String(PU.cfg.ansi || '').split(/\n+/).map((s) => s.trim()).filter(Boolean));
       for (const l of SH.ansi.split(/\n+/)) if (l.trim()) lines.add(l.trim());
-      PU.cfg.ansi = [...lines].join('\n').slice(0, 4000); $('puAnsi').value = PU.cfg.ansi; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg));
+      PU.cfg.ansi = ansiCut([...lines].join('\n')); $('puAnsi').value = PU.cfg.ansi; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg));
       for (const [id, k] of SH.harb) { const i = idById.get(+id); if (i !== undefined && !IN.cfg.harb.some((h) => h.i === i)) IN.cfg.harb.push({ i, kind: k }); }
       saveIntel();
       SH.joined = true;
@@ -68,7 +68,7 @@ async function shCall(body) {
 async function shOp(op) {
   if (LG.state !== 'in' || !SH.loaded || !SH.admin) return 'the server has not answered yet, or you are not logged in as an Admin';
   const gen = LG.gen;
-  try { const j = await shCall(op); if (gen === LG.gen) { SH.at = +j.at || SH.at; SH.byName = j.byName || SH.byName; shTake(j); } return ''; }
+  try { const j = await shCall(op); if (gen === LG.gen) { if (SH.joined) shMerge(j); SH.at = +j.at || SH.at; SH.byName = j.byName || SH.byName; shTake(j); } return ''; }
   catch (e) { return String(e && e.message || e); }
 }
 async function shFresh(at) { /* the check-in says the list changed: pages that stay open get it without a reload */
@@ -90,7 +90,7 @@ function shPayload() { return { ansi: String(PU.cfg.ansi || ''), harb: IN.cfg.ha
 function shPayloadText() { return JSON.stringify(shPayload()); }
 function shChanged() { /* called after the bridges or structures change on this browser */
   if (!SH.loaded || !SH.admin || !SH.joined) return; /* before this browser's list and the server's are joined, sending would wipe the server's */
-  clearTimeout(SH.pushT); SH.pushT = setTimeout(() => { if (SH.joined && SH.admin && shPayloadText() !== SH.sent) shPush(); }, 1500);
+  clearTimeout(SH.pushT); SH.pushT = setTimeout(() => { if (SH.joined && SH.admin && shPayloadText() !== SH.sent) shPush(); }, SH.err ? 60000 : 1500); /* after a failed save: once a minute, not without end */
 }
 /* 0.17.82: two pages of the Admin open at once. What changed here since the last answer is worked into the list the server has now, so neither page undoes the other */
 const shLines = (t) => String(t || '').split(/\n+/).map((l) => l.trim()).filter(Boolean);
@@ -102,9 +102,9 @@ function shDiff(base, mine, now, key) { /* now, less what was taken off here, pl
 }
 function shMerge(j) {
   const base = JSON.parse(SH.sent), mine = shPayload(), line = (l) => { const p = ansiSplitLine(l); return p ? [...p].sort((a, b) => a - b).join(':') : l; }, sys = (h) => +h[0], old = String(PU.cfg.ansi || ''), box = $('puAnsi');
-  const join = (text) => shDiff(shLines(base.ansi), shLines(text), shLines(j.ansi), line).join('\n').slice(0, 4000);
+  const join = (text) => ansiCut(shDiff(shLines(base.ansi), shLines(text), shLines(j.ansi), line).join('\n'));
   const typed = box.value !== old ? join(box.value) : null; /* half-typed lines stay in the box */
-  PU.cfg.ansi = join(old); box.value = typed === null ? PU.cfg.ansi : typed; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg));
+  PU.cfg.ansi = join(old); { const next = typed === null ? PU.cfg.ansi : typed; if (shLines(next).join() !== shLines(box.value).join()) box.value = next; } /* a new, still empty line in the box is left alone */ store.set('nbo.pulsecfg', JSON.stringify(PU.cfg));
   IN.cfg.harb = shDiff(base.harb, mine.harb, Array.isArray(j.harb) ? j.harb : [], sys).map(([id, kind]) => ({ i: idById.get(+id), kind })).filter((h) => h.i !== undefined);
   SH.ansi = String(j.ansi || ''); SH.harb = Array.isArray(j.harb) ? j.harb : []; SH.at = +j.at || SH.at; SH.byName = j.byName || ''; SH.sent = JSON.stringify({ ansi: SH.ansi, harb: SH.harb });
 }
@@ -112,8 +112,8 @@ async function shPush() {
   const gen = LG.gen;
   try {
     const now = await shCall(null); if (gen !== LG.gen || !SH.joined) return;
-    shMerge(now); const text = shPayloadText();
-    if (text !== SH.sent) { const j = await shCall(JSON.parse(text)); if (gen !== LG.gen) return; SH.ansi = j.ansi; SH.harb = j.harb; SH.at = j.at; SH.byName = j.byName; SH.sent = text; shTake(j); } else shTake(now);
+    shMerge(now); shTake(now); const text = shPayloadText();
+    if (text !== SH.sent) { const j = await shCall(JSON.parse(text)); if (gen !== LG.gen) return; SH.ansi = j.ansi; SH.harb = j.harb; SH.at = j.at; SH.byName = j.byName; SH.sent = text; shTake(j); }
     SH.err = '';
   } catch (e) { SH.err = 'could not save for the corporation (' + (e && e.message || e) + ')'; }
   if (gen === LG.gen) { saveIntel(); shApply(); }

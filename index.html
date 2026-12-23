@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PUaxbOy+Xo4jQw4zfnaB6DMOVZRFR9IZKgAs1FJH+oQ='; style-src 'unsafe-inline'; img-src 'self' data: blob: https://images.evetech.net https://north-black-ops-relay.northblackops.workers.dev; font-src data:; connect-src 'self' https://esi.evetech.net https://login.eveonline.com https://zkillboard.com https://r2z2.zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jwJO0P7eW9EPEZHLJFqA/yIpoXLPL10qYSkY8iBW0+0='; style-src 'unsafe-inline'; img-src 'self' data: blob: https://images.evetech.net https://north-black-ops-relay.northblackops.workers.dev; font-src data:; connect-src 'self' https://esi.evetech.net https://login.eveonline.com https://zkillboard.com https://r2z2.zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#05080d">
@@ -3195,9 +3195,10 @@ const { bindSysBoxes } = (() => {
 const SB = { box: null, inp: null, l: [], at: -1 };
 function sbClose() { if (!SB.box) return; SB.box.hidden = true; if (SB.inp) { SB.inp.setAttribute('aria-expanded', 'false'); SB.inp.removeAttribute('aria-activedescendant'); } SB.l = []; SB.at = -1; }
 function sbPlace() {
-  const r = SB.inp.getBoundingClientRect(), h = SB.box.offsetHeight, vh = window.visualViewport ? window.visualViewport.height : innerHeight, below = vh - r.bottom - 8, w = Math.min(Math.max(r.width, 230), innerWidth - 12);
+  SB.box.style.maxHeight = ''; const r = SB.inp.getBoundingClientRect(), h = SB.box.offsetHeight, vh = window.visualViewport ? window.visualViewport.height : innerHeight, below = vh - r.bottom - 8, w = Math.min(Math.max(r.width, 230), innerWidth - 12);
   SB.box.style.width = w + 'px'; SB.box.style.left = Math.max(6, Math.min(r.left, innerWidth - w - 6)) + 'px';
-  SB.box.style.top = (below < Math.min(h, 160) && r.top > below ? Math.max(6, r.top - h - 4) : r.bottom + 4) + 'px';
+  const up = below < Math.min(h, 160) && r.top > below; if (h > (up ? r.top - 10 : below)) SB.box.style.maxHeight = Math.max(90, up ? r.top - 10 : below) + 'px'; /* never past the edge: it scrolls instead */
+  SB.box.style.top = (up ? r.top - SB.box.offsetHeight - 4 : r.bottom + 4) + 'px';
 }
 function sbMark(k) {
   SB.at = k; [...SB.box.children].forEach((e, n) => { e.setAttribute('aria-selected', String(n === k)); if (n === k) e.scrollIntoView({ block: 'nearest' }); });
@@ -4680,7 +4681,7 @@ async function ansiImport() {
     let removed = 0; /* drop lines for bridges now known to belong to another alliance (earlier imports) */
     const keep = String(PU.cfg.ansi || '').split(/\n+/).filter((ln) => { const p = ansiSplitLine(ln.trim()); if (!p) return true; const [a, b] = p, k = a < b ? a + ':' + b : b + ':' + a; if (foreign.has(k)) { removed++; return false; } return true; });
     if (lines.length || removed) {
-      PU.cfg.ansi = (keep.join('\n').trim() + '\n' + lines.join('\n')).trim().slice(0, 4000);
+      PU.cfg.ansi = ansiCut((keep.join('\n').trim() + '\n' + lines.join('\n')).trim());
       $('puAnsi').value = PU.cfg.ansi; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg)); parseAnsi();
     }
     say('Found ' + seen + ' Ansiblex bridge' + (seen === 1 ? '' : 's') + ' of your alliance (' + lines.length + ' new, added to the list)' +
@@ -6778,7 +6779,7 @@ function bindStatus() { $('stCheck').addEventListener('click', () => statusCheck
 return { ST, statusCheck, renderStatus, bindStatus };
 })();
 /* ===== pulse.js ===== */
-const { PU_SHAPE, PU, puRecord, puPredict, puArea, puRatting, puThird, ansiSplitLine, parseAnsi, findExact, puEdgeFlow, puBubbleArea, puBubbleSys, renderPulse, drawPulse, puStart, bindPulse } = (() => {
+const { PU_SHAPE, PU, puRecord, puPredict, puArea, puRatting, puThird, ansiSplitLine, ansiCut, parseAnsi, findExact, puEdgeFlow, puBubbleArea, puBubbleSys, renderPulse, drawPulse, puStart, bindPulse } = (() => {
 /* pulse: PULSE activity analytics (M13, brief Part 7 + Part 11). Heuristics, labelled as such; predictions are never certain.
    History: each UTC hour while the page is open (after PULSE was opened once) the hourly ESI kills/jumps of every non-high-sec system with
    activity are added to per-system, per-hour sums in this browser (one shared sample counter per hour). Our server's hourly history
@@ -6806,7 +6807,7 @@ function savePulse() {
 }
 function loadPulse() {
   const c = readJson('nbo.pulsecfg');
-  if (c && typeof c === 'object') { PU.cfg.auto = !!c.auto; if (['near', 'region', 'all'].includes(c.area)) PU.cfg.area = c.area; if (PU_VIEWS.includes(c.view)) PU.cfg.view = c.view; if (typeof c.ansi === 'string') PU.cfg.ansi = c.ansi.slice(0, 4000); }
+  if (c && typeof c === 'object') { PU.cfg.auto = !!c.auto; if (['near', 'region', 'all'].includes(c.area)) PU.cfg.area = c.area; if (PU_VIEWS.includes(c.view)) PU.cfg.view = c.view; if (typeof c.ansi === 'string') PU.cfg.ansi = ansiCut(c.ansi); }
   const o = readJson('nbo.pulse');
   if (o && o.v === 1 && Array.isArray(o.n) && o.n.length === 24) {
     for (let h = 0; h < 24; h++) PU.n[h] = Math.max(0, Math.min(65535, +o.n[h] || 0));
@@ -6926,6 +6927,8 @@ function ansiSplitLine(line) {
   for (let k = line.indexOf('-'); k > 0; k = line.indexOf('-', k + 1)) { const r = ok(line.slice(0, k), line.slice(k + 1)); if (r) return r; }
   return null;
 }
+const ANSI_MAX = 8000; /* letters; the server keeps as many */
+function ansiCut(t) { t = String(t); if (t.length <= ANSI_MAX) return t; const c = t.slice(0, ANSI_MAX + 1), k = c.lastIndexOf('\n'); return k > 0 ? c.slice(0, k) : ''; } /* whole lines only: half a line is another bridge, or none */
 function parseAnsi() {
   PU.ansi = []; const bad = [];
   const seen = new Set(); /* v0.17.2: this browser's bridges + the alliance list (shared.js) */
@@ -7114,8 +7117,8 @@ function bindPulse() {
   $('puAnsi').value = PU.cfg.ansi;
   $('lkAnsi').addEventListener('click', () => { if (innerWidth <= 700) closeTop(); UI.tab = 'pulse'; setPanelOpen(true); renderTabs(); puStart(); const d = $('puAnsi').closest('details'); d.open = true; $('puAnsi').focus(); });
   $('puAnsiSave').addEventListener('click', () => {
-    PU.cfg.ansi = $('puAnsi').value.slice(0, 4000); parseAnsi(); store.set('nbo.pulsecfg', JSON.stringify(PU.cfg));
-    $('puAnsiMsg').textContent = PU.ansi.length + ' bridge' + (PU.ansi.length === 1 ? '' : 's') + ' saved' + (PU.ansiBad.length ? '; not understood: ' + PU.ansiBad.slice(0, 3).join(' | ') : '') + '.';
+    PU.cfg.ansi = ansiCut($('puAnsi').value); const lost = PU.cfg.ansi.length < $('puAnsi').value.trimEnd().length; parseAnsi(); store.set('nbo.pulsecfg', JSON.stringify(PU.cfg));
+    $('puAnsiMsg').textContent = PU.ansi.length + ' bridge' + (PU.ansi.length === 1 ? '' : 's') + ' saved' + (PU.ansiBad.length ? '; not understood: ' + PU.ansiBad.slice(0, 3).join(' | ') : '') + '.' + (lost ? ' The list is full: the last lines did not fit.' : '');
     renderPulse(); invalidateFx();
   });
   $('puSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-pv]'); if (!b) return; PU.cfg.view = b.dataset.pv; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg)); renderPulse(); });
@@ -7128,7 +7131,7 @@ function bindPulse() {
   if (PU.cfg.auto) { PU.started = true; PU.timer = setInterval(puTick, 600000); setTimeout(puTick, 3000); } /* keeps recording on later visits */
 }
 
-return { PU_SHAPE, PU, puRecord, puPredict, puArea, puRatting, puThird, ansiSplitLine, parseAnsi, findExact, puEdgeFlow, puBubbleArea, puBubbleSys, renderPulse, drawPulse, puStart, bindPulse };
+return { PU_SHAPE, PU, puRecord, puPredict, puArea, puRatting, puThird, ansiSplitLine, ansiCut, parseAnsi, findExact, puEdgeFlow, puBubbleArea, puBubbleSys, renderPulse, drawPulse, puStart, bindPulse };
 })();
 /* ===== foe.js ===== */
 const { FOE, foeHas, foeSync, foeOf, foeActions, foeRows, drawFoe, bindFoe } = (() => {
@@ -7247,7 +7250,7 @@ async function shLoad() {
     if (SH.admin) { /* the Admin's browser and the alliance list become one: merge both, then save if anything was only here */
       const lines = new Set(String(PU.cfg.ansi || '').split(/\n+/).map((s) => s.trim()).filter(Boolean));
       for (const l of SH.ansi.split(/\n+/)) if (l.trim()) lines.add(l.trim());
-      PU.cfg.ansi = [...lines].join('\n').slice(0, 4000); $('puAnsi').value = PU.cfg.ansi; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg));
+      PU.cfg.ansi = ansiCut([...lines].join('\n')); $('puAnsi').value = PU.cfg.ansi; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg));
       for (const [id, k] of SH.harb) { const i = idById.get(+id); if (i !== undefined && !IN.cfg.harb.some((h) => h.i === i)) IN.cfg.harb.push({ i, kind: k }); }
       saveIntel();
       SH.joined = true;
@@ -7272,7 +7275,7 @@ async function shCall(body) {
 async function shOp(op) {
   if (LG.state !== 'in' || !SH.loaded || !SH.admin) return 'the server has not answered yet, or you are not logged in as an Admin';
   const gen = LG.gen;
-  try { const j = await shCall(op); if (gen === LG.gen) { SH.at = +j.at || SH.at; SH.byName = j.byName || SH.byName; shTake(j); } return ''; }
+  try { const j = await shCall(op); if (gen === LG.gen) { if (SH.joined) shMerge(j); SH.at = +j.at || SH.at; SH.byName = j.byName || SH.byName; shTake(j); } return ''; }
   catch (e) { return String(e && e.message || e); }
 }
 async function shFresh(at) { /* the check-in says the list changed: pages that stay open get it without a reload */
@@ -7294,7 +7297,7 @@ function shPayload() { return { ansi: String(PU.cfg.ansi || ''), harb: IN.cfg.ha
 function shPayloadText() { return JSON.stringify(shPayload()); }
 function shChanged() { /* called after the bridges or structures change on this browser */
   if (!SH.loaded || !SH.admin || !SH.joined) return; /* before this browser's list and the server's are joined, sending would wipe the server's */
-  clearTimeout(SH.pushT); SH.pushT = setTimeout(() => { if (SH.joined && SH.admin && shPayloadText() !== SH.sent) shPush(); }, 1500);
+  clearTimeout(SH.pushT); SH.pushT = setTimeout(() => { if (SH.joined && SH.admin && shPayloadText() !== SH.sent) shPush(); }, SH.err ? 60000 : 1500); /* after a failed save: once a minute, not without end */
 }
 /* 0.17.82: two pages of the Admin open at once. What changed here since the last answer is worked into the list the server has now, so neither page undoes the other */
 const shLines = (t) => String(t || '').split(/\n+/).map((l) => l.trim()).filter(Boolean);
@@ -7306,9 +7309,9 @@ function shDiff(base, mine, now, key) { /* now, less what was taken off here, pl
 }
 function shMerge(j) {
   const base = JSON.parse(SH.sent), mine = shPayload(), line = (l) => { const p = ansiSplitLine(l); return p ? [...p].sort((a, b) => a - b).join(':') : l; }, sys = (h) => +h[0], old = String(PU.cfg.ansi || ''), box = $('puAnsi');
-  const join = (text) => shDiff(shLines(base.ansi), shLines(text), shLines(j.ansi), line).join('\n').slice(0, 4000);
+  const join = (text) => ansiCut(shDiff(shLines(base.ansi), shLines(text), shLines(j.ansi), line).join('\n'));
   const typed = box.value !== old ? join(box.value) : null; /* half-typed lines stay in the box */
-  PU.cfg.ansi = join(old); box.value = typed === null ? PU.cfg.ansi : typed; store.set('nbo.pulsecfg', JSON.stringify(PU.cfg));
+  PU.cfg.ansi = join(old); { const next = typed === null ? PU.cfg.ansi : typed; if (shLines(next).join() !== shLines(box.value).join()) box.value = next; } /* a new, still empty line in the box is left alone */ store.set('nbo.pulsecfg', JSON.stringify(PU.cfg));
   IN.cfg.harb = shDiff(base.harb, mine.harb, Array.isArray(j.harb) ? j.harb : [], sys).map(([id, kind]) => ({ i: idById.get(+id), kind })).filter((h) => h.i !== undefined);
   SH.ansi = String(j.ansi || ''); SH.harb = Array.isArray(j.harb) ? j.harb : []; SH.at = +j.at || SH.at; SH.byName = j.byName || ''; SH.sent = JSON.stringify({ ansi: SH.ansi, harb: SH.harb });
 }
@@ -7316,8 +7319,8 @@ async function shPush() {
   const gen = LG.gen;
   try {
     const now = await shCall(null); if (gen !== LG.gen || !SH.joined) return;
-    shMerge(now); const text = shPayloadText();
-    if (text !== SH.sent) { const j = await shCall(JSON.parse(text)); if (gen !== LG.gen) return; SH.ansi = j.ansi; SH.harb = j.harb; SH.at = j.at; SH.byName = j.byName; SH.sent = text; shTake(j); } else shTake(now);
+    shMerge(now); shTake(now); const text = shPayloadText();
+    if (text !== SH.sent) { const j = await shCall(JSON.parse(text)); if (gen !== LG.gen) return; SH.ansi = j.ansi; SH.harb = j.harb; SH.at = j.at; SH.byName = j.byName; SH.sent = text; shTake(j); }
     SH.err = '';
   } catch (e) { SH.err = 'could not save for the corporation (' + (e && e.message || e) + ')'; }
   if (gen === LG.gen) { saveIntel(); shApply(); }
