@@ -4,7 +4,7 @@ const { open, LOGO_MOCK, PRICES_MOCK } = require('./harness');
 const fs = require('fs'), path = require('path'), os = require('os'), { pathToFileURL } = require('url');
 const ROOT = path.join(__dirname, '..'), CFG = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const until = async (fn, ms = 9000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await sleep(100); } return false; };
+const until = async (fn, ms = 25000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await sleep(100); } return false; };
 const J = { 'access-control-allow-origin': '*', 'content-type': 'application/json' };
 const { subtle } = globalThis.crypto, b64u = (x) => Buffer.from(x).toString('base64url');
 async function e2e({ P, LOC, OWN, browser, url, server, client, scopes = {} }) {

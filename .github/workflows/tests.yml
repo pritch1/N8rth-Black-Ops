@@ -1,5 +1,5 @@
-# M16: run every test on each push and pull request to main (and by hand from the Actions tab). The page is built, then each milestone test runs
-# in headless Chromium (Playwright); the intel worker and the relay have their own Node tests. Nothing is deployed from here.
+# M16: run every test on each push and pull request to main (and by hand from the Actions tab). The page is built, then tools/run_tests.js runs the page tests
+# in headless Chromium (Playwright) and the Node tests of the intel worker and the relay. Nothing is deployed from here.
 name: tests
 on:
   push:
@@ -12,7 +12,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,17 +32,7 @@ jobs:
         run: |
           cmp dist/index.html index.html || { echo "::error::index.html is out of date: run tools/build.py and copy dist/index.html"; exit 1; }
           git diff --exit-code || { echo "::error::built files are out of date: run tools/build.py and commit the result"; exit 1; }
-      - name: Intel worker and relay tests
-        run: |
-          (cd worker && node test_worker.mjs)
-          (cd relay && node test_relay.mjs)
-      - name: Page tests (one at a time)
+      - name: Every test, several at a time
         run: |
           export NODE_PATH="$(npm root -g)"
-          fail=0
-          for t in $(ls tools/test_M*.js | sort -V); do
-            echo "::group::$t"
-            timeout 600 node "$t" || fail=1
-            echo "::endgroup::"
-          done
-          exit $fail
+          VERBOSE=1 node tools/run_tests.js

@@ -37,11 +37,12 @@ const st = (page) => page.evaluate(() => ({ s: window.__nbo.me().state, gate: wi
   await p.evaluate(() => document.getElementById('logoutBtn').click());
   check('log out: that tab is on the landing page', await until(async () => { const x = await st(p); return x.s === 'out' && x.land; }));
   check('...and so is the other tab', await until(async () => { const x = await st(q); return x.s === 'out' && x.land; }));
-  check('...and no login is left in the browser', !(await q.evaluate(() => localStorage.getItem('nbo.auth'))));
+  check('...and no login is left in the browser', await until(async () => (await q.evaluate(() => localStorage.getItem('nbo.auth'))) === null) /* that tab may still be reloading */);
   check('no page errors', realErrors(c.log).length === 0, realErrors(c.log).join(' | '));
   await c.ctx.close();
   /* before any of the page's code has run (a slow phone coming back from EVE), only the landing page may show */
   const n = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, javaScriptEnabled: false }), np = await n.newPage();
+  await n.route((u) => u.hostname !== '127.0.0.1', (r) => r.abort()); /* no test may reach a real server */
   await np.goto(url, { waitUntil: 'domcontentloaded' });
   const covered = [];
   for (const [x, y] of [[360, 25], [320, 68], [195, 420], [60, 560], [195, 820]]) covered.push(await np.locator('#land').evaluate((l, [px, py]) => l.contains(document.elementFromPoint(px, py)), [x, y]).catch(() => false));

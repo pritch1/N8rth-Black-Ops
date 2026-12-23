@@ -154,14 +154,12 @@ The full text is in the page (**Privacy** at the bottom). In short:
 ```
 python3 -I tools/build.py            # builds dist/index.html from src/ + data/
 cp dist/index.html index.html        # what GitHub Pages publishes
-node tools/test_M1.js                # one test per milestone (Playwright + Chromium)
-(cd worker && node test_worker.mjs)
-(cd relay && node test_relay.mjs)
+node tools/run_tests.js              # every test, several at a time (Playwright + Chromium)
 ```
 
 - `src/` is the source; never edit `index.html` by hand.
 - `VERSION` and the top line of `CHANGELOG.md` must match.
-- GitHub Actions runs every test on each push to `main`.
-- Versions stay `0.x` (alpha). Plan: `ROADMAP.md`.
+- GitHub Actions runs every test on each pull request and each push to `main`.
+- Versions stay `0.x` (alpha). Plan: `ROADMAP.md`. Rules for working on the code: `CLAUDE.md`.
 
 Map data: the public EVE static data export, via `cjkilman/eve-sde-dump`. Title font: Germania One (SIL Open Font License).

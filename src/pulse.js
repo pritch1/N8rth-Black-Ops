@@ -314,7 +314,7 @@ function puStart() {
     PU.timer = setInterval(puTick, 600000);
   }
   puTick().then(renderPulse);
-  loadHistory();
+  loadHistory().then(() => { if (UI.tab === 'pulse') renderPulse(); }); /* 0.17.73: shown when it arrives, however slow the connection */
   setTimeout(renderPulse, 50);
 }
 function bindPulse() {
