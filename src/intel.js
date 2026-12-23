@@ -297,7 +297,7 @@ function renderIntel() {
   const blues = blueAlliances(); let sovN = 0; if (IN.sov) for (const a of IN.sov.values()) if (blues.has(a)) sovN++;
   $('inSovN').textContent = blues.size ? sovN + ' blue sov systems count as harbours (shown with a blue ring).' : 'Log in, or add your alliance as blue, to mark your sov systems as harbours.';
   $('inOwn').textContent = IN.cfg.own && IN.cfg.own.alliance ? 'Your alliance (automatic): ' + (IN.cfg.own.name || IN.cfg.own.alliance) : 'Your alliance is added automatically after you log in.';
-  const bEd = advancedVisible(); $('inBlueEdit').hidden = !bEd; $('inBlueNo').hidden = bEd; /* v0.15.1: blues are Admin only */
+  const bEd = advancedVisible(); $('inBlueEdit').hidden = !bEd; $('blWrap').hidden = !bEd; /* 0.17.80: in Settings, Admin only */
   inList($('inBlues'), IN.cfg.blues.map((b) => [b.name + ' (' + b.kind + ')', () => {}, bEd ? () => { IN.cfg.blues.splice(IN.cfg.blues.indexOf(b), 1); saveIntel(); intelChanged(); } : null]), 'No extra blues.');
   inList($('inAvoids'), IN.cfg.avoid.map((i) => [sName[i], () => focusSystem(i), () => toggleAvoid(i)]), 'Nothing on the avoid list.');
 }

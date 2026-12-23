@@ -258,14 +258,14 @@ function restoreSession() {
   return true;
 }
 function logout(reason) {
-  const keep = { tok: LG.at && Date.now() < LG.atExp ? LG.at : '', rt: reason === 'expired' ? '' : LG.rt, cid: LG.clientId }; /* v0.16.2: for the HUNTERS leave */
+  const keep = { tok: LG.at && Date.now() < LG.atExp ? LG.at : '', rt: reason === 'expired' ? '' : LG.rt, cid: LG.clientId, id: LG.id }; /* v0.16.2: for the HUNTERS leave */
   LG.gen++; clearTimeout(LG.timer); LG.timer = 0;
   LG.state = 'out'; LG.at = ''; LG.atExp = 0; LG.rt = ''; LG.id = 0; LG.name = ''; LG.busy = false; LG.stopped = false; LG.verified = false; for (const p of PERMS) LG['has' + p.key] = false; LG.ship = 0; clearTimeout(LG.shipT); LG.shipT = 0;
   LG.loc = { sys: -1, kind: 'none', at: 0, id: 0 };
   store.del('nbo.auth');
   if (reason === 'expired') setStatus('bad', 'Your EVE login expired.', 'Please log in again.', 'login'); else setStatus('', '');
   renderAcct(); invalidateFx();
-  huLoggedOut(keep.tok, keep.rt, keep.cid).catch(() => {}).then(() => revokeLogin(keep.rt, keep.cid)); /* v0.16.2: leave the HUNTERS room (every character on this browser) and stop reporting; only then, as leaving may need the login */
+  huLoggedOut(keep.tok, keep.rt, keep.cid, keep.id).catch(() => {}).then(() => revokeLogin(keep.rt, keep.cid)); /* v0.16.2: leave the HUNTERS room (every character on this browser) and stop reporting; only then, as leaving may need the login */
 }
 /* 0.17.74 (S7): cancel a login at EVE, so a copied one is worthless after Log out. EVE's answer cannot be read from a web page (no-cors), and
    logging out works the same without it. */

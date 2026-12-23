@@ -13,7 +13,7 @@ const nf = (n) => n.toLocaleString('en-GB');
 (async () => {
   const { srv, url } = await serve();
   const browser = await chromium.launch();
-  const boot = async (o = {}) => { const c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], ...o }); await c.page.goto(url, { waitUntil: 'load' }); await c.page.waitForFunction(() => window.__nbo); await c.page.click('[data-sub="fleet"]'); return c; };
+  const boot = async (o = {}) => { const c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], ...o }); await c.page.goto(url, { waitUntil: 'load' }); await c.page.waitForFunction(() => window.__nbo); await c.page.click('[data-sub="fleet"]'); await c.page.evaluate(() => { document.getElementById('flNums').open = true; }); return c; };
   const paste = async (page, t) => { await page.fill('#dscan', t); await page.click('#dsRead'); await sleep(60); };
   const mode = (page, m) => page.selectOption('#flMode', m);
   const out = (page) => page.textContent('#flOut');
@@ -48,16 +48,25 @@ const nf = (n) => n.toLocaleString('en-GB');
   check('page: Manticore at 8.0 ly shows ' + f(want8) + ' each and ' + nf(Math.ceil(want8)) + ' units in total', (await out(page)).includes(nf(+want8.toFixed(2))) && (await out(page)).includes(nf(Math.ceil(want8)) + ' Helium Isotopes'), (await out(page)).slice(0, 200));
   await paste(page, '5 x Manticore\n2 x Redeemer\nMegathron\nArchon');
   const w = (n, ly) => SH[n][2] * 1.35e-7 * 700 * 0.5 * ly;
-  const tot = Math.ceil(5 * w('Manticore', 8) + 2 * w('Redeemer', 8) - 1e-9);
+  const tot = Math.ceil(5 * w('Manticore', 8) - 1e-9), self = 2 * 8 * 700 * 0.5; /* 0.17.80: the Redeemers jump themselves */
   const t1 = await out(page);
-  check('mixed fleet: total = sum over bridgeable ships, rounded up', t1.includes(nf(tot) + ' Helium Isotopes') && /7 ships can be bridged/.test(t1), t1.slice(-260));
+  check('mixed fleet: total = sum over bridgeable ships, rounded up', t1.includes('5 ships can be bridged. Fuel: ' + nf(tot) + ' Helium Isotopes') && t1.includes('2 Black Ops jump themselves: ' + nf(self) + ' Helium Isotopes'), t1.slice(-260));
   check('Megathron: "Needs a conduit"; Archon: "Cannot be bridged"; neither in the total', /Megathron[^]*Needs a conduit/.test(t1) && /Archon[^]*Cannot be bridged/.test(t1) && /2 ships cannot go this way/.test(t1));
   check('ISK uses the isotope price (ESI mock)', /≈ [\d.]+[kM] ISK/.test(t1) || /≈/.test(t1));
   await page.click('[data-sub="range"]'); await page.click('#fuelBox summary'); await page.selectOption('#jfcSel', '0'); await page.click('[data-sub="fleet"]');
   const t2 = await out(page);
-  check('Jump Fuel Conservation 0 doubles it', t2.includes(nf(Math.ceil(2 * (5 * w('Manticore', 8) + 2 * w('Redeemer', 8)) - 1e-9)) + ' Helium'));
+  check('Jump Fuel Conservation 0 doubles it', t2.includes(nf(Math.ceil(2 * 5 * w('Manticore', 8) - 1e-9)) + ' Helium') && t2.includes(nf(2 * self) + ' Helium'));
   await page.click('[data-sub="range"]'); await page.selectOption('#jfcSel', '5'); await page.click('[data-sub="fleet"]');
-  await page.selectOption('#jdc', 5).catch(() => {});
+  { /* 23 Dec, the owner: "went into the millions with a few Lokis and other blops". It charged 57,000 for each Black Ops and left the Lokis out */
+    await paste(page, '4 x Loki\n2 x Redeemer\nSin\nWidow'); const t = await out(page), lo = Math.ceil(4 * w('Loki', 8) - 1e-9);
+    check('Lokis count (Covert Reconfiguration), 4 Black Ops cost 2,800 each', t.includes('4 ships can be bridged. Fuel: ' + nf(lo) + ' Helium') && /with Covert Reconfiguration/.test(t) && t.includes('4 Black Ops jump themselves: 11,200 Helium'), t.slice(0, 330));
+    check('bridge and conduit side by side, the cheaper one marked, and the total of the cheapest way', /Conduit: 8 ships need 1 conduit \(30 each\)\. Fuel: 8,000 Helium[^B]*cheaper/.test(t) && t.includes('Bridge and own jumps together: ' + nf(lo + 11200) + ' Helium') && (t.match(/cheaper/g) || []).length === 1, t.slice(0, 330));
+    /* other Black Ops ride along in a conduit (CCP, June 2021); the one that opens it goes with it */
+    const calc = (list, id) => page.evaluate(([l, i]) => { const r = __nbo.fleet.parse(l); const c = __nbo.fleet.calc(r.rows, { bobridge: { id: 'bobridge', ship: 0, bit: 2, factor: 1.35e-7, flat: 0 }, boconduit: { id: 'boconduit', ship: 0, bit: 4, factor: 0, flat: 1000 } }[i], 8); return [c.ok, c.conduits, c.units, c.selfUnits]; }, [list, id]);
+    check('5 Sins and 3 Lokis: one conduit, 8,000', (await calc('5 x Sin\n3 x Loki', 'boconduit')).join() === '8,1,8000,0');
+    check('31 ships with one Black Ops fit one conduit, 32 need two; 31 passengers without a Black Ops in the list need two', (await calc('Sin\n30 x Hound', 'boconduit'))[1] === 1 && (await calc('Sin\n31 x Hound', 'boconduit'))[1] === 2 && (await calc('31 x Hound', 'boconduit'))[1] === 2);
+    await paste(page, 'Sin'); check('a Black Ops alone: its own jump is the cheapest', /1 Black Ops jumps itself: 2,800 Helium[^B]*cheaper/.test(await out(page)), await out(page));
+    await mode(page, 'carconduit'); await paste(page, '2 x Megathron'); check('another way chosen earlier is named', /^Carrier · /.test(await out(page)), (await out(page)).slice(0, 60)); await mode(page, 'bobridge'); await paste(page, 'Manticore'); }
 
   console.log('Titan bridge');
   await mode(page, 'titan'); await paste(page, '4 x Megathron\nManticore\nArchon\nAvatar');
@@ -68,14 +77,14 @@ const nf = (n) => n.toLocaleString('en-GB');
   console.log('Conduits, flat');
   await mode(page, 'boconduit'); await paste(page, '31 x Manticore\nMegathron');
   let t4 = await out(page);
-  check('Black Ops conduit: 1,000 per ly x 8 ly x JFC V = 4,000 per conduit; 31 passengers need 2', /31 ships need 2 conduits \(30 each\)/.test(t4) && t4.includes('8,000 Helium Isotopes') && /Megathron[^]*Cannot use this conduit/.test(t4), t4.slice(-220));
+  check('Black Ops conduit: 1,000 per ly x 8 ly = 8,000 per conduit, whatever the skills; 31 passengers need 2', /31 ships need 2 conduits \(30 each\)/.test(t4) && t4.includes('16,000 Helium Isotopes') && /Megathron[^]*Cannot use this conduit/.test(t4), t4.slice(-220));
   await page.fill('#flCap', '40'); await page.press('#flCap', 'Enter'); await page.dispatchEvent('#flCap', 'change'); await sleep(80);
-  check('passenger cap is editable: 40 each = 1 conduit', /need 1 conduit \(40 each\)/.test(await out(page)) && (await out(page)).includes('4,000 Helium Isotopes'));
+  check('passenger cap is editable: 40 each = 1 conduit', /need 1 conduit \(40 each\)/.test(await out(page)) && (await out(page)).includes('8,000 Helium Isotopes'));
   await page.fill('#flFlat', '1200'); await page.dispatchEvent('#flFlat', 'change'); await sleep(80);
-  check('flat fuel per ly is editable (1,200 > 4,800)', (await out(page)).includes('4,800 Helium Isotopes'));
+  check('flat fuel per ly is editable (1,200 > 9,600)', (await out(page)).includes('9,600 Helium Isotopes'));
   await mode(page, 'carconduit'); await paste(page, '2 x Redeemer\nManticore\nMegathron');
   t4 = await out(page);
-  check('Carrier conduit: 3,000 per ly x 7.0 ly x 0.5 = 10,500 for one conduit; Black Ops hulls and Megathron all qualify (4 ships)', t4.includes('10,500 Helium Isotopes') && /4 ships need 1 conduit/.test(t4) && !/Cannot use this conduit/.test(t4), t4.slice(-240));
+  check('Carrier conduit: 3,000 per ly x 7.0 ly = 21,000 for one conduit; Black Ops hulls and Megathron all qualify (4 ships)', t4.includes('21,000 Helium Isotopes') && /4 ships need 1 conduit/.test(t4) && !/Cannot use this conduit/.test(t4), t4.slice(-240));
 
   console.log('Distance, portal generator, persistence');
   await mode(page, 'bobridge'); await paste(page, 'Manticore');
@@ -90,7 +99,7 @@ const nf = (n) => n.toLocaleString('en-GB');
   await mode(page, 'boconduit');
   check('...conduits show no such note', !/Fuel check only/.test(await out(page)));
   await page.selectOption('#flMode', 'titan');
-  await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await page.click('[data-sub="fleet"]');
+  await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await page.evaluate(() => { document.getElementById('flNums').open = true; }); await page.click('[data-sub="fleet"]');
   check('choices survive a reload (mode, portal box, distance, cap)', (await page.inputValue('#flMode')) === 'titan' && !(await page.isChecked('#flPortal')) && (await page.inputValue('#flDist')) === 'route' && (await page.inputValue('#flCap')) === '40');
   check('nothing from the other milestones broke: Range still works after Fleet', await (async () => { await page.click('[data-sub="range"]'); return page.isVisible('#origin'); })());
 
@@ -107,7 +116,7 @@ const nf = (n) => n.toLocaleString('en-GB');
   check('storage blocked: Fleet works, no errors', /can be bridged/.test(await out(page)) && !realErrors(c.log).length, realErrors(c.log).join(' | '));
   await c.ctx.close();
   c = await open(browser, { viewport: { width: 390, height: 844 }, dpr: 2, touch: true, mobile: true, mocks: [LOGO_MOCK, PRICES_MOCK] }); page = c.page;
-  await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
+  await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await page.evaluate(() => { document.getElementById('flNums').open = true; });
   await page.tap('#rpHead'); await page.tap('[data-sub="fleet"]');
   await page.fill('#dscan', '5 x Manticore\n2 x Redeemer\nMegathron\nArchon'); await page.tap('#dsRead'); await sleep(150);
   check('phone: Fleet panel fits, no sideways scroll', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.getElementById('rpBody').scrollWidth <= document.getElementById('rpBody').clientWidth + 1));

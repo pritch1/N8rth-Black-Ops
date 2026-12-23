@@ -23,7 +23,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const btn = (cls, text, fn) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', fn); return b; };
 
 /* ---------- tabs ---------- */
-const TITLES = { range: 'Jump range', route: 'Jump route', fleet: 'Fleet', timers: 'Timers', intel: 'Intel', ops: 'Ops', hunters: 'Hunters', pulse: 'Pulse' };
+const TITLES = { range: 'Jump range', route: 'Jump route', fleet: 'Fleet', intel: 'Intel', hunters: 'Hunters', pulse: 'Pulse' };
 function renderTabs() {
   const page = UI.tab === 'blops' ? UI.sub : UI.tab;
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', String(b.dataset.tab === UI.tab));
@@ -32,7 +32,7 @@ function renderTabs() {
   for (const p of rpEl.body.querySelectorAll('[data-page]')) p.hidden = p.dataset.page !== page;
   $('rpTitle').textContent = TITLES[page];
   rpEl.sum.hidden = UI.tab !== 'blops';
-  if (page === 'ops' && typeof OP !== 'undefined' && OP.bound) renderOps(); /* M17 */
+  if ((page === 'fleet' || page === 'intel') && typeof OP !== 'undefined' && OP.bound) renderOps(); /* M17 */
 }
 function showSub(sub) { UI.tab = 'blops'; UI.sub = sub; renderTabs(); }
 function setPanelOpen(open) { rpEl.body.hidden = !open; rpEl.head.setAttribute('aria-expanded', String(open)); invalidateFx(); }
@@ -51,9 +51,10 @@ function renderTools() {
 }
 function openTool(id) {
   UI.open.add(id);
+  if (innerWidth <= 700) { setPanelOpen(false); for (const x of [...UI.open]) if (x !== id) UI.open.delete(x); } /* 0.17.80: on a phone one thing at a time */
   $('wins').append($('win-' + id)); /* newest at the bottom of the stack */
   renderTools(); renderShell();
-  if (id === 'settings') { statusCheck(false); if (LG.state === 'in' && !SH.loaded) { SH.gen = -1; shLoad(); } } /* 0.17.16: retry the alliance load (Admin parts) */ /* M16: server status, only when Settings opens */
+  if (id === 'settings') { if (OP.bound) renderOps(); statusCheck(false); if (LG.state === 'in' && !SH.loaded) { SH.gen = -1; shLoad(); } } /* 0.17.16: retry the alliance load (Admin parts) */ /* M16: server status, only when Settings opens */
   $('win-' + id).scrollIntoView({ block: 'nearest' });
 }
 function closeTool(id) { UI.open.delete(id); renderTools(); }

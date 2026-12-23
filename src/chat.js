@@ -1,4 +1,4 @@
-/* offers: CH, chSystems, chParseLine, chAdd, chTick, drawChat, bindChat */
+/* offers: CH, chSystems, chParseLine, chAdd, chTick, chResume, drawChat, bindChat */
 /* chat (v0.15.1): intel chat feed from the EVE chat log on your computer (e.g. intel.WOMP).
    EVE writes each channel to Documents/EVE/logs/Chatlogs/<channel>_<date>_<time>_<charID>.txt (UTF-16, one line per message:
    "[ 2026.12.14 19:05:12 ] Pilot > 1DQ1-A +3 nv"). Chromium browsers can watch the folder (one pick, then the newest file of the
@@ -7,7 +7,7 @@
    contains a digit or "-" (1DQ, T5Z). "clr" / "clear" marks the system clear. Reports fade on the map after 15 minutes. */
 const CH = {
   cfg: { chan: 'intel.WOMP', alert: true, n: 5 },
-  msgs: [], rep: new Map(), mode: '', dir: null, file: null, fname: '', off: 0, enc: '', timer: 0, scanAt: 0, err: '', alerted: new Set(), hopsFrom: -1, hops: null,
+  msgs: [], rep: new Map(), mode: '', dir: null, kept: null, resumed: false, file: null, fname: '', off: 0, enc: '', timer: 0, scanAt: 0, err: '', alerted: new Set(), hopsFrom: -1, hops: null,
   watch: new Map(), checkedAt: 0, lastLineAt: 0, /* v0.16.1: every live log of the channel (one per character and session) -> { h, off, enc } */
 };
 const CH_FADE = 15 * 60000, CH_MAX = 200, CH_POLL = 2000, CH_SCAN = 20000;
@@ -133,18 +133,47 @@ async function chTick() {
     } else if (CH.mode === 'handle') { CH.hs = CH.hs || { h: CH.file, off: 0, enc: '', started: false }; await chReadFile(await CH.file.getFile(), false, CH.hs); }
     CH.readAt = CH.checkedAt = Date.now(); renderChatStat();
   } catch (e) {
-    CH.err = (e && e.name === 'NotAllowedError') ? 'The browser stopped letting this page read the folder. Press "Watch my Chatlogs folder" again.' : 'Could not read the log: ' + (e && e.message || e);
+    CH.err = (e && e.name === 'NotAllowedError') ? 'The browser stopped letting this page read the folder. Press "Carry on with my folder".' : 'Could not read the log: ' + (e && e.message || e);
     if (e && e.name === 'NotAllowedError') { CH.mode = ''; renderChat(); return; }
     renderChatStat();
   }
   if (CH.mode) CH.timer = setTimeout(chTick, CH_POLL);
 }
+/* 0.17.80: the browser remembers the folder (the handle, not its contents), so it carries on after a login or a reload. Chrome and Edge may
+   ask once more; "Allow on every visit" ends the asking. They only ask right after a click, so without that the first click does it. */
+function chDb(mode, fn) {
+  return new Promise((ok, no) => {
+    const r = indexedDB.open('nbo', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => no(r.error);
+    r.onsuccess = () => { const db = r.result, t = db.transaction('kv', mode), q = fn(t.objectStore('kv')); t.oncomplete = () => { db.close(); ok(q.result); }; t.onabort = t.onerror = () => { db.close(); no(t.error); }; };
+  });
+}
+const chKeep = (h) => { CH.kept = h; return chDb('readwrite', (o) => (h ? o.put(h, 'chatdir') : o.delete('chatdir'))).catch(() => {}); };
+function chWatch(h) { chStop(true); CH.dir = h; CH.mode = 'dir'; CH.file = null; CH.fname = ''; CH.scanAt = 0; CH.err = ''; CH.watch = new Map(); renderChat(); chTick(); }
+async function chAsk() { /* needs a click just before it */
+  const h = CH.kept; if (!h || CH.mode) return false;
+  let p = 'denied'; try { p = await h.requestPermission({ mode: 'read' }); } catch (_) { /* not after a click */ }
+  if (p === 'granted') { chWatch(h); return true; }
+  CH.err = 'The browser did not allow the folder. Press the button to try again.'; renderChat(); return false;
+}
+async function chResume() { /* after a login */
+  if (CH.mode || CH.resumed || !window.showDirectoryPicker) return;
+  CH.resumed = true;
+  try { CH.kept = (await chDb('readonly', (o) => o.get('chatdir'))) || null; } catch (_) { return; }
+  const h = CH.kept; if (!h || CH.mode) return;
+  let p = 'prompt'; try { p = await h.queryPermission({ mode: 'read' }); } catch (_) { /* ask */ }
+  if (p === 'granted') { chWatch(h); return; }
+  renderChat();
+  if (p !== 'prompt') return;
+  flash('Your intel folder: click anywhere, then choose "Allow on every visit".');
+  const go = (e) => { if (!e.isTrusted) return; /* a real click only: the browser asks for nothing else */ document.removeEventListener('click', go, true); if (LG.state !== 'in') { CH.resumed = false; return; } if (!(e.target.closest && e.target.closest('#chDir,#chFile,#chStop,#logoutBtn'))) chAsk(); };
+  document.addEventListener('click', go, true);
+}
 async function chWatchDir() {
   if (!window.showDirectoryPicker) { CH.err = 'This browser cannot watch a folder. Press "Pick a log file" (then "Read again" when you want new lines), or paste lines.'; renderChatStat(); return; }
-  try { CH.dir = await window.showDirectoryPicker({ id: 'nbo-chatlogs', mode: 'read' }); }
+  if (CH.kept && !CH.mode) { await chAsk(); return; }
+  let h; try { h = await window.showDirectoryPicker({ id: 'nbo-chatlogs', mode: 'read' }); }
   catch (e) { if (e && e.name !== 'AbortError') { CH.err = 'Could not open the folder: ' + (e.message || e); renderChatStat(); } return; }
-  chStop(true); CH.mode = 'dir'; CH.file = null; CH.fname = ''; CH.scanAt = 0; CH.err = ''; CH.watch = new Map();
-  renderChat(); chTick();
+  chKeep(h); chWatch(h);
 }
 async function chPickFile() {
   if (window.showOpenFilePicker) {
@@ -161,7 +190,7 @@ async function chFromInput(f) {
   try { await chReadFile(f, true); CH.err = ''; CH.readAt = Date.now(); } catch (e) { CH.err = 'Could not read the file: ' + (e && e.message || e); }
   renderChat();
 }
-function chStop(silent) { clearTimeout(CH.timer); CH.timer = 0; CH.mode = ''; if (!silent) { CH.file = null; CH.dir = null; CH.fname = ''; renderChat(); } }
+function chStop(silent) { clearTimeout(CH.timer); CH.timer = 0; CH.mode = ''; if (!silent) { CH.file = null; CH.dir = null; CH.fname = ''; CH.err = ''; chKeep(null); renderChat(); } } /* Stop also forgets the folder */
 
 /* ---------- UI ---------- */
 const chAgo = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'now' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
@@ -178,7 +207,7 @@ function renderChatStat() {
 function renderChat() {
   const box = $('chList'); if (!box) return;
   $('chChan').value = CH.cfg.chan; $('chAlert').checked = CH.cfg.alert; $('chN').value = CH.cfg.n;
-  $('chStop').hidden = !CH.mode; $('chFile').textContent = CH.mode || !CH.fname || window.showOpenFilePicker ? 'Pick a log file' : 'Read again';
+  $('chStop').hidden = !CH.mode && !CH.kept; $('chStop').textContent = CH.mode ? 'Stop' : 'Forget the folder'; $('chDir').textContent = CH.kept && !CH.mode ? 'Carry on with my folder' : 'Watch my Chatlogs folder'; $('chFile').textContent = CH.mode || !CH.fname || window.showOpenFilePicker ? 'Pick a log file' : 'Read again';
   renderChatStat();
   box.textContent = '';
   const h = chHopsFrom(), list = CH.msgs.slice(-30).reverse();

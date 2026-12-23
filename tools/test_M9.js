@@ -49,7 +49,7 @@ const flagsOf = (page) => page.evaluate(() => Object.fromEntries(__nbo.intel.fla
   const { srv, url } = await serve();
   const browser = await chromium.launch();
   let c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle }), page = c.page;
-  await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await sleep(500);
+  await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await page.evaluate(() => { for (const k of ['mkBox', 'inSet', 'blWrap']) document.getElementById(k).open = true; }); await sleep(500);
   console.log('Quiet start, then the Intel tab');
   check('nothing intel-related is requested before the Intel tab is opened', calls.length === 0, calls.join(' | '));
   await page.fill('#origin', O[1]); await page.press('#origin', 'Enter');
@@ -104,12 +104,13 @@ const flagsOf = (page) => page.evaluate(() => Object.fromEntries(__nbo.intel.fla
   await page.fill('#inHarbSys', C[1]); await page.selectOption('#inHarbKind', 'K'); await page.click('#inHarbAdd');
   await page.fill('#inHarbSys', B[1]); await page.selectOption('#inHarbKind', 'F'); await page.click('#inHarbAdd');
   check('Keepstar and Fortizar pins are kept apart', /Keepstar · /.test(await page.textContent('#inHarbs')) && /Fortizar · /.test(await page.textContent('#inHarbs')) && await page.evaluate(([k, f]) => { const h = __nbo.intel.IN.cfg.harb; return h.length === 2 && h[0].kind === 'K' && h[1].kind === 'F'; }, [C[1], B[1]]));
-  check('blues: only an Admin adds them (v0.15.1)', await page.isHidden('#inBlueEdit') && await page.isVisible('#inBlueNo'));
+  await page.click('[data-tool="settings"] .tb'); check('blues: in Settings, and only for an Admin', await page.isHidden('#blWrap'));
   await page.evaluate(() => __nbo.setup(true));
   await page.fill('#inBlueName', 'Nobody Here'); await page.click('#inBlueAdd'); await sleep(200);
   check('unknown blue name: plain message', /No alliance or corporation called/.test(await page.textContent('#msg')));
   await page.fill('#inBlueName', 'Test Alliance'); await page.click('#inBlueAdd'); await until(async () => /Test Alliance \(alliance\)/.test(await page.textContent('#inBlues')));
   check('blue added by name (resolved to an ID by ESI)', /Test Alliance \(alliance\)/.test(await page.textContent('#inBlues')) && /1 blue sov systems count as harbours/.test(await page.textContent('#inSovN')));
+  await page.click('#win-settings .wx');
   await page.fill('#inAvoidSys', A[1]); await page.click('#inAvoidAdd');
   check('avoid list', (await page.textContent('#inAvoids')).includes(A[1]));
   await page.fill('#q', E[1]); await page.press('#q', 'Enter'); await sleep(300);
@@ -123,7 +124,7 @@ const flagsOf = (page) => page.evaluate(() => Object.fromEntries(__nbo.intel.fla
   console.log('Reload: settings kept, alerts not repeated; login adds own alliance');
   calls.length = 0;
   await page.evaluate((cid) => localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'r', id: 90000001, name: 'Test Pilot', cid })), CFG.clientId);
-  await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
+  await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await page.evaluate(() => { for (const k of ['mkBox', 'inSet', 'blWrap']) document.getElementById(k).open = true; });
   check('intel starts with the page once you have used it (remembered)', await until(() => calls.some((u) => /sovereignty/.test(u))));
   await until(async () => /Test Alliance \[TST\]/.test(await page.evaluate(() => (__nbo.intel.IN.cfg.own || {}).name || '')));
   await page.click('#subtabs [data-sub="intel"]');
@@ -137,12 +138,12 @@ const flagsOf = (page) => page.evaluate(() => Object.fromEntries(__nbo.intel.fla
 
   console.log('Everything failing, storage blocked, phone');
   c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], blockStorage: true, handle: async (route, rq) => { const u = rq.url(); if (/esi\.evetech|workers\.dev|r2z2/.test(u)) { await route.fulfill({ status: 503, headers: J, body: '{}' }); return true; } return false; } }); page = c.page;
-  await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
+  await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await page.evaluate(() => { for (const k of ['mkBox', 'inSet', 'blWrap']) document.getElementById(k).open = true; });
   await page.click('#subtabs [data-sub="intel"]'); await until(async () => /could not be loaded/.test(await page.textContent('#inStat')) && /unavailable/.test(await page.textContent('#inStat')));
   check('ESI and feeds all down, storage blocked: messages, no crash', /Kills\/jumps: could not be loaded/.test(await page.textContent('#inStat')) && /Sov: could not be loaded/.test(await page.textContent('#inStat')) && !realErrors(c.log).length, (await page.textContent('#inStat')) + realErrors(c.log).join(' | '));
   await c.ctx.close();
   c = await open(browser, { viewport: { width: 390, height: 844 }, dpr: 2, touch: true, mobile: true, mocks: [LOGO_MOCK, PRICES_MOCK], handle }); page = c.page;
-  await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
+  await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await page.evaluate(() => { for (const k of ['mkBox', 'inSet', 'blWrap']) document.getElementById(k).open = true; });
   await page.tap('#rpHead'); await page.tap('#subtabs [data-sub="intel"]'); await sleep(800);
   check('phone: Intel tab fits, no sideways scroll', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.screenshot({ path: path.join(SHOTS, 'NBO-M9-phone-intel.jpg'), type: 'jpeg', quality: 82 });

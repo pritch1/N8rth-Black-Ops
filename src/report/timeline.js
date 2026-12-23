@@ -26,7 +26,7 @@ function drawTimeline() {
   s += '<line x1="' + x(S.P) + '" x2="' + x(S.P) + '" y1="' + mt + '" y2="' + (H - 4) + '" stroke="' + COL.C + '" stroke-width="1.6" stroke-dasharray="4 3"/></g></svg>';
   box.innerHTML = s;
 }
-function pick(i) { S.sel = i; const k = D.K[i]; S.P = clamp(k.t, 0, D.end); syncSlider(); $('kcard').innerHTML = vcard(k); redrawViews(); }
+function pick(i) { const k = D.K[i]; if (!k) return; S.sel = i; if (!S.playing && !V.playing) { S.P = clamp(k.t, 0, D.end); syncSlider(); } openKill(k); redrawViews(); } /* 0.17.80: while it plays, the replay carries on */
 function zoom(f) { const c = S.P, w = (S.b - S.a) * f; let a = c - w / 2, b = c + w / 2; if (a < 0) { b -= a; a = 0; } if (b > D.end) { a -= b - D.end; b = D.end; } S.a = Math.max(0, a); S.b = Math.min(D.end, b); if (S.b - S.a < 3) S.b = Math.min(D.end, S.a + 3); redrawViews(); }
 function pan(d) { const w = S.b - S.a, a = clamp(S.a + d * w, 0, D.end - w); S.a = a; S.b = a + w; redrawViews(); }
 function fitView() { if (D.K.length) { S.a = Math.max(0, N.t0 - 1); S.b = Math.min(D.end, Math.max(N.t1 + 1, S.a + 3)); } else { S.a = 0; S.b = D.end; } }

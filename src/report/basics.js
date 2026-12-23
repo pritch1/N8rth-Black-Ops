@@ -15,6 +15,8 @@ const dayTxt = () => new Date(D.T0 * 1000).toISOString().slice(0, 10);
 const mmss = (m) => hm(m, true); /* 0.17.38: "at" times are the EVE clock (server time), not minutes into the fight */
 const dur = (m) => { const x = Math.round(m * 60), a = Math.floor(x / 60), b = x % 60; return a ? a + 'm' + (b ? ' ' + b + 's' : '') : b + 's'; };
 const iskS = (m) => (m >= 1000 ? (m / 1000).toFixed(2) + 'b' : Math.round(m) + 'm');
+const isPod = (sid) => sid === 670 || sid === 33328; /* the capsule and the golden one */
+const ships = (a) => { const p = a.filter((k) => isPod(k.sid)).length, n = a.length - p; return n + ' ship' + (n === 1 ? '' : 's') + (p ? ' + ' + p + ' pod' + (p === 1 ? '' : 's') : ''); }; /* 0.17.80: a pod is not a ship */
 const isk = (m) => iskS(m) + ' ISK';
 const hue = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const init2 = (s) => (String(s).replace(/[^A-Za-z0-9 ]/g, '').split(' ').filter(Boolean).map((x) => x[0]).join('').slice(0, 2).toUpperCase() || '?');

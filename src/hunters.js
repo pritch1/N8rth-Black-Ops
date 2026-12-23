@@ -72,6 +72,7 @@ async function huPoll0() {
   if (HU.leaving || LG.state !== 'in' || !huReady()) return;
   try {
     let body = {};
+    if (HU.cfg.share !== 'off') huOweSet(LG.id, false); else if (huOwes(LG.id)) await huLeave();
     if (HU.cfg.share !== 'off') body = { report: { role: HU.cfg.role, system: LG.loc.sys >= 0 ? DATA.systems[LG.loc.sys][0] : 0, ship: HU.ship || 0, note: HU.cfg.note || '', hidden: HU.cfg.share === 'hidden', blue: opBlue(), jump: LG.hasFat && TM.lastJump > 0 && HU.cfg.share !== 'hidden' ? Math.round(TM.lastJump) : undefined } }; /* 0.17.22: EVE's last jump time, for the fleet's landing times */ /* M17: blue-timer end (Jump fatigue permission only) */
     const { s, j } = await huCall('sync?role=' + HU.cfg.role + (HU.force && HU.me && HU.me.admin ? '&force=1' : ''), body);
     if (s === 404) { HU.st = 'denied'; HU.roster = []; HU.lines = []; HU.me = null; huStop(); renderHunters(); invalidateFx(); renderToolsChip(); HU.pollT = setTimeout(huPoll, 60000); return; } /* 0.17.77: tries again by itself */
@@ -84,31 +85,37 @@ async function huPoll0() {
     urShow(); lcSync();
     if (first) { altTick(); if (LG.hasShip) huShip(); }
     huAfterRoster();
-  } catch (e) { HU.err = 'The relay could not be reached (' + (e && e.message || e) + '). Trying again.'; if (HU.st === 'joining') HU.st = 'error'; renderHunters(); }
+  } catch (e) { HU.err = 'The relay could not be reached (' + (e && e.message || e) + '). Trying again.'; if (HU.st === 'joining') HU.st = 'error'; renderHunters(); renderToolsChip(); }
   if (!HU.leaving) HU.pollT = setTimeout(huPoll, huGap());
 }
 function huReport() { huPoll(); }
+/* 0.17.80: OFF is a promise. If the server could not be told, the leave is owed: kept in this browser and sent again until the server takes it */
+const huOwe = () => { const o = readJson('nbo.owe'); return Array.isArray(o) ? o : []; };
+const huOwes = (id) => huOwe().includes(+id);
+function huOweSet(id, on) { const o = huOwe().filter((x) => x !== +id); if (on) o.push(+id); if (o.length) store.set('nbo.owe', JSON.stringify(o.slice(-20))); else store.del('nbo.owe'); }
+async function huLeave(a) { const id = a ? a.id : LG.id; let ok = false; huOweSet(id, true); try { const r = await huCall('leave', {}, 'POST', a || null); ok = r.s === 200 || (r.s === 403 && !!r.j && r.j.error === 'not_corp'); /* the server takes such a pilot off by itself */ } catch (_) { /* owed */ } if (ok) huOweSet(id, false); renderToolsChip(); return ok; }
 /* v0.16.2: take every character on this browser out of the room and stop reporting. Waits for requests already on their way (so
    they cannot put a pilot back after the leave) and sends the leaves while the logins are still here.
    Returns true if the relay accepted every leave that was sent. */
-async function huLeaveAll(mainTok) {
+async function huLeaveAll(mainTok, mainId) {
   HU.leaving = true; HU.again = false; huStop();
   try {
     if (HU.pollP) { try { await HU.pollP; } catch (_) { /* finished */ } }
     for (let t = 0; HU.alts.some((a) => a.busy) && t < 50; t++) await new Promise((r) => setTimeout(r, 100));
     huStop();
     const jobs = [];
-    if (HU.cfg.share !== 'off') jobs.push(huCall('leave', {}, 'POST', null, mainTok));
-    for (const a of HU.alts) if (a.share !== 'off') jobs.push(huCall('leave', {}, 'POST', a));
+    const go = (id, p) => jobs.push(p.then((r) => { if (r.s === 200) huOweSet(id, false); return r; }));
+    if (HU.cfg.share !== 'off' || huOwes(mainId)) go(mainId, huCall('leave', {}, 'POST', null, mainTok));
+    for (const a of HU.alts) if (a.share !== 'off' || huOwes(a.id)) go(a.id, huCall('leave', {}, 'POST', a));
     const res = await Promise.all(jobs.map((p) => p.then((r) => r.s === 200, () => false)));
     return res.every(Boolean);
   } finally { HU.leaving = false; HU.roster = []; HU.lines = []; HU.me = null; HU.whoSees = null; HU.op = null; HU.fleet = null; invalidateFx(); renderOps(); }
 }
 /* called by login.js after Log out (or an expired login). tok/rt: the main login from just before it was cleared */
-async function huLoggedOut(tok, rt, cid) {
-  if (HU.st !== 'in' && HU.st !== 'joining' && !HU.pollP) { huStop(); return; } /* pollP: a try that is on its way could still put the pilot on the list */
+async function huLoggedOut(tok, rt, cid, id) {
+  if (HU.st !== 'in' && HU.st !== 'joining' && !HU.pollP && !huOwes(id)) { huStop(); return; } /* pollP: a try that is on its way could still put the pilot on the list */
   if (!tok && rt) { try { tok = (await tokenCall({ grant_type: 'refresh_token', refresh_token: rt, client_id: cid })).access_token; } catch (_) { tok = ''; } }
-  const ok = await huLeaveAll(tok || 'none');
+  const ok = await huLeaveAll(tok || 'none', id);
   HU.st = 'idle';
   if (!ok && !GATE.msg) flash('Logged out, but the relay could not be told: your last position shows as "not reporting" until everyone has been offline for a few minutes.');
   renderHunters(); renderToolsChip();
@@ -161,13 +168,12 @@ const SHARE_TXT = { on: 'ON', hidden: 'HIDDEN', off: 'OFF' };
 async function setShare(state) {
   if (state === true) state = 'on'; else if (state === false) state = 'off';
   if (!SHARE_TXT[state]) state = 'on';
-  HU.cfg.share = state; saveHu();
-  if (state === 'off') { HU.roster = HU.roster.filter((e) => !e.me); if (HU.pollP) { try { await HU.pollP; } catch (_) { /* done */ } } /* v0.16.2: a report on its way must not land after the leave */ try { await huCall('leave', {}); } catch (_) { /* the relay greys it anyway */ } flash('Sharing OFF: you were taken off the map at once.'); }
+  HU.cfg.share = state; saveHu(); renderToolsChip();
+  if (state === 'off') { HU.roster = HU.roster.filter((e) => !e.me); if (HU.pollP) { try { await HU.pollP; } catch (_) { /* done */ } } /* v0.16.2: a report on its way must not land after the leave */ const ok = await huLeave(); if (HU.cfg.share === 'off') flash(ok ? 'Sharing OFF: you were taken off the map at once.' : 'Sharing OFF, but the server could not be told yet. This page keeps trying; leave it open until your portrait turns red.'); }
   else { huReport(); flash(state === 'hidden' ? 'HIDDEN: your location is still sent, but nobody sees it. Admins can switch on "see hidden pilots".' : 'Sharing ON as ' + HU_ROLE[huMyRole()] + '.'); }
   renderHunters(); renderToolsChip(); huPoll();
 }
 const nextShare = (s) => (s === 'on' ? 'off' : 'on');
-const cycleShare = (s) => (s === 'on' ? 'hidden' : s === 'hidden' ? 'off' : 'on'); /* 0.17.7: the chip under your portrait: ON -> HIDDEN -> OFF -> ON */
 async function setRole(role) {
   if (HU.me && HU.me.admin) { /* Hunter is kept on the server's list; an Admin may put themselves on it and take themselves off */
     if ((role === 'hunter') !== huIsHunter() && !(await urCall({ op: role === 'hunter' ? 'grantHunter' : 'revokeHunter', id: HU.me.id, name: HU.me.name }))) { flash(UR.err || 'That did not work. Try again.'); return; }
@@ -327,6 +333,7 @@ async function altReport(a) {
       try { const x = await fetch(ESI_BASE + '/characters/' + a.id + '/fatigue' + esiQ(), H); if (x.ok) { a.fatAt = Date.now(); const fj = await x.json(), e = Date.parse(fj.jump_fatigue_expire_date || '') || 0; a.blueEnd = e > Date.now() ? e : 0; a.lastJump = Date.parse(fj.last_jump_date || '') || 0; } else if (x.status === 404) { a.fatAt = Date.now(); a.blueEnd = 0; } } catch (_) { /* next time */ }
     }
     if (SH.loaded && shUrl() && Date.now() - (a.pingAt || 0) > 300000) { a.pingAt = Date.now(); shCheckIn(tok, a.role).catch(() => { a.pingAt = 0; }); } /* 0.17.69: so an FC finds this character in Users and roles */
+    if (a.share === 'off' && huOwes(a.id) && HU.st === 'in' && huReady()) await huLeave(a);
     if (a.share !== 'off' && HU.st === 'in' && huReady()) { /* reported to the room only while you are in one */
       const { s, j: aj } = await huCall('report', { role: a.role, system: a.sys >= 0 ? DATA.systems[a.sys][0] : 0, ship: a.ship || 0, hidden: a.share === 'hidden', blue: a.blueEnd === undefined ? undefined : a.blueEnd ? Math.round(a.blueEnd - (HU.skew || 0)) : 0, jump: a.lastJump > 0 && a.share !== 'hidden' ? a.lastJump : undefined }, 'POST', a);
       a.hunter = s === 200 && !!aj && aj.role === 'hunter'; /* 0.17.69 */
@@ -337,14 +344,13 @@ async function altReport(a) {
 }
 async function setAltShare(a, state) {
   a.share = SHARE_TXT[state] ? state : 'on'; saveAlts();
-  if (a.share === 'off' && HU.st === 'in') { try { await huCall('leave', {}, 'POST', a); } catch (_) { /* greyed anyway */ } }
-  else altReport(a);
-  renderHunters();
+  if (a.share === 'off') { if (HU.st === 'in') await huLeave(a); else huOweSet(a.id, true); /* told once connected */ } else { huOweSet(a.id, false); altReport(a); }
+  renderHunters(); renderToolsChip();
 }
 function setAltRole(a, role) { a.role = huRoleOk(role); a.pingAt = 0; saveAlts(); altReport(a); renderHunters(); }
 async function removeAlt(a) {
   if (HU.st === 'in') { try { await huCall('leave', {}, 'POST', a); } catch (_) { /* fine */ } }
-  HU.alts = HU.alts.filter((x) => x !== a); saveAlts(); renderHunters(); revokeLogin(a.rt, a.cid); flash(a.name + ' removed from this browser.');
+  huOweSet(a.id, false); HU.alts = HU.alts.filter((x) => x !== a); saveAlts(); renderHunters(); renderToolsChip(); revokeLogin(a.rt, a.cid); flash(a.name + ' removed from this browser.');
 }
 function altSection(box) {
   box.textContent = '';
@@ -368,14 +374,17 @@ function altSection(box) {
 /* ---------- panel ---------- */
 function huMk(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 function huBtn(label, fn, cls) { const b = huMk('button', 'btn sm' + (cls ? ' ' + cls : ''), label); b.type = 'button'; b.addEventListener('click', fn); return b; }
-function renderToolsChip() {
-  const c = $('shareChip'); if (!c) return;
-  const active = HU.st === 'in';
-  c.hidden = !active;
-  const sh = HU.cfg.share, on = sh === 'on';
-  c.textContent = 'SHARING ' + SHARE_TXT[sh];
-  c.classList.toggle('on', on); c.classList.toggle('hid', sh === 'hidden'); c.setAttribute('aria-pressed', String(on));
-  c.title = on ? 'Your location is shared with your room as ' + HU_ROLE[huMyRole()] + '. Click for HIDDEN.' : sh === 'hidden' ? 'Hidden: reported but not shown. Click to switch OFF.' : 'Not sharing. Click to share your location with your room (ON).';
+function renderToolsChip() { /* 0.17.80: your portrait at the top right shows it: green ring and tick = shared, amber and half = hidden, red and cross = off, grey and "?" = the server cannot be reached, so nobody can say. Its menu has the switch */
+  const b = $('acctBtn'), m = $('acctShare'), active = HU.st === 'in', sh = active ? HU.cfg.share : '', owed = sh === 'off' && huOwes(LG.id), lost = active && (!!HU.err || owed);
+  for (const k of ['on', 'hidden', 'off']) b.classList.toggle('sh-' + k, sh === k && !lost);
+  b.classList.toggle('sh-lost', lost);
+  m.hidden = !active; m.textContent = lost ? '?' : sh === 'on' ? '✓' : sh === 'hidden' ? '◐' : '✕';
+  $('shareRow').hidden = !active;
+  for (const x of document.querySelectorAll('[data-share]')) x.setAttribute('aria-pressed', String(x.dataset.share === sh));
+  const alts = HU.alts.filter((a) => a.share !== 'off' || huOwes(a.id)).map((a) => a.name + (a.share === 'off' ? ' (switching off)' : a.share === 'hidden' ? ' (hidden)' : ''));
+  $('shareTxt').textContent = (owed ? 'Off, but the server has not been told yet. This page keeps trying.' : lost ? 'No connection to the server. Until it is back, others may still see your last place.' : sh === 'on' ? 'Shared as ' + HU_ROLE[huMyRole()] + '.' : sh === 'hidden' ? 'Sent to the server, shown to nobody.' : alts.length ? 'Off for ' + LG.name + '.' : 'Nothing is sent.')
+    + (alts.length ? ' Your other characters still share: ' + alts.join(', ') + ' (see My characters).' : '');
+  if (LG.state === 'in') { const t = 'Your EVE login: ' + LG.name + (active ? '. Sharing ' + (lost ? 'unknown, no connection' : SHARE_TXT[sh]) : ''); b.setAttribute('aria-label', t); b.title = t; }
 }
 function huBoxes() {
   const body = $('huBody'); if (!body) return null;
@@ -427,7 +436,7 @@ function renderHunters(full) {
   if (fl.length || lead) {
     const ref = huFleetRef(huFocus());
     box.append(huMk('h3', 'sh', 'Fleet (' + fl.length + ')' + (ref >= 0 ? ' → ' + sName[ref] : '')));
-    if (!fl.length) st('soon', 'Nobody is sharing as FLEET. Post the fleet link, or have the in-game fleet boss open this page and press Fleet up (Ops): then every fleet member shows from EVE.');
+    if (!fl.length) st('soon', 'Nobody is sharing as FLEET. Post the fleet link, or have the in-game fleet boss open this page and press Fleet up (BLOPS, Fleet): then every fleet member shows from EVE.');
     for (const e of fl) {
       const s = huSys(e), row = huMk('div', 'hur' + (e.stale ? ' stale' : '')); row.dataset.fleet = e.id;
       const b = huMk('button', 'hun'); b.type = 'button'; if (s !== undefined) b.dataset.i = s;
@@ -596,8 +605,7 @@ function bindHunters() {
     const b = e.target.closest('[data-i]'); if (b) focusSystem(+b.dataset.i);
   });
   $('inviteYes').addEventListener('click', () => huAnswerInvite(true)); $('inviteNo').addEventListener('click', () => huAnswerInvite(false));
-  const chip = document.createElement('button'); chip.type = 'button'; chip.id = 'shareChip'; chip.className = 'schip'; chip.hidden = true;
-  chip.addEventListener('click', () => setShare(cycleShare(HU.cfg.share))); $('tools').append(chip);
+  for (const x of document.querySelectorAll('[data-share]')) x.addEventListener('click', () => setShare(x.dataset.share));
   $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab="hunters"]'); if (b && HU.st !== 'in' && HU.st !== 'joining' && !HU.pollT && !HU.polling) huJoin(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && HU.st === 'in') { huPoll(); altTick(); } });
   { let n = 0; const tryJoin = () => { if (HU.st === 'in' || HU.st === 'joining' || HU.polling) return; if (LG.state === 'in') huJoin(); else if (++n < 15) setTimeout(tryJoin, 2000); }; setTimeout(tryJoin, 500); } /* connect as soon as the login is there */

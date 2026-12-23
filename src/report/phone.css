@@ -1,0 +1,39 @@
+/* Phone first (0.17.80): the switches, the kill card sheet, ships side by side on a PC, and tighter cards on a phone. */
+.h2r{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}.h2r h2{margin:0;font:400 17px/1.2 var(--nord);letter-spacing:.08em;text-transform:uppercase}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:10px;overflow:hidden;background:#0a111b}
+.seg button{min-height:44px;padding:0 15px;border:0;background:none;cursor:pointer;font-size:14.5px;color:var(--muted)}.seg button+button{border-left:1px solid var(--line2)}
+.seg button[aria-pressed=true]{background:#10283a;color:var(--accent)}
+.vtot .l b{color:var(--red)}.vtot .r b{color:var(--accent)}
+.k2,.gc,.btn{touch-action:manipulation}
+.sd .mf{margin-top:6px;font-size:12.5px;color:var(--muted)}
+.shh{margin:6px 0 0;font:400 15px var(--nord);letter-spacing:.05em;color:var(--accent)}.shcol.b .shh{color:var(--red)}
+.ksheet{position:fixed;z-index:40;left:0;right:0;bottom:0;max-height:62vh;overflow:auto;overscroll-behavior:contain;background:#0a1019;border-top:2px solid var(--accent);border-radius:16px 16px 0 0;padding:10px 10px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -12px 40px #000c}
+.ksheet .vc.k{border:0;padding:0;background:none}.ksx{position:sticky;top:0;float:right;z-index:3;width:44px;min-height:44px;padding:0;justify-content:center;margin:0 0 -44px 6px}
+.ksheet .kgrid,.ksheet .vhl{gap:8px}
+.ksheet .kgrid{grid-template-columns:84px 64px minmax(0,1fr);margin-bottom:8px}
+.ksheet .vc.k .ico.xl,.ksheet .vc.k .port.vp{width:100%;height:auto;aspect-ratio:1;font-size:22px;border-radius:12px}
+.ksheet .kship .cap{display:none}.ksheet .kship .sn{font-size:14px;margin-top:4px;letter-spacing:.03em}
+.ksheet .kwho{grid-column:auto;padding-right:46px}.ksheet .kwho .vn{font-size:20px}.ksheet .kisk{grid-column:1/-1;text-align:left}.ksheet .kisk .vval{font-size:26px;display:inline}.ksheet .kisk .vval+.sub{display:inline;margin-left:6px}
+.ksheet .org2{margin-top:4px;font-size:14px}.ksheet .org2 img{width:22px;height:22px}.ksheet .tagline{font-size:15px;margin-top:6px}
+.ksheet .hlpic,.ksheet .hlpic .ico.hx{width:64px}.ksheet .hlpic .ico.hx{height:64px;font-size:20px}.ksheet .hlpic .port{width:30px;height:30px;right:-5px;bottom:-5px;font-size:12px}.ksheet .hlpic .cap{display:none}.ksheet .hlpic .sn{font-size:12.5px;letter-spacing:0;margin-top:7px}
+.ksheet .hl .nm{font-size:15.5px}.ksheet .hld{font-size:18px;margin-top:2px}.ksheet .vhl{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+@media(min-width:760px){.ksheet{left:auto;right:18px;bottom:18px;width:480px;max-height:min(80vh,720px);border:1px solid var(--accent);border-radius:14px;padding:12px}}
+@media(min-width:760px){#shSeg{display:none}.shcols{display:grid;grid-template-columns:1fr 1fr;gap:18px}.shcol .role{grid-template-columns:1fr}.shcol .hulls{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}.shcols.one{grid-template-columns:1fr}.shcols.one .role{grid-template-columns:150px minmax(0,1fr)}}
+@media(max-width:759px){
+  .shcols[data-show=A] .shcol.b,.shcols[data-show=B] .shcol.a,.shcol .shh{display:none}
+  body{font-size:15px}.wrap{padding-left:8px;padding-right:8px}section{padding:10px;margin-top:10px;border-radius:10px}
+  header.top .wrap{flex-wrap:nowrap;padding-top:7px;padding-bottom:7px}header.top .brand{min-width:0}header.top h1,#chipVer{display:none}header.top .brand .sub{color:var(--text);line-height:1.2;font-size:14px}
+  header.top .wrap>div:last-child{display:flex;gap:6px;align-items:center;flex:none}a.chip.back{min-height:40px;display:inline-flex;align-items:center}
+  nav.mini a{min-height:40px;display:inline-flex;align-items:center;padding:0 13px}html{scroll-padding-top:62px}.vtot{top:55px}
+  .btn,.gc{min-height:44px}
+  .deck{font-size:15.5px;margin-bottom:8px}.bigs .big{padding:8px 4px 6px}.bigs .big span{font-size:13px}
+  .sd{padding:8px}.sd .nm{font-size:15.5px;min-height:36px}.sd .bg{font-size:23px}.sd .rw{font-size:13px}
+  /* the kill of the night and the trophies: same facts, about half the height */
+  #kotn .vc.k{padding:10px}#kotn .kgrid{grid-template-columns:104px 64px minmax(0,1fr);gap:8px;margin-bottom:8px}#kotn .kwho{grid-column:auto}#kotn .kisk{grid-column:1/-1}#kotn .vc.k .ico.xl{font-size:30px}#kotn .vc.k .port.vp{font-size:24px}#kotn .kship .cap{margin-top:5px;font-size:12.5px;min-height:0}#kotn .kship .sn{font-size:15px}
+  #kotn .kwho .vn{font-size:20px}#kotn .kwho .org2{margin-top:4px;font-size:14px}#kotn .org2 img{width:24px;height:24px}#kotn .tagline{font-size:16px;margin-top:6px}#kotn .kisk .vval{font-size:28px;display:inline}#kotn .kisk .vval+.sub{display:inline;margin-left:6px}#kotn .tiles{grid-template-columns:repeat(auto-fit,minmax(74px,1fr));margin-top:6px}#kotn .tile b{font-size:17px}
+  #kotn .hlpic,#kotn .hlpic .ico.hx{width:76px}#kotn .hlpic .ico.hx{height:76px;font-size:24px}#kotn .hlpic .port{width:32px;height:32px;right:-5px;bottom:-5px;font-size:12px}#kotn .hlpic .cap{display:none}#kotn .hlpic .sn{font-size:13px;letter-spacing:0;margin-top:7px}#kotn .hl .nm{font-size:16px}#kotn .hld{font-size:19px;margin-top:2px}
+  .trophies{gap:6px;grid-template-columns:1fr}.tro{padding:6px 8px;border-radius:10px}.tro .ico,.tro .ico.loot{width:44px;height:44px;font-size:15px}.tro .ts{font-size:13px;line-height:1.3}
+  .stat b{font-size:21px}.stat{padding:8px}.cards{grid-template-columns:1fr 1fr}
+  #zkbox{flex-wrap:nowrap}#zkbox input{min-height:44px}textarea{min-height:90px}
+  .k2 .t span{font-size:12.5px}
+}

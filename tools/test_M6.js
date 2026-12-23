@@ -36,15 +36,15 @@ const inkCount = (page) => page.evaluate(() => { const c = document.getElementBy
   check('version ' + VERSION + ' in the header (the tab title is just the name since 0.17.18)', (await page.textContent('#verBtn')) === 'v' + VERSION && (await page.title()) === 'NØRTH-BLACK-OPS');
   await page.click('#verBtn'); check('...and at the top of Version history', RegExp('v' + VERSION.replace(/\./g, '\\.')).test(await page.textContent('#histList li:first-child'))); await page.click('#histX');
   check('disclaimer kept', /Unofficial fan tool\. Not affiliated with Fenris Creations \(formerly CCP Games\)\./.test(await page.textContent('#foot')));
-  check('top tabs BLOPS | HUNTERS | PULSE and six sub-tabs (M17: Ops)', (await page.$$eval('#tabs button', (b) => b.map((x) => x.textContent).join('|'))) === 'BLOPS|HUNTERS|PULSE' && (await page.$$eval('#subtabs button', (b) => b.map((x) => x.textContent).join('|'))) === 'Range|Route|Fleet|Timers|Intel|Ops');
+  check('top tabs BLOPS | HUNTERS | PULSE and four sub-tabs (0.17.80)', (await page.$$eval('#tabs button', (b) => b.map((x) => x.textContent).join('|'))) === 'BLOPS|HUNTERS|PULSE' && (await page.$$eval('#subtabs button', (b) => b.map((x) => x.textContent).join('|'))) === 'Range|Route|Fleet|Intel');
   check('starts on Range with the range controls', await page.isVisible('#origin') && !(await page.isVisible('#target')));
   await page.click('[data-sub="route"]'); check('Route holds target and staging', await page.isVisible('#target') && !(await page.isVisible('#origin')) && /No origin/.test(await page.textContent('#routeFrom')));
   await page.click('#routeEdit'); check('"Change in Range" goes back to Range', await page.isVisible('#origin'));
-  await page.click('[data-sub="timers"]'); /* Fleet (M7), Timers (M8), Intel (M9) are built; opening Intel would start network intel, see test_M9 */
+  await page.click('[data-sub="fleet"]'); /* Fleet (M7), Timers (M8), Intel (M9) are built; opening Intel would start network intel, see test_M9 */
   for (const s of []) { await page.click('[data-sub="' + s + '"]'); check(s + ' is a labelled placeholder', /not built yet/.test(await page.textContent('[data-page="' + s + '"]')) && await page.isVisible('[data-page="' + s + '"]')); }
   await page.click('[data-tab="hunters"]'); check('HUNTERS (built in M12) is private before login, sub-tabs hidden', /HUNTERS is private/.test(await page.textContent('[data-page="hunters"]')) && !(await page.isVisible('#subtabs')));
   await page.click('[data-tab="pulse"]'); check('PULSE (built in M13) opens with its own page, sub-tabs hidden', await page.isVisible('#puArea') && !(await page.isVisible('#subtabs')));
-  await page.click('[data-tab="blops"]'); check('BLOPS returns to the sub-tab you left', await page.isVisible('[data-page="timers"]'));
+  await page.click('[data-tab="blops"]'); check('BLOPS returns to the sub-tab you left', await page.isVisible('[data-page="fleet"]'));
   await page.click('[data-sub="range"]');
 
   console.log('Tool modes (all 8 tools, all 3 modes)');
@@ -196,7 +196,7 @@ const inkCount = (page) => page.evaluate(() => { const c = document.getElementBy
   check('long press opens the menu, and it stays on screen', await page.isVisible('#ctx') && await fits('#ctx'));
   await page.tap('#ctx button:text-is("Pin")'); await sleep(200);
   await page.tap('[data-tool="layers"] .tb'); await sleep(200);
-  check('a tool window fits', await isOpen(page, 'layers') && await fits('#win-layers'));
+  check('a tool window fits', await isOpen(page, 'layers') && await fits('#wins'));
   await sleep(3200); await shot(page, 'NBO-M6-phone.jpg');
   check('phone: no page errors', !realErrors(c.log).length, realErrors(c.log).join(' | '));
   await c.ctx.close();

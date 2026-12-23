@@ -69,8 +69,8 @@ const J = { 'access-control-allow-origin': '*', 'content-type': 'application/jso
   for (const [label, viewport] of [['laptop', { width: 1280, height: 800 }], ['phone', { width: 390, height: 780 }]]) {
     const c3 = await open(browser, { viewport, mocks: MOCKS }), p3 = c3.page;
     await p3.goto(url, { waitUntil: 'load' }); await p3.waitForFunction(() => window.__nbo); await sleep(300);
-    await p3.click('#foot [data-about]');
-    check(label + ': the footer "Privacy" link opens the page', await p3.isVisible('#about'));
+    if (label === 'phone') await p3.click('[data-tool="settings"] .tb'); await p3.click(label === 'phone' ? '#win-settings [data-about]' : '#foot [data-about]');
+    check(label + ': the footer (on a phone: Settings) opens the privacy page', await p3.isVisible('#about'));
     const t = await p3.textContent('#aboutBody');
     check(label + ': it covers sharing, FC/Admin, HIDDEN and its audited override, OFF, and what is kept', /Sharing is ON from your first login until you switch it OFF/.test(t) && /FC and Admin see everyone/.test(t) && /See hidden pilots/.test(t) && /audit trail/.test(t) && /You are not told on screen/.test(t) && /Closing the page does not switch it off/.test(t) && /memory only, never on disk/.test(t) && /last 200 admin actions/.test(t) && /7 days/.test(t) && /14 days/.test(t));
     const box = await p3.evaluate(() => { const b = document.getElementById('aboutBody'), d = b.parentElement.getBoundingClientRect(); return { wide: b.scrollWidth - b.clientWidth, l: d.left, r: d.right, w: innerWidth, scrolls: b.scrollHeight > b.clientHeight }; });

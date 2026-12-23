@@ -70,7 +70,7 @@ const ratio = (a, b) => { const x = Lum(a), y = Lum(b); return (Math.max(x, y) +
   await page.evaluate(() => { __nbo.applyRange(__nbo.idx('Kuharah'), 0, 5); __nbo.target.set(__nbo.idx('MC6O-F')); });
   const noSide = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1 && document.getElementById('rpBody').scrollWidth <= document.getElementById('rpBody').clientWidth + 1);
   let ok = true; const bad = [];
-  for (const s of ['range', 'route', 'fleet', 'timers', 'intel']) { await page.click('#subtabs [data-sub="' + s + '"]'); await sleep(200); if (!(await noSide())) { ok = false; bad.push(s); } await page.screenshot({ path: path.join(SHOTS, 'phone-' + s + '.jpg'), type: 'jpeg', quality: 70 }); }
+  for (const s of ['range', 'route', 'fleet', 'intel']) { await page.click('#subtabs [data-sub="' + s + '"]'); await sleep(200); if (!(await noSide())) { ok = false; bad.push(s); } await page.screenshot({ path: path.join(SHOTS, 'phone-' + s + '.jpg'), type: 'jpeg', quality: 70 }); }
   for (const t of ['hunters', 'pulse']) { await page.click('#tabs [data-tab="' + t + '"]'); await sleep(400); if (!(await noSide())) { ok = false; bad.push(t); } await page.screenshot({ path: path.join(SHOTS, 'phone-' + t + '.jpg'), type: 'jpeg', quality: 70 }); }
   check('phone width: no sideways scrolling on any tab', ok, bad.join(', '));
   const small = await page.evaluate(() => [...document.querySelectorAll('#rpBody .btn.sm')].filter((b) => b.offsetParent && b.getBoundingClientRect().height < 30).length);

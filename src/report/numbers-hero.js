@@ -32,9 +32,9 @@ function renderHero() {
   let deck;
   if (!D.K.length) deck = 'No kills were recorded for this fleet.';
   else if (D.demo || D.arriveReal) deck = 'The first bridger landed, ' + dur(N.firstKill - N.arrive) + ' later the first enemy ship went up. ' + N.best.ship + ' (' + iskS(N.best.isk) + ') was the best kill; ' + (N.everBehind ? 'it was a swingy one.' : 'we never trailed on ISK.');
-  else deck = D.K.length + ' ship' + (D.K.length === 1 ? '' : 's') + ' died. ' + (N.best ? N.best.ship + ' (' + iskS(N.best.isk) + ') was our best kill; ' + (N.everBehind ? 'the ISK lead swung back and forth.' : 'we never trailed on ISK.') : 'None of them were enemy ships.');
+  else deck = ships(D.K) + ' died. ' + (N.best ? N.best.ship + ' (' + iskS(N.best.isk) + ') was our best kill; ' + (N.everBehind ? 'the ISK lead swung back and forth.' : 'we never trailed on ISK.') : 'None of them were enemy ships.');
   $('deck').textContent = deck;
-  $('bigs').innerHTML = '<div class="big"><b style="color:' + COL.A + '">' + iskS(N.iskK) + '</b><span>destroyed · ' + nW + ' ship' + (nW === 1 ? '' : 's') + '</span></div><div class="big"><b style="color:' + COL.B + '">' + iskS(N.iskL) + '</b><span>lost · ' + N.losses.length + ' ship' + (N.losses.length === 1 ? '' : 's') + '</span></div><div class="big"><b>' + e + '%</b><span>ISK win rate</span></div>';
+  $('bigs').innerHTML = '<div class="big"><b style="color:' + COL.A + '">' + iskS(N.iskK) + '</b><span>destroyed<br>' + ships(N.wins) + '</span></div><div class="big"><b style="color:' + COL.B + '">' + iskS(N.iskL) + '</b><span>lost<br>' + ships(N.losses) + '</span></div><div class="big"><b>' + e + '%</b><span>ISK win rate</span></div>';
   $('effbar').innerHTML = '<i style="width:' + e + '%;background:' + COL.A + '"></i><i style="width:' + (100 - e) + '%;background:' + COL.B + '"></i>';
 }
 

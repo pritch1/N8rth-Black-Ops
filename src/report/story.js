@@ -45,7 +45,7 @@ function buildStory() {
   return { short: false, brief, parts };
 }
 function renderStory() {
-  const box = $('stBox'), on = V.story; $('stTog').textContent = 'Story: ' + (on ? 'on' : 'off'); $('stTog').classList.toggle('on', on); $('stTog').setAttribute('aria-pressed', on ? 'true' : 'false');
+  const box = $('stBox'), on = V.story; $('stTog').textContent = 'Long story: ' + (on ? 'on' : 'off'); $('stTog').classList.toggle('on', on); $('stTog').setAttribute('aria-pressed', on ? 'true' : 'false');
   if (!D.cm) D.cm = buildCm(); const st = buildStory(); const bb = $('stBrief'); if (bb) bb.textContent = st ? st.brief.replace(/\*\*/g, '') : '';
   if (!on || !st) { box.textContent = ''; return; }
   box.innerHTML = st.parts.map((x) => '<div class="stp' + (x.sg ? ' sg' : '') + '">' + (x.h ? '<h3>' + x.h + '</h3>' : '') + '<p>' + x.p + '</p></div>').join('');

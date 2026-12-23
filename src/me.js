@@ -50,7 +50,7 @@ function whereText() {
   if (LG.loc.kind === 'other') return 'Not on this map';
   return 'Waiting for your location…';
 }
-/* 0.17.67: BUILD A BR is for a logged-in EVE pilot of our corporation (CONFIG.corpId, looked up from the character by loadOwn) and the page Admin */
+/* 0.17.67: the REPORT tab is for a logged-in EVE pilot of our corporation (CONFIG.corpId, looked up from the character by loadOwn) and the page Admin */
 function showBuildLink() {
   const own = LG.state === 'in' && LG.verified && IN.cfg.own && IN.cfg.own.char === LG.id ? IN.cfg.own.corp : 0;
   const b = $('buildLink'); if (b) b.hidden = !(isAdmin() || (LG.state === 'in' && SH.member === LG.id) /* the relay says so (0.17.67: before, the link waited until Intel was opened) */ || (own && own === +CONFIG.corpId));
@@ -59,7 +59,7 @@ function renderAcct() {
   const inn = LG.state === 'in', busy = LG.state === 'busy';
   meEl.btn.classList.toggle('in', inn);
   meEl.nm.textContent = inn ? LG.name : '';
-  meEl.btn.setAttribute('aria-label', inn ? 'Your EVE login: ' + LG.name : 'Log in with EVE');
+  if (!inn) { meEl.btn.setAttribute('aria-label', 'Log in with EVE'); meEl.btn.title = 'EVE login'; }
   meEl.out.hidden = inn; meEl.in_.hidden = !inn;
   meEl.login.disabled = busy;
   const m = LG.msg;
@@ -76,7 +76,7 @@ function renderAcct() {
   meEl.fab.classList.toggle('nofix', LG.loc.sys < 0);
   meEl.followRow.hidden = !inn; meEl.follow.checked = LG.follow;
   renderPerms(); renderShipFollow();
-  if (meEl.lastState !== LG.state + LG.verified) { meEl.lastState = LG.state + LG.verified; renderHunters(); renderIntel(); huLoginChanged(); if (LG.state !== 'in') lcOff(); if (LG.state === 'in') shLoad(); else if (SH.loaded || SH.gen !== -1) { SH.loaded = false; SH.gen = -1; SH.admin = false; shApply(); } renderStatus(); } /* 0.17.16: Admin parts of Settings follow the login */ /* v0.15.1: HUNTERS showed "log in first" (fields locked) after you had logged in */
+  if (meEl.lastState !== LG.state + LG.verified) { meEl.lastState = LG.state + LG.verified; renderHunters(); renderIntel(); huLoginChanged(); if (LG.state !== 'in') lcOff(); if (LG.state === 'in') { shLoad(); chResume(); } else if (SH.loaded || SH.gen !== -1) { SH.loaded = false; SH.gen = -1; SH.admin = false; shApply(); } renderStatus(); } /* 0.17.16: Admin parts of Settings follow the login */ /* v0.15.1: HUNTERS showed "log in first" (fields locked) after you had logged in */
   if (!inn) { meHide(); meEl.fab.classList.remove('pulse'); LG.off = false; }
   landSync(); renderShell();
   invalidateFx();
@@ -92,7 +92,6 @@ function renderPerms() {
     t.textContent = !inn ? '' : has ? '✓ in use' : want ? 'next login' : '';
   }
   const use = PERMS.filter((p) => LG['has' + p.key]).map((p) => p.name.toLowerCase());
-  $('reportLink').hidden = !isAdmin();
   showBuildLink();
 }
 

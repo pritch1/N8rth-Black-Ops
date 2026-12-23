@@ -83,7 +83,7 @@ const txt = (page, sel) => page.textContent(sel);
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await sleep(300);
 
   console.log('Without a room');
-  await page.click('#subtabs [data-sub="ops"]'); await sleep(200);
+  await page.click('#subtabs [data-sub="fleet"]'); await sleep(200);
   check('Ops has a Fleet part that needs a login; no Fleet up button and nothing sent', /Not connected yet/.test(await txt(page, '#opFleet')) && !(await page.$('#opFleetUp')) && !c.log.requests.some((r) => /\/fleet/.test(r.url)));
 
   console.log('Admin: Fleet up');
@@ -91,8 +91,8 @@ const txt = (page, sel) => page.textContent(sel);
   await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);
   await until(async () => page.evaluate(() => __nbo.me().state === 'in'));
   await page.click('#tabs [data-tab="hunters"]'); await sleep(300);
-  await page.click('#tabs [data-tab="blops"]'); await page.click('#subtabs [data-sub="ops"]');
-  check('an Admin sees one "Fleet up" button and what it records', await until(async () => page.isVisible('#opFleetUp')) && /records who reports/.test(await txt(page, '#opFleet')));
+  await page.click('#tabs [data-tab="blops"]'); await page.click('#subtabs [data-sub="fleet"]');
+  check('an Admin sees one "Fleet up" button and can let it run by itself', await until(async () => page.isVisible('#opFleetUp')) && await page.isVisible('#opFkGive') && /starts when you are fleet boss/.test(await txt(page, '#opFleet')));
   await page.click('#opFleetUp');
   await until(async () => /Fleet up since/.test(await txt(page, '#opFleet')));
   let t = await txt(page, '#opFleet');
@@ -102,7 +102,7 @@ const txt = (page, sel) => page.textContent(sel);
   console.log('A member');
   R.me = { admin: false, fc: false }; await page.evaluate(() => __nbo.hunters.poll()); await sleep(700);
   t = await txt(page, '#opFleet');
-  check('a member sees that a fleet is up and that their name and ship are recorded; no buttons', /Fleet up since/.test(t) && /your name and ship type are recorded/.test(t) && !(await page.$('#opFleetDown')) && !(await page.$('#opFleetRep')), t);
+  check('a member sees that a fleet is up and that their name and ship are recorded; no buttons', /Fleet up since/.test(t) && /Your name and ship type are recorded/.test(t) && !(await page.$('#opFleetDown')) && !(await page.$('#opFleetRep')), t);
   R.me = { admin: false, fc: true }; await page.evaluate(() => __nbo.hunters.poll()); await sleep(700);
   check('an FC gets the buttons too', await page.isVisible('#opFleetDown'));
 
