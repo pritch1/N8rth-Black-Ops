@@ -2,7 +2,7 @@
 let GOT = null; const NAMES = new Map();
 async function namesFor(ids) { const want = ids.filter((id) => id > 0 && !NAMES.has(+id)); if (want.length) for (const [id, n] of await esiNames(want)) NAMES.set(id, n); return NAMES; }
 async function loadReal(kind, arg) {
-  evLate = 0; prog('Opening the report…');
+  evLate = 0; evMiss.clear(); prog('Opening the report…');
   CFG = await jget('data/config.json'); const sj = await jget('data/ships.json');
   SH = { groups: sj.groups, byId: new Map(sj.ships.map((s) => [s[0], { name: s[1], group: sj.groups[s[3]] || '', flags: s[4] }])) };
   const relay = (CFG.relayUrl || '').replace(/\/$/, '');
@@ -81,11 +81,12 @@ async function loadReal(kind, arg) {
   raw = raw.filter((k) => k && k.v && Array.isArray(k.a)).sort((a, b) => a.t - b.t);
   if (LITE) { notes.push('lite mode (your browser restarted the page while opening it): no pictures' + (raw.length > 60 ? ', and only the biggest 60 of ' + raw.length + ' kills' : '')); if (raw.length > 60) raw = raw.sort((a, b) => b.isk - a.isk).slice(0, 60).sort((a, b) => a.t - b.t); }
   raw.forEach((k) => { if (k.a.length > 40) k.a = k.a.slice().sort((x, y) => y[4] - x[4]).slice(0, 40); }); /* keep the 40 hardest hitters of a huge kill */
+  if (kind !== 'rep' && evMiss.size) notes.push('EVE could not give ' + evMiss.size + ' kill' + (evMiss.size === 1 ? '' : 's') + ' just now, so this report may be incomplete'); /* a saved report counts its own */
   if (kind !== 'zk') { /* 0.17.29 */
     const todo = raw.filter((k) => !k.it && k.h);
     for (let i = 0; i < todo.length; i += 8) {
       prog('Reading what dropped: ' + Math.min(todo.length, i + 8) + ' of ' + todo.length + ' kills…');
-      await Promise.all(todo.slice(i, i + 8).map((k) => killmail(k.id, k.h).then((d) => { const e = fromEsi(d, k.h); k.it = e.it; k.fi = e.fi; k.imp = e.imp; }).catch(() => {})));
+      const part = todo.slice(i, i + 8); (await killmails(part.map((k) => [k.id, k.h]))).forEach((d, n) => { if (!d) return; const k = part[n], e = fromEsi(d, k.h); k.it = e.it; k.fi = e.fi; k.imp = e.imp; });
     }
   }
   if (!ours && fleet) { const ids = new Set(fleet.pilots.map((p) => p.id)), c = new Map(); for (const k of raw) for (const x of [k.v, ...k.a]) if (ids.has(x[0]) && x[2]) c.set(x[2], (c.get(x[2]) || 0) + 1); ours = [...c.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0])[0] || 0; }
