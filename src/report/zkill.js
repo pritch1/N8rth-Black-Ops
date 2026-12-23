@@ -5,8 +5,8 @@ const parseZk = (str) => { str = String(str || ''); const k = /zkillboard\.com\/
 /* 0.17.42 (Build a report page, "also kills without us"): kills in these systems between t0 and t1 that we do not have yet, from
    zKillboard's system lists and EVE's killmails. `known` = ids already in hand. At most 400 added. */
 async function zkWindowKills(sysList, t0, t1, known) {
-  const zget = async (path) => { for (let n = 0; ; n++) { try { return await jget('https://zkillboard.com/api/' + path); } catch (e) {
-    if (n >= 2 || (e.status && e.status !== 429 && e.status < 500)) throw new Error('zKillboard could not be read (' + (e.message || e) + ')');
+  const zget = async (path) => { for (let n = 0; ; n++) { try { return await jget('https://zkillboard.com/api/' + path, null, LIST_MS); } catch (e) {
+    if (n >= 2 || e.late || (e.status && e.status !== 429 && e.status < 500)) throw new Error('zKillboard could not be read (' + (e.message || e) + ')');
     prog('zKillboard is busy, trying again (' + (n + 1) + ' of 2)…'); await new Promise((r) => setTimeout(r, n ? 8000 : 3000)); } } };
   const now = Math.floor(Date.now() / 1000), tails = [];
   if (now - t0 <= 604800 - 3600) tails.push('pastSeconds/' + Math.min(604800, Math.ceil((now - t0 + 60) / 3600) * 3600) + '/');

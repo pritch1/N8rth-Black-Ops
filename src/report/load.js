@@ -2,7 +2,7 @@
 let GOT = null; const NAMES = new Map();
 async function namesFor(ids) { const want = ids.filter((id) => id > 0 && !NAMES.has(+id)); if (want.length) for (const [id, n] of await esiNames(want)) NAMES.set(id, n); return NAMES; }
 async function loadReal(kind, arg) {
-  prog('Opening the report…');
+  evLate = 0; prog('Opening the report…');
   CFG = await jget('data/config.json'); const sj = await jget('data/ships.json');
   SH = { groups: sj.groups, byId: new Map(sj.ships.map((s) => [s[0], { name: s[1], group: sj.groups[s[3]] || '', flags: s[4] }])) };
   const relay = (CFG.relayUrl || '').replace(/\/$/, '');
@@ -41,8 +41,8 @@ async function loadReal(kind, arg) {
   } else { /* zKillboard related link: any fight, no fleet record needed */
     let z = parseZk(arg); if (!z) throw new Error('that is not a zKillboard link');
     /* 0.17.30: zKillboard is often busy for a moment (503): wait and try twice more before giving up */
-    const zget = async (path) => { for (let n = 0; ; n++) { try { return await jget('https://zkillboard.com/api/' + path); } catch (e) {
-      if (n >= 2 || (e.status && e.status !== 429 && e.status < 500)) throw new Error('zKillboard could not be read (' + (e.message || e) + ')');
+    const zget = async (path) => { for (let n = 0; ; n++) { try { return await jget('https://zkillboard.com/api/' + path, null, LIST_MS); } catch (e) {
+      if (n >= 2 || e.late || (e.status && e.status !== 429 && e.status < 500)) throw new Error('zKillboard could not be read (' + (e.message || e) + ')');
       prog('zKillboard is busy, trying again (' + (n + 1) + ' of 2)…'); await new Promise((r) => setTimeout(r, n ? 8000 : 3000)); } } };
     if (z.kill) { /* a single kill: find its system and time from EVE, then open the fight around it */
       const j = await zget('killID/' + z.kill + '/'), h = Array.isArray(j) && j[0] && j[0].zkb && j[0].zkb.hash;
@@ -85,7 +85,7 @@ async function loadReal(kind, arg) {
     const todo = raw.filter((k) => !k.it && k.h);
     for (let i = 0; i < todo.length; i += 8) {
       prog('Reading what dropped: ' + Math.min(todo.length, i + 8) + ' of ' + todo.length + ' kills…');
-      await Promise.all(todo.slice(i, i + 8).map((k) => jget(ESI + '/killmails/' + (+k.id) + '/' + encodeURIComponent(k.h) + '/').then((d) => { const e = fromEsi(d, k.h); k.it = e.it; k.fi = e.fi; k.imp = e.imp; }).catch(() => {})));
+      await Promise.all(todo.slice(i, i + 8).map((k) => killmail(k.id, k.h).then((d) => { const e = fromEsi(d, k.h); k.it = e.it; k.fi = e.fi; k.imp = e.imp; }).catch(() => {})));
     }
   }
   if (!ours && fleet) { const ids = new Set(fleet.pilots.map((p) => p.id)), c = new Map(); for (const k of raw) for (const x of [k.v, ...k.a]) if (ids.has(x[0]) && x[2]) c.set(x[2], (c.get(x[2]) || 0) + 1); ours = [...c.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0])[0] || 0; }

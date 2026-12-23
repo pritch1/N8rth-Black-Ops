@@ -69,8 +69,8 @@ function cardLink() { /* the card link, or this page's own private link if the r
   const src = cardSrcNow(), plain = () => hideLink().then(() => pageUrl() || null);
   if (D.demo || !relayUrl() || !src || !D.sysIds || !D.sysIds.length) return plain();
   if (!picP) picP = cardPicture();
-  if (!cardP) { cardP = picP.then((img) => fetch(relayUrl() + '/card', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...cardBody(src), img }), cache: 'no-store' }))
-    .then((r) => (r.ok ? r.json() : null)).then((j) => (j && /^https:\/\/[^\s"<>]+\/b\/[A-Za-z0-9_-]{16}$/.test(j.url) ? j.url : null)).catch(() => null)
+  if (!cardP) { cardP = picP.then((img) => timed(relayUrl() + '/card', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...cardBody(src), img }), cache: 'no-store' }, (r) => (r.ok ? r.json() : null), LIST_MS /* a picture goes up first */))
+    .then((j) => (j && /^https:\/\/[^\s"<>]+\/b\/[A-Za-z0-9_-]{16}$/.test(j.url) ? j.url : null)).catch(() => null)
     .then((u) => { if (u) return u; cardP = null; return plain(); }); }
   return cardP;
 }
