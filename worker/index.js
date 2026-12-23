@@ -12,9 +12,10 @@
    show public killmails only. 401 login = no valid login, 403 not_corp = another corporation. The login is checked here with CCP's
    keys and is never stored. The corporation is asked again every 30 minutes and for every renewed login.
    0.17.7: watches the feed for pilots the relay lists (private binding ROOMS to its class Room); see watchIds(). Nothing about them is kept here.
+   0.17.8: also sends the killmail number and, for kills with at most 60 attackers, who else was on it.
    0.17.6 (O-2, S11): windows not in memory are limited per address (20 in 10 min), per server copy (30 in 10 min, 90 an hour) and by
    the rows they really read (150,000 an hour), so nobody can use up the day's database allowance. */
-const VERSION = "0.17.7";
+const VERSION = "0.17.8";
 const SCHEMA = "3";
 const TRACK_CORP = 98335809;       /* The Northerners; "ours" = its alliance (WOMP). Override with the TRACK_CORP variable. */
 const OURS_DAYS = 90, OURS_ATT = 500; /* keep our kills 90 days; at most 500 attackers stored per kill */
@@ -109,8 +110,8 @@ async function watchIds(env) {
 }
 function watchHits(doc, ids) {
   const k = doc && (doc.killmail || doc.esi || doc); if (!ids.size || !k || !k.killmail_time) return [];
-  const v = k.victim || {}, o = (x, lost) => ({ t: Math.floor(Date.parse(k.killmail_time) / 1000), s: +k.solar_system_id, c: +x.character_id, ship: +x.ship_type_id || 0, lost });
-  return [...(ids.has(+v.character_id) ? [o(v, 1)] : []), ...(Array.isArray(k.attackers) ? k.attackers : []).filter((a) => ids.has(+a.character_id)).map((a) => o(a, 0))];
+  const v = k.victim || {}, o = (x, lost) => ({ t: Math.floor(Date.parse(k.killmail_time) / 1000), s: +k.solar_system_id, c: +x.character_id, ship: +x.ship_type_id || 0, lost, k: +k.killmail_id || 0, ...(lost || !gang.length ? {} : { m: gang.filter((c) => c !== +x.character_id) }) }), A = Array.isArray(k.attackers) ? k.attackers : [], gang = A.length <= 60 ? A.map((a) => +a.character_id || 0).filter(Boolean) : [];
+  return [...(ids.has(+v.character_id) ? [o(v, 1)] : []), ...A.filter((a) => ids.has(+a.character_id)).map((a) => o(a, 0))];
 }
 async function watchSend(env, hits) { /* two tries */
   for (let i = 0; i < 2 && hits.length; i++) { try { const r = await env.ROOMS.get(env.ROOMS.idFromName("__locator")).fetch("https://room/loc-hits", { method: "POST", body: JSON.stringify({ hits }) }); if (r.ok) return true; } catch (_) { /* once more */ } }

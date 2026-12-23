@@ -1023,6 +1023,59 @@ console.log('0.17.20: locator');
   await lr().alarm(); x = await loc('loc'); env.ROOMS.get = get0; check('roles cannot be read: nobody gets the list, and no key is deleted by mistake', x.s === 503 && !!store().get('lk')[700].c);
   rooms.delete('__locator'); x = await loc('loc'); check('everything survives a restart', x.s === 200 && x.j.targets.length === 2 && x.j.mine.length === 1);
   x = await loc('loc', { op: 'remove', id: 501 }); check('removing a target deletes its sightings', x.j.targets.length === 1 && !store().has('h:501'));
+
+  console.log('0.17.21: locator alerts, habits, company');
+  stores.delete('__locator'); rooms.delete('__locator'); alarms.delete('__locator');
+  const Z = { list: [], lists: 0, reads: 0, zdown: false, kdown: false, posts: [], hookS: 204 }, HOOK = 'https://discord.com/api/webhooks/123456789012345678/' + 'k'.repeat(68), H64 = 'b'.repeat(40), f1 = globalThis.fetch;
+  Object.assign(NAMES, { 601: 'Quiet One' });
+  globalThis.fetch = async (u, o = {}) => {
+    u = String(u); const j = (d, s = 200) => new Response(JSON.stringify(d), { status: s });
+    if (u.includes('discord.com/api/webhooks')) { Z.posts.push({ u, ...JSON.parse(o.body) }); return new Response(null, { status: Z.hookS }); }
+    if (u.includes('zkillboard.com/api/characterID/502/')) { Z.lists++; return Z.zdown ? j({}, 520) : j(Z.list.map((k) => ({ killmail_id: k.id, zkb: { hash: H64 } }))); }
+    const km = /killmails\/(\d+)\/b{40}/.exec(u); if (km) { Z.reads++; if (Z.kdown) return j({}, 502); const k = Z.list.find((q) => q.id === +km[1]); return j({ killmail_id: k.id, killmail_time: new Date(k.t).toISOString(), solar_system_id: k.s, victim: { character_id: k.lost ? 502 : 7, ship_type_id: k.ship }, attackers: [...(k.lost ? [] : [{ character_id: 502, ship_type_id: k.ship }]), ...k.with.map((c) => ({ character_id: c, ship_type_id: 1 })), { faction_id: 500010 }] }); }
+    if (u.includes('/universe/names/') && JSON.parse(o.body).every((i) => i > 1000 || i === 601)) return j(JSON.parse(o.body).map((i) => ({ id: i, name: i === NYX ? 'Nyx' : i === 30000144 ? 'Perimeter' : 'Name ' + i, category: 'x' })));
+    return f1(u, o);
+  };
+  /* 60 kills in the last 60 days at 19:xx-20:xx EVE, then older ones: 3 pilots always along, one blob of 80 */
+  const day0 = Math.floor(Date.now() / 86400000) * 86400000 - 86400000;
+  for (let i = 0; i < 60; i++) Z.list.push({ id: 7000 - i, t: day0 - i * 86400000 + (19 + i % 2) * HR + i * 1000, s: i % 3 ? 30000144 : 30000145, ship: 22456, with: i === 5 ? Array.from({ length: 80 }, (_, q) => 5000 + q) : [4001, ...(i % 2 ? [4002] : [])] });
+  for (let i = 0; i < 20; i++) Z.list.push({ id: 6000 - i, t: Date.now() - (95 + i) * 86400000, s: 30000142, ship: 587, with: [4009] });
+  x = await loc('loc', { op: 'add', id: 502 }); t = x.j.targets[0];
+  check('a new target: 5 killmails at once, the rest is queued and a run is set for a minute from now', t.back === 75 && Z.reads === 5 && alarms.get('__locator') - Date.now() < 61000, JSON.stringify([t.back, Z.reads]));
+  await lr().alarm(); check('...each run reads a few (the free plan allows 50 requests a run)', Z.reads === 30 && store().get('loc').t[502].back === 50, Z.reads); await lr().alarm(); await lr().alarm();
+  check('...until 90 days back, then it stops', store().get('loc').t[502].back === 0 && !store().has('q:502') && Z.reads < 75 && !JSON.stringify(store().get('h:502')).includes('30000142'), Z.reads);
+  x = await loc('loc', undefined, '?h=502'); const hb = x.j.hab;
+  check('habits: hours (EVE time), one count per hour with a kill', hb.kills === 60 && hb.hours[19] === 30 && hb.hours[20] === 30 && hb.hours.reduce((q, w) => q + w) === 60, JSON.stringify(hb.hours));
+  check('...home systems by the number of days seen there', JSON.stringify(hb.homes) === '[[30000144,40],[30000145,20]]', JSON.stringify(hb.homes));
+  check('...company: who is on their kills, by name; a big blob does not count', hb.gangs === 59 && JSON.stringify(hb.mates) === '[[4001,"Name 4001",59],[4002,"Name 4002",' + (hb.mates[1] || [])[2] + ']]' && hb.mates[1][2] === 29, JSON.stringify(hb.mates));
+  check('...an old loss read later does not mark the wanted ship as destroyed', await (async () => { await loc('loc', { op: 'want', id: 502, ship: 22456 }); Z.list = [{ id: 5000, t: Date.now() - 70 * 86400000 - 5000, s: 30000144, ship: 22456, lost: true, with: [] }]; const T = lr().loc.t[502]; delete T.back; await lr().alarm(); return !store().get('loc').t[502].dead && store().get('h:502').some((e) => e[2] === 'loss'); })());
+  await loc('loc', { op: 'want', id: 502, ship: NYX });
+  Z.zdown = true; delete lr().loc.t[502].back; let zl = Z.lists; await lr().alarm(); await lr().alarm(); check('zKillboard down: asked again in an hour, not every run', Z.lists === zl + 1 && store().get('loc').t[502].back === -1); lr().loc.t[502].retry = 1; Z.zdown = false; await lr().alarm(); check('...and then it works', store().get('loc').t[502].back === 0);
+  Z.kdown = true; Z.list = Array.from({ length: 12 }, (_, i) => ({ id: 4000 + i, t: Date.now() - 9e8, s: 30000144, ship: 1, with: [] })); delete lr().loc.t[502].back; for (let i = 0; i < 8; i++) await lr().alarm(); check('EVE keeps failing on old killmails: it gives up, the list goes on', store().get('loc').t[502].back === 0); Z.kdown = false;
+
+  /* alerts */
+  await ro('own', 'grantLocator', 82); check('(the FC holds Locator now)', (await loc('fc')).s === 200);
+  x = await loc('fc', { op: 'hook', url: HOOK }); check('only the owner can set the Discord webhook, and only the owner hears of it', x.s === 400 && !('hook' in (await loc('fc')).j) && (await loc('own')).j.hook.on === false);
+  x = await loc('own', { op: 'hook', url: 'https://evil.example/api/webhooks/1/x' }); check('...a wrong address is refused', x.j.error === 'bad_webhook'); x = await loc('own', { op: 'hook', url: HOOK, role: 'everyone' }); check('...so is a role that is not a number', x.j.error === 'bad_role');
+  x = await loc('own', { op: 'hook', url: HOOK, role: '998877665544332211' }); check('...it is kept encrypted and never sent back', x.j.hook.on === true && !JSON.stringify(x.j).includes('kkkk') && !JSON.stringify([...store()]).includes('kkkk'));
+  x = await loc('own', { op: 'hooktest' }); check('...the test message arrives and says so', Z.posts.length === 1 && /Test/.test(Z.posts[0].content) && x.j.hook.at > 0 && x.j.hook.why === '');
+  const hit = (h, s, ship, lost = 0, k = 1) => ({ c: 502, t: sec(h), s, ship, lost, k, m: [4001] }); Z.posts.length = 0;
+  await hits([hit(0.1, 30000150, 22456)]); check('another ship: no alert', !(await loc('fc')).j.alerts.length && !Z.posts.length);
+  await hits([hit(1.5, 30000151, NYX)]); check('the wanted ship, but an hour and a half ago: no alert', !(await loc('fc')).j.alerts.length && !Z.posts.length);
+  await hits([hit(0.05, 30000144, NYX, 0, 88), hit(0.04, 30000144, NYX, 0, 89)]);
+  x = await loc('fc'); check('the wanted ship just now: one alert, not one per killmail', x.j.alerts.length === 1 && x.j.alerts[0].name === 'Second Target' && x.j.alerts[0].ship === NYX && x.j.alerts[0].sys === 30000144, JSON.stringify(x.j.alerts));
+  check('...a holder who is not FC does not get it', (await loc('loc')).s === 200 && !('alerts' in (await loc('loc')).j));
+  check('...one Discord message: name, ship, system, link; only that role can be pinged', Z.posts.length === 1 && Z.posts[0].content === '<@&998877665544332211> **Second Target** is on a kill in a **Nyx**, Perimeter, 3 min ago. <https://zkillboard.com/kill/88/>' && JSON.stringify(Z.posts[0].allowed_mentions) === '{"parse":[],"roles":["998877665544332211"]}', JSON.stringify(Z.posts[0]));
+  await hits([hit(0.02, 30000145, NYX)]); check('...moved to another system: a new alert', (await loc('fc')).j.alerts.length === 2 && Z.posts.length === 2);
+  x = await loc('fc', { op: 'seen', n: 99 }); check('closing alerts takes real numbers only', x.j.alerts.length === 2); x = await loc('fc', { op: 'seen', n: x.j.alerts[0].n }); check('...closed for that FC, on every device; still there for others', !x.j.alerts.length && !(await loc('fc')).j.alerts.length && (await loc('own')).j.alerts.length === 2);
+  check('...a holder who is not FC cannot use it', (await loc('loc', { op: 'seen', n: 1 })).s === 400);
+  await hits([hit(0.01, 30000146, NYX, 1)]); check('losing it is not a "seen in it" alert', (await loc('own')).j.alerts.length === 2 && (await loc('own')).j.targets[0].dead > 0);
+  Z.hookS = 404; await hits([hit(0, 30000147, NYX)]); x = await loc('own'); check('Discord refuses: the alert is still in the tool and the owner sees why', x.j.alerts.length === 3 && x.j.hook.why === 'webhook_refused'); Z.hookS = 204;
+  lr().posts = Array(30).fill(Date.now()); Z.posts.length = 0; await hits([hit(-0.01, 30000148, NYX)]); check('...at most 30 Discord messages an hour', !Z.posts.length && (await loc('own')).j.hook.why === 'hourly_limit'); lr().posts = [];
+  x = await loc('own', { op: 'hook', url: '', role: '' }); check('the role can be changed without typing the address again', x.s === 200 && x.j.hook.on && x.j.hook.role === ''); await loc('own', { op: 'hooktest' }); check('...no role: nobody is pinged', !/<@/.test(Z.posts[0].content) && JSON.stringify(Z.posts[0].allowed_mentions) === '{"parse":[],"roles":[]}');
+  x = await loc('own', { op: 'hookdel' }); check('Remove forgets the webhook', x.j.hook.on === false && !store().get('loc').hook);
+  x = await loc('own', { op: 'remove', id: 502 }); check('removing the target removes sightings, company, queue and its alerts', !store().has('h:502') && !store().has('m:502') && !store().has('q:502') && !x.j.alerts.length);
+  { const T = lr().loc.t; T[601] = { id: 601, name: 'Quiet One', added: 1, want: 0 }; alarms.delete('__locator'); await env.ROOMS.get('__locator').fetch(new Request('https://room/loc-ids')); check('a target from before this version starts reading by itself', alarms.get('__locator') > Date.now()); }
   globalThis.fetch = f0; env.MEMBER_CORPS = mc; stores.delete('n8rth'); rooms.delete('n8rth');
 }
 console.log('0.17.18: corporation only');
