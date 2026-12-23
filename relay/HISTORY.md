@@ -122,3 +122,7 @@ What each part does and why. Newest rules win over older lines.
   lock (the owner's choice). Any other room name gives a plain 404; an old room keeps no EVE key and wakes no more.
 - 0.17.26 (23 Dec 2026): 0.17.24 and 0.17.25 refused every login on Cloudflare (seen on the test copy, never live): server/eve.js called EVE as
   `o.fetcher(...)`, which the real engine refuses ("Illegal invocation") and Node does not. server/test_engine.mjs now runs both servers on that engine.
+- 0.17.27 (23 Dec 2026), found by a separate reviewer, all older than the split: CCP's key list not answering is now "eve_unreachable" (503), no
+  longer "no login" (404), and no longer costs an FC the fleet key or a holder the locator key; a fleet key stopped or given while a fleet read is
+  on its way stays as the pilot left it; the number of an automatic report goes to FCs and Admins only; faults are written to Cloudflare's log; an Admin counts as
+  approved to see and be seen by hunters.

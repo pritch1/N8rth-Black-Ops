@@ -15,7 +15,7 @@ export const Fleet = (Base) => class extends Base {
   /* ---------- 0.17.3: fleet record ---------- */
   fleetEnd(f) { return f.t1 || (Date.now() - f.t0 >= FLEET_MAX_MS ? f.t0 + FLEET_MAX_MS : 0); } /* 0 = still up */
   fleetNow() { const f = this.cfg.fleet; if (!f) return null; const e = this.fleetEnd(f); return e && Date.now() - e > FLEET_KEEP_MS ? null : f; }
-  fleetBrief() { const f = this.fleetNow(); return f ? { t0: f.t0, t1: this.fleetEnd(f), byName: f.byName, n: Object.keys(f.pilots).length, auto: !!f.auto, saved: f.auto && f.saved && f.saved !== "not_saved" ? f.saved : undefined } : null; }
+  fleetBrief(who) { const f = this.fleetNow(); return f ? { t0: f.t0, t1: this.fleetEnd(f), byName: f.byName, n: Object.keys(f.pilots).length, auto: !!f.auto, saved: f.auto && f.saved && f.saved !== "not_saved" && this.may(who, "fleet.run") /* the report opens for anyone with its ID */ ? f.saved : undefined } : null; }
   fleetFull() {
     const f = this.fleetNow(); if (!f) return null;
     return { t0: f.t0, t1: this.fleetEnd(f), byName: f.byName, endByName: f.endByName || "", peak: f.peak || 0, sys: f.sys.slice(),
@@ -54,7 +54,7 @@ export const Fleet = (Base) => class extends Base {
   }
   async fleetPull(f, now) { /* one read: the first key whose pilot is fleet boss places the fleet. 0.17.14: f = null means "watching":
        when a key holder is boss of an EVE fleet, the fleet record starts by itself. Returns { boss: { id, name, fid } | null, definite } */
-    const keys = (await this.state.storage.get("fk")) || {}, st = (this.srvFleet = this.srvFleet || {});
+    const keys = (await this.state.storage.get("fk")) || {}, had = Object.fromEntries(Object.entries(keys).map(([sid, k]) => [sid, k.set])), st = (this.srvFleet = this.srvFleet || {});
     const ids = Object.keys(keys).sort((a, b) => (keys[b].ok || 0) - (keys[a].ok || 0)), why = [];
     let dirty = false, done = false, removed = false, definite = true, boss = null;
     for (const sid of ids) {
@@ -101,7 +101,11 @@ export const Fleet = (Base) => class extends Base {
     }
     if (!done) this.srvFleet = { ...st, err: ids.length ? why.join("; ").slice(0, 300) : "no fleet key", errAt: now };
     else if (why.length && !this.srvFleet.at) this.srvFleet = { ...st, err: why.join("; ").slice(0, 300), errAt: now };
-    if (dirty) await this.state.storage.put("fk", keys);
+    if (dirty) { /* the reading above waited for EVE: a key stopped or given meanwhile must stay as the pilot left it (0.17.27) */
+      const cur = (await this.state.storage.get("fk")) || {};
+      for (const sid of Object.keys(had)) { if (cur[sid] && cur[sid].set === had[sid]) { if (keys[sid]) cur[sid] = keys[sid]; else delete cur[sid]; } else (this.fkTok || new Map()).delete(+sid); }
+      await this.state.storage.put("fk", cur);
+    }
     if (removed) await this.save(); /* the audit line */
     return { boss, definite };
   }
@@ -193,7 +197,7 @@ export const Fleet = (Base) => class extends Base {
     const k = { name: who.name, cid, ...box, set: now, used: now };
     (this.fkTok || new Map()).delete(who.id);
     try { await this.fkAccess(who.id, k); } catch (e) { return this.out({ error: e && e.kind === "revoked" ? String(e.message) : "eve_unreachable" }, e && e.kind === "revoked" ? 400 : 503); }
-    delete k.rot; keys[who.id] = k; await this.state.storage.put("fk", keys);
+    delete k.rot; { const cur = (await this.state.storage.get("fk")) || {}; if (!cur[who.id] && Object.keys(cur).length >= FK_MAX) return this.out({ error: "too_many_keys" }, 403); cur[who.id] = k; await this.state.storage.put("fk", cur); } /* read again: EVE was asked in between */
     this.audit(who, "let the server read their EVE fleet"); await this.save();
     await this.fkWake(); /* 0.17.14: watch for a fleet at once (and read it if one is up) */
     return this.out({ ok: true, fk: true });

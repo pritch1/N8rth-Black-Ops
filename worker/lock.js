@@ -2,7 +2,7 @@
 import { allows, csv, groupsOf } from "../server/access.js";
 import { checkLogin, whereIs } from "../server/eve.js";
 import { TRACK_CORP } from "./feed.js";
-import { USER_AGENT } from "./site.js";
+import { USER_AGENT, fault } from "./site.js";
 
 export const CLIENT_IDS = "b4d97134ac434742ae9beb799a91fdcf"; /* the tool's EVE app (public); override with the CLIENT_IDS variable */
 export async function refused(request, env, what) { /* null = this pilot may (../server/access.js), else [status, error] */
@@ -12,7 +12,7 @@ export async function refused(request, env, what) { /* null = this pilot may (..
     const who = await checkLogin(tok, csv(env.CLIENT_IDS || CLIENT_IDS), o); if (!who) return [401, "login"];
     const rows = groupsOf(await whereIs(who.id, who.iat, o), { TRACK_CORP, ...env });
     return !rows.length ? [403, "not_corp"] : allows(rows, what) ? null : [403, "not_allowed"];
-  } catch (_) { return [503, "eve_unreachable"]; }
+  } catch (e) { fault("login", e); return [503, "eve_unreachable"]; }
 }
 export const priv = (r) => { if (r.headers.get("Cache-Control") !== "no-store") r.headers.set("Cache-Control", "private, " + r.headers.get("Cache-Control").replace("public, ", "")); return r; };
 

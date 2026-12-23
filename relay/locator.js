@@ -146,6 +146,7 @@ export const LocatorStore = (Base) => class extends Base {
         }
         k.last = last; k.odd = odd; k.ok = now; k.err = "";
       } catch (e) {
+        if (this.lk[sid] !== k) continue; /* removed or replaced while EVE was asked */
         if (e && e.kind === "revoked") this.lk[sid] = { name: k.name, main: k.main, corpAt: k.corpAt, gone: true }; /* the key itself is deleted; the pilot is told to add the character again */
         else k.err = String(e && e.message || e).slice(0, 60);
       }

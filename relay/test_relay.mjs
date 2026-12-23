@@ -539,7 +539,7 @@ console.log('0.17.9: the server reads the EVE fleet itself (fleet key)');
     const rp = await call('/rep/' + cfg.fleet.saved);
     check('...the saved report has the fleet\'s kill (not the one elsewhere) and the fleet with the pilot EVE placed', rp.s === 200 && rp.j.kills.length === 1 && rp.j.kills[0][0] === 9001 && rp.j.fleet.pilots.some((p) => p.id === 88) && rp.j.byName === 'Fc Pilot', JSON.stringify(rp.j).slice(0, 200));
     r2 = await a('roster', { tok: T.fc });
-    check('...FC/Admin see the link of the automatic report; hunters do not', r2.j.fk.auto[0].id === cfg.fleet.saved && r2.j.fleet.saved === cfg.fleet.saved && (await a('roster', { tok: T.hunt })).j.fk === undefined);
+    check('...FC/Admin see the link of the automatic report; hunters get neither the link nor the report number (0.17.27)', r2.j.fk.auto[0].id === cfg.fleet.saved && r2.j.fleet.saved === cfg.fleet.saved && ((h) => h.fk === undefined && h.fleet && h.fleet.saved === undefined)((await a('roster', { tok: T.hunt })).j));
     check('...it goes back to watching every 2 minutes', alarms.get('n8rth') - Date.now() > 100000);
     F.inFleet = true; await ar().alarm(); F.inFleet = false; F.kills = []; await ar().alarm(); await ar().alarm(); await ar().alarm(); cfg = stores.get('n8rth').get('cfg');
     check('...a fleet with no kills and no losses: no report is kept and the record is deleted', !cfg.fleet && cfg.audit.some((x) => /no kills or losses/.test(x.what)) && (cfg.autoReps || []).length === 1, JSON.stringify(cfg.autoReps));
@@ -837,7 +837,7 @@ console.log('0.17.19: Users and roles, hunters protected');
   await op('fc', 'grantHunter', 'h2'); await op('fc', 'grantHunter', 'h3'); await op('fc', 'approve', 'h2'); await op('fc', 'approve', 'h3'); await op('fc', 'approve', 'tmOk');
 
   /* who gets whom, in N8RTH and in a private room */
-  const want = { own: '*', adm: '*', fc: '*', fc2: '*', h1: ['tmOk'], h2: ['h3', 'tmOk'], h3: ['h2', 'tmOk'], tmOk: ['h1', 'h2', 'h3'], tmNo: [], fleet: [] };
+  const want = { own: '*', adm: '*', fc: '*', fc2: '*', h1: ['own', 'tmOk'], h2: ['h3', 'own', 'tmOk'], h3: ['h2', 'own', 'tmOk'], tmOk: ['h1', 'h2', 'h3'], tmNo: [], fleet: [] }; /* 0.17.27: an Admin who shows as trouble maker (own) needs no approval */
   for (const [room, o] of [['n8rth', {}]]) {
     const send = (k, extra) => call('/r/' + room + '/sync', { tok: K[k], ...o, body: { report: { role: says[k], system: 30000142, ...extra } } });
     for (const k of Object.keys(says)) await send(k);
@@ -860,6 +860,9 @@ console.log('0.17.19: Users and roles, hunters protected');
   check('an approved hunter who loses Hunter and picks Trouble maker sees no hunters', x.j.me.role === 'trouble' && x.j.me.approved === false && x.j.roster.length === 1);
   await op('fc', 'grantHunter', 'tmOk');
   x = await call('/r/n8rth/sync', { tok: K.tmOk, body: { report: { role: 'trouble', system: 30000142 } } });
+  { await role('grantAdmin', 5, { name: 'Fc Pilot' }); await call('/r/n8rth/report', { tok: T.fc, body: { role: 'trouble', system: 30000142 } }); await role('grantHunter', 2); await role('unapprove', 2);
+    const seen = async () => (await call('/r/n8rth/sync', { tok: T.hunt, body: {} })).j.roster.some((e) => e.id === 5); const a = await seen(); await role('revokeAdmin', 5); const b = await seen();
+    check('0.17.27: a hunter sees an Admin who shows as trouble maker without an approval; no longer once they are not Admin', a === true && b === false, a + ' ' + b); }
   check('an approved trouble maker who is made Hunter must be approved again', x.j.me.role === 'hunter' && x.j.me.approved === false && !x.j.roster.some((e) => !e.me && e.role === 'hunter'));
 
   /* the list */

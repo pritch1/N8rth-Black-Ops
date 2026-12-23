@@ -25,9 +25,9 @@ function loadHu() {
     if (Number.isInteger(o.alertN) && o.alertN >= 1 && o.alertN <= 30) c.alertN = o.alertN;
     if (typeof o.note === 'string') c.note = o.note.slice(0, 80);
   }
-  if (o && o.joined === false && HU.cfg.share !== 'off') HU.cfg.share = 'off'; /* 0.17.76: nobody joins or leaves any more. Who had left shares nothing until they switch it ON */
   store.del('nbo.roomkey');
   loadAlts();
+  if (o && o.joined === false) { HU.cfg.share = 'off'; for (const a of HU.alts) a.share = 'off'; saveHu(); saveAlts(); } /* 0.17.76: nobody joins or leaves any more. Who had left shares nothing, extra characters included, until they switch it ON. Saved without "joined", so only once */
 }
 
 /* ---------- relay calls ---------- */
@@ -73,7 +73,7 @@ async function huPoll0() {
     let body = {};
     if (HU.cfg.share !== 'off') body = { report: { role: HU.cfg.role, system: LG.loc.sys >= 0 ? DATA.systems[LG.loc.sys][0] : 0, ship: HU.ship || 0, note: HU.cfg.note || '', hidden: HU.cfg.share === 'hidden', blue: opBlue(), jump: LG.hasFat && TM.lastJump > 0 && HU.cfg.share !== 'hidden' ? Math.round(TM.lastJump) : undefined } }; /* 0.17.22: EVE's last jump time, for the fleet's landing times */ /* M17: blue-timer end (Jump fatigue permission only) */
     const { s, j } = await huCall('sync?role=' + HU.cfg.role + (HU.force && HU.me && HU.me.admin ? '&force=1' : ''), body);
-    if (s === 404) { HU.st = 'denied'; HU.roster = []; HU.lines = []; HU.me = null; huStop(); renderHunters(); invalidateFx(); renderToolsChip(); return; }
+    if (s === 404) { HU.st = 'denied'; HU.roster = []; HU.lines = []; HU.me = null; huStop(); renderHunters(); invalidateFx(); renderToolsChip(); HU.pollT = setTimeout(huPoll, 60000); return; } /* 0.17.77: tries again by itself */
     if (s === 403 && j && j.error === 'not_corp') { notCorp(); return; } /* 0.17.67 */
     if (s === 429) { HU.pollT = setTimeout(huPoll, 15000); return; }
     if (s !== 200 || !j || !j.ok) throw new Error('relay answered ' + s);
@@ -105,7 +105,7 @@ async function huLeaveAll(mainTok) {
 }
 /* called by login.js after Log out (or an expired login). tok/rt: the main login from just before it was cleared */
 async function huLoggedOut(tok, rt, cid) {
-  if ((HU.st !== 'in' && HU.st !== 'joining')) { huStop(); return; }
+  if (HU.st !== 'in' && HU.st !== 'joining' && !HU.pollP) { huStop(); return; } /* pollP: a try that is on its way could still put the pilot on the list */
   if (!tok && rt) { try { tok = (await tokenCall({ grant_type: 'refresh_token', refresh_token: rt, client_id: cid })).access_token; } catch (_) { tok = ''; } }
   const ok = await huLeaveAll(tok || 'none');
   HU.st = 'idle';
@@ -233,7 +233,7 @@ function huInviteNow() { let v = null; try { v = JSON.parse(store.get('nbo.invit
 function huAskInvite() { /* the question, on top of the map */
   const v = huInviteNow(); if (!v || LG.state !== 'in' || GATE.st !== 'open') return;
   if (HU.cfg.role === v.role && HU.cfg.share === 'on') { store.del('nbo.invite'); return; } /* nothing would change */
-  $('inviteTx').textContent = 'Your location is then shared: FCs and Admins see your system, ship and jump timer' + (v.role === 'trouble' ? ', and so do hunters once an FC approves you' : '') + '.';
+  $('inviteTx').textContent = (HU.cfg.share === 'on' ? 'You share as ' + HU_ROLE[huMyRole()] + ' now. ' : 'You are ' + SHARE_TXT[HU.cfg.share] + ' now. ') + '"Not now" changes nothing. If you share: FCs and Admins see your system, ship and jump timer' + (v.role === 'trouble' ? ', and so do hunters once an FC approves you' : '') + '.';
   $('inviteT').textContent = 'Share as ' + HU_ROLE[v.role] + '?'; $('invite').hidden = false; $('inviteNo').focus();
 }
 function huAnswerInvite(yes) {
@@ -404,7 +404,7 @@ function renderHunters(full) {
   if (LG.state !== 'in') { st('tgs', 'HUNTERS is private. Log in with EVE first.'); return; }
   if (HU.st === 'joining') { st('tgs', 'Connecting…'); return; }
   if (HU.st !== 'in') { /* left on this browser, or the relay said no */
-    st(HU.st === 'denied' || HU.st === 'error' ? 'tgs warn' : 'tgs', HU.st === 'denied' ? 'The server did not let you in. Try again in a minute.' : HU.err || 'Not connected.');
+    st(HU.st === 'denied' || HU.st === 'error' ? 'tgs warn' : 'tgs', HU.st === 'denied' ? 'The server did not let you in. Trying again every minute.' : HU.err || 'Not connected.');
     const jb = huBtn('Try again', () => huJoin(), 'pri'); jb.id = 'huJoin'; box.append(jb); return;
   }
   if (HU.err) st('sub warnl', HU.err);

@@ -39,6 +39,7 @@ const handle = async (route, rq) => {
     if (m[2] === 'leave') { R.leaves++; R.roster.delete(1); await f({ ok: true }); return true; }
     if (m[2] === 'admin' && rq.method() === 'GET') { await f({ ok: true, rules: [{ id: 1, kind: 'corp', value: 98335809, name: 'The Northerners', on: true }], admins: [{ id: 1, name: 'Test Pilot' }], fcs: [], members: [{ id: 1, name: 'Test Pilot' }, { id: 2, name: 'Hunter Two' }], settings: { fcSeeAll: true, matrix: { hunter: { hunters: true, trouble: true }, trouble: { hunters: true, trouble: false } } }, audit: [{ at: Date.now(), by: 1, byName: 'Test Pilot', what: 'created the room' }] }); return true; }
     if (m[2] === 'admin') { R.adminOps.push(body); await f({ ok: true }); return true; }
+    if (m[2] === 'sync' && R.slow) await sleep(R.slow);
     if (m[2] === 'sync' && body.report) { R.reports.push(body.report); R.roster.set(1, { id: 1, name: 'Test Pilot', role: body.report.role, sys: body.report.system, at: Date.now(), ship: body.report.ship }); }
     if (m[2] === 'roster' || m[2] === 'sync') {
       const now = Date.now(), list = [...R.roster.values()].map((e) => ({ ...e, stale: now - e.at > 75000, me: e.id === 1 })); R.syncs = (R.syncs || 0) + 1;
@@ -75,10 +76,11 @@ const login = async (page, url) => {
   check('nothing is sent to the relay without a login', calls.length === 0, calls.join(' | '));
   check('the share chip is hidden outside a room', await page.isHidden('#shareChip'));
   console.log('Join a room (logged in)');
-  await page.evaluate(() => localStorage.setItem('nbo.hunters', JSON.stringify({ joined: false, share: 'on' }))); /* 0.17.75 and older: a pilot who had left the room */
+  await page.evaluate(() => localStorage.setItem('nbo.hunters', JSON.stringify({ joined: false, share: 'on' }))); await page.evaluate((cid) => localStorage.setItem('nbo.alts', JSON.stringify([{ id: 90000002, name: 'Alt Pilot', rt: 'r2', cid, share: 'on', role: 'fleet' }])), CFG.clientId); /* 0.17.75 and older: a pilot who had left the room */
   await login(page, url); await page.click('#tabs [data-tab="hunters"]'); await until(async () => R.syncs > 0); await sleep(300);
   check('0.17.76: nothing to join or leave; a pilot who had left is connected but shares nothing', R.reports.length === 0 && /Share my location: OFF/.test(await txt(page)) && !/room|N8RTH/i.test(await txt(page)) && !(await page.$('#huJoin')) && !(await page.$('#huLeave')));
-  await page.evaluate(() => localStorage.removeItem('nbo.hunters')); await login(page, url); await page.click('#tabs [data-tab="hunters"]');
+  { const st = await page.evaluate(() => [JSON.parse(localStorage.getItem('nbo.alts'))[0].share, 'joined' in JSON.parse(localStorage.getItem('nbo.hunters'))]); check('...an extra character added after leaving is OFF too, and this happens only once', st[0] === 'off' && st[1] === false && R.altReports.length === 0, JSON.stringify(st)); }
+  await page.evaluate(() => { localStorage.removeItem('nbo.hunters'); localStorage.removeItem('nbo.alts'); }); await login(page, url); await page.click('#tabs [data-tab="hunters"]');
   await until(async () => R.reports.length > 0 && /Trouble Four/.test(await txt(page)));
   check('sharing is ON by default after admission: a report is sent at once as FLEET (0.17.69: Hunter is only given)', R.reports[0].role === 'fleet' && await until(async () => R.reports.at(-1).system === O[0], 12000), JSON.stringify(R.reports.slice(0, 3)));
   { await sleep(300); const s0 = R.syncs; await page.evaluate(() => { const h = __nbo.hunters; h.poll(); h.poll(); h.poll(); h.poll(); }); await sleep(1200);
@@ -204,6 +206,9 @@ const login = async (page, url) => {
   await page.evaluate(() => { localStorage.setItem('nbo.hunters', JSON.stringify({ joined: true, share: true })); });
   await login(page, url); await page.click('#tabs [data-tab="hunters"]');
   let last = ''; const no = await until(async () => /did not let you in/.test(last = await txt(page)), 20000); /* one look: the page may try once more right after, and says "Joining" meanwhile */
+  R.admitted = true; R.slow = 2500; R.roster.delete(1); await page.evaluate(() => { __nbo.hunters.poll(); }); await sleep(400); /* the retry a minute later, on its way... */
+  await page.click('#acctBtn'); await page.click('#logoutBtn'); await sleep(5000); /* ...when the pilot logs out */
+  check('0.17.77: logging out while a retry is on its way still takes the pilot off the list', !R.roster.has(1) && (await page.evaluate(() => __nbo.hunters.HU.st)) !== 'in'); R.slow = 0;
   check('a pilot no longer allowed sees nothing', no && !/Trouble Four/.test(last), last.slice(0, 200));
   await c.ctx.close(); R.admitted = true;
 

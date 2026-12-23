@@ -46,11 +46,12 @@ export const Roles = (Base) => class extends Base {
   isAdmin(who) { return this.held(who).some((r) => r === "owner" || r === "admin"); } /* these two only for what a page SHOWS as a title */
   isFc(who) { return this.held(who).some((r) => r === "owner" || r === "fc"); }
   roleOf(e) { return !e.eve && this.roles().hunters.includes(e.id) ? "hunter" : chosen(e.role); }
+  approved(id) { return this.roles().approved.includes(id) || this.isAdmin({ id }); } /* 0.17.27: an Admin has every role, so needs no approval */
   sees(id, role, e) { /* may pilot id (showing as role) get this other pilot's entry? The one rule for hunters, trouble makers and fleet */
     if (this.may({ id }, "see.all")) return true;
-    const ok = this.roles().approved, R = this.roleOf(e);
-    if (R === "trouble") return role === "hunter" && ok.includes(e.id);
-    if (R === "hunter") return ok.includes(id) && (role === "trouble" || (role === "hunter" && ok.includes(e.id)));
+    const R = this.roleOf(e);
+    if (R === "trouble") return role === "hunter" && this.approved(e.id);
+    if (R === "hunter") return this.approved(id) && (role === "trouble" || (role === "hunter" && this.approved(e.id)));
     return false;
   }
   roleOp(who, op, id, name) { /* N8RTH only. Returns an error word, or "" when done */

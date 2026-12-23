@@ -9,7 +9,7 @@ export const FB_KEEP_MS = 90 * 86400000, FB_TOTAL = 300, FB_DAY_ALL = 100, FB_IP
 
 /* ---------- 0.17.7: pilot feedback ---------- */
 export async function feedback(request, env, fetcher) {
-  const who = await pilotOf(request, env, fetcher);
+  const who = await pilotOf(request, env, fetcher).catch(() => null); /* works without a login too */
   const admin = isOwner(who, env);
   const q = new URL(request.url).searchParams, del = q.get("del") || "";
   if (request.method === "GET" || del) { if (!admin) return nothing(request); }
