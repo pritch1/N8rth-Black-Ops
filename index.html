@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3SGFN3/XNrpLMYMwtuJfr21S4u0c9ANaoytAxUSBuIk='; style-src 'unsafe-inline'; img-src 'self' data: blob: https://images.evetech.net https://north-black-ops-relay.northblackops.workers.dev; font-src data:; connect-src 'self' https://esi.evetech.net https://login.eveonline.com https://zkillboard.com https://r2z2.zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2DwSpNQKfV/CGz17QtvkKGI2NyK85GFED7poloaTHRU='; style-src 'unsafe-inline'; img-src 'self' data: blob: https://images.evetech.net https://north-black-ops-relay.northblackops.workers.dev; font-src data:; connect-src 'self' https://esi.evetech.net https://login.eveonline.com https://zkillboard.com https://r2z2.zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#05080d">
@@ -2787,7 +2787,7 @@ function whereText() {
   if (LG.loc.kind === 'other') return 'Not on this map';
   return 'Waiting for your location…';
 }
-/* 0.17.67: BUILD A BR is for a logged-in EVE pilot of our corporation (CONFIG.corpId, looked up from the character by loadOwn) and the page Admin */
+/* 0.17.67: the REPORT tab is for a logged-in EVE pilot of our corporation (CONFIG.corpId, looked up from the character by loadOwn) and the page Admin */
 function showBuildLink() {
   const own = LG.state === 'in' && LG.verified && IN.cfg.own && IN.cfg.own.char === LG.id ? IN.cfg.own.corp : 0;
   const b = $('buildLink'); if (b) b.hidden = !(isAdmin() || (LG.state === 'in' && SH.member === LG.id) /* the relay says so (0.17.67: before, the link waited until Intel was opened) */ || (own && own === +CONFIG.corpId));
@@ -5518,7 +5518,7 @@ function renderHunters(full) {
   if (fl.length || lead) {
     const ref = huFleetRef(huFocus());
     box.append(huMk('h3', 'sh', 'Fleet (' + fl.length + ')' + (ref >= 0 ? ' → ' + sName[ref] : '')));
-    if (!fl.length) st('soon', 'Nobody is sharing as FLEET. Post the fleet link, or have the in-game fleet boss open this page and press Fleet up (Ops): then every fleet member shows from EVE.');
+    if (!fl.length) st('soon', 'Nobody is sharing as FLEET. Post the fleet link, or have the in-game fleet boss open this page and press Fleet up (BLOPS, Fleet): then every fleet member shows from EVE.');
     for (const e of fl) {
       const s = huSys(e), row = huMk('div', 'hur' + (e.stale ? ' stale' : '')); row.dataset.fleet = e.id;
       const b = huMk('button', 'hun'); b.type = 'button'; if (s !== undefined) b.dataset.i = s;

@@ -130,6 +130,7 @@ const txt = (page, sel) => page.textContent(sel);
   await until(async () => R.posts.some((p) => p.action === 'down'));
   const iShips = R.posts.map((p) => p.action).lastIndexOf('ships'), iDown = R.posts.map((p) => p.action).indexOf('down');
   check('Stand down sends the last ships first, then ends the record', R.ships.length === n2 + 1 && iShips >= 0 && iShips < iDown, R.posts.map((p) => p.action).join(','));
+  await until(async () => page.evaluate(() => !!__nbo.hunters.HU.fleet && !!__nbo.hunters.HU.fleet.t1)); /* the page has the relay's answer, not only the relay the question */
   await page.evaluate(() => { __nbo.ops.OP.fleetShips && (__nbo.ops.OP.fleetShips.at = 0); __nbo.ops.afterRoster(); }); await sleep(500);
   check('...after Stand down nothing more is read', R.ships.length === n2 + 1);
 

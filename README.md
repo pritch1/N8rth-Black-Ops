@@ -17,10 +17,8 @@ It is one HTML file (`index.html`). The map works on its own; login and the two 
 | Map | 2D schematic or true space, search, security colours, pinned systems, right-click (long-press) menu |
 | BLOPS › Range | Jump range by ship class and skill, fuel and ISK |
 | BLOPS › Route | Target and staging finder, safe jump route, gate route with warnings, Ansiblex bridges |
-| BLOPS › Fleet | Bridge and conduit fuel from a pasted d-scan or your fleet |
-| BLOPS › Timers | Blue and red timers, alert under 10 minutes |
-| BLOPS › Intel | Intel chat feed, camps and gangs, markers, harbours, blues, avoid list |
-| BLOPS › Ops | Shared op target and route, Fleet up / Stand down with a fleet report, ready check, Discord alerts, watchlist, Local / d-scan reader, our fights with one-click battle reports and replay, phone app |
+| BLOPS › Fleet | Jump timers, the fleet record and report (runs by itself, or Fleet up / Stand down by hand), ready check, shared op target and route, fuel to bridge or conduit a fleet |
+| BLOPS › Intel | Camps and gangs, intel chat, Local / d-scan reader, watchlist, own markers and harbours, our fights with battle reports and replay |
 | HUNTERS | The corporation's room, N8RTH: live hunters, fleet pilots (FC/Admin only) and trouble makers, distances, alerts, join links |
 | PULSE | Activity patterns, ratting, camps, bubble-camp planner (estimates, never certain) |
 | Tools bar | Kills, System, Links, Pins, Settings (with server status) |
@@ -33,12 +31,6 @@ It is one HTML file (`index.html`). The map works on its own; login and the two 
 2. You are in the corporation's room, N8RTH, when you log in. A link an FC posted can set your role: it asks first, then press **Join and share**.
 3. Sharing is now **ON**. Press **Share my location** to switch it **OFF**.
 4. **Switch to OFF (or log out) before you close the page.** Closing the page alone leaves your last position in the room.
-
-### Phone app
-
-- **iPhone / iPad (Safari):** open the live page, press **Share**, then **Add to Home Screen**.
-- **Android (Chrome):** open the live page, press **⋮**, then **Install app** (or **Install app** in BLOPS › Ops).
-- The map then opens offline. Kills, the room and EVE need a connection. There are no lock-screen notifications.
 
 ### EVE permissions
 
@@ -59,13 +51,13 @@ Each extra permission must be ticked on the EVE app first. Then tick it in the l
 
 - **Corporation only:** the relay and the intel server answer pilots of `MEMBER_CORPS` only. The corporation is checked again every 30 minutes and at each login renewal (EVE itself can lag up to an hour). Battle report links stay open to anyone. In `worker/feed.js` the same corporation is `TRACK_CORP` (or set the `MEMBER_CORPS` variable), and in `worker/lock.js` `CLIENT_IDS` is your EVE app.
 - **Roles:** **Settings › Users and roles** (FC and above). One set of roles for the whole site. FCs give **Hunter** and **Approved to see hunters**; Admins also give **Admin** and **FC**. Nobody can choose Hunter, and each extra character needs its own. The page Admin (`SHARED_ADMINS`) is the owner and cannot be changed by others.
-- **Shared op (FC/Admin):** set a target in Route, then **BLOPS › Ops › Share my target and route**.
+- **Shared op (FC/Admin):** set a target in Route, then **BLOPS › Fleet › Share my target and route**.
 - **Corp bridges and structures:** the page Admin's Ansiblex bridges and pinned Keepstars/Fortizars are saved on the relay and shown to every logged-in pilot of the corporation (relay settings `MEMBER_CORPS`, `SHARED_ADMINS`).
-- **Fleet up / Stand down (FC/Admin):** **BLOPS › Ops › Fleet up** when the fleet forms; the room records who reports, their ship types and the fleet's systems. **Stand down** opens the fleet report (fleet by ship type, Black Ops first, pilots and ships, and the kills: a fleet pilot on the killmail during their time in the fleet, or our kills in the fleet's systems, 30 seconds either side; zKillboard is used when our intel server cannot be read, or with **Check zKillboard too**). Pilots need the Ship type permission for their ship to show.
+- **Fleet up / Stand down (FC/Admin):** **BLOPS › Fleet › Do it by hand › Fleet up** when the fleet forms; the room records who reports, their ship types and the fleet's systems. **Stand down** opens the fleet report (fleet by ship type, Black Ops first, pilots and ships, and the kills: a fleet pilot on the killmail during their time in the fleet, or our kills in the fleet's systems, 30 seconds either side; zKillboard is used when our intel server cannot be read, or with **Check zKillboard too**). Pilots need the Ship type permission for their ship to show.
 - **Saved reports (FC/Admin):** **Save report** in the battle report window keeps it on the relay for 90 days with its own link (`?rep=…`). Anyone with the link can open it, pilot names and ships included. 20 saves per room per day.
-- **Battle reports:** the intel server records every kill by or against our alliance (the alliance of corporation `TRACK_CORP` in `worker/feed.js`) for 90 days. **BLOPS › Ops › Our fights**, then press a fight.
+- **Battle reports:** the intel server records every kill by or against our alliance (the alliance of corporation `TRACK_CORP` in `worker/feed.js`) for 90 days. **BLOPS › Intel › Our fights**, then press a fight.
 - **Report links:** a report opens as `report.html?r=<code>`. The relay keeps what the code stands for (times, systems, pilots) for 90 days, so the address does not show it. Anyone with the link can open the report. Old long links still work. If the relay cannot make a code, nothing is copied.
-- **Discord (Admin):** in Discord, open **Server Settings › Integrations › Webhooks**, create one and press **Copy Webhook URL**. Paste it in **BLOPS › Ops › Discord alerts**, press **Save**, then **Send test message**. FC and Admin pages post the alerts; the relay allows 12 an hour.
+- **Discord (Admin):** in Discord, open **Server Settings › Integrations › Webhooks**, create one and press **Copy Webhook URL**. Paste it in **Settings › Discord alerts**, press **Save**, then **Send test message**. FC and Admin pages post the alerts; the relay allows 12 an hour.
 
 ---
 

@@ -426,7 +426,7 @@ function renderHunters(full) {
   if (fl.length || lead) {
     const ref = huFleetRef(huFocus());
     box.append(huMk('h3', 'sh', 'Fleet (' + fl.length + ')' + (ref >= 0 ? ' → ' + sName[ref] : '')));
-    if (!fl.length) st('soon', 'Nobody is sharing as FLEET. Post the fleet link, or have the in-game fleet boss open this page and press Fleet up (Ops): then every fleet member shows from EVE.');
+    if (!fl.length) st('soon', 'Nobody is sharing as FLEET. Post the fleet link, or have the in-game fleet boss open this page and press Fleet up (BLOPS, Fleet): then every fleet member shows from EVE.');
     for (const e of fl) {
       const s = huSys(e), row = huMk('div', 'hur' + (e.stale ? ' stale' : '')); row.dataset.fleet = e.id;
       const b = huMk('button', 'hun'); b.type = 'button'; if (s !== undefined) b.dataset.i = s;
