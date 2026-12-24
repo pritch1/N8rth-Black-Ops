@@ -23,7 +23,7 @@ async function soPoll() { /* only while the tab is looked at */
   clearTimeout(SO.t); SO.t = setTimeout(soPoll, SO.at ? 10000 : 3000);
 }
 const soOrders = () => SO.L.filter((p) => p.order);
-const soSame = (p, i) => !!p.order && p.order.st === 'set' && soIdx(p.order.sys) === i;
+const soSame = (p, i) => !!p.order && !['err', 'noperm'].includes(p.order.st) && soIdx(p.order.sys) === i;
 const soWatch = () => !SO.edit && soOrders().length > 0;
 function soState(p) { /* one or two words: how far, there, or why not */
   const o = p.order, i = soIdx(p.sys), to = soIdx(o.sys);
@@ -109,7 +109,7 @@ function soCard() { /* one card at a time: an order first, then "you are a Hunte
   const box = $('soCard'); let id = 0, s = null, order = false;
   if (LG.state === 'in') for (const [k, x] of SO.mine) if (x.order && SO.seen[k] !== x.order.at && soChar(k)) { id = k; s = x; order = true; break; }
   if (!id && LG.state === 'in') for (const [k, x] of SO.mine) if (x.info && !x.order && soChar(k)) { id = k; s = x; break; }
-  box.hidden = !id; if (!id) { box.dataset.k = ''; return; } soPlace();
+  box.hidden = !id; if (!id) { box.dataset.k = ''; return; }
   const c = soChar(id), key = JSON.stringify([id, s, HU.alts.length]); if (!order && box.dataset.k === key) return; box.dataset.k = key;
   const had = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.a : '', me = HU.alts.length ? ' (' + c.name + ')' : '', rows = [], B = [], b = (a, t, fn, pri) => { const x = btn('btn' + (pri ? ' pri' : ''), t, fn); x.dataset.a = a; B.push(x); };
   if (order) {
@@ -123,10 +123,10 @@ function soCard() { /* one card at a time: an order first, then "you are a Hunte
   }
   if (s.info && s.on) b('off', 'Turn off', () => soSwitch(id, false));
   if (!order && !s.key) b('allow', 'Allow with the browser closed', () => startLogin('send'));
-  const t = el('div', 'sot'), r = el('div', 'row'); t.append(...rows); r.append(...B); box.textContent = ''; box.append(t, r); if (had) { const f = r.querySelector('[data-a="' + had + '"]') || r.firstChild; f.focus(); }
+  const t = el('div', 'sot'), r = el('div', 'row'); t.append(...rows); r.append(...B); box.textContent = ''; box.append(t, r); soPlace(); if (had) { const f = r.querySelector('[data-a="' + had + '"]') || r.firstChild; f.focus(); }
 }
 function soPlace() { /* under what is needed all the time: on a phone below the tools and the place line, on a PC below the tools */
-  const b = (i) => { const e = $(i); return e && e.getClientRects().length ? e.getBoundingClientRect().bottom : 0; }; $('soCard').style.top = Math.round(Math.max(b('top'), b('tools'), innerWidth <= 700 ? b('hud') : 0) + 10) + 'px';
+  const b = (i) => { const e = $(i); return e && e.getClientRects().length ? e.getBoundingClientRect().bottom : 0; }; const c = $('soCard'), y = Math.round(Math.max(b('top'), b('tools'), innerWidth <= 700 ? b('hud') : 0) + 10); c.style.top = Math.max(8, Math.min(y, innerHeight - c.offsetHeight - 8)) + 'px'; /* whole, also on a phone held sideways */
 }
 async function soSwitch(id, on) { let r = null; try { r = await soPost(id, { op: on ? 'on' : 'off' }); } catch (_) { /* told below */ } flash(!r || r.s !== 200 ? 'The server could not be told. Try again.' : on ? 'ON: your FC may set your destination.' : 'OFF: your FC cannot set your destination.' + ' Settings › My characters switches it back.'); }
 function soCharRow(id) { /* in Settings › My characters, for hunters and trouble makers */
@@ -142,7 +142,7 @@ async function soKeyReturn(code, rec) { /* back from EVE: hand the narrow key to
     if (LG.state !== 'in') { no('Log in here first, then allow it again.'); revokeLogin(j.refresh_token, rec.cid); return; }
     if (!soChar(who.id)) { no('You picked ' + who.name + ' at EVE, but that character is not on this page. Pick ' + LG.name + (HU.alts.length ? ' or one of your extra characters' : '') + '.'); revokeLogin(j.refresh_token, rec.cid); return; }
     for (let i = 0; i < 60 && HU.st !== 'in'; i++) await new Promise((r) => setTimeout(r, 250));
-    const c = soChar(who.id), r = await soPost(who.id, { op: 'key', role: c.alt ? c.alt.role : HU.cfg.role, rt: j.refresh_token, cid: rec.cid });
+    const c = soChar(who.id), r = await soPost(who.id, { op: 'key', role: c.alt ? c.alt.role : HU.cfg.role, share: c.alt ? c.alt.share : HU.cfg.share, rt: j.refresh_token, cid: rec.cid });
     if (r && r.s === 200) { setStatus('', ''); flash(who.name + ': your FC can set your destination, also with the browser closed.'); }
     else { revokeLogin(j.refresh_token, rec.cid); no(r && r.j && r.j.error === 'not_a_hunter' ? who.name + ' is no hunter or trouble maker now.' : r && r.j && r.j.error === 'bad_key' ? 'EVE did not give every permission that is needed. Try again and accept them.' : 'The server did not take it (' + ((r && r.j && r.j.error) || (r && r.s) || 'no answer') + '). Try again.'); }
   } catch (e) { no(String(e && e.message || e)); }

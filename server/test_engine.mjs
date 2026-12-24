@@ -57,7 +57,7 @@ try {
   r = await ask('relay', '/roles', T.admin, { op: 'grantFC', id: 2, name: 'Pilot Two' }); check('...and can give a role', r.s === 200 && /Pilot Two/.test(r.t), say(r));
   r = await ask('relay', '/shared', T.pilot); check('shared bridges and structures can be read', r.s === 200, say(r));
   r = await ask('relay', '/loc', T.admin); check('the locator answers its owner', r.s === 200, say(r));
-  r = await ask('relay', '/roles', T.admin, { op: 'grantHunter', id: 2, name: 'Pilot Two' }); r = await ask('relay', '/r/n8rth/send', T.pilot, { op: 'key', rt: 'refresh-2', cid: 'client123' }); check('Send out: a hunter lets the server set the destination', r.s === 200 && r.j.send.key === true, say(r));
+  r = await ask('relay', '/roles', T.admin, { op: 'grantHunter', id: 2, name: 'Pilot Two' }); r = await ask('relay', '/r/n8rth/send', T.pilot, { op: 'key', rt: 'refresh-2', cid: 'client123', share: 'on' }); check('Send out: a hunter lets the server set the destination', r.s === 200 && r.j.send.key === true, say(r));
   r = await ask('relay', '/r/n8rth/send', T.admin, { op: 'go', list: [[2, 30000144]] }); check('...and it is set in EVE', r.s === 200 && r.j.pilots.find((p) => p.id === 2).order.st === 'set' && out.some((u) => /waypoint.*30000144/.test(u)), say(r));
   r = await ask('relay', '/feedback', T.pilot, { text: 'a note from the engine test', v: '0.0.0' }); check('a feedback note is taken', r.s === 200, say(r));
   r = await ask('relay', '/r/n8rth/admin', T.admin); check('the Admin page of the room opens', r.s === 200, say(r));

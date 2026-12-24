@@ -151,7 +151,6 @@ export const Fleet = (Base) => class extends Base {
     const now = Date.now(), f0 = this.cfg.fleet, up = !!(f0 && !this.fleetEnd(f0));
     const haveKeys = Object.keys((await this.state.storage.get("fk")) || {}).length > 0;
     let res = { boss: null, definite: false };
-    const so = await this.sendTick(now); /* 0.17.29 */
     if (up || haveKeys) { try { res = await this.fleetPull(up ? f0 : null, now); } catch (e) { this.srvFleet = { ...(this.srvFleet || {}), err: String(e && e.message || e).slice(0, 120), errAt: now }; } }
     const g = this.cfg.fleet;
     if (g && g.auto && !this.fleetEnd(g)) { /* the EVE fleet is gone (or the key holder is no longer boss) for AUTO_MISS reads in a row: stand down */
@@ -166,6 +165,7 @@ export const Fleet = (Base) => class extends Base {
     if (h && h.auto && this.fleetEnd(h) && !h.saved) await this.autoSave(h, now);
     const k = this.cfg.fleet, stillUp = !!(k && !this.fleetEnd(k)), pending = !!(k && k.auto && this.fleetEnd(k) && !k.saved);
     const keysLeft = Object.keys((await this.state.storage.get("fk")) || {}).length > 0;
+    let so = 60000; try { so = await this.sendTick(Date.now()); } catch (_) { /* once more in a minute */ } /* 0.17.29: after the fleet, which may not wait */
     const next = Math.min(...[stillUp || pending ? FK_EVERY_MS : keysLeft ? FK_IDLE_MS : 0, so].filter(Boolean)); if (next < Infinity && this.state.storage.setAlarm) await this.state.storage.setAlarm(Date.now() + next);
   }
   fkWake() { if (this.state.storage.setAlarm) return this.state.storage.setAlarm(Date.now() + 2000); }

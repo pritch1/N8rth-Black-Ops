@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SUDvbs1abqwb0jIUjg5HrL5nGHs5QOF+Wx6bD4Qfwkk='; style-src 'unsafe-inline'; img-src 'self' data: blob: https://images.evetech.net https://north-black-ops-relay.northblackops.workers.dev; font-src data:; connect-src 'self' https://esi.evetech.net https://login.eveonline.com https://zkillboard.com https://r2z2.zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xJUyrFchFS078TyScV2RCzdzkW8CywQkXyJzgYVvo84='; style-src 'unsafe-inline'; img-src 'self' data: blob: https://images.evetech.net https://north-black-ops-relay.northblackops.workers.dev; font-src data:; connect-src 'self' https://esi.evetech.net https://login.eveonline.com https://zkillboard.com https://r2z2.zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#05080d">
@@ -627,7 +627,7 @@ h3.sh{margin:8px 0 2px;font:600 11.5px var(--mono);letter-spacing:.06em;text-tra
 .sor{display:grid;grid-template-columns:36px minmax(0,1fr) 92px 74px;gap:9px;align-items:center;min-height:52px;border-top:1px solid var(--line)}.sor:first-child{border-top:0}.sor.off{opacity:.65}.soa{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;overflow:hidden;border:2px solid #3ddc84;background:#14202e;font-weight:600}.soa[data-role="trouble"]{border-color:#c084fc}.soa img{width:100%;height:100%}
 .sow b,.sow i{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sow b{font-size:14.5px;font-weight:600}.sow i{font-style:normal;color:var(--muted);font-size:12.5px}.sob{width:100%;min-height:42px;padding:0 10px;border:1px solid var(--line2);border-radius:9px;background:#070d16;font:600 14px var(--mono);color:#fff}.sob[aria-invalid="true"]{border-color:#ffb454}.sos{font:600 14px var(--mono);color:#fff}.sob[hidden],.sos[hidden]{display:none}.soj{text-align:right;color:var(--muted);font-size:13px;line-height:1.15}.soj.go{color:var(--accent)}.soj.in{color:#3ddc84;font-weight:600}.soj.no{color:#ffb454}
 .soft{display:flex;gap:8px;margin:10px 0 4px}.soft .btn{height:auto;min-height:44px}.soft #soGo,.soft #soBack{flex:1}.soft .btn:disabled{opacity:.5}
-#soCard{position:fixed;z-index:19;left:50%;top:12px;transform:translateX(-50%);width:min(440px,calc(100vw - 24px));padding:14px 16px;border:1px solid var(--accent);border-radius:14px;background:#0b1826;box-shadow:0 10px 30px #000a;font-size:15px}#soCard[hidden]{display:none}#soCard .sot>*{display:block}#soCard .sot b{font:600 28px/1.15 var(--mono);color:#fff}#soCard .sot strong{font-size:18px;color:#fff}#soCard .sot span{color:var(--muted)}#soCard .sot .ok{color:#3ddc84}#soCard .sot .warnl{color:#ffb454}#soCard .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}#soCard .btn{height:auto;min-height:44px;padding:0 16px}
+#soCard{position:fixed;z-index:19;left:50%;top:12px;transform:translateX(-50%);width:min(440px,calc(100vw - 24px));padding:14px 16px;border:1px solid var(--accent);border-radius:14px;max-height:calc(100dvh - 24px);overflow:auto;background:#0b1826;box-shadow:0 10px 30px #000a;font-size:15px}#soCard[hidden]{display:none}#soCard .sot>*{display:block}#soCard .sot b{font:600 28px/1.15 var(--mono);color:#fff}#soCard .sot strong{font-size:18px;color:#fff}#soCard .sot span{color:var(--muted)}#soCard .sot .ok{color:#3ddc84}#soCard .sot .warnl{color:#ffb454}#soCard .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}#soCard .btn{height:auto;min-height:44px;padding:0 16px}
 .socr{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.socr .grow{flex:1 1 180px}.socr b,.socr .sub{display:block;margin:0}.socr .btn{height:auto;min-height:44px;min-width:56px}.socr [aria-checked="true"]{background:#12351f;border-color:#2f8f5b;color:#7dffb0}
 </style>
 </head>
@@ -917,7 +917,7 @@ h3.sh{margin:8px 0 2px;font:600 11.5px var(--mono);letter-spacing:.06em;text-tra
           <div id="soRows"></div>
           <div class="soft"><button id="soSave" class="btn" type="button">Save plan</button><button id="soGo" class="btn pri" type="button">Send</button><button id="soEdit" class="btn" type="button" hidden>Change</button><button id="soBack" class="btn" type="button" hidden>Recall all</button></div>
         </div>
-        <div id="huBody" class="hub" aria-live="polite"></div><div class="sub">Private: only pilots of the corporation with an EVE login see anything. Switch to OFF (or log out) to stop sharing. <button type="button" class="alink" data-about>Privacy</button></div></div>
+        <div id="huBody" class="hub" aria-live="polite"></div><div class="sub"><button type="button" class="alink" data-about>Privacy</button></div></div>
       <div class="sp" data-page="pulse" hidden>
         <div class="seg puseg" id="puSeg" role="group" aria-label="What to show"><button type="button" data-pv="sys">System</button><button type="button" data-pv="hunt">Hunting</button><button type="button" data-pv="camp">Camps</button></div>
         <div id="puSysRow" class="row"><input id="puSys" type="search" data-sys placeholder="Another system…" aria-label="Show another system" autocomplete="off" spellcheck="false"><button id="puSysGo" class="btn sm" type="button">Show</button></div>
@@ -988,7 +988,7 @@ h3.sh{margin:8px 0 2px;font:600 11.5px var(--mono);letter-spacing:.06em;text-tra
       </ul>
 
       <h3>HUNTERS: what is shared</h3>
-      <p>Only pilots of the corporation are in it. Sharing starts by itself when you log in, also after a reload, until you choose OFF.</p>
+      <p>Private: only pilots of the corporation with an EVE login see anything. Sharing starts by itself when you log in, also after a reload, until you choose OFF or log out.</p>
       <ul>
         <li>Sent to our server: your character name and ID, role (fleet, trouble maker or hunter), solar system, ship type (if you gave that permission), when your blue timer ends (if you gave the Jump fatigue permission), whether you are hidden, and the time.</li>
         <li>The servers look up your public corporation and alliance: only pilots of The Northerners get an answer. This is asked again about every 30 minutes and each time your login is renewed. If you leave the corporation you are taken off the list.</li>
@@ -1035,7 +1035,7 @@ h3.sh{margin:8px 0 2px;font:600 11.5px var(--mono);letter-spacing:.06em;text-tra
         <li><b>Locations and blue timers:</b> HUNTERS keeps them in memory only, never on disk. They go when you switch OFF, or when nobody has been online for a few minutes.</li>
         <li><b>Fleet up</b> (FC/Admin): while a fleet is up, the in-game fleet boss's page reads EVE's fleet member list once a minute and shows every member's system and ship to FCs and Admins only (members who choose HIDDEN are left out). Systems are kept in the server's memory only; the fleet record keeps names, ships and the fleet's systems.</li>
         <li><b>HUNTERS</b>: when you log in with EVE you share your location there (switch it OFF or HIDDEN at any time). Other pilots see only their own pin; the FCs and the Admin see everyone.</li>
-        <li><b>Send out</b> (hunters and trouble makers): the system an FC gave you, for 6 hours. Only you and the FCs and Admins see it. If you press "Allow with the browser closed", one more EVE login gives our server a key that can do three things: set your destination, see whether you are in the game, and see where you are. It asks EVE that when you allow it, while an FC has Send out open, and once a minute while an order waits for you to log in. The key is kept encrypted and deleted when you switch it off, when Hunter is taken from you, when you leave the corporation (checked every few hours), when EVE revokes it, or after 30 days unused. Sharing OFF, HIDDEN or logging out here stops the look-ups too.</li>
+        <li><b>Send out</b> (hunters and trouble makers): the system an FC gave you, for 6 hours. Only you and the FCs and Admins see it. If you press "Allow with the browser closed", one more EVE login gives our server a key that can do three things: set your destination, see whether you are in the game, and see where you are. It asks EVE that when you allow it, while an FC has Send out open, and once a minute while an order waits for you to log in. The key is kept encrypted and deleted when you switch it off, when Hunter is taken from you, when you leave the corporation (checked every few hours), when EVE revokes it, or when you have not opened this page or been sent anywhere for 30 days. Sharing OFF, HIDDEN or logging out here stops the look-ups too.</li>
         <li><b>Server fleet read</b> (fleet bosses who choose it, Ops › Let the server read my fleet): a second EVE login that asks only for the fleet permission. Its key is kept by our server, encrypted, used only to read that pilot's fleet once a minute while a fleet is up, and deleted on Stop, when EVE revokes it (you can revoke it on EVE's own site), or after 30 days unused. Your main login still stays in this browser.</li>
         <li><b>Feedback</b> (Settings › Send feedback): your note, the page version, and your character name if you are logged in. Only the page Admin reads it; kept 90 days. Your address is used only to limit how many notes are sent and is not stored.</li>
         <li><b>Settings of HUNTERS and Ops</b> (kept until changed, with no automatic expiry): settings, the Discord webhook address (if set), and the name and ID of every pilot who has used it. The shared op is kept for up to 24 hours. A fleet record (pilot names, ship types, the fleet's systems) is kept until 24 hours after the fleet ends.</li>
@@ -5905,7 +5905,7 @@ async function soPoll() { /* only while the tab is looked at */
   clearTimeout(SO.t); SO.t = setTimeout(soPoll, SO.at ? 10000 : 3000);
 }
 const soOrders = () => SO.L.filter((p) => p.order);
-const soSame = (p, i) => !!p.order && p.order.st === 'set' && soIdx(p.order.sys) === i;
+const soSame = (p, i) => !!p.order && !['err', 'noperm'].includes(p.order.st) && soIdx(p.order.sys) === i;
 const soWatch = () => !SO.edit && soOrders().length > 0;
 function soState(p) { /* one or two words: how far, there, or why not */
   const o = p.order, i = soIdx(p.sys), to = soIdx(o.sys);
@@ -5991,7 +5991,7 @@ function soCard() { /* one card at a time: an order first, then "you are a Hunte
   const box = $('soCard'); let id = 0, s = null, order = false;
   if (LG.state === 'in') for (const [k, x] of SO.mine) if (x.order && SO.seen[k] !== x.order.at && soChar(k)) { id = k; s = x; order = true; break; }
   if (!id && LG.state === 'in') for (const [k, x] of SO.mine) if (x.info && !x.order && soChar(k)) { id = k; s = x; break; }
-  box.hidden = !id; if (!id) { box.dataset.k = ''; return; } soPlace();
+  box.hidden = !id; if (!id) { box.dataset.k = ''; return; }
   const c = soChar(id), key = JSON.stringify([id, s, HU.alts.length]); if (!order && box.dataset.k === key) return; box.dataset.k = key;
   const had = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.a : '', me = HU.alts.length ? ' (' + c.name + ')' : '', rows = [], B = [], b = (a, t, fn, pri) => { const x = btn('btn' + (pri ? ' pri' : ''), t, fn); x.dataset.a = a; B.push(x); };
   if (order) {
@@ -6005,10 +6005,10 @@ function soCard() { /* one card at a time: an order first, then "you are a Hunte
   }
   if (s.info && s.on) b('off', 'Turn off', () => soSwitch(id, false));
   if (!order && !s.key) b('allow', 'Allow with the browser closed', () => startLogin('send'));
-  const t = el('div', 'sot'), r = el('div', 'row'); t.append(...rows); r.append(...B); box.textContent = ''; box.append(t, r); if (had) { const f = r.querySelector('[data-a="' + had + '"]') || r.firstChild; f.focus(); }
+  const t = el('div', 'sot'), r = el('div', 'row'); t.append(...rows); r.append(...B); box.textContent = ''; box.append(t, r); soPlace(); if (had) { const f = r.querySelector('[data-a="' + had + '"]') || r.firstChild; f.focus(); }
 }
 function soPlace() { /* under what is needed all the time: on a phone below the tools and the place line, on a PC below the tools */
-  const b = (i) => { const e = $(i); return e && e.getClientRects().length ? e.getBoundingClientRect().bottom : 0; }; $('soCard').style.top = Math.round(Math.max(b('top'), b('tools'), innerWidth <= 700 ? b('hud') : 0) + 10) + 'px';
+  const b = (i) => { const e = $(i); return e && e.getClientRects().length ? e.getBoundingClientRect().bottom : 0; }; const c = $('soCard'), y = Math.round(Math.max(b('top'), b('tools'), innerWidth <= 700 ? b('hud') : 0) + 10); c.style.top = Math.max(8, Math.min(y, innerHeight - c.offsetHeight - 8)) + 'px'; /* whole, also on a phone held sideways */
 }
 async function soSwitch(id, on) { let r = null; try { r = await soPost(id, { op: on ? 'on' : 'off' }); } catch (_) { /* told below */ } flash(!r || r.s !== 200 ? 'The server could not be told. Try again.' : on ? 'ON: your FC may set your destination.' : 'OFF: your FC cannot set your destination.' + ' Settings › My characters switches it back.'); }
 function soCharRow(id) { /* in Settings › My characters, for hunters and trouble makers */
@@ -6024,7 +6024,7 @@ async function soKeyReturn(code, rec) { /* back from EVE: hand the narrow key to
     if (LG.state !== 'in') { no('Log in here first, then allow it again.'); revokeLogin(j.refresh_token, rec.cid); return; }
     if (!soChar(who.id)) { no('You picked ' + who.name + ' at EVE, but that character is not on this page. Pick ' + LG.name + (HU.alts.length ? ' or one of your extra characters' : '') + '.'); revokeLogin(j.refresh_token, rec.cid); return; }
     for (let i = 0; i < 60 && HU.st !== 'in'; i++) await new Promise((r) => setTimeout(r, 250));
-    const c = soChar(who.id), r = await soPost(who.id, { op: 'key', role: c.alt ? c.alt.role : HU.cfg.role, rt: j.refresh_token, cid: rec.cid });
+    const c = soChar(who.id), r = await soPost(who.id, { op: 'key', role: c.alt ? c.alt.role : HU.cfg.role, share: c.alt ? c.alt.share : HU.cfg.share, rt: j.refresh_token, cid: rec.cid });
     if (r && r.s === 200) { setStatus('', ''); flash(who.name + ': your FC can set your destination, also with the browser closed.'); }
     else { revokeLogin(j.refresh_token, rec.cid); no(r && r.j && r.j.error === 'not_a_hunter' ? who.name + ' is no hunter or trouble maker now.' : r && r.j && r.j.error === 'bad_key' ? 'EVE did not give every permission that is needed. Try again and accept them.' : 'The server did not take it (' + ((r && r.j && r.j.error) || (r && r.s) || 'no answer') + '). Try again.'); }
   } catch (e) { no(String(e && e.message || e)); }
