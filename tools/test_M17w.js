@@ -10,7 +10,7 @@ const ROWS = [ /* [age, loss, ship, mine, n, isk] */
   [0, 0, ship('Force Recon Ship'), 1, 5, 2e9], [1, 0, ship('Combat Recon Ship'), 1, 6, 2e9], [0, 0, ship('Capsule'), 1, 9, 1e9], [0, 1, ship('Capsule'), 0, 1, 1e6], [2, 0, ship('Carrier'), 1, 7, 20e9], [0, 0, ship('Stealth Bomber'), 0, 40, 5e9], [0, 0, 35832, 1, 1, 9e9]];
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200) => route.fulfill({ status: s, headers: J, body: JSON.stringify(b) });
-  if (/\/ours\/classes/.test(u)) { S.asked++; S.auth = rq.headers().authorization || ''; await f(S.status === 200 ? { at: S.at || Date.now(), corp: 98335809, from: 1, rows: S.rows } : { error: 'x' }, S.status); return true; }
+  if (/\/ours\/classes/.test(u)) { if (S.hold) await new Promise((r) => { S.go = r; }); S.asked++; S.auth = rq.headers().authorization || ''; await f(S.status === 200 ? { at: S.at || Date.now(), corp: 98335809, from: 1, rows: S.rows } : { error: 'x' }, S.status); return true; }
   if (/\/ours\?days=/.test(u)) { await f({ alliance: 99010468, kills: [] }); return true; }
   if (/oauth\/token/.test(u)) { await f({ access_token: 'pass-1', expires_in: 1199, refresh_token: 'rt-1' }); return true; }
   if (/images\.evetech\.net\//.test(u)) { await route.fulfill({ status: 200, headers: { 'content-type': 'image/png' }, body: fs.readFileSync(path.join(__dirname, 'mock_logo.png')) }); return true; }
@@ -25,6 +25,8 @@ const handle = async (route, rq) => {
   S.rows = ROWS; await load(); check('nobody logged in: no campaign, and the server is not asked', S.asked === 0 && !(await p.isVisible('#camp')));
   await login(true); await load(); await until(() => p.isVisible('#camp'));
   check('logged in: the server is asked with the EVE login', S.asked === 1 && S.auth === 'Bearer pass-1');
+  { S.hold = true; await p.goto(url + 'build.html', { waitUntil: 'load' }); await until(async () => /No fights/.test(await tx('#s1sub'))); await sleep(150); const y = () => p.$eval('#s1', (e) => e.getBoundingClientRect().top), a = await y(), hid = await p.evaluate(() => getComputedStyle(document.querySelector('#campCls')).visibility); S.hold = false; if (S.go) S.go(); await until(() => p.evaluate(() => !document.querySelector('#camp').classList.contains('wait'))); await sleep(100);
+    check('its place is kept while the numbers are on their way: the fight list does not move', a === (await y()) && hid === 'hidden' && a > 200, a + ' ' + (await y())); S.asked = 1; }
   check('it opens on our corp, 30 days', (await tx('#campWho [aria-pressed=true]')) === 'Our corp' && (await tx('#campDays [aria-pressed=true]')) === '30 days');
   check('ISK killed and lost, trillions as t; pods and structures are not ships', (await tx('#campK')) === '1.21t' && (await tx('#campKs')) === 'ISK killed · 22 ships, 9 pods' && (await tx('#campL')) === '4.0b' && (await tx('#campLs')) === 'ISK lost · 2 ships, 0 pods', (await tx('#campK')) + ' ' + (await tx('#campKs')) + ' ' + (await tx('#campL')) + ' ' + (await tx('#campLs')));
   check('each class has its counter, kills and losses', (await tile('Titans')) === '2/0' && (await tile('Black Ops')) === '4/2' && (await tile('Force Auxiliaries')) === '0/0 none', [await tile('Titans'), await tile('Black Ops')].join());

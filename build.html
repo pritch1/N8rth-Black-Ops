@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="nbo-build-version" content="0.17.84">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-RLXWi11L62JYsvVCw41Uk/5J7FqqOk9kCUhRolNdLoU='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VpWMhzJfr64NDdE364PNrALtKf6RDGBORz9VA+KSnCc='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS · Build a report</title>
 <!-- 0.17.45: link preview for Discord and others (the picture is a fixed drawing, build-card.jpg) -->
 <meta name="description" content="Pick a fight, check the systems and times, and get a battle report link: both sides, a minute-by-minute timeline and a replay.">
@@ -81,7 +81,7 @@ textarea#fmNames{width:100%;min-height:84px;margin-top:8px;background:#0a111b;co
 .cls li{display:flex;align-items:center;gap:10px;min-width:0;padding:9px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:10px}
 .cls i{flex:none;width:46px;height:46px;margin:-4px -2px -4px -4px;background:var(--text);-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
 .cls b{font:400 25px/1 var(--nord);font-variant-numeric:tabular-nums}.cls em{margin-left:7px;font-style:normal;font-size:13.5px;color:var(--red);white-space:nowrap}.cls span{display:block;margin-top:2px;color:var(--muted);font-size:13px;line-height:1.2}
-.cls li.none{opacity:.42}#camp.away{display:none}
+.cls li.none{opacity:.42}#camp.away{display:none}#camp.wait{pointer-events:none}#camp.wait .cs,#camp.wait .cls,#camp.wait .cbar{visibility:hidden}
 @media (max-width:640px){.cls{display:flex;overflow-x:auto;margin-right:-12px;padding:0 12px 6px 0;scroll-snap-type:x proximity}.cls li{flex:0 0 146px;scroll-snap-align:start}.cs b{font-size:30px}}
 </style>
 </head>
@@ -312,12 +312,18 @@ function campRender() {
   const late = CP.who === 'alli' && CP.data.at / 1000 - CP.days * 86400 < ALLI_FROM; $('campNote').hidden = !late; $('campNote').textContent = 'The alliance is counted from 15 December.';
   $('camp').hidden = false;
 }
-async function campLoad() { /* no login, an older server or no answer: the section stays away; the fight list below says what is wrong */
+function campWait(on) { $('camp').classList.toggle('wait', on); }
+function campRoom() { /* somebody is logged in: its place is kept from the start, so the fight list does not move under a finger when the numbers come */
+  try { if (!JSON.parse(localStorage.getItem('nbo.auth') || 'null').rt) return; } catch (_) { return; }
+  CP.cls = new Map(); CP.data = { at: Date.now(), rows: [] }; campRender(); campWait(true);
+}
+async function campLoad() { /* no login, an older server or no answer: the section goes away; the fight list below says what is wrong */
+  let ok = false;
   try {
     const u = (CFG.intelUrl || '').replace(/\/$/, ''), h = await intelHead(); if (!u || !h.Authorization) return;
     const [d, t] = await Promise.all([jget(u + '/api/v1/ours/classes', { headers: h }), jget('data/ships.json')]); if (!Array.isArray(d.rows) || !d.rows.length) return;
-    CP.cls = new Map(t.ships.map((x) => [x[0], t.groups[x[3]]])); CP.data = d; campRender();
-  } catch (_) { /* see above */ }
+    CP.cls = new Map(t.ships.map((x) => [x[0], t.groups[x[3]]])); CP.data = d; campWait(false); campRender(); ok = true;
+  } catch (_) { /* see above */ } finally { if (!ok) $('camp').hidden = true; }
 }
 /* ---------- step 2 ---------- */
 function pick(f) {
@@ -401,7 +407,7 @@ async function start() {
   $('allK').addEventListener('change', () => { C.all = $('allK').checked; render2(); });
   for (const b of document.querySelectorAll('[data-t]')) b.addEventListener('click', () => { const [w, d] = b.dataset.t.split(',').map(Number); shift(w, d); });
   $('build').addEventListener('click', (e) => { if ($('build').getAttribute('aria-disabled') === 'true') e.preventDefault(); });
-  loadFights().then(campLoad);
+  campRoom(); loadFights().then(campLoad);
 }
 start();
 </script>
