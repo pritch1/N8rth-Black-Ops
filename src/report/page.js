@@ -44,7 +44,7 @@ async function start() {
   const links = [...document.querySelectorAll('#mini a')], secs = links.map((a) => document.querySelector(a.getAttribute('href')));
   if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) links.forEach((a, i) => a.classList.toggle('on', secs[i] === e.target)); }), { rootMargin: '-45% 0px -50% 0px' }); secs.forEach((s) => io.observe(s)); }
   requestAnimationFrame(tick);
-  const shown = (m) => { const b = $('banner'); b.hidden = false; b.textContent = m; };
+  const shown = (m) => { ldDone(true); const b = $('banner'); b.hidden = false; b.textContent = m; };
   window.addEventListener('error', (e) => { if (e.target && e.target !== window) return; shown('Page error: ' + (e.message || 'unknown') + (e.lineno ? ' (line ' + e.lineno + ')' : '')); });
   window.addEventListener('unhandledrejection', (e) => shown('Page error: ' + ((e.reason && e.reason.message) || e.reason || 'unknown')));
   $('vAll').addEventListener('click', () => { V.on = false; V.playing = false; drawVt(); });
@@ -72,7 +72,7 @@ async function start() {
     } catch (e) { D = mkDemo(); derive(); showError(e && e.message ? e.message : String(e)); notBusy(); return; }
   } else { D = mkDemo(); }
   const drawn = showData();
-  if (LD.on) Promise.resolve(drawn).then(() => ldDone()); /* The hunt draws itself a moment later: no empty page in between */
+  if (LD.on) Promise.resolve(drawn).finally(() => ldDone()); /* The hunt draws itself a moment later: no empty page in between */
   if (!D.demo) hideLink().then(mapLink);
   notBusy();
 }

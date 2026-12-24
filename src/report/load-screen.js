@@ -7,7 +7,7 @@ function ldShow() {
 }
 function ldSet(f, count, note) { /* f = how much of the work is done, 0 to 1; it never goes back */
   if (!LD.on) return; LD.f = Math.max(LD.f, Math.min(1, f || 0)); const lit = Math.round(LD.f * LD_RUNES.length);
-  $('ldArc').setAttribute('stroke-dasharray', (100 * LD.f).toFixed(1) + ' 100'); document.querySelectorAll('#ldRing text').forEach((t, i) => t.classList.toggle('lit', i < lit)); $('load').setAttribute('aria-valuenow', String(Math.round(100 * LD.f)));
+  $('ldArc').setAttribute('stroke-dasharray', (100 * LD.f).toFixed(1) + ' 100'); document.querySelectorAll('#ldRing text').forEach((t, i) => t.classList.toggle('lit', i < lit)); $('ldBar').setAttribute('aria-valuenow', String(Math.round(100 * LD.f)));
   if (count !== undefined) $('ldN').innerHTML = count ? '<b>' + E(count[0]) + '</b> ' + E(count[1]) : ''; $('ldNote').textContent = note || '';
 }
 function ldDone(now) { if (!LD.on) return; ldSet(1); LD.on = false; const e = $('load'); e.classList.add('off'); setTimeout(() => { if (!LD.on) e.hidden = true; }, now ? 0 : 600); }
