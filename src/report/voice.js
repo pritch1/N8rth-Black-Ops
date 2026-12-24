@@ -1,6 +1,13 @@
 /* The report read aloud, in both looks: the beats of the fight, the words of the chosen presenter, the phone's own voice, and the player at the bottom of the screen. */
 /* ---------- the beats: the same for every presenter ---------- */
 const voIsk = (m) => { if (m < 1) return m ? 'next to nothing' : 'nothing at all'; const b = m >= 1000, v = b ? (m >= 10000 ? (m / 1000).toFixed(1) : (m / 1000).toFixed(2)) : String(Math.round(m)); return (b ? v.replace(/\.?0+$/, '') + ' billion' : v + ' million') + ' ISK'; };
+/* how long: about 30 seconds for a small fight, up to 45 for a medium one, 90 to 120 for a long one, and longer when there is a story in it. VO_SEC: what a beat takes to say, measured on the made voices */
+const VO_SEC = { open: 7, drop: 5, capB: 7, capA: 8, capN: 5, runB: 8, runA: 10, move: 4, joinB: 6, joinA: 6, grind: 6, best: 7, ouch: 7, ouchR: 6, lobby: 4, tally: 9, tallyR: 9, end: 3, bye: 4 };
+function voRoom(hulls, caps) { /* seconds for this fight, and how many quiet spells it may tell */
+  const n = hulls.length, mins = N.t1 - hulls[0].t, long = n >= 40 || (n >= 25 && mins >= 45), small = n < 10, both = caps.some((k) => k.v === 'A') && caps.some((k) => k.v === 'B');
+  const story = 1 + 0.12 * Math.min(3, caps.length) + (both ? 0.1 : 0) + (n >= 10 && N.eff >= 42 && N.eff <= 58 ? 0.1 : 0); /* capitals, on both sides, and a close fight */
+  return { sec: long ? 105 * Math.min(1.25, story) : (small ? 30 : 45) * Math.min(1.5, story), grinds: long ? 2 : small ? 0 : 1 };
+}
 function voBeats() { /* [{ kind, t, v }]: what happened, worked out from the kills; no words yet */
   if (!D.cm && !D.demo) D.cm = buildCm(); /* the demo has no groups to work with */
   const out = [], add = (kind, t, v) => out.push({ kind, t, v: v || {} }), K = D.K, hulls = K.filter((k) => !isPod(k.sid)), first = hulls[0] || K[0], sys = (i) => D.sys[i] || 'the system', big = K.length >= 25, told = new Set(), roam = D.kind === 'roam', ours = (k) => k.at.some((x) => (x.side ? x.side === 'A' : !x.foe)), ship = (k, v) => Object.assign({ ship: k.ship, isk: voIsk(k.isk) }, v);
@@ -9,16 +16,24 @@ function voBeats() { /* [{ kind, t, v }]: what happened, worked out from the kil
   const fw = N.wins.find((k) => !isPod(k.sid) && ours(k)); if (landed() && fw && fw.t >= N.arrive) add('drop', Math.max(first.t, fw.t), { span: dsec(fw.t - N.arrive) });
   const ev = [], cm = D.cm ? D.cm.out : [], caps = cm.filter((c) => c.cls === 'cap' && c.k && c.k.v !== 'C').map((c) => c.k).sort((a, b) => b.isk - a.isk), top = caps.slice(0, big ? 4 : 2);
   const lostCap = caps.find((k) => k.v === 'A'); if (lostCap && !top.includes(lostCap)) top[top.length - 1] = lostCap;
-  for (const k of top) { told.add(k); ev.push({ kind: k.v === 'B' ? 'capB' : 'capA', t: k.t, v: ship(k) }); }
+  for (const k of top) { told.add(k); ev.push({ kind: k.v === 'B' ? 'capB' : 'capA', t: k.t, v: ship(k), w: k === top[0] ? 100 : k === lostCap ? 95 : 65 }); }
   const runs = cm.filter((c) => c.sl).map((c) => ({ c, n: c.sl.filter((k) => !isPod(k.sid)).length })).filter((r) => r.n >= 3).sort((a, b) => b.c.isk - a.c.isk), rs = runs.slice(0, big ? 3 : 1), lost = runs.find((r) => r.c.sd === 'A'); if (lost && !rs.includes(lost)) rs.push(lost);
-  for (const { c, n } of rs) ev.push({ kind: c.sd === 'B' ? 'runB' : 'runA', t: c.sl[c.sl.length - 1].t, v: { n, isk: voIsk(c.isk), span: dsec(c.span) } });
+  for (const { c, n } of rs) ev.push({ kind: c.sd === 'B' ? 'runB' : 'runA', t: c.sl[c.sl.length - 1].t, v: { n, isk: voIsk(c.isk), span: dsec(c.span) }, w: rs[0].c === c ? 90 : c === (lost && lost.c) ? 85 : 55 });
   for (const c of cm.filter((x) => x.cls === 'move').slice(0, 2)) ev.push({ kind: 'move', t: c.k0.t - 0.01, v: { sys: sys(c.to) } });
-  for (const g of (D.G || []).filter((x) => x.side !== 'C' && x.first > first.t + 1.5 && x.first < 1e8 && x.pil && x.pil.size >= 8 && D.G.some((y) => y !== x && y.side === x.side && y.first < x.first)).sort((a, b) => b.pil.size - a.pil.size).slice(0, 2)) ev.push({ kind: g.side === 'B' ? 'joinB' : 'joinA', t: g.first, v: { who: g.name.replace(/[.\s]+$/, ''), n: g.pil.size } });
-  ev.sort((a, b) => a.t - b.t); let last = first.t;
-  for (const e of ev) { const gap = e.t - last, gk = hulls.filter((k) => k.t > last && k.t < e.t).length; if (gap >= 25 && gk > 1) add('grind', e.t - 0.02, { span: dsec(gap), n: gk }); add(e.kind, e.t, e.v); last = Math.max(last, e.t); }
-  const wonCaps = caps.filter((k) => k.v === 'B').length; if (wonCaps > 3) add('capN', N.t1, { n: wonCaps });
-  const b = N.wins.filter(ours).sort((x, y) => y.isk - x.isk)[0], o = N.ouch, who = (k) => ({ p: k.vid || D.demo ? k.vn : '' }); if (b && !told.has(b) && b !== first && !isPod(b.sid)) add('best', b.t, ship(b, who(b))); if (o && !told.has(o) && o !== first && !isPod(o.sid)) add(roam ? 'ouchR' : 'ouch', o.t, ship(o, who(o)));
-  const pods = N.wins.filter((k) => isPod(k.sid)).length; if (pods >= 3) add('lobby', D.end, { n: pods });
+  for (const g of (D.G || []).filter((x) => x.side !== 'C' && x.first > first.t + 1.5 && x.first < 1e8 && x.pil && x.pil.size >= 8 && D.G.some((y) => y !== x && y.side === x.side && y.first < x.first)).sort((a, b) => b.pil.size - a.pil.size).slice(0, 2)) ev.push({ kind: g.side === 'B' ? 'joinB' : 'joinA', t: g.first, v: { who: g.name.replace(/[.\s]+$/, ''), n: g.pil.size }, w: 50 });
+  const b = N.wins.filter(ours).sort((x, y) => y.isk - x.isk)[0], o = N.ouch, who = (k) => ({ p: k.vid || D.demo ? k.vn : '' }), wonCaps = caps.filter((k) => k.v === 'B').length, pods = N.wins.filter((k) => isPod(k.sid)).length, late = [];
+  if (wonCaps > 3) late.push({ kind: 'capN', t: N.t1, v: { n: wonCaps }, w: 40 });
+  if (b && !told.has(b) && b !== first && !isPod(b.sid)) late.push({ kind: 'best', t: b.t, v: ship(b, who(b)), w: 75 }); if (o && !told.has(o) && o !== first && !isPod(o.sid)) late.push({ kind: roam ? 'ouchR' : 'ouch', t: o.t, v: ship(o, who(o)), w: 70 });
+  if (pods >= 3) late.push({ kind: 'lobby', t: D.end, v: { n: pods }, w: 20 });
+  /* what fits: the fixed parts first, then the moments that matter most; the biggest thing that happened is always told, and our own worst moment may run a little over */
+  const room = voRoom(hulls.length ? hulls : [first], caps); let left = room.sec - out.reduce((x, e) => x + (VO_SEC[e.kind] || 6), 0) - VO_SEC.tally - (roam ? 0 : VO_SEC.end) - VO_SEC.bye, any = false;
+  const moves = ev.filter((e) => e.kind === 'move'), kept = new Set(), groups = ev.concat(late).filter((e) => e.kind !== 'move').map((e) => ({ w: e.w, l: [e] })); if (moves.length) groups.push({ w: 45, l: moves }); /* all the moves or none: half of them would put the fight in the wrong system */
+  for (const g of groups.sort((x, y) => y.w - x.w)) { const c = g.l.reduce((x, e) => x + VO_SEC[e.kind], 0); if (any && c > left + (g.w >= 85 ? 10 : 0)) continue; any = true; left -= c; g.l.forEach((e) => kept.add(e)); }
+  const all = ev.concat(late.filter((e) => e.kind === 'ouch' || e.kind === 'best' || e.kind === 'ouchR')); ev.sort((x, y) => x.t - y.t); let last = first.t; const quiet = [];
+  for (const e of ev.filter((x) => kept.has(x))) { const gap = e.t - last, gk = hulls.filter((k) => k.t > last && k.t < e.t).length; if (gap >= 25 && gk > 1 && !all.some((x) => !kept.has(x) && x.t > last && x.t < e.t)) quiet.push({ e, gap, gk }); last = Math.max(last, e.t); } /* never "quiet" over something that was left out */
+  const calm = new Map(quiet.sort((x, y) => y.gap - x.gap).slice(0, Math.min(room.grinds, Math.max(0, Math.floor(left / VO_SEC.grind)))).map((q) => [q.e, q]));
+  for (const e of ev) if (kept.has(e)) { const q = calm.get(e); if (q) add('grind', e.t - 0.02, { span: dsec(q.gap), n: q.gk }); add(e.kind, e.t, e.v); }
+  for (const kind of ['capN', 'best', 'ouch', 'ouchR', 'lobby']) for (const e of late) if (e.kind === kind && kept.has(e)) add(kind, e.t, e.v);
   const cnt = (a) => { const n = shipsOnly(a); return n + (n === 1 ? ' ship' : ' ships'); }; add(roam ? 'tallyR' : 'tally', D.end, { kn: cnt(N.wins), k: voIsk(N.iskK), ln: shipsOnly(N.losses), l: voIsk(N.iskL) }); if (!roam) add('end', D.end); add('bye', D.end); /* a roam reads these pilots only: no verdict on the fight */
   return out;
 }
