@@ -87,9 +87,11 @@ function voFill() { /* the voices this device has */
   if (!vs.length) opt('', 'The voice of this device'); for (const v of vs) opt(v.voiceURI, v.name + ' (' + v.lang + ')'); if (cur) sel.value = cur.voiceURI; $('voSpeed').value = VO.cfg.speed;
 }
 function voReady() { /* another report, or a group moved: what was being read is no longer true */
-  if (VO.open) voClose(); document.body.classList.toggle('no-voice', !SYN || !window.SpeechSynthesisUtterance || !D.K.length || !!D.neutral || !(N.losses.length || N.wins.some((k) => k.at.some((x) => !x.foe)))); /* a fight without us: "we" would be wrong */
+  if (VO.open) voClose();
+  document.body.classList.toggle('no-voice', !SYN || !window.SpeechSynthesisUtterance || !D.K.length || !!D.neutral || !(N.losses.length || N.wins.some((k) => k.at.some((x) => !x.foe)))); /* a fight without us: "we" would be wrong */
 }
 function bindVoice() {
+  document.body.classList.add('no-voice'); /* until there is a report to read */
   $('voWho').innerHTML = Object.entries(PRESENTERS).map(([k, x]) => '<button type="button" data-who="' + k + '">' + E(x.name) + '</button>').join('');
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-listen]'); if (b) voStart(true); });
   $('voPlay').addEventListener('click', () => (VO.on ? voPause() : voStart())); $('voBack').addEventListener('click', () => voStart(true)); $('voX').addEventListener('click', voClose);

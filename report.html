@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="nbo-report-version" content="0.17.85">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-s+gGgrT8sCnpDyjDRDs0wTDQSX8yZLjRDQnP2ITOPDQ='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MnRUzdCczgPoY5TRruCoHmmnoEIEKqBkqsWSkz3mFFY='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -385,14 +385,14 @@ body.look-hunt main.wrap{max-width:1440px;padding-left:0;padding-right:0}body.lo
 .vow{display:flex;gap:0;border:1px solid #2a4058;border-radius:9px;overflow:hidden}.vow button{border:0;border-radius:0;background:transparent}.vow button+button{border-left:1px solid #2a4058}.vow button[aria-pressed=true]{background:#17384a;color:#9fdcf5}
 #voX{margin-left:auto;min-width:44px;padding:6px}
 .vos{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:10px}.vos[hidden]{display:none}.vos label{display:flex;align-items:center;gap:8px;min-width:0}.vos select{min-height:44px;max-width:min(60vw,360px);padding:4px 8px;border-radius:9px;border:1px solid #2a4058;background:#0a111b;color:#d6e2ee;font:inherit}.vos input{width:150px;accent-color:#5fb4d6}
-body.voice-on{padding-bottom:210px}body.voice-on .ksheet{bottom:var(--vo,210px);max-height:calc(100vh - var(--vo,210px) - 12px)}body.no-voice [data-listen]{display:none}
-@media (max-width:760px){.vo p{font-size:17px;min-height:3.9em}.vow{order:3;flex:1 1 100%;display:grid;grid-template-columns:1fr 1fr}.vow button{padding:6px 4px;font-size:14.5px}.vow button:nth-child(3){border-left:0}.vow button:nth-child(n+3){border-top:1px solid #2a4058}body.voice-on{padding-bottom:300px}}
+body.voice-on{padding-bottom:210px}body.voice-on .ksheet{bottom:var(--vo,210px);max-height:calc(100vh - var(--vo,210px) - 12px)}body.no-voice [data-listen],body.look-hunt #lsTop{display:none}#lsTop{padding:5px 14px;cursor:pointer;background:#5fb4d6;border-color:#5fb4d6;color:#04121b}
+@media (max-width:760px){#lsTop{min-height:40px}.vo p{font-size:17px;min-height:3.9em}.vow{order:3;flex:1 1 100%;display:grid;grid-template-columns:1fr 1fr}.vow button{padding:6px 4px;font-size:14.5px}.vow button:nth-child(3){border-left:0}.vow button:nth-child(n+3){border-top:1px solid #2a4058}body.voice-on{padding-bottom:300px}}
 </style>
 </head>
 <body>
 <header class="top"><div class="wrap">
   <div class="brand"><a class="home" href="index.html" title="Back to the map" aria-label="Back to the map"><img alt="" width="36" height="36" decoding="async" referrerpolicy="no-referrer" src="https://images.evetech.net/corporations/98335809/logo?size=64" srcset="https://images.evetech.net/corporations/98335809/logo?size=64 1x, https://images.evetech.net/corporations/98335809/logo?size=128 2x"></a><div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div></div>
-  <div><a class="chip back" href="index.html">← Map</a> <a class="chip back" id="toBuild" href="build.html">＋ Build a report</a> <span class="seg lookseg" id="lookSeg" role="group" aria-label="How the report looks"><button type="button" data-look="classic" aria-pressed="true">Classic</button><button type="button" data-look="hunt" aria-pressed="false">The hunt</button></span> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.85</span></div>
+  <div><a class="chip back" href="index.html">← Map</a> <button type="button" class="chip back" id="lsTop" data-listen>Listen</button> <a class="chip back" id="toBuild" href="build.html">＋ Build a report</a> <span class="seg lookseg" id="lookSeg" role="group" aria-label="How the report looks"><button type="button" data-look="classic" aria-pressed="true">Classic</button><button type="button" data-look="hunt" aria-pressed="false">The hunt</button></span> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.85</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
   <a href="#hero">Result</a><a href="#sides">Sides</a><a href="#trophies">Trophies</a><a href="#roam" id="navRoam" hidden>Roam</a><a href="#fight">Fight</a><a href="#ships">Ships</a><a href="#bridge">Bridge</a><a href="#camp">Campaign</a><a href="#share">Share</a>
@@ -413,7 +413,6 @@ body.voice-on{padding-bottom:210px}body.voice-on .ksheet{bottom:var(--vo,210px);
   <p class="deck" id="deck"></p>
   <div class="bigs" id="bigs"></div>
   <div class="effbar" id="effbar" role="img" aria-label="ISK split"></div>
-  <div class="tools" style="margin:8px 0 0"><button type="button" class="btn" data-listen>Listen to the report</button></div>
   
   <div class="sub warn" id="notes" hidden></div><div class="sub" id="keep" hidden></div>
 </section>
@@ -1505,7 +1504,7 @@ function huntSteps() { /* only what is known: the landing needs a fleet record w
   if (landed()) add(N.arrive, 'Cyno up', D.arriveBy ? D.arriveBy + ' jumps first' : 'The bridge opens');
   if (first) add(first.t, first.t <= D.K[0].t ? 'First blood' : 'First kill', landed() && first.t > N.arrive ? dur(first.t - N.arrive) + ' after the cyno' : first.ship + ', ' + iskS(first.isk), first.i);
   if (N.best && N.best !== first) add(N.best.t, 'The big one', N.best.ship + ', ' + iskS(N.best.isk), N.best.i);
-  if (N.ouch && !isPod(N.ouch.sid) && (N.iskL > N.iskK || N.ouch.isk > N.best.isk)) add(N.ouch.t, 'The bad one', N.ouch.ship + ', ' + iskS(N.ouch.isk), N.ouch.i);
+  if (N.ouch && !isPod(N.ouch.sid) && (N.iskL > N.iskK || !N.best || N.ouch.isk > N.best.isk)) add(N.ouch.t, 'The bad one', N.ouch.ship + ', ' + iskS(N.ouch.isk), N.ouch.i);
   if (D.K.length) add(D.fleet ? Math.max(D.end, N.t1) : N.t1, 'Gone', D.fleet ? D.P.filter((p) => p.d === null).length + ' of ' + D.P.length + ' home' : 'The last kill');
   return out.sort((a, b) => a.t - b.t);
 }
@@ -1811,9 +1810,11 @@ function voFill() { /* the voices this device has */
   if (!vs.length) opt('', 'The voice of this device'); for (const v of vs) opt(v.voiceURI, v.name + ' (' + v.lang + ')'); if (cur) sel.value = cur.voiceURI; $('voSpeed').value = VO.cfg.speed;
 }
 function voReady() { /* another report, or a group moved: what was being read is no longer true */
-  if (VO.open) voClose(); document.body.classList.toggle('no-voice', !SYN || !window.SpeechSynthesisUtterance || !D.K.length || !!D.neutral || !(N.losses.length || N.wins.some((k) => k.at.some((x) => !x.foe)))); /* a fight without us: "we" would be wrong */
+  if (VO.open) voClose();
+  document.body.classList.toggle('no-voice', !SYN || !window.SpeechSynthesisUtterance || !D.K.length || !!D.neutral || !(N.losses.length || N.wins.some((k) => k.at.some((x) => !x.foe)))); /* a fight without us: "we" would be wrong */
 }
 function bindVoice() {
+  document.body.classList.add('no-voice'); /* until there is a report to read */
   $('voWho').innerHTML = Object.entries(PRESENTERS).map(([k, x]) => '<button type="button" data-who="' + k + '">' + E(x.name) + '</button>').join('');
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-listen]'); if (b) voStart(true); });
   $('voPlay').addEventListener('click', () => (VO.on ? voPause() : voStart())); $('voBack').addEventListener('click', () => voStart(true)); $('voX').addEventListener('click', voClose);
@@ -1844,7 +1845,7 @@ function showData() {
 }
 function menuFor() { let n = 0; for (const a of document.querySelectorAll('#mini a')) { a.hidden = document.querySelector(a.getAttribute('href')).hidden; if (!a.hidden) n++; } document.querySelector('nav.mini').hidden = !n; } /* the menu lists what is there */
 function showError(msg) {
-  if (VO.open) voClose();
+  if (VO.open) voClose(); document.body.classList.add('no-voice');
   for (const id of ['hero', 'sides', 'trophies', 'roam', 'fight', 'bridge', 'ships', 'camp', 'share']) $(id).hidden = true; $('hunt').hidden = true; $('ksheet').hidden = true; menuFor(); $('banner').hidden = true; $('chipMode').hidden = true;
   $('err').hidden = false; $('zkbox').hidden = false; $('errtxt').textContent = 'This report could not be opened: ' + msg + '.';
   $('again').hidden = !/could not be read|the relay answered/.test(msg); $('again').onclick = () => location.reload();

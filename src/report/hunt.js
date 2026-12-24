@@ -60,7 +60,7 @@ function huntSteps() { /* only what is known: the landing needs a fleet record w
   if (landed()) add(N.arrive, 'Cyno up', D.arriveBy ? D.arriveBy + ' jumps first' : 'The bridge opens');
   if (first) add(first.t, first.t <= D.K[0].t ? 'First blood' : 'First kill', landed() && first.t > N.arrive ? dur(first.t - N.arrive) + ' after the cyno' : first.ship + ', ' + iskS(first.isk), first.i);
   if (N.best && N.best !== first) add(N.best.t, 'The big one', N.best.ship + ', ' + iskS(N.best.isk), N.best.i);
-  if (N.ouch && !isPod(N.ouch.sid) && (N.iskL > N.iskK || N.ouch.isk > N.best.isk)) add(N.ouch.t, 'The bad one', N.ouch.ship + ', ' + iskS(N.ouch.isk), N.ouch.i);
+  if (N.ouch && !isPod(N.ouch.sid) && (N.iskL > N.iskK || !N.best || N.ouch.isk > N.best.isk)) add(N.ouch.t, 'The bad one', N.ouch.ship + ', ' + iskS(N.ouch.isk), N.ouch.i);
   if (D.K.length) add(D.fleet ? Math.max(D.end, N.t1) : N.t1, 'Gone', D.fleet ? D.P.filter((p) => p.d === null).length + ' of ' + D.P.length + ' home' : 'The last kill');
   return out.sort((a, b) => a.t - b.t);
 }
