@@ -1,6 +1,6 @@
 /* The report read aloud, in both looks: the beats of the fight, the words of the chosen presenter, the phone's own voice, and the player at the bottom of the screen. */
 /* ---------- the beats: the same for every presenter ---------- */
-const voIsk = (m) => { if (m < 1) return 'next to nothing'; const b = m >= 1000, v = b ? (m >= 10000 ? (m / 1000).toFixed(1) : (m / 1000).toFixed(2)) : String(Math.round(m)); return (b ? v.replace(/\.?0+$/, '') + ' billion' : v + ' million') + ' ISK'; };
+const voIsk = (m) => { if (m < 1) return m ? 'next to nothing' : 'nothing at all'; const b = m >= 1000, v = b ? (m >= 10000 ? (m / 1000).toFixed(1) : (m / 1000).toFixed(2)) : String(Math.round(m)); return (b ? v.replace(/\.?0+$/, '') + ' billion' : v + ' million') + ' ISK'; };
 function voBeats() { /* [{ kind, t, v }]: what happened, worked out from the kills; no words yet */
   if (!D.cm && !D.demo) D.cm = buildCm(); /* the demo has no groups to work with */
   const out = [], add = (kind, t, v) => out.push({ kind, t, v: v || {} }), K = D.K, hulls = K.filter((k) => !isPod(k.sid)), first = hulls[0] || K[0], sys = (i) => D.sys[i] || 'the system', big = K.length >= 25, told = new Set(), roam = D.kind === 'roam', ours = (k) => k.at.some((x) => (x.side ? x.side === 'A' : !x.foe)), ship = (k, v) => Object.assign({ ship: k.ship, isk: voIsk(k.isk) }, v);
