@@ -17,10 +17,11 @@ const SMALL = [
   k(3, 200, foe(12, 17918, 900), [us(1, 22428, 900), us(2, 12034, 500, 1)], 620e6), k(4, 210, foe(12, 670, 100), [us(2, 12034, 100, 1)], 1e4),
   k(5, 400, foe(13, 19724, 9000), [us(1, 22428, 8000, 1), us(3, 12038, 100)], 1900e6), k(6, 500, [3, OURS, OWN, 12038, 100], [[14, FCORP, FOE, 12015, 100, 1]], 85e6),
   k(7, 900, foe(14, 73792, 900), [us(1, 22428, 900, 1)], 3100e6)];
-const S = { kills: SMALL, palette: { main_color: '#0d0d0d', secondary_color: '#5fb4d6', tertiary_color: '#0d0d0d' }, pal: [], art: [] };
+const S = { kills: SMALL, palette: { main_color: '#0d0d0d', secondary_color: '#5fb4d6', tertiary_color: '#0d0d0d' }, pal: [], art: [], hang: false, held: [] };
 const FLEET = () => ({ byName: 'FC Test', endByName: 'FC Test', peak: 3, sys: [SYS], pilots: [{ id: 1, name: 'Bridger One', ships: [22428], first: (T0 - 300) * 1000, last: (T0 + 1100) * 1000, jumps: [[(T0 - 12) * 1000, SYS]] }, { id: 2, name: 'Bomber Two', ships: [12034], first: (T0 - 300) * 1000, last: (T0 + 1100) * 1000 }, { id: 3, name: 'Bomber Three', ships: [12038], first: (T0 - 300) * 1000, last: (T0 + 500) * 1000 }] });
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200, h = J) => route.fulfill({ status: s, headers: h, body: Buffer.isBuffer(b) ? b : JSON.stringify(b) });
+  if (S.hang && (/hulls\.json/.test(u) || (/universe\/names/.test(u) && !JSON.parse(rq.postData()).includes(FOE)))) await new Promise((r) => { S.held.push(r); });
   if (/\/art\//.test(u)) { S.art.push(u); return false; }
   if (/images\.evetech\.net\//.test(u)) { await f(PNG, 200, { 'content-type': 'image/png' }); return true; }
   if (/\/rep\/ABCDEFGHIJKLMNOP$/.test(u)) { await f({ ok: true, id: 'ABCDEFGHIJKLMNOP', t0: T0 - 300, t1: T0 + 1100, byName: 'FC Test', at: Date.now(), until: Date.now() + 9e9, kills: S.kills.map((x) => [x.id, x.h, x.isk]), sys: [SYS], fleet: FLEET() }); return true; }
@@ -90,7 +91,18 @@ const handle = async (route, rq) => {
   await p.goto(base + '?look=hunt&br=' + (T0 - 60) + '-' + (T0 + 1000) + '-' + SYS, { waitUntil: 'load' }); await until(() => p.isVisible('#hplates .plate'));
   check('?look=hunt opens it; the other side won and gives the stripe its colour', /Rival Alliance won the night/.test(await txt(p, '#hunt .htop')) && await until(async () => (await p.$eval('#hunt', (e) => e.style.getPropertyValue('--win'))) === '#ff0000') && S.pal.join() === String(FCORP), await txt(p, '#hunt .htop'));
   const a2 = await txt(p, '#hawards'); check('without a pod the lobby award goes to the most final blows, once', /Back to the lobby Bridger One 1 final blow, Redeemer/.test(a2) && !/Most final blows/.test(a2), a2.slice(0, 300));
-  const s2 = await txt(p, '#hsteps'); check('no landing is claimed that nobody recorded', !/Cloaked|Cyno/.test(s2) && /First blood/.test(s2), s2); check('...nor that anybody came home', /2 of ours on the killmails, 1 kept their ship/.test(await txt(p, '#hhome')), await txt(p, '#hhome'));
+  const s2 = await txt(p, '#hsteps'); check('no landing is claimed that nobody recorded', !/Cloaked|Cyno/.test(s2) && /First blood/.test(s2), s2); check('...nor that anybody came home', /2 of ours on the killmails, 1 lost a ship here/.test(await txt(p, '#hhome')), await txt(p, '#hhome'));
+
+  check('without a fleet record nobody is said to be home; what they destroyed is only "we lost"', await until(async () => { await p.click('[data-flew="1"]'); const t = await txt(p, '#hplates'); return /None lost here/.test(t) && /lost 1/.test(t) && !/home/i.test(t); }) && /1\.05b we lost/.test(await txt(p, '#hunt .hside.b')), await txt(p, '#hplates'));
+  check('?look=hunt counts for that page only: nothing is remembered', (await p.evaluate(() => localStorage.getItem('nbo.look'))) === 'classic');
+
+  console.log('Slow or silent servers, odd fights');
+  const go = async (q = '') => { await p.goto(base + '?look=hunt&br=' + (T0 - 60) + '-' + (T0 + 1000) + '-' + SYS + q, { waitUntil: 'load' }); };
+  S.hang = true; await go(); check('EVE and our list of builders do not answer: the page is there within 3 seconds, with what is known', await until(() => p.isVisible('#hplay'), 3000) && /won the night/.test(await txt(p, '#hunt .htop')));
+  await p.focus('#hslider'); await p.keyboard.press('Home'); S.hang = false; for (const f of S.held.splice(0)) f(); check('...when they do, the emblems appear and the replay stays where it was', await until(async () => !!(await p.$('#hplates img[src*="art/f5"]'))) && /Nothing has died yet/.test(await txt(p, '#hnow')) && await p.evaluate(() => document.activeElement.id === 'hslider'));
+  S.kills = [k(20, 100, [2, OURS, OWN, 22430, 100], [[0, 1000125, 0, 0, 100, 1]], 1050e6)]; await go(); await until(() => p.isVisible('#hplay')); check('lost to pirates: nobody "won"', /A bad night/.test(await txt(p, '#hunt .htop')), await txt(p, '#hunt .htop'));
+  S.kills = [k(21, 50, [2, OURS, OWN, 12034, 100], [[14, FCORP, FOE, 12015, 100, 1]], 40e6), k(22, 90, foe(11, 670, 10), [us(1, 22428, 10, 1)], 1e4), k(23, 200, foe(12, 12015, 10), [us(1, 22428, 10, 1)], 300e6)]; await go(); await until(() => p.isVisible('#hplay'));
+  { const t = await txt(p, '#hsteps'); check('they killed first: ours is the first kill, not first blood, and it is a ship, not a pod', /First kill Muninn/.test(t) && !/First blood/.test(t), t); }
 
   console.log('No kills at all'); /* a saved fleet record without a kill */
   S.kills = []; await p.goto(base + '?look=hunt&rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); check('a quiet night is still a page', await until(async () => /A quiet night/.test(await txt(p, '#hunt'))) && !(await p.$('#hplay')) && /3 went in, 3 came home/.test(await txt(p, '#hhome')), await txt(p, '#hunt'));

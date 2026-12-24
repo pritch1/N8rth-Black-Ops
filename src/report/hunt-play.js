@@ -5,7 +5,7 @@ const huntX = (t) => (t - HL.a) / (HL.b - HL.a);
 function huntSpeed(on) { S.speed = on ? (HL.b - HL.a) * 60 / HUNT_SECS * HL.sp : +((document.querySelector('[data-sp].on') || {}).dataset || {}).sp || 10; }
 function huntLane() { /* drawn once; huntDraw() only lights what has happened */
   const box = $('hplay'); if (!box) return;
-  const from = Math.min(N.t0, N.arrive !== null && (D.demo || D.arriveReal) ? N.arrive : N.t0); const pad = Math.max(0.5, (N.t1 - from) * 0.05); HL.a = Math.max(0, from - pad); HL.b = Math.max(HL.a + 2, Math.min(D.end, N.t1 + pad)); HL.last = undefined;
+  const from = Math.min(N.t0, landed() ? N.arrive : N.t0); const pad = Math.max(0.5, (N.t1 - from) * 0.05); HL.a = Math.max(0, from - pad); HL.b = Math.max(HL.a + 2, Math.min(D.end, N.t1 + pad)); HL.last = undefined;
   if (!S.playing) S.P = D.end;
   $('hsteps').innerHTML = huntSteps().map((s) => '<li data-t="' + s.t + '"><button type="button" data-seek="' + s.t + '"><span class="t">' + hm(s.t, true) + '</span><span><span class="n">' + E(s.n) + '</span><span class="s">' + E(s.s) + '</span></span></button></li>').join('');
   box.innerHTML = '<div><div class="lane" id="hlane"></div><div class="hclock"><span>' + hm(HL.a) + '</span><b id="hclock"></b><span>' + hm(HL.b) + '</span></div><input type="range" id="hslider" min="0" max="1000" step="1" aria-label="Replay time"><div class="hrow"><button type="button" class="hb pri big" data-play="1" id="hplayB"></button><button type="button" class="hb" data-play="2" id="hsp"></button><button type="button" class="hb" data-play="3">Whole fight</button></div></div><div id="hnow" aria-live="off"></div>';
@@ -17,7 +17,7 @@ function huntTiles() {
   const size = (k) => Math.round(f * (54 + 96 * Math.sqrt(k.isk / max))), big = Math.round(150 * f), line = 26 + 34 + big + 12, H = line + 12 + big + 40 + 26, placed = { A: [], B: [] };
   HL.W = W; HL.line = line;
   const tiles = new Set(); for (const k of ks.slice().sort((a, b) => b.isk - a.isk)) { const z = size(k), x = huntX(k.t) * W, L = placed[k.v]; if (L.every((q) => Math.abs(q.x - x) > (q.z + z) * 0.29)) { L.push({ x, z }); tiles.add(k); } }
-  let s = '<div class="lab k">We killed</div><div class="lab l">We lost</div>' + (N.arrive !== null && (D.demo || D.arriveReal) ? '<div class="glow" id="hglow" style="left:' + (huntX(N.arrive) * 100).toFixed(2) + '%;top:' + (line + 2) + 'px"></div>' : '') + '<div class="axis" style="top:' + line + 'px"></div><div class="gone" id="hgone" style="top:' + line + 'px"></div><div class="head" id="hhead"></div>';
+  let s = '<div class="lab k">We killed</div><div class="lab l">We lost</div>' + (landed() ? '<div class="glow" id="hglow" style="left:' + (huntX(N.arrive) * 100).toFixed(2) + '%;top:' + (line + 2) + 'px"></div>' : '') + '<div class="axis" style="top:' + line + 'px"></div><div class="gone" id="hgone" style="top:' + line + 'px"></div><div class="head" id="hhead"></div>';
   for (const k of D.K) { const left = 'left:' + (huntX(k.t) * 100).toFixed(2) + '%', l = k.v === 'A', sid = hsid(k);
     if (!tiles.has(k)) { s += '<i class="dt ' + (l ? 'l' : k.v === 'C' ? 'c' : '') + '" data-t="' + k.t + '" title="' + E(k.ship + ', ' + iskS(k.isk)) + '" style="' + left + ';top:' + (l ? line + 9 : line - 12) + 'px"></i>'; continue; }
     const z = size(k), top = l ? line + 17 : line - 12 - z, edge = Math.max(0, Math.min(W - z, huntX(k.t) * W - z / 2));
@@ -28,7 +28,7 @@ function huntTiles() {
 }
 function huntNow(k) {
   const sid = k ? hsid(k) : D.demo ? 22428 : 0, l = k && k.v === 'A', c = k && k.v === 'C';
-  if (!k) { $('hnow').innerHTML = '<div class="nowpic">' + (sid ? hpic(sid, 1024) : '') + '</div><div class="nowtx"><div><div class="who">' + (N.arrive !== null && S.P >= N.arrive && (D.demo || D.arriveReal) ? 'Cyno up' : 'Cloaked') + '</div><div class="nship">' + (N.arrive !== null && S.P >= N.arrive && (D.demo || D.arriveReal) ? 'Go, go, go' : 'Hold it') + '</div></div></div><p class="say">Nothing has died yet.</p>'; return; }
+  if (!k) { $('hnow').innerHTML = '<div class="nowpic">' + (sid ? hpic(sid, 1024) : '') + '</div><div class="nowtx"><div><div class="who">' + (landed() && S.P >= N.arrive ? 'Cyno up' : 'Cloaked') + '</div><div class="nship">' + (landed() && S.P >= N.arrive ? 'Go, go, go' : 'Hold it') + '</div></div></div><p class="say">Nothing has died yet.</p>'; return; }
   const fb = k.fbx, line = l ? ouchLine(k) : fb ? fb.n + ' got the final blow, in a ' + fb.ship + '.' : '';
   $('hnow').innerHTML = '<div class="nowpic">' + hpic(sid, 1024, k.ship) + corner(sid) + '</div><div class="nowtx"><div><div class="who ' + (l ? 'l' : '') + '">' + (l ? 'We lost it' : c ? 'A third party lost it' : 'We killed it') + '</div><div class="nship">' + E(k.ship) + '</div><div class="nisk">' + iskS(k.isk) + '</div></div>' + emblem(sid) + '</div>' + builtBy(sid) + '<p class="say">' + E(k.vn + (isPod(k.sid) && !l ? ' is back in the lobby. ' : '. ') + line) + '</p><button type="button" class="hlink" data-kill="' + k.i + '">The whole kill card</button>';
 }
@@ -42,7 +42,7 @@ function huntDraw() {
   if ($('hglow')) $('hglow').style.opacity = whole ? 0.5 : P < N.arrive ? 0 : huntX(P) - huntX(N.arrive) < 0.09 ? 1 : 0.35;
   const li = [...$('hsteps').children]; let now = -1; li.forEach((x, i) => { if (whole || +x.dataset.t <= P + 1e-9) now = i; }); li.forEach((x, i) => { x.className = i === now ? 'now' : i < now ? 'done' : ''; });
   $('hplayB').textContent = S.playing ? 'Pause' : whole || P <= HL.a ? 'Play the hunt' : 'Carry on'; $('hsp').textContent = 'Speed ' + HL.sp + 'x';
-  const key = last ? last.i : N.arrive !== null && P >= N.arrive ? -1 : -2; if (key !== HL.last) { HL.last = key; huntNow(last); }
+  const key = last ? last.i : landed() && P >= N.arrive ? -1 : -2; if (key !== HL.last) { HL.last = key; huntNow(last); }
 }
 function huntPlay() { if (!S.playing) { if (S.P >= HL.b - 1e-6 || S.P < HL.a) S.P = HL.a; S.a = HL.a; S.b = HL.b; huntSpeed(true); } setPlaying(!S.playing); huntDraw(); }
 function huntClick(b) {
