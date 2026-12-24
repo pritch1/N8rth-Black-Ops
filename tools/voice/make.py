@@ -12,9 +12,10 @@ import vowords as W
 M = os.environ.get('MODELS', 'models') + '/'; PRIVATE = os.environ.get('PRIVATE', ''); TALK = os.environ.get('TALK') == '1'
 K, S = M + 'kokoro-multi-lang-v1_0/', M + 'sherpa-onnx-supertonic-3-tts-int8-2026-05-11/'
 RADIO = 'highpass=f=320,lowpass=f=3300,acompressor=threshold=-22dB:ratio=5:attack=4:release=90:makeup=4,aphaser=in_gain=0.9:out_gain=0.95:delay=1.2:decay=0.15:speed=0.3,'
-# the owner's choice, 24 December 2026 (numbers 45, 71, 52, 29 and his fifth)
-WHO = {'jarvis': dict(eng='gb', sid=24, speed=.95, radio=True, gap=.42, beat=.85), 'wednesday': dict(eng='us', sid=3, speed=.9, flat=.2, pitch=-1.2, radio=True, gap=.55, beat=1.0),
-       'friday': dict(eng='st', sid=4, speed=1.08, gap=.32, beat=.65), 'correspondent': dict(eng='gb', sid=43, speed=1.02, gap=.36, beat=.75), 'wizard': dict(eng='own', gap=.35, beat=.75)}
+# the owner's choice, 24 December 2026 (numbers 45, 71, 52, 29 and his fifth). gap: the pause after a sentence, beat: after a moment of the fight, punch: before a joke
+# Wednesday: gap and beat 15% shorter on his word (23:30), the one before a joke as it was: that silence is the joke. Friday: 7% slower, she was the fastest by far
+WHO = {'jarvis': dict(eng='gb', sid=24, speed=.95, radio=True, gap=.42, beat=.85, punch=.5), 'wednesday': dict(eng='us', sid=3, speed=.9, flat=.2, pitch=-1.2, radio=True, gap=.47, beat=.85, punch=.6),
+       'friday': dict(eng='st', sid=4, speed=1.0, gap=.36, beat=.7, punch=.45), 'correspondent': dict(eng='gb', sid=43, speed=1.02, gap=.36, beat=.75, punch=.45), 'wizard': dict(eng='own', gap=.35, beat=.75, punch=.45)}
 _c = {}
 
 
@@ -85,7 +86,7 @@ def perform(who, beats, out):
         one = lambda i, j, text: say(eng, who, text)
     for i, b in enumerate(beats):
         for j, s in enumerate(b['s']):
-            x, sr = one(i, j, W.spoken(s)); pause = c['beat'] if j == len(b['s']) - 1 else c['gap']
+            x, sr = one(i, j, W.spoken(s)); pause = c['beat'] if j == len(b['s']) - 1 else c['punch'] if j + 1 == b.get('j') else c['gap']
             if len(x): parts.append([i, j, round(at / sr, 2), round((at + len(x)) / sr, 2)])
             for y in (x, np.zeros(int(sr * pause), 'f4')) if len(x) else (): bits.append(y); at += len(y)
     raw = f'{out}/{who}.wav'; sf.write(raw, np.concatenate(bits), sr)

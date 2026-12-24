@@ -2,7 +2,7 @@
 /* ---------- the beats: the same for every presenter ---------- */
 const voIsk = (m) => { if (m < 1) return m ? 'next to nothing' : 'nothing at all'; const b = m >= 1000, v = b ? (m >= 10000 ? (m / 1000).toFixed(1) : (m / 1000).toFixed(2)) : String(Math.round(m)); return (b ? v.replace(/\.?0+$/, '') + ' billion' : v + ' million') + ' ISK'; };
 /* how long: about 30 seconds for a small fight, up to 45 for a medium one, 90 to 120 for a long one, and longer when there is a story in it. VO_SEC: what a beat takes to say, measured on the made voices */
-const VO_SEC = { open: 7, drop: 5, capB: 7, capA: 8, capN: 5, runB: 8, runA: 10, move: 4, joinB: 6, joinA: 6, grind: 6, best: 7, ouch: 7, ouchR: 6, lobby: 4, tally: 9, tallyR: 9, end: 3, bye: 4 };
+const VO_SEC = { open: 7, firstA: 4, firstB: 4, firstC: 5, firstT: 5, firstR: 4, drop: 5, capB: 6, capA: 7, capN: 4, runB: 6, runA: 6, move: 4, joinB: 5, joinA: 5, grind: 5, best: 7, ouch: 7, ouchR: 5, lobby: 4, tally: 9, tallyR: 9, end: 3, bye: 3 };
 function voRoom(hulls, caps) { /* seconds for this fight, and how many quiet spells it may tell */
   const n = hulls.length, mins = N.t1 - hulls[0].t, long = n >= 40 || (n >= 25 && mins >= 45), small = n < 10, both = caps.some((k) => k.v === 'A') && caps.some((k) => k.v === 'B');
   const story = 1 + 0.12 * Math.min(3, caps.length) + (both ? 0.1 : 0) + (n >= 10 && N.eff >= 42 && N.eff <= 58 ? 0.1 : 0); /* capitals, on both sides, and a close fight */
@@ -37,7 +37,7 @@ function voBeats() { /* [{ kind, t, v }]: what happened, worked out from the kil
   const cnt = (a) => { const n = shipsOnly(a); return n + (n === 1 ? ' ship' : ' ships'); }; add(roam ? 'tallyR' : 'tally', D.end, { kn: cnt(N.wins), k: voIsk(N.iskK), ln: shipsOnly(N.losses), l: voIsk(N.iskL) }); if (!roam) add('end', D.end); add('bye', D.end); /* a roam reads these pilots only: no verdict on the fight */
   return out;
 }
-const VO_FUN = { capA: 7, capB: 7, grind: 7, runA: 6, ouch: 5, runB: 4, best: 4, joinB: 3, lobby: 3, joinA: 2, firstA: 2, firstB: 2 }; /* where a joke is wanted most */
+const VO_FUN = { capA: 0.9, grind: 0.7, capB: 0.7, runA: 0.65, ouch: 0.4, runB: 0.4, best: 0.3, joinB: 0.2, lobby: 0.2, joinA: 0.15 }; /* how often a moment of this kind is worth a joke at all */
 function voScript(who) { /* the beats in a presenter's words: [{ t, s: [sentences] }]; no line twice while there are others, and a fight always gets the same words */
   const L = PRESENTERS[who], rnd = seeded((D.T0 | 0) ^ (D.K.length * 2654435761)), used = new Set(), had = {};
   const pick = (a, more) => { const ok = a.filter((x) => more || x[0] !== '+'), f = ok.filter((x) => !used.has(x)), r = f.length ? f : ok, x = r[Math.floor(rnd() * r.length)]; used.add(x); return x; }, an = (s) => (/^[aeiou]/i.test(s) ? 'an ' : 'a ') + s;
@@ -47,11 +47,11 @@ function voScript(who) { /* the beats in a presenter's words: [{ t, s: [sentence
     const s = parts(line).map((x) => { const y = x.replace(/\{(\w+)\}/g, (m, k) => (w[k] === undefined ? m : String(w[k]))); return y[0].toUpperCase() + y.slice(1); });
     had[kind] = true; return { kind, t, s };
   });
-  /* the jokes: a few, spread out, one for each kind of beat; the big moments and the lulls first, but not always the same ones */
+  /* the jokes: only where the moment is worth one, never two in a row, one for each kind of beat. A quiet report may have none. b.j: the sentence where the joke starts, for the pause before it */
   const turn = Math.floor(D.T0 / 86400) + 3 * Math.floor((D.T0 % 86400) / 10800); /* the jokes take turns, by day and time of day: two evenings in a row never share one, other fights seldom do */
-  const max = Math.min(L.jokes, said.length <= 7 ? 1 : said.length <= 10 ? 2 : said.length <= 13 ? 3 : 5), on = new Set();
-  const spots = said.map((b, i) => [i, (VO_FUN[b.kind] || 0) + rnd() * 5]).filter(([i]) => (L.aside[said[i].kind] || []).length).sort((a, b) => b[1] - a[1]);
-  for (const [i] of spots) { if (on.size >= max || on.has(i - 1) || on.has(i + 1) || [...on].some((j) => said[j].kind === said[i].kind)) continue; on.add(i); const l = L.aside[said[i].kind]; said[i].s.push(...parts(l[turn % l.length])); }
+  const cap = said.some((b) => /^cap[AB]$/.test(b.kind)), max = Math.min(L.jokes - (rnd() < 0.4 ? 1 : 0), said.length <= 7 ? +cap : said.length <= 11 ? 1 : 3), on = new Set(); /* four evenings in ten: one fewer */
+  const spots = said.map((b, i) => [i, VO_FUN[b.kind] || 0, rnd()]).filter(([i, w, r]) => r < w && L.aside[said[i].kind]).sort((a, b) => b[1] - a[1] || a[2] - b[2]);
+  for (const [i] of spots) { if (on.size >= max || on.has(i - 1) || on.has(i + 1) || [...on].some((j) => said[j].kind === said[i].kind)) continue; on.add(i); const l = L.aside[said[i].kind]; said[i].j = said[i].s.length; said[i].s.push(...parts(l[turn % l.length])); }
   return said;
 }
 /* how the voice must say it: system codes letter by letter, EVE's short words, times */
@@ -60,7 +60,7 @@ function voSay(s) {
   return s.replace(/\bo7\b/gi, 'oh seven').replace(/\bSRP\b/g, 'S R P').replace(/\bFC\b/g, 'fleet commander').replace(/\bISK\b/g, 'isk').replace(/\b(\d\d):(\d\d)\b/g, (m, h, x) => +h + (x === '00' ? ' hundred' : x[0] === '0' ? ' oh ' + x[1] : ' ' + x));
 }
 /* every presenter's words for this report, as the voice maker reads them (tools/voice) */
-const voWords = () => ({ v: 1, words: Object.fromEntries(Object.keys(PRESENTERS).map((who) => [who, voScript(who).map((b) => ({ kind: b.kind, t: b.t, s: b.s.map(voSay) }))])) });
+const voWords = () => ({ v: 1, words: Object.fromEntries(Object.keys(PRESENTERS).map((who) => [who, voScript(who).map((b) => ({ kind: b.kind, t: b.t, s: b.s.map(voSay), j: b.j }))])) });
 /* ---------- the voice ---------- */
 const WORDS_ON = /[?&]words=1\b/.test(location.search); /* read now: the address becomes a short link once the report is there */
 const VOICE_ON = /[?&]listen=1\b/.test(location.search); /* the presenters' own voices are not built in yet; the phone's voices were turned down, so Listen shows only when asked for in the address */

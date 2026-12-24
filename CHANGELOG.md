@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.95 | 2026-12-24 | The report read aloud says more in less time: shorter lines, one to three jokes at most and only where the moment is worth it, none on some evenings. Friday speaks slower, jokes less and hardly says "boss"; Wednesday is darker and pauses less.
 0.17.94 | 2026-12-24 | The hunt: each side has what it destroyed under its own name; clearer pilot numbers; the top fits tablets; on a phone the replay says what just died; one picture for each hull; the replay opens on the kill of the night. A voice on its way shows the bird in its ring of runes.
 0.17.93 | 2026-12-24 | The five presenters: 251 jokes of their own about EVE, a few in each report and spread out, so no two evenings sound the same; the facts are said plainly.
 0.17.92 | 2026-12-24 | The report read aloud fits the fight: about 30 seconds for a small one, 45 for a medium one, 90 seconds to 2 minutes for a long one, and longer when there is a story in it.
