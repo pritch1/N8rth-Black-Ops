@@ -99,7 +99,7 @@ function huntPlates() {
   if (!LOOK.flew) { box.innerHTML = plates(N.wins.filter((k) => !isPod(k.sid)).map((k) => ({ sid: hsid(k), ship: k.ship, w: Math.max(1, k.isk), isk: k.isk, n: 1, note: iskS(k.isk) })), 236, (e) => iskS(e.isk)) || '<p class="hnote">No enemy ship died.</p>'; return; }
   const home = D.demo || D.fleet; /* only a fleet record knows who came home: a killmail list may miss a loss */
   const m = new Map(); for (const p of oursFlown()) { const sid = hsid(p); if (isPod(p.sid) || !p.ship || p.ship === '?' || p.ship === 'no ship type') continue; const e = m.get(p.ship) || { sid, ship: p.ship, w: 0, n: 0, lost: 0 }; e.n++; e.w++; if (p.d !== null) e.lost++; m.set(p.ship, e); }
-  box.innerHTML = plates([...m.values()].map((e) => Object.assign(e, { note: e.n + (e.lost ? ', lost ' + e.lost : !home ? '' : e.n > 1 ? ', all home' : ', home') })), 110 + 21 * Math.min(6, Math.max(1, ...[...m.values()].map((e) => e.n)) - 1), (e) => (!home ? (e.lost ? e.lost + ' of ' + e.n + ' lost here' : 'None lost here') : e.lost ? e.n - e.lost + ' of ' + e.n + ' came home' : e.n > 1 ? 'All came home' : 'Came home')) || '<p class="hnote">No ships of ours were seen.</p>';
+  box.innerHTML = plates([...m.values()].map((e) => Object.assign(e, { note: e.n + (e.lost ? ', lost ' + e.lost : !home ? '' : e.n > 1 ? ', all home' : ', home') })), 110 + 21 * Math.min(6, Math.max(1, ...[...m.values()].map((e) => e.n)) - 1), (e) => (!home ? (e.lost ? e.lost + ' of ' + e.n + ' lost here' : D.kind === 'roam' ? '' : 'None lost here') : e.lost ? e.n - e.lost + ' of ' + e.n + ' came home' : e.n > 1 ? 'All came home' : 'Came home')) || '<p class="hnote">No ships of ours were seen.</p>';
 }
 function huntFacts() {
   const f = [], first = firstWin(), pods = N.wins.filter((k) => isPod(k.sid)).length;
@@ -111,9 +111,9 @@ function huntFacts() {
   return f.map((x) => '<div><b>' + E(x[0]) + '</b>' + E(x[1]) + '</div>').join('');
 }
 /* ---------- the page ---------- */
-let huntNo = 0; const asked = new Set(); /* names asked for once, answered or not */
+let huntNo = 0; const asked = new Map(); /* names are asked for once; who needs them later waits for the same request */
 async function huntReads() { /* who built what (our own file) and the names only this look needs */
-  const ask = async (ids) => { const miss = [...ids].filter((id) => id > 0 && !NAMES.has(+id) && !MAKER[id] && !asked.has(+id)).slice(0, 400); for (const id of miss) asked.add(+id); if (miss.length) try { await namesFor(miss); } catch (_) { /* then without them */ } };
+  const ask = async (ids) => { const need = [...ids].filter((id) => id > 0 && !NAMES.has(+id) && !MAKER[id]), miss = need.filter((id) => !asked.has(+id)).slice(0, 400); if (miss.length) { const p = Promise.resolve(namesFor(miss)).catch(() => { /* then without them */ }); for (const id of miss) asked.set(+id, p); } await Promise.all(need.map((id) => asked.get(+id))); };
   const corps = new Set(), d = D; if (!d.demo) for (const k of d.K) { if (k.v !== 'C') corps.add(k.cid); for (const x of k.at) if (x.side !== 'C') corps.add(x.corp); }
   await Promise.all([ask(corps), HULL || hullsRead()]); if (!d.demo) await ask(new Set([...d.K, ...d.P].map((x) => hullOf(x.sid)[2])));
 }
@@ -130,7 +130,7 @@ function drawHunt(no, again) {
     (D.K.length ? '<ol class="hsteps" id="hsteps" aria-label="The hunt, step by step"></ol><section class="hplay" id="hplay" aria-label="The replay"></section>' : '') +
     (N.best || N.ouch ? '<div class="hs" id="hawards"><h2>Awards</h2>' + huntAwards() + '</div>' : '') +
     '<div class="hs" id="hbuilt"><div class="tabs" role="group" aria-label="Show"><button type="button" data-flew="0">What we killed</button><button type="button" data-flew="1">What we flew</button></div><div class="plates" id="hplates"></div></div>' +
-    '<div class="hs" id="hhome"><h2>' + E(D.fleet ? D.P.length + ' went in, ' + gone + ' came home' : D.P.length + ' of ours on the killmails, ' + (D.P.length - gone || 'none') + ' lost a ship here') + '</h2><div class="facts">' + huntFacts() + '</div></div>' +
+    '<div class="hs" id="hhome"><h2>' + E(D.fleet ? D.P.length + ' went in, ' + gone + ' came home' : D.P.length + ' of ours on the killmails' + (D.kind === 'roam' ? '' : ', ' + (D.P.length - gone || 'none') + ' lost a ship here')) + '</h2><div class="facts">' + huntFacts() + '</div></div>' +
     '<div class="hend"><div class="hrow"><button type="button" class="hb pri" data-do="cpDisc">Copy for Discord</button><button type="button" class="hb" data-do="cpLink">Copy the link</button></div><p class="hnote">' + E([$('notes').hidden ? '' : $('notes').textContent, $('keep').hidden ? '' : $('keep').textContent].filter(Boolean).join(' ')) + (D.demo ? '' : ' <button type="button" class="hlink" data-classic="' + (D.kind === 'roam' ? 'roam' : 'sides') + '">' + (D.kind === 'roam' ? 'See the route on the map, in Classic' : 'A group on the wrong side? Move it in Classic') + '</button>') + '</p><div class="stripe"></div></div>';
   huntPlates(); huntLane(); if (again) { S.P = at; huntDraw(); if (foc && $(foc)) $(foc).focus({ preventScroll: true }); }
   const w = won ? us : them; stripeOf(w.corp, !won).then((c) => { if (no === huntNo) box.style.setProperty('--win', c); });

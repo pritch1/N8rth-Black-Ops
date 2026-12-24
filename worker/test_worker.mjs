@@ -72,11 +72,15 @@ await W.refreshIntel(DB, minute);
     check('campaign: kills per ship type and age, ours apart from the alliance\'s', c.s === 200 && c.j.corp === 98335809 && has(0, 0, 11567, 1, 1, 100e9) && has(1, 0, 11567, 1, 1, 90e9) && has(2, 0, 11567, 0, 1, 80e9), JSON.stringify(c.j.rows));
     check('...a loss counts as ours by the pilot who lost the ship, not by who shot it', has(0, 1, 22430, 1, 1, 2e9) && has(0, 1, 22430, 0, 1, 1e9));
     check('...and it says from when it counts, not how much it read', c.j.from === now - 60 * 86400 && !('read' in c.j));
-    put(906, 1, 0, 98335809, 11567, 1); let v = await W.campaign(env); check('...the answer is kept in the database, not added up for every reader', v.at === c.j.at);
-    const old = (o) => sq.prepare("UPDATE collector_state SET value=? WHERE key='campaign'").run(JSON.stringify({ ...v, ...o }));
+    put(906, 1, 0, 98335809, 11567, 1); W.campaignForget(); let v = await W.campaign(env); check('...the answer is kept in the database, not added up for every reader', v.at === c.j.at);
+    const old = (o) => { W.campaignForget(); sq.prepare("UPDATE collector_state SET value=? WHERE key='campaign'").run(JSON.stringify({ ...v, ...o })); };
     old({ at: Date.now() - 16 * 60000, read: 100000 }); check('...the more there is to read, the longer it is kept', (await W.campaign(env)).rows.length === v.rows.length && (await W.campaign(env)).at < Date.now() - 900000);
     old({ at: Date.now() - 16 * 60000, read: 100 }); v = await W.campaign(env); check('...and made again after 15 minutes', v.at > Date.now() - 60000 && v.rows.some((r) => r[0] === 0 && r[1] === 0 && r[2] === 11567 && r[4] === 2), JSON.stringify(v.rows));
-    sq.prepare('DELETE FROM our_kill WHERE id>900').run();
+    { let counts = 0; const slow = { prepare: (s) => { if (/GROUP BY 1,2,3,4/.test(s)) counts++; return DB.prepare(s); }, batch: DB.batch }, e2 = { ...env, DB: slow };
+      old({ at: 0 }); await Promise.all(Array.from({ length: 30 }, () => W.campaign(e2))); check('...30 readers at the moment it runs out: counted once', counts === 1, String(counts));
+      old({ at: 0 }); counts = 0; const full = { prepare: (s) => { if (/^INSERT INTO collector_state/.test(s)) throw new Error('D1 daily limit'); return slow.prepare(s); }, batch: DB.batch }; let ok = 0; for (let i = 0; i < 10; i++) if ((await W.campaign({ ...env, DB: full })).rows.length) ok++;
+      check('...no writes left today: everybody still gets the answer, and it is counted once', ok === 10 && counts === 1, ok + ' ' + counts); W.campaignForget(); }
+    sq.prepare('DELETE FROM our_kill WHERE id>900').run(); sq.prepare("DELETE FROM collector_state WHERE key='campaign'").run();
   }
   x = await rq('/api/v1/ours/full?from=' + (now - 3600) + '&to=' + now);
   const f = x.j.kills && x.j.kills.find((k) => k.id === 13), big = x.j.kills && x.j.kills.find((k) => k.id === 15);
