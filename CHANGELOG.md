@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.90 | 2026-12-24 | The report read aloud by its own five presenters: every report's sound is made once and saved. The fifth presenter has a new act.
 0.17.89 | 2026-12-24 | The report read aloud waits for its own voices: the Listen button is hidden until they are built in.
 0.17.88 | 2026-12-24 | A fifth presenter reads the battle report: Friday, brisk and warm. Wednesday has drier lines.
 0.17.87 | 2026-12-24 | Send out: in HUNTERS an FC gives every hunter and trouble maker a system, and it becomes the destination in their EVE client. Suggest a spread fills in busy ratting systems in Black Ops range, far enough apart; plans can be saved; the list shows how far everybody is; Recall all brings them home. Every pilot sees only their own order. It is on by default: who becomes a Hunter is told so and can switch it off, on that card or in Settings, My characters. Allowed once at EVE it also works with the browser closed. Needs relay 0.17.29.
