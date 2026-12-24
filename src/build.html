@@ -73,6 +73,16 @@ textarea#fmNames{width:100%;min-height:84px;margin-top:8px;background:#0a111b;co
 .err{margin:12px 0 0;padding:8px 10px;border:1px solid #6b4a1c;background:#1a1409;border-radius:8px;color:#f3d9ad;font-size:14px}
 .note{color:var(--muted);font-size:13.5px;margin:8px 0 0}
 .go{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
+/* the campaign: ISK killed and lost, and a counter per ship class with EVE's own class symbols */
+.ct{display:flex;justify-content:space-between;align-items:center;gap:6px 12px;flex-wrap:wrap}.ct .days{margin:0}
+.cs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0 0}.cs b{display:block;font:400 34px/1.05 var(--nord);letter-spacing:.02em;color:var(--accent);font-variant-numeric:tabular-nums}.cs div+div b{color:var(--red)}.cs span{color:var(--muted);font-size:13.5px}
+.cbar{height:5px;margin-top:8px;background:var(--red);border-radius:3px;overflow:hidden}.cbar i{display:block;height:100%;background:var(--accent)}
+.cls{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 0;padding:0;list-style:none}
+.cls li{display:flex;align-items:center;gap:10px;min-width:0;padding:9px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:10px}
+.cls i{flex:none;width:46px;height:46px;margin:-4px -2px -4px -4px;background:var(--text);-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
+.cls b{font:400 25px/1 var(--nord);font-variant-numeric:tabular-nums}.cls em{margin-left:7px;font-style:normal;font-size:13.5px;color:var(--red);white-space:nowrap}.cls span{display:block;margin-top:2px;color:var(--muted);font-size:13px;line-height:1.2}
+.cls li.none{opacity:.42}#camp.away{display:none}
+@media (max-width:640px){.cls{display:flex;overflow-x:auto;margin-right:-12px;padding:0 12px 6px 0;scroll-snap-type:x proximity}.cls li{flex:0 0 146px;scroll-snap-align:start}.cs b{font-size:30px}}
 </style>
 </head>
 <body>
@@ -81,6 +91,13 @@ textarea#fmNames{width:100%;min-height:84px;margin-top:8px;background:#0a111b;co
   <div><a class="chip back" href="index.html">← Back to map</a> <span class="chip" id="chipVer">build page v__VERSION__</span></div>
 </div></header>
 <main class="wrap">
+  <section id="camp" aria-labelledby="campH" hidden>
+    <div class="ct"><h2 id="campH">Campaign</h2><div class="days" id="campWho" role="group" aria-label="Whose campaign"></div><div class="days" id="campDays" role="group" aria-label="How long"></div></div>
+    <div class="cs"><div><b id="campK"></b><span id="campKs"></span></div><div><b id="campL"></b><span id="campLs"></span></div></div>
+    <div class="cbar" aria-hidden="true"><i id="campBar"></i></div>
+    <ul class="cls" id="campCls" tabindex="0" aria-label="Ships killed, by class"></ul>
+    <div class="note" id="campNote" hidden></div>
+  </section>
   <section id="s1" aria-label="Pick the fight">
     <div class="step">Step 1 of 2</div><h2>Pick the fight</h2>
     <div class="sub" id="s1sub">Our recent fights, newest first. Tap one.</div>
@@ -189,7 +206,7 @@ function onRange() { /* a date further back than the list loads makes the list r
 function customGo() { /* no fight picked: the check screen with this window and no systems */
   let w = win(); if (!w) { const n = Math.floor(Date.now() / 1000); w = [n - 2 * 3600, n]; } else if (!$('fB').value && !$('fA').value) w = [w[0], w[0] + 2 * 3600]; else if (!$('fB').value) w[1] = w[0] + 2 * 3600; else if (!$('fA').value) w[0] = Math.max(w[0], w[1] - 2 * 3600);
   C.f = { sys: new Map(), custom: true }; C.sys = []; C.t0 = Math.floor(w[0]); C.t1 = Math.floor(w[1]); C.all = false; C.full = null; C.fullFail = false; C.side = 0; $('allK').checked = false; $('addIn').value = ''; $('sug').textContent = '';
-  $('s1').hidden = true; $('s2').hidden = false; window.scrollTo(0, 0); render2(); loadFull();
+  $('s1').hidden = true; $('camp').classList.add('away'); $('s2').hidden = false; window.scrollTo(0, 0); render2(); loadFull();
 }
 /* ---------- 0.17.48: Follow me (roam report) ---------- */
 const FM = { pil: new Map(), full: null, key: '', busy: false, tmr: 0 };
@@ -230,7 +247,7 @@ async function fmAddNames() { /* names -> character IDs at EVE */
 function fmOpen() {
   if (!FM.pil.size) for (const [id, name] of myChars()) { FM.pil.set(id, name); break; } /* "follow me": start with the character logged in on the map */
   const w = win(); if (w && $('fA').value && $('fB').value) fmSetWin(w[0], w[1]); else if (!fmWin()) { const n = Math.floor(Date.now() / 1000); fmSetWin(n - 3 * 3600, n); }
-  $('s1').hidden = true; $('s3').hidden = false; window.scrollTo(0, 0); fmRender();
+  $('s1').hidden = true; $('camp').classList.add('away'); $('s3').hidden = false; window.scrollTo(0, 0); fmRender();
 }
 /* ---------- step 1 ---------- */
 function renderDays() {
@@ -270,10 +287,42 @@ async function loadFights() {
 }
 const zkParse = (str) => { str = String(str || ''); const k = /zkillboard\.com\/kill\/(\d{3,12})/.exec(str) || /^k(\d{3,12})$/.exec(str); if (k) return 'k' + k[1]; const m = /(\d{8})\D+(\d{12})\b/.exec(str); return m ? m[1] + '-' + m[2] : null; };
 function pasteGo() { const z = zkParse($('zkin').value), x = $('s1err'); if (!z) { x.hidden = false; x.textContent = 'That is not a zKillboard link. Use a related link (zkillboard.com/related/30003978/202612132000/) or a single kill link (zkillboard.com/kill/140467806/).'; return; } location.href = 'report.html?zk=' + z; }
+/* ---------- the campaign: our server adds up kills and losses per ship type, this page sorts the types into classes ---------- */
+const CLASSES = [['Black Ops', 'battleship', 'Black Ops'], ['Bombers', 'frigate', 'Stealth Bomber'], ['Recons', 'cruiser', 'Force Recon Ship', 'Combat Recon Ship'], ['Dreadnoughts', 'capital', 'Dreadnought', 'Lancer Dreadnought'],
+  ['Carriers', 'supercapital', 'Carrier'], ['Force Auxiliaries', 'fax', 'Force Auxiliary'], ['Supercarriers', 'supercarrier', 'Supercarrier'], ['Titans', 'titan', 'Titan'],
+  ['Rorquals', 'industrialcommand', 'Capital Industrial Ship'], ['Freighters', 'freighter', 'Freighter'], ['Jump Freighters', 'freighter', 'Jump Freighter'], ['Haulers', 'industrial', 'Hauler', 'Blockade Runner', 'Deep Space Transport']];
+const ALLI_FROM = 1797292800; /* 15 December 2026: before it only our corporation's kills were collected */
+const CP = { data: null, cls: null, who: 'corp', days: 30 };
+try { const o = JSON.parse(localStorage.getItem('nbo.camp') || '{}'); if (o.who === 'alli') CP.who = 'alli'; if ([7, 90].includes(o.days)) CP.days = o.days; } catch (_) { /* storage blocked */ }
+const iskBig = (v) => (v >= 999.5e9 ? (v / 1e12).toFixed(2) + 't' : iskText(v));
+function campSum() { /* {k, l} ships, pods and ISK, and per class [killed, lost] */
+  const age = { 7: 0, 30: 1, 90: 2 }[CP.days], z = () => ({ n: 0, pods: 0, isk: 0 }), s = { k: z(), l: z(), cls: CLASSES.map(() => [0, 0]) };
+  for (const [a, loss, ship, mine, n, isk] of CP.data.rows) { if (a > age || (CP.who === 'corp' && !mine)) continue; const g = CP.cls.get(+ship), t = loss ? s.l : s.k; t.isk += isk; if (g === 'Capsule') t.pods += n; else t.n += n; const i = CLASSES.findIndex((c) => c.indexOf(g, 2) > 0); if (i >= 0) s.cls[i][loss ? 1 : 0] += n; }
+  return s;
+}
+function campRender() {
+  const s = campSum(), many = (n, w) => n.toLocaleString('en-GB') + ' ' + w + (n === 1 ? '' : 's'), sum = s.k.isk + s.l.isk;
+  const chips = (box, list, cur, set) => { box.textContent = ''; for (const [v, label] of list) { const b = mk('button', 'chip', label); b.type = 'button'; b.setAttribute('aria-pressed', String(v === cur)); b.addEventListener('click', () => { set(v); try { localStorage.setItem('nbo.camp', JSON.stringify({ who: CP.who, days: CP.days })); } catch (_) { /* storage blocked */ } campRender(); [...box.children].find((x) => x.getAttribute('aria-pressed') === 'true').focus(); }); box.append(b); } };
+  chips($('campWho'), [['corp', 'Our corp'], ['alli', 'Alliance']], CP.who, (v) => { CP.who = v; }); chips($('campDays'), [[7, '7 days'], [30, '30 days'], [90, '90 days']], CP.days, (v) => { CP.days = v; });
+  $('campK').textContent = iskBig(s.k.isk); $('campKs').textContent = 'ISK killed · ' + many(s.k.n, 'ship') + ', ' + many(s.k.pods, 'pod');
+  $('campL').textContent = iskBig(s.l.isk); $('campLs').textContent = 'ISK lost · ' + many(s.l.n, 'ship') + ', ' + many(s.l.pods, 'pod');
+  $('campBar').style.width = (sum ? 100 * s.k.isk / sum : 50) + '%';
+  const ul = $('campCls'); ul.textContent = '';
+  CLASSES.forEach((c, i) => { const [k, l] = s.cls[i], li = mk('li', k || l ? '' : 'none'), ic = mk('i'), d = mk('div'); ic.style.setProperty('--m', 'url("art/c' + c[1] + '.png")'); ic.setAttribute('aria-hidden', 'true'); d.append(mk('b', '', k.toLocaleString('en-GB'))); if (l) d.append(mk('em', '', l.toLocaleString('en-GB') + ' lost')); d.append(mk('span', '', c[0])); li.append(ic, d); ul.append(li); });
+  const late = CP.who === 'alli' && CP.data.at / 1000 - CP.days * 86400 < ALLI_FROM; $('campNote').hidden = !late; $('campNote').textContent = 'The alliance is counted from 15 December.';
+  $('camp').hidden = false;
+}
+async function campLoad() { /* no login, an older server or no answer: the section stays away; the fight list below says what is wrong */
+  try {
+    const u = (CFG.intelUrl || '').replace(/\/$/, ''), h = await intelHead(); if (!u || !h.Authorization) return;
+    const [d, t] = await Promise.all([jget(u + '/api/v1/ours/classes', { headers: h }), jget('data/ships.json')]); if (!Array.isArray(d.rows) || !d.rows.length) return;
+    CP.cls = new Map(t.ships.map((x) => [x[0], t.groups[x[3]]])); CP.data = d; campRender();
+  } catch (_) { /* see above */ }
+}
 /* ---------- step 2 ---------- */
 function pick(f) {
   C.f = f; C.sys = [...f.sys].sort((a, b) => b[1] - a[1]).map((x) => x[0]); C.t0 = f.t0; C.t1 = f.t1; C.all = false; C.full = null; C.fullFail = false; C.side = 0; $('allK').checked = false; $('addIn').value = ''; $('sug').textContent = '';
-  $('s1').hidden = true; $('s2').hidden = false; window.scrollTo(0, 0); render2(); loadFull();
+  $('s1').hidden = true; $('camp').classList.add('away'); $('s2').hidden = false; window.scrollTo(0, 0); render2(); loadFull();
 }
 const inWin = (t) => t >= C.t0 - 60 && t <= C.t1 + 60;
 const sysCount = (i) => { let n = 0; for (const r of ROWS) if (byId.get(+r[2]) === i && inWin(r[1])) n++; return n; };
@@ -340,19 +389,19 @@ async function start() {
   for (const id of ['fD', 'fA', 'fB']) $(id).addEventListener('input', onRange);
   $('fX').addEventListener('click', () => { for (const id of ['fD', 'fA', 'fB']) $(id).value = ''; renderFights(); });
   $('custom').addEventListener('click', customGo);
-  $('fmGo').addEventListener('click', fmOpen); $('fmAdd').addEventListener('click', fmAddNames); $('fmBack').addEventListener('click', () => { $('s3').hidden = true; $('s1').hidden = false; window.scrollTo(0, 0); });
+  $('fmGo').addEventListener('click', fmOpen); $('fmAdd').addEventListener('click', fmAddNames); $('fmBack').addEventListener('click', () => { $('s3').hidden = true; $('camp').classList.remove('away'); $('s1').hidden = false; window.scrollTo(0, 0); });
   for (const id of ['fmD', 'fmA', 'fmB']) $(id).addEventListener('input', fmRender);
   $('fmBuild').addEventListener('click', (e) => { if ($('fmBuild').getAttribute('aria-disabled') === 'true') e.preventDefault(); });
   for (const [lab, h] of [['Last 2 hours', 2], ['Last 4 hours', 4], ['Last 8 hours', 8]]) { const b = mk('button', 'chip', lab); b.type = 'button'; b.addEventListener('click', () => { const n = Math.floor(Date.now() / 1000); fmSetWin(n - h * 3600, n); fmRender(); }); $('fmQuick').append(b); }
   if (new URLSearchParams(location.search).has('follow')) fmOpen();
   $('more').addEventListener('click', () => { SHOWALL = true; renderFights(); });
   $('zkgo').addEventListener('click', pasteGo); $('zkin').addEventListener('keydown', (e) => { if (e.key === 'Enter') pasteGo(); });
-  $('back').addEventListener('click', () => { C.f = null; $('s2').hidden = true; $('s1').hidden = false; window.scrollTo(0, 0); });
+  $('back').addEventListener('click', () => { C.f = null; $('s2').hidden = true; $('camp').classList.remove('away'); $('s1').hidden = false; window.scrollTo(0, 0); });
   $('addIn').addEventListener('input', addSug);
   $('allK').addEventListener('change', () => { C.all = $('allK').checked; render2(); });
   for (const b of document.querySelectorAll('[data-t]')) b.addEventListener('click', () => { const [w, d] = b.dataset.t.split(',').map(Number); shift(w, d); });
   $('build').addEventListener('click', (e) => { if ($('build').getAttribute('aria-disabled') === 'true') e.preventDefault(); });
-  loadFights();
+  loadFights().then(campLoad);
 }
 start();
 </script>

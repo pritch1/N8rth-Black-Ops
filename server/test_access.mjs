@@ -30,7 +30,7 @@ const PROBE = {
   home: async (id) => ok(await ask(id, '/r/n8rth/roster')),
   bridges: async (id) => /Jita/.test(((await ask(id, '/shared')).j || {}).ansi || ''),
   intel: (id) => intel(id, '/api/v1/summary'),
-  fights: (id) => intel(id, '/api/v1/ours?days=1'),
+  fights: async (id) => { const a = await intel(id, '/api/v1/ours?days=1'), b = await intel(id, '/api/v1/ours/classes'); return a === b ? a : 'differs: ' + a + ' ' + b; },
   'see.all': async (id) => names(await ask(id, '/r/n8rth/roster')).includes(11),
   'see.hidden': async (id) => names(await ask(id, '/r/n8rth/roster?force=1')).includes(10),
   'op.set': async (id) => ok(await ask(id, '/r/n8rth/op', { target: 30000142, route: [] })),

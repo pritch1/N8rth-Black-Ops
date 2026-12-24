@@ -65,6 +65,19 @@ await W.refreshIntel(DB, minute);
   { const l = x.j.kills.find((k) => k[0] === 13), w = x.j.kills.find((k) => k[0] === 15);
     check('0.17.3: each row names our corps on it: the victim corp on a loss, our attackers\' corps on a kill (not the enemy\'s)', l && JSON.stringify(l[5]) === '[4242]' && w && JSON.stringify(w[5]) === '[5]', JSON.stringify([l, w])); }
   const now = Math.floor(Date.now() / 1000);
+  { /* 0.17.15: the campaign */
+    const put = (id, days, loss, corp, ship, isk) => sq.prepare('INSERT INTO our_kill VALUES(?,?,?,?,?,?)').run(id, now - days * 86400, 30002537, isk, loss, JSON.stringify({ id, v: [98335809, loss ? corp : 77, 99, ship, 98335809], a: [[1, loss ? 98335809 : corp, 99, 587, 10, 1]] }));
+    put(901, 2, 0, 98335809, 11567, 100e9); put(902, 20, 0, 98335809, 11567, 90e9); put(903, 60, 0, 5, 11567, 80e9); put(904, 3, 1, 98335809, 22430, 2e9); put(905, 3, 1, 5, 22430, 1e9);
+    const c = await rq('/api/v1/ours/classes'), has = (...w) => c.j.rows.some((r) => JSON.stringify(r) === JSON.stringify(w));
+    check('campaign: kills per ship type and age, ours apart from the alliance\'s', c.s === 200 && c.j.corp === 98335809 && has(0, 0, 11567, 1, 1, 100e9) && has(1, 0, 11567, 1, 1, 90e9) && has(2, 0, 11567, 0, 1, 80e9), JSON.stringify(c.j.rows));
+    check('...a loss counts as ours by the pilot who lost the ship, not by who shot it', has(0, 1, 22430, 1, 1, 2e9) && has(0, 1, 22430, 0, 1, 1e9));
+    check('...and it says from when it counts, not how much it read', c.j.from === now - 60 * 86400 && !('read' in c.j));
+    put(906, 1, 0, 98335809, 11567, 1); let v = await W.campaign(env); check('...the answer is kept in the database, not added up for every reader', v.at === c.j.at);
+    const old = (o) => sq.prepare("UPDATE collector_state SET value=? WHERE key='campaign'").run(JSON.stringify({ ...v, ...o }));
+    old({ at: Date.now() - 16 * 60000, read: 100000 }); check('...the more there is to read, the longer it is kept', (await W.campaign(env)).rows.length === v.rows.length && (await W.campaign(env)).at < Date.now() - 900000);
+    old({ at: Date.now() - 16 * 60000, read: 100 }); v = await W.campaign(env); check('...and made again after 15 minutes', v.at > Date.now() - 60000 && v.rows.some((r) => r[0] === 0 && r[1] === 0 && r[2] === 11567 && r[4] === 2), JSON.stringify(v.rows));
+    sq.prepare('DELETE FROM our_kill WHERE id>900').run();
+  }
   x = await rq('/api/v1/ours/full?from=' + (now - 3600) + '&to=' + now);
   const f = x.j.kills && x.j.kills.find((k) => k.id === 13), big = x.j.kills && x.j.kills.find((k) => k.id === 15);
   check('battle report data: every attacker with corp, alliance, ship, damage and final blow', x.s === 200 && f && f.a.length === 3 && f.a[2][2] === 55 && f.a[2][3] === 24690 && f.a[2][5] === 1 && f.v[2] === 99, JSON.stringify(f));

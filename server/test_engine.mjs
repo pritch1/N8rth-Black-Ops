@@ -63,6 +63,9 @@ try {
   const db = await mf.getD1Database('DB', 'intel'); await db.exec('CREATE TABLE collector_state (key TEXT PRIMARY KEY, value TEXT, updated_at INTEGER)');
   r = await ask('intel', '/api/v1/health'); check('the intel server starts', r.s === 200 && r.j.ok, say(r));
   r = await ask('intel', '/api/v1/summary', T.pilot); check('a pilot of the corporation may read the intel', r.s === 200, say(r));
+  await db.exec('CREATE TABLE our_kill (id INTEGER PRIMARY KEY, t INTEGER NOT NULL, sys INTEGER NOT NULL, isk REAL NOT NULL, loss INTEGER NOT NULL, data TEXT NOT NULL)');
+  for (const [id, loss, corp] of [[1, 0, 98335809], [2, 0, 5], [3, 1, 98335809]]) await db.prepare('INSERT INTO our_kill VALUES(?,?,?,?,?,?)').bind(id, Math.floor(Date.now() / 1000) - 3600, 30002537, 5e9, loss, JSON.stringify({ v: [1, loss ? corp : 77, 99, 11567, 0], a: [[2, loss ? 77 : corp, 99, 587, 1, 1]] })).run();
+  r = await ask('intel', '/api/v1/ours/classes', T.pilot); check('the campaign counters: the real database adds them up and keeps them', r.s === 200 && JSON.stringify(r.j.rows) === '[[0,0,11567,0,1,5000000000],[0,0,11567,1,1,5000000000],[0,1,11567,1,1,5000000000]]' && !!(await db.prepare("SELECT value FROM collector_state WHERE key='campaign'").first()), say(r));
   r = await ask('intel', '/api/v1/summary', T.out); check('...another corporation may not', r.s === 403, say(r));
   r = await ask('intel', '/api/v1/summary'); check('...nor somebody without a login', r.s === 401, say(r));
   /* the four faults the reviewer found on 23 Dec 2026 (relay 0.17.27) */
