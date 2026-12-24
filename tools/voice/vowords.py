@@ -16,6 +16,7 @@ def number(n):
 def spoken(s):
     """the page has already spelled system codes and times (voSay); what is left are plain numbers"""
     s = re.sub(r'(\d),(\d{3})\b', r'\1\2', s)
+    s = re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', s)  # pilots' names: NapoleonBornToParty
     s = re.sub(r'\b(\d+)\.(\d+)', lambda m: number(int(m[1])) + ' point ' + ' '.join(ONES[int(c)] for c in m[2]), s)
     s = re.sub(r'\d+', lambda m: number(int(m[0])), s)
     s = re.sub(r'\bisk\b', 'isk', s, flags=re.I)

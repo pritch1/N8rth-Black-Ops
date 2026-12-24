@@ -7,7 +7,7 @@ Says nothing about the fight on the screen: the log of a public repository is pu
 import sys, os, json, re, subprocess, difflib, time
 import numpy as np, soundfile as sf
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import words as W
+import vowords as W
 
 M = os.environ.get('MODELS', 'models') + '/'; PRIVATE = os.environ.get('PRIVATE', ''); TALK = os.environ.get('TALK') == '1'
 K, S = M + 'kokoro-multi-lang-v1_0/', M + 'sherpa-onnx-supertonic-3-tts-int8-2026-05-11/'
