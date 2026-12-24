@@ -39,6 +39,7 @@ function voSay(s) {
 /* every presenter's words for this report, as the voice maker reads them (tools/voice) */
 const voWords = () => ({ v: 1, words: Object.fromEntries(Object.keys(PRESENTERS).map((who) => [who, voScript(who).map((b) => ({ kind: b.kind, t: b.t, s: b.s.map(voSay) }))])) });
 /* ---------- the voice ---------- */
+const WORDS_ON = /[?&]words=1\b/.test(location.search); /* read now: the address becomes a short link once the report is there */
 const VOICE_ON = /[?&]listen=1\b/.test(location.search); /* the presenters' own voices are not built in yet; the phone's voices were turned down, so Listen shows only when asked for in the address */
 const VO = { on: false, open: false, b: 0, s: 0, run: 0, go: 0, script: null, follow: true, gap: 1, bad: 0, u: null, lock: null, cfg: { who: 'jarvis', speed: 1, voice: {} } }, SYN = window.speechSynthesis;
 try { const o = JSON.parse(localStorage.getItem('nbo.presenter') || '{}'); if (PRESENTERS[o.who]) VO.cfg.who = o.who; if (o.speed >= 0.7 && o.speed <= 1.4) VO.cfg.speed = o.speed; if (o.voice && typeof o.voice === 'object') VO.cfg.voice = o.voice; } catch (_) { /* no storage */ }
@@ -91,7 +92,7 @@ function voFill() { /* the voices this device has */
 }
 function voReady() { /* another report, or a group moved: what was being read is no longer true */
   if (VO.open) voClose();
-  if (/[?&]words=1\b/.test(location.search)) { const w = $('voWords') || document.body.appendChild(Object.assign(document.createElement('pre'), { id: 'voWords' })); w.textContent = JSON.stringify(voWords()); } /* for the voice maker */
+  if (WORDS_ON) { const w = $('voWords') || document.body.appendChild(Object.assign(document.createElement('pre'), { id: 'voWords' })); w.textContent = JSON.stringify(voWords()); } /* for the voice maker */
   document.body.classList.toggle('no-voice', !VOICE_ON || !SYN || !window.SpeechSynthesisUtterance || !D.K.length || !!D.neutral || !(N.losses.length || N.wins.some((k) => k.at.some((x) => !x.foe)))); /* a fight without us: "we" would be wrong */
 }
 function bindVoice() {
