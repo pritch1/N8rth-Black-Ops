@@ -38,6 +38,7 @@ const PROBE = {
   'fleet.key': async (id) => ok(await ask(id, '/r/n8rth/fleetkey', { stop: true })),
   'report.save': async (id) => { const r = await ask(id, '/r/n8rth/rep', REP); return r.s === 200 || (r.j && r.j.error === 'bad_report'); },
   'alert.send': async (id) => ok(await ask(id, '/r/n8rth/alert', { kind: 'camp', key: 'x', text: 'x' })),
+  'send.out': async (id) => { const a = ok(await ask(id, '/r/n8rth/send')), b = await ask(id, '/r/n8rth/send', { op: 'go', list: [[11, 30000142]] }); return a === (b.s === 200 || (b.j && b.j.error === 'nobody')) ? a : 'PARTLY'; },
   'room.admin': async (id) => ok(await ask(id, '/r/n8rth/admin')),
   'users.read': async (id) => ok(await ask(id, '/roles')),
   'roles.hunter': async (id) => ok(await ask(id, '/roles', { op: 'unapprove', id: 1 })),
@@ -47,7 +48,7 @@ const PROBE = {
   'locator.alerts': async (id) => { const r = await ask(id, '/loc'); return ok(r) && Array.isArray(r.j.alerts); },
   owner: async (id) => { const a = ok(await ask(id, '/shared', { ansi: 'Jita » Perimeter', harb: [] })), b = (await ask(id, '/feedback')).s === 200, c = (await ask(id, '/card')).s === 200; return a && b && c ? true : a || b || c ? 'PARTLY' : false; },
 };
-const BASE = 'home bridges intel fights', LEAD = BASE + ' see.all op.set fleet.run fleet.key report.save alert.send users.read roles.hunter', BOSS = LEAD + ' see.hidden room.admin roles.staff';
+const BASE = 'home bridges intel fights', LEAD = BASE + ' see.all op.set fleet.run fleet.key report.save alert.send send.out users.read roles.hunter', BOSS = LEAD + ' see.hidden room.admin roles.staff';
 const EXPECT = [
   ['a pilot of another corporation', 9, ''], ['a former FC, Admin and Locator who left the corporation', 8, ''], ['a pilot of the alliance (not open to them today)', 6, ''], ['an alliance pilot who was given FC (not open today)', 7, ''],
   ['a pilot of the corporation', 1, BASE], ['a hunter', 2, BASE], ['a Locator', 5, BASE + ' locator'],

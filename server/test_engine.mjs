@@ -22,8 +22,11 @@ async function eve(request) { /* everything the servers ask outside comes here: 
   const u = request.url; out.push(u);
   if (u.includes('/oauth/jwks')) return !S.keys ? new Response('', { status: 503 }) : Response.json({ keys: [{ ...pub, kid: 'k1', alg: 'RS256' }] });
   if (u.includes('/characters/affiliation/')) return Response.json((await request.json()).filter((i) => CORP[i]).map((i) => ({ character_id: i, corporation_id: CORP[i], alliance_id: 500 })));
-  if (u.includes('/oauth/token')) { const id = +new URLSearchParams(await request.text()).get('refresh_token').split('-')[1]; return Response.json({ access_token: await token(id, 'Pilot ' + id, 'client123', ['esi-fleets.read_fleet.v1']), expires_in: 1200, refresh_token: 'refresh-' + id + '-x' }); }
+  if (u.includes('/oauth/token')) { const id = +new URLSearchParams(await request.text()).get('refresh_token').split('-')[1]; return Response.json({ access_token: await token(id, 'Pilot ' + id, 'client123', ['esi-fleets.read_fleet.v1', 'esi-ui.write_waypoint.v1']), expires_in: 1200, refresh_token: 'refresh-' + id + '-x' }); }
   if (/characters\/\d+\/fleet\//.test(u)) { if (S.slow) { S.asked = true; await wait(S.slow); } return S.fleet ? Response.json({ fleet_id: 900, fleet_boss_id: 2 }) : new Response('', { status: 404 }); }
+  if (/characters\/\d+\/online\//.test(u)) return Response.json({ online: true });
+  if (/characters\/\d+\/location\//.test(u)) return Response.json({ solar_system_id: 30000142 });
+  if (/autopilot\/waypoint/.test(u)) return new Response(null, { status: 204 });
   return new Response('', { status: 404 });
 }
 const files = (dir) => fs.readdirSync(path.join(ROOT, dir)).filter((f) => /^\w+\.js$/.test(f)).map((f) => ({ type: 'ESModule', path: dir + '/' + f, contents: fs.readFileSync(path.join(ROOT, dir, f), 'utf8') }));
@@ -54,6 +57,8 @@ try {
   r = await ask('relay', '/roles', T.admin, { op: 'grantFC', id: 2, name: 'Pilot Two' }); check('...and can give a role', r.s === 200 && /Pilot Two/.test(r.t), say(r));
   r = await ask('relay', '/shared', T.pilot); check('shared bridges and structures can be read', r.s === 200, say(r));
   r = await ask('relay', '/loc', T.admin); check('the locator answers its owner', r.s === 200, say(r));
+  r = await ask('relay', '/roles', T.admin, { op: 'grantHunter', id: 2, name: 'Pilot Two' }); r = await ask('relay', '/r/n8rth/send', T.pilot, { op: 'key', rt: 'refresh-2', cid: 'client123' }); check('Send out: a hunter lets the server set the destination', r.s === 200 && r.j.send.key === true, say(r));
+  r = await ask('relay', '/r/n8rth/send', T.admin, { op: 'go', list: [[2, 30000144]] }); check('...and it is set in EVE', r.s === 200 && r.j.pilots.find((p) => p.id === 2).order.st === 'set' && out.some((u) => /waypoint.*30000144/.test(u)), say(r));
   r = await ask('relay', '/feedback', T.pilot, { text: 'a note from the engine test', v: '0.0.0' }); check('a feedback note is taken', r.s === 200, say(r));
   r = await ask('relay', '/r/n8rth/admin', T.admin); check('the Admin page of the room opens', r.s === 200, say(r));
   r = await ask('relay', '/r/n8rth/leave', T.pilot, {}); check('a pilot can leave', r.s === 200, say(r));

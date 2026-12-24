@@ -297,7 +297,15 @@
         </div></details>
         <div class="sub">No kills does not mean safe.</div>
       </div>
-      <div class="sp" data-page="hunters" hidden><div id="huBody" class="hub" aria-live="polite"></div><div class="sub">Private: only pilots of the corporation with an EVE login see anything. Locations live in the relay's memory only; switch to OFF (or log out) before you close the page. <button type="button" class="alink" data-about>Privacy</button></div></div>
+      <div class="sp" data-page="hunters" hidden>
+        <div id="soTabs" class="sotabs" role="group" aria-label="HUNTERS" hidden><button type="button" data-so="pilots" aria-pressed="true">Pilots</button><button type="button" data-so="send" aria-pressed="false">Send out</button></div>
+        <div id="soBody" hidden>
+          <div id="soPlan"><div class="sofrom"><label for="soFrom">From</label><input id="soFrom" type="text" data-sys placeholder="Staging" autocomplete="off" spellcheck="false"></div><button id="soSug" class="btn" type="button">Suggest a spread</button><select id="soLoad" aria-label="Load a saved plan" hidden></select></div>
+          <div id="soErr" class="sub warnl" role="status" hidden></div>
+          <div id="soRows"></div>
+          <div class="soft"><button id="soSave" class="btn" type="button">Save plan</button><button id="soGo" class="btn pri" type="button">Send</button><button id="soEdit" class="btn" type="button" hidden>Change</button><button id="soBack" class="btn" type="button" hidden>Recall all</button></div>
+        </div>
+        <div id="huBody" class="hub" aria-live="polite"></div><div class="sub">Private: only pilots of the corporation with an EVE login see anything. Switch to OFF (or log out) to stop sharing. <button type="button" class="alink" data-about>Privacy</button></div></div>
       <div class="sp" data-page="pulse" hidden>
         <div class="seg puseg" id="puSeg" role="group" aria-label="What to show"><button type="button" data-pv="sys">System</button><button type="button" data-pv="hunt">Hunting</button><button type="button" data-pv="camp">Camps</button></div>
         <div id="puSysRow" class="row"><input id="puSys" type="search" data-sys placeholder="Another system…" aria-label="Show another system" autocomplete="off" spellcheck="false"><button id="puSysGo" class="btn sm" type="button">Show</button></div>
@@ -328,6 +336,7 @@
     <ol id="histList"></ol>
   </div>
 </div>
+<div id="soCard" role="status" hidden></div>
 <div id="invite" class="overlay" hidden>
   <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="inviteT" aria-describedby="inviteTx">
     <div class="dh"><h2 id="inviteT">Share?</h2></div>
@@ -414,6 +423,7 @@
         <li><b>Locations and blue timers:</b> HUNTERS keeps them in memory only, never on disk. They go when you switch OFF, or when nobody has been online for a few minutes.</li>
         <li><b>Fleet up</b> (FC/Admin): while a fleet is up, the in-game fleet boss's page reads EVE's fleet member list once a minute and shows every member's system and ship to FCs and Admins only (members who choose HIDDEN are left out). Systems are kept in the server's memory only; the fleet record keeps names, ships and the fleet's systems.</li>
         <li><b>HUNTERS</b>: when you log in with EVE you share your location there (switch it OFF or HIDDEN at any time). Other pilots see only their own pin; the FCs and the Admin see everyone.</li>
+        <li><b>Send out</b> (hunters and trouble makers): the system an FC gave you, for 6 hours. Only you and the FCs and Admins see it. If you press "Allow with the browser closed", one more EVE login gives our server a key that can do three things: set your destination, see whether you are in the game, and see where you are. It asks EVE that only while an FC has Send out open or sends you somewhere. The key is kept encrypted and deleted when you switch it off, when you are no longer a Hunter, when you leave the corporation or when EVE revokes it. Sharing OFF, HIDDEN or logging out here stops the look-ups too.</li>
         <li><b>Server fleet read</b> (fleet bosses who choose it, Ops › Let the server read my fleet): a second EVE login that asks only for the fleet permission. Its key is kept by our server, encrypted, used only to read that pilot's fleet once a minute while a fleet is up, and deleted on Stop, when EVE revokes it (you can revoke it on EVE's own site), or after 30 days unused. Your main login still stays in this browser.</li>
         <li><b>Feedback</b> (Settings › Send feedback): your note, the page version, and your character name if you are logged in. Only the page Admin reads it; kept 90 days. Your address is used only to limit how many notes are sent and is not stored.</li>
         <li><b>Settings of HUNTERS and Ops</b> (kept until changed, with no automatic expiry): settings, the Discord webhook address (if set), and the name and ID of every pilot who has used it. The shared op is kept for up to 24 hours. A fleet record (pilot names, ship types, the fleet's systems) is kept until 24 hours after the fleet ends.</li>

@@ -23,7 +23,7 @@ export const jwtScopes = (t) => { try { return [].concat(b64uJson(String(t).spli
 export const Keys = (Base) => class extends Base {
   /* ---------- 0.17.9: the server reads the EVE fleet itself ---------- */
   async fkAccess(id, k, scope = FK_SCOPE) { /* a fresh access token from the stored refresh token; keeps the new refresh token if EVE rotates it */
-    const mem = (this.fkTok = this.fkTok || new Map()), hit = mem.get(id);
+    const mem = (this.fkTok = this.fkTok || new Map()), mk = scope === "esi-ui.write_waypoint.v1" ? "w" + id : id, hit = mem.get(mk); /* 0.17.29: a pilot can have two keys here: fleet, and destinations */
     if (hit && hit.exp > Date.now()) return hit.at;
     const rt = await fkOpen(this.env, id, k);
     const r = await fetch(TOKEN_URL, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json", "User-Agent": UA }, body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(rt) + "&client_id=" + encodeURIComponent(k.cid) });
@@ -33,7 +33,7 @@ export const Keys = (Base) => class extends Base {
     if (!who || who.id !== id) throw Object.assign(new Error("wrong_character"), { kind: "revoked" });
     if (!jwtScopes(j.access_token).includes(scope)) throw Object.assign(new Error(scope === FK_SCOPE ? "no_fleet_scope" : "no_permission"), { kind: "revoked" });
     if (j.refresh_token && j.refresh_token !== rt) { const box = await fkSeal(this.env, id, String(j.refresh_token)); k.c = box.c; k.iv = box.iv; k.rot = true; }
-    mem.set(id, { at: j.access_token, exp: Date.now() + Math.max(60, (+j.expires_in || 1200) - 90) * 1000 });
+    mem.set(mk, { at: j.access_token, exp: Date.now() + Math.max(60, (+j.expires_in || 1200) - 90) * 1000 });
     return j.access_token;
   }
 };

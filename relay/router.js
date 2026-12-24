@@ -33,7 +33,7 @@ export async function handle(request, env, fetcher = fetch) {
     const r = await env.ROOMS.get(env.ROOMS.idFromName("__reports")).fetch(new Request("https://room/rep-get?id=" + rp[1]));
     return new Response(r.body, { status: r.status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": r.status === 200 ? "public, max-age=300" : "no-store", ...cors(request) } });
   }
-  const m = /^\/r\/([a-z0-9-]{3,40})\/(report|roster|sync|leave|admin|me|op|alert|fleet|fleetkey|rep)$/.exec(url.pathname);
+  const m = /^\/r\/([a-z0-9-]{3,40})\/(report|roster|sync|leave|admin|me|op|alert|fleet|fleetkey|rep|send)$/.exec(url.pathname);
   if (!m || m[1] !== HOME_ROOM) return nothing(request); /* 0.17.25: private rooms are gone; the name stays in the address for pages from before */
   const { who, stop, left } = await signedIn(request, env, fetcher);
   if (left) { /* 0.17.18: no longer in the corporation: off the roster at once, and no fleet key is kept */
