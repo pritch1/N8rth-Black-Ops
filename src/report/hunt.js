@@ -46,9 +46,12 @@ async function stripeOf(corp, them) {
 const shipsOnly = (a) => a.filter((k) => !isPod(k.sid)).length;
 const landed = () => N.arrive !== null && (D.demo || D.arriveThere); /* a recorded jump into the system of the first kill */
 const firstWin = () => N.wins.find((k) => !isPod(k.sid)) || N.wins[0];
+const bare = (s) => String(s).replace(/\.$/, ''); /* "Weapons Of Mass Production." */
+const longDur = (m) => (m >= 60 ? Math.floor(Math.round(m) / 60) + 'h ' + Math.round(m) % 60 + 'm' : dur(m));
+const wordy = (s) => { const n = Math.max(...String(s).split(/[\s-]+/).map((x) => x.length)); return n > 15 ? ' xs' : n > 11 ? ' s' : ''; }; /* long names in smaller letters, never broken in the middle */
 function huntHead(us, them) {
   if (!D.K.length) return 'A quiet night'; if (!N.wins.length && !N.losses.length) return 'Not our fight'; const e = N.eff;
-  return e >= 55 ? us.name + ' won the night' : e >= 45 ? 'A close one' : !D.demo && !D.G.some((g) => g.side === 'B') ? 'A bad night' : them.name + ' won the night';
+  return e >= 55 ? bare(us.name) + ' won the night' : e >= 45 ? 'A close one' : !D.demo && !D.G.some((g) => g.side === 'B') ? 'A bad night' : bare(them.name) + ' won the night';
 }
 function huntSteps() { /* only what is known: the landing needs a fleet record with a jump in it */
   const out = [], add = (t, n, s, i) => out.push({ t, n, s, i });
@@ -57,14 +60,14 @@ function huntSteps() { /* only what is known: the landing needs a fleet record w
   if (landed()) add(N.arrive, 'Cyno up', D.arriveBy ? D.arriveBy + ' jumps first' : 'The bridge opens');
   if (first) add(first.t, first.t <= D.K[0].t ? 'First blood' : 'First kill', landed() && first.t > N.arrive ? dur(first.t - N.arrive) + ' after the cyno' : first.ship + ', ' + iskS(first.isk), first.i);
   if (N.best && N.best !== first) add(N.best.t, 'The big one', N.best.ship + ', ' + iskS(N.best.isk), N.best.i);
-  if (N.ouch && N.iskL > N.iskK) add(N.ouch.t, 'The bad one', N.ouch.ship + ', ' + iskS(N.ouch.isk), N.ouch.i);
+  if (N.ouch && !isPod(N.ouch.sid) && (N.iskL > N.iskK || N.ouch.isk > N.best.isk)) add(N.ouch.t, 'The bad one', N.ouch.ship + ', ' + iskS(N.ouch.isk), N.ouch.i);
   if (D.K.length) add(D.fleet ? Math.max(D.end, N.t1) : N.t1, 'Gone', D.fleet ? D.P.filter((p) => p.d === null).length + ' of ' + D.P.length + ' home' : 'The last kill');
   return out.sort((a, b) => a.t - b.t);
 }
 function bigAward(k, title, say, cls) {
   const sid = hsid(k); return '<button type="button" class="card ' + cls + '" data-kill="' + k.i + '"><span class="tx"><span class="hd">' + title + emblem(sid) + '</span><span><span class="v">' + iskS(k.isk) + '</span><br><span class="w">' + E(k.ship + ', ' + k.vn) + '</span><br>' + E(say) + builtBy(sid) + '</span></span><span class="pc">' + hpic(sid, 1024, k.ship) + corner(sid) + '</span></button>';
 }
-const smallAward = (title, who, why, x, item) => { const sid = item ? 0 : hsid(x); return '<div class="sm">' + (item ? (D.demo || D.lite ? '' : '<div class="pc item"><img alt="" loading="lazy" src="' + IMG + '/types/' + (+item) + '/icon?size=64"></div>') : '<div class="pc">' + hpic(sid, 512, x.ship) + corner(sid) + '</div>') + '<div class="tx"><div><div class="a">' + E(title) + '</div><div class="w">' + E(who) + '</div><div class="y">' + E(why) + '</div></div>' + (item ? '' : emblem(sid)) + '</div></div>'; };
+const smallAward = (title, who, why, x, item) => { const sid = item ? 0 : hsid(x); return '<div class="sm">' + (item ? (D.demo || D.lite ? '' : '<div class="pc item"><img alt="" loading="lazy" src="' + IMG + '/types/' + (+item) + '/icon?size=64"></div>') : '<div class="pc">' + hpic(sid, 512, x.ship) + corner(sid) + '</div>') + '<div class="tx"><div class="ah"><div class="a">' + E(title) + '</div>' + (item ? '' : emblem(sid)) + '</div><div class="w' + wordy(who) + '">' + E(who) + '</div><div class="y">' + E(why) + '</div></div></div>'; };
 function lobby() { /* Back to the lobby: the most pods sent home; without a single pod it goes to the most final blows */
   const m = new Map(); for (const k of N.wins) if (isPod(k.sid) && k.fbx && !k.fbx.foe) { const e = m.get(k.fbx.id) || { x: k.fbx, n: 0 }; e.n++; m.set(k.fbx.id, e); }
   if (D.demo) { const p = D.P.find((q) => q.ship === 'Purifier'); return { n: p.n, ship: p.ship, sid: p.sid, pods: 2 }; }
@@ -89,7 +92,7 @@ function plates(list, big, foot) { /* list: { sid, ship, w (what its size stands
   return all.map((e) => {
     const hs = e.hs.sort((a, b) => b.w - a.w), show = hs.filter((x) => x.sid).slice(0, all.length > 6 ? 4 : 7), rest = new Map(); for (const x of hs) if (!show.includes(x)) rest.set(x.ship, (rest.get(x.ship) || 0) + x.n);
     const px = (x) => Math.round(68 + (big - 68) * Math.sqrt(x.w / max)), grow = (0.55 + 3 * Math.sqrt(e.w / tot)).toFixed(2);
-    return '<article class="plate" style="flex:' + grow + ' 1 ' + Math.min(420, Math.max(215, 46 + show.slice(0, 2).reduce((t, x) => t + px(x), 0))) + 'px' + (e.f ? ';background:' + FACT[e.f][1] : '') + '">' + (e.f ? '<img class="bk" alt="" loading="lazy" src="art/b' + e.f + '.png">' : '') + '<div class="hd">' + (e.f ? '<img alt="" src="art/f' + e.f + '.png">' : '') + '<div class="nm">' + E(e.f ? FACT[e.f][0] : 'Others') + '<small>' + E(foot(e)) + '</small></div></div><div class="ct">' + e.n + '</div><div class="hulls2">' +
+    return '<article class="plate" style="flex:' + grow + ' 1 ' + Math.min(420, Math.max(e.f && FACT[e.f][0].length > 16 ? 285 : 215, 46 + show.slice(0, 2).reduce((t, x) => t + px(x), 0))) + 'px' + (e.f ? ';background:' + FACT[e.f][1] : '') + '">' + (e.f ? '<img class="bk" alt="" loading="lazy" src="art/b' + e.f + '.png">' : '') + '<div class="hd">' + (e.f ? '<img alt="" src="art/f' + e.f + '.png">' : '') + '<div class="nm' + (e.f && FACT[e.f][0].length > 16 ? ' s' : '') + '">' + E(e.f ? FACT[e.f][0] : 'Others') + '<small>' + E(foot(e)) + '</small></div></div><div class="ct">' + e.n + '</div><div class="hulls2">' +
       show.map((x) => '<div class="hu" style="width:' + px(x) + 'px"><div class="pc">' + hpic(x.sid, 512, x.ship) + corner(x.sid) + '</div><b>' + E(x.ship) + '</b><span>' + E(x.note) + '</span>' + makerMark(hullOf(x.sid)[2], 'mk') + '</div>').join('') + '</div>' +
       (rest.size ? '<div class="rest">and ' + E([...rest].slice(0, 6).map(([n, c]) => c + ' ' + n).join(', ') + (rest.size > 6 ? ' and more' : '')) + '</div>' : '') + '</article>';
   }).join('');
@@ -103,8 +106,8 @@ function huntPlates() {
 }
 function huntFacts() {
   const f = [], first = firstWin(), pods = N.wins.filter((k) => isPod(k.sid)).length;
-  if (landed() && first && first.t >= N.arrive) f.push([dur(first.t - N.arrive), 'from the cyno to the first kill']);
-  if (D.K.length > 1) f.push([dur(N.t1 - N.t0), 'from the first kill to the last']);
+  if (landed() && first && first.t >= N.arrive) f.push([longDur(first.t - N.arrive), 'from the cyno to the first kill']);
+  if (D.K.length > 1) f.push([longDur(N.t1 - N.t0), 'from the first kill to the last']);
   if (N.wins.length || N.losses.length) f.push([N.eff + '%', 'of the ISK that died was theirs']);
   if (N.drops !== null && N.wins.length) f.push([iskS(N.drops), 'dropped']);
   if (pods) f.push([String(pods), 'pod' + (pods === 1 ? '' : 's') + ' sent back to the lobby']);
