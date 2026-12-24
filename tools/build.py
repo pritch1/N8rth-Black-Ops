@@ -10,8 +10,8 @@ from urllib.parse import urlparse
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 CSS = ["core.css"]
 JS = ["core.js", "map.js", "range.js", "fuel.js","target.js", "login.js", "land.js", "me.js", "shell.js", "sysbox.js", "fleet.js", "timers.js", "intel.js", "chat.js", "plan.js", "gates.js", "kills.js", "hunters.js", "ops.js", "br.js", "status.js", "pulse.js", "foe.js", "shared.js", "roles.js", "locator.js", "feedback.js", "ui.js", "main.js"]
-REPORT_CSS = ["top-cards.css", "sections.css", "roam-sides.css", "phone.css"]  # src/report/
-REPORT_JS = ["banter.js", "ship-marks.js", "basics.js", "demo.js", "links.js", "kill-data.js", "zkill.js", "load.js", "build-fight.js", "numbers-hero.js", "kill-card.js", "trophies.js", "timeline.js", "bridge-ships-route.js", "share.js", "sides.js", "roam-map.js", "move-commentary.js", "story.js", "minute-timeline.js", "views.js", "page.js"]
+REPORT_CSS = ["top-cards.css", "sections.css", "roam-sides.css", "phone.css", "hunt.css"]  # src/report/
+REPORT_JS = ["banter.js", "ship-marks.js", "basics.js", "demo.js", "links.js", "kill-data.js", "zkill.js", "load.js", "build-fight.js", "numbers-hero.js", "kill-card.js", "trophies.js", "timeline.js", "bridge-ships-route.js", "share.js", "sides.js", "roam-map.js", "move-commentary.js", "story.js", "minute-timeline.js", "views.js", "hunt.js", "hunt-play.js", "page.js"]
 
 
 def read(*p):
@@ -66,7 +66,7 @@ def report_csp(html, login=False):
     cfg = json.load(open(os.path.join(ROOT, "data", "config.json"), encoding="utf-8"))
     own = sorted({"%s://%s" % (urlparse(cfg[k]).scheme, urlparse(cfg[k]).netloc) for k in ("relayUrl", "intelUrl") if cfg.get(k)})
     connect = ["'self'", "https://esi.evetech.net", "https://zkillboard.com"] + (["https://login.eveonline.com"] if login else []) + own  # 0.17.67: build.html renews the map's login
-    return "; ".join(["default-src 'none'", "script-src 'sha256-%s'" % digest, "style-src 'unsafe-inline'", "img-src data: https://images.evetech.net", "font-src data:",
+    return "; ".join(["default-src 'none'", "script-src 'sha256-%s'" % digest, "style-src 'unsafe-inline'", "img-src 'self' data: https://images.evetech.net", "font-src 'self' data:",
                       "connect-src " + " ".join(dict.fromkeys(connect)), "base-uri 'none'", "form-action 'none'", "object-src 'none'"])
 
 
@@ -109,9 +109,13 @@ def build_report(version):
             with open(os.path.join(d, page), "w", encoding="utf-8") as f:
                 f.write(html)
         print("built %s  %.0f KB" % (page, os.path.getsize(os.path.join(ROOT, "dist", page)) / 1024))
-    for name in ("config.json", "ships.json", "universe.json"):  # the report and build pages read these; dist/ gets a copy for the tests (the site root already has data/)
+    for name in ("config.json", "ships.json", "universe.json", "hulls.json"):  # the report and build pages read these; dist/ gets a copy for the tests (the site root already has data/)
         os.makedirs(os.path.join(ROOT, "dist", "data"), exist_ok=True)
         open(os.path.join(ROOT, "dist", "data", name), "wb").write(open(os.path.join(ROOT, "data", name), "rb").read())
+
+    os.makedirs(os.path.join(ROOT, "dist", "art"), exist_ok=True)
+    for name in sorted(os.listdir(os.path.join(ROOT, "art"))):  # EVE's emblems and marks for "The hunt", and its two typefaces
+        open(os.path.join(ROOT, "dist", "art", name), "wb").write(open(os.path.join(ROOT, "art", name), "rb").read())
 
 
 def main():

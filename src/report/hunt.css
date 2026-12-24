@@ -1,0 +1,106 @@
+/* The second look of the report, "The hunt": everything under #hunt, and what is hidden while it is on. */
+@font-face{font-family:"NBO Saira";font-weight:700;src:url(art/saira700.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"NBO Saira";font-weight:800;src:url(art/saira800.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"NBO Barlow";font-weight:500;src:url(art/barlow500.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"NBO Barlow";font-weight:700;src:url(art/barlow700.woff2) format("woff2");font-display:swap}
+.lookseg{vertical-align:middle}.lookseg button{min-height:38px;font-size:14px}
+@media (max-width:760px){header.top .wrap{flex-wrap:wrap;justify-content:flex-start}header.top .wrap>div:last-child{display:contents}header.top .lookseg{order:2;margin-left:auto}header.top .chip{order:3}.lookseg button{min-height:44px;padding:0 13px}}
+body.look-hunt{background:#0d0d0d}
+body.look-hunt nav.mini,body.look-hunt #hero,body.look-hunt #sides,body.look-hunt #trophies,body.look-hunt #roam,body.look-hunt #fight,body.look-hunt #ships,body.look-hunt #bridge,body.look-hunt #camp,body.look-hunt #share{display:none}
+body.look-hunt header.top{background:#0d0d0d;border-color:#23292d}
+body.look-hunt main.wrap{max-width:1440px;padding-left:0;padding-right:0}body.look-hunt main.wrap>:not(#hunt){margin-left:12px;margin-right:12px}
+#hunt{--us:#7cc6e4;--us2:#5fb4d6;--them:#ff8a80;--them2:#ff5146;--hi:#f1f5f7;--gold:#f0c14b;--cond:"NBO Saira","Arial Narrow",sans-serif;margin:12px 0 0;color:#d5dde2;font:500 17px/1.4 "NBO Barlow",system-ui,sans-serif}
+#hunt *{letter-spacing:0}
+#hunt h2,#hunt h3{margin:0;font:700 44px/1 var(--cond);color:var(--hi);text-wrap:balance}
+#hunt img{display:block}
+#hunt section{border:0;border-radius:0}
+#hunt .hs{padding:44px 40px 0}
+#hunt button{cursor:pointer}
+#hunt :focus-visible{outline:3px solid #fff;outline-offset:2px}
+#hunt .hb{min-height:56px;padding:0 24px;border:1px solid #6b7a82;background:none;color:#e8eef1;font:700 22px var(--cond)}
+#hunt .hb.pri{border-color:#e8eef1;background:#e8eef1;color:#0d0d0d}
+#hunt .hrow{display:flex;flex-wrap:wrap;gap:10px}
+/* the result, like the corporation window in the game */
+#hunt .htop{position:relative;overflow:hidden;padding:26px 40px 34px;background:radial-gradient(#1d2427 1px,transparent 1.4px) 0 0/26px 26px,#0d0d0d}
+#hunt .stripe{position:absolute;right:-92px;bottom:-8px;width:260px;height:26px;background:var(--win,#5fb4d6);transform:rotate(-45deg);pointer-events:none}
+#hunt .htop h2{font:800 54px/1 var(--cond);text-align:center}
+#hunt .hwhen{margin-top:6px;text-align:center;color:#a9b6bd}
+#hunt .hvs{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:30px;margin-top:10px}
+#hunt .hside{display:flex;align-items:center;gap:20px;min-width:0}#hunt .hside.b{flex-direction:row-reverse;text-align:right}
+#hunt .hside>div:last-child{min-width:0}
+#hunt .crest{flex:none;display:grid;place-items:center;width:150px;height:150px;font:800 56px/1 var(--cond);color:var(--them)}#hunt .crest img{width:100%;height:100%;object-fit:contain}
+#hunt .crest.no{background:#2a1514;clip-path:polygon(50% 0,100% 22%,100% 74%,50% 100%,0 74%,0 22%)}
+#hunt .hname{font:700 30px/1.05 var(--cond);color:var(--us);overflow-wrap:anywhere}#hunt .b .hname{color:var(--them)}
+#hunt .hisk{font:800 54px/1 var(--cond);color:var(--hi)}
+#hunt .hscore{display:flex;align-items:center;justify-content:center;gap:22px;font:800 170px/.86 var(--cond);font-variant-numeric:tabular-nums;color:var(--us)}
+#hunt .hscore i{width:26px;height:8px;background:#d5dde2}#hunt .hscore b{font-weight:800;color:var(--them2)}
+#hunt .hscore.long{font-size:120px}
+/* the hunt, step by step */
+#hunt .hsteps{list-style:none;margin:0;padding:0 40px;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+#hunt .hsteps button{display:block;width:100%;height:100%;padding:14px 18px 16px;border:0;text-align:left;background:#16191b;color:#96a2a8;font:inherit}
+#hunt .hsteps .t,#hunt .hsteps .n{display:block;font:700 25px/1.15 var(--cond);font-variant-numeric:tabular-nums}
+#hunt .hsteps .s{display:block;line-height:1.3}
+#hunt .hsteps .done button{background:#21343c;color:#e3edf1}#hunt .hsteps .now button{background:#5fb4d6;color:#0d0d0d}
+/* the replay */
+#hunt .hplay{margin-top:4px;padding:26px 40px 30px;background:#131718;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:32px}
+#hunt .hplay>div{min-width:0}
+#hunt .lane{position:relative;overflow:hidden}
+#hunt .lab{position:absolute;left:0;font-weight:700}#hunt .lab.k{top:0;color:var(--us)}#hunt .lab.l{bottom:0;color:var(--them)}
+#hunt .axis,#hunt .gone{position:absolute;left:0;height:5px;background:#333c41}#hunt .axis{right:0}#hunt .gone{background:#e8eef1}
+#hunt .head{position:absolute;top:28px;bottom:28px;width:2px;background:#e8eef1}
+#hunt .glow{position:absolute;width:420px;height:420px;margin:-210px 0 0 -210px;pointer-events:none;opacity:0;transition:opacity .5s;background:radial-gradient(closest-side,rgba(190,234,250,.95) 0%,rgba(95,180,214,.55) 16%,rgba(95,180,214,.16) 48%,rgba(95,180,214,0) 100%)}
+#hunt .tk{position:absolute;padding:0;border:0;overflow:hidden;background:#0d0d0d;box-shadow:0 0 0 3px var(--us2);opacity:.16;color:#d5dde2;font:700 14px var(--cond)}#hunt .tk.l{box-shadow:0 0 0 3px var(--them2)}
+#hunt .tk img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#hunt .tk.on,#hunt .em.on,#hunt .dt.on{opacity:1}#hunt .tk.pop{animation:hpop .5s}
+#hunt .em{position:absolute;width:32px;height:32px;margin-left:-16px;opacity:.16}
+#hunt .dt{position:absolute;width:8px;height:8px;margin-left:-4px;background:var(--us2);opacity:.2}#hunt .dt.l{background:var(--them2)}#hunt .dt.c{background:#ffb454}
+@keyframes hpop{0%{transform:scale(1.35)}100%{transform:none}}
+#hunt .corner{position:absolute!important;left:0;top:0;right:auto!important;bottom:auto!important;width:24px!important;height:24px!important}
+#hunt .hclock{display:flex;justify-content:space-between;align-items:baseline;margin-top:12px;font-weight:700;font-variant-numeric:tabular-nums}#hunt .hclock b{font:700 30px/1 var(--cond);color:var(--hi)}
+#hunt input[type=range]{width:100%;height:36px;margin:0 0 6px;accent-color:#e8eef1}
+#hunt .hb.big{min-width:230px;font-size:26px}
+#hunt .nowpic{position:relative;height:290px;overflow:hidden;background:#0d0d0d}#hunt .nowpic>img:first-child{width:100%;height:100%;object-fit:cover}
+#hunt .nowtx{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding-top:12px}#hunt .nowtx img{width:100px;height:100px}
+#hunt .who{font:700 21px/1.2 var(--cond);color:var(--us)}#hunt .who.l{color:var(--them)}
+#hunt .nship{font:800 44px/1 var(--cond);color:var(--hi);overflow-wrap:anywhere}#hunt .nisk{font:700 28px/1.1 var(--cond)}
+#hunt .by{display:flex;align-items:center;gap:9px;margin-top:8px;font-weight:700}#hunt .by img{width:36px;height:30px;object-fit:contain}
+#hunt .say{margin:8px 0 10px;font-size:20px;line-height:1.35}
+#hunt .hlink{padding:9px 0;border:0;background:none;color:#8fd0ea;font:700 17px "NBO Barlow",system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px}
+/* awards */
+#hunt .aw2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-top:16px}
+#hunt .card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:330px;padding:0;border:0;text-align:left;background:var(--gold);color:#0d0d0d;font:inherit;font-weight:700}#hunt .card.l{background:#c3ccd1}
+#hunt .card .tx{display:flex;flex-direction:column;justify-content:space-between;gap:12px;min-width:0;padding:20px 20px 20px 22px}
+#hunt .card .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:6px;font:700 26px/1.1 var(--cond)}#hunt .card .hd img{flex:none;width:124px;height:124px;margin:-14px -14px 0 0}
+#hunt .card .v{font:800 78px/.9 var(--cond)}#hunt .card .w{margin-top:6px;font:700 28px/1.1 var(--cond);overflow-wrap:anywhere}
+#hunt .card .by img{filter:brightness(0)}
+#hunt .card .pc{position:relative;overflow:hidden;min-height:240px;background:#0d0d0d}#hunt .card .pc>img:first-child{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#hunt .aw5{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:4px;margin-top:4px}
+#hunt .sm{background:#1a1f21}#hunt .sm .pc{position:relative;height:170px;overflow:hidden;background:#0d0d0d}#hunt .sm .pc>img:first-child{width:100%;height:100%;object-fit:cover}#hunt .sm .pc.item>img:first-child{object-fit:contain;padding:18px}
+#hunt .sm .tx{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:12px 8px 16px 14px}#hunt .sm .tx img{width:72px;height:72px}
+#hunt .sm .a{font:700 21px/1.15 var(--cond);color:var(--gold)}#hunt .sm .w{font:700 31px/1.05 var(--cond);color:var(--hi);overflow-wrap:anywhere}#hunt .sm .y{line-height:1.3}
+/* what we killed, what we flew */
+#hunt .tabs{display:flex;flex-wrap:wrap;gap:6px 34px}#hunt .tabs button{padding:0 0 8px;border:0;border-bottom:5px solid transparent;background:none;color:#93a1a8;font:700 44px/1 var(--cond)}#hunt .tabs button[aria-pressed=true]{border-color:#e8eef1;color:var(--hi)}
+#hunt .plates{display:flex;flex-wrap:wrap;gap:4px;margin-top:18px}
+#hunt .plate{position:relative;overflow:hidden;box-sizing:border-box;display:flex;flex-direction:column;gap:20px;min-width:0;min-height:500px;padding:18px 20px 20px;background:#23292c;color:var(--hi)}
+#hunt .plate>*{position:relative}#hunt .plate .bk{position:absolute;right:-90px;top:10px;width:520px;max-width:none;opacity:.17}
+#hunt .plate .hd{display:flex;align-items:center;gap:10px;min-height:92px}#hunt .plate .hd img{flex:none;width:104px;height:104px;margin:-6px 0 -6px -10px}
+#hunt .plate .nm{font:700 32px/1 var(--cond);overflow-wrap:anywhere}#hunt .plate .nm small{display:block;margin-top:4px;font:700 17px/1.3 "NBO Barlow",system-ui,sans-serif}
+#hunt .plate .ct{font:800 150px/.8 var(--cond)}
+#hunt .hulls2{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 6px;margin-top:auto}
+#hunt .hu{max-width:100%}#hunt .hu .pc{position:relative;max-width:100%;aspect-ratio:1;overflow:hidden;background:#0d0d0d}#hunt .hu .pc>img:first-child{width:100%;height:100%;object-fit:cover}
+#hunt .hu b{display:block;margin-top:6px;font:700 20px/1.1 var(--cond);overflow-wrap:anywhere}#hunt .hu span{display:block;line-height:1.25}#hunt .hu .mk{width:72px;height:40px;margin-top:8px;object-fit:contain;object-position:left center}
+#hunt .rest{font-weight:700}
+#hunt .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:22px 30px;margin-top:18px}#hunt .facts b{display:block;font:800 46px/1 var(--cond);color:var(--hi)}
+#hunt .hend{position:relative;overflow:hidden;padding:40px 40px 52px}#hunt .hnote{margin:14px 0 0;color:#a9b6bd;font-size:16px}
+@media (max-width:1100px){#hunt .hplay{grid-template-columns:minmax(0,1fr) 300px;gap:22px}#hunt .hscore{font-size:120px}#hunt .hscore.long{font-size:92px}#hunt .crest{width:104px;height:104px}#hunt .hisk{font-size:44px}#hunt .card .hd img{width:92px;height:92px}#hunt .card .v{font-size:60px}}
+@media (max-width:760px){
+#hunt h2,#hunt .tabs button{font-size:32px}#hunt .hs,#hunt .hend{padding-left:14px;padding-right:14px}#hunt .hs{padding-top:36px}
+#hunt .htop{padding:20px 14px 56px}#hunt .htop h2{font-size:38px}#hunt .stripe{right:-100px}
+#hunt .hvs{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}#hunt .hscore{grid-column:1/-1;grid-row:1;font-size:112px}#hunt .hscore.long{font-size:84px}
+#hunt .hside,#hunt .hside.b{flex-direction:column;align-items:flex-start;gap:6px}#hunt .hside.b{align-items:flex-end}#hunt .hside{align-self:start}#hunt .crest{width:64px;height:64px;font-size:30px}#hunt .hname{font-size:23px}#hunt .hisk{font-size:38px}
+#hunt .hsteps{grid-auto-flow:row;padding:0 14px}#hunt .hsteps button{display:grid;grid-template-columns:104px 1fr;align-items:baseline;min-height:44px;padding:7px 14px}#hunt .hsteps .s{display:none}#hunt .hsteps .t,#hunt .hsteps .n{font-size:23px}
+#hunt .hplay{grid-template-columns:minmax(0,1fr);padding:20px 14px 24px}#hunt .hb.big{width:100%}#hunt .nowpic{height:250px}
+#hunt .aw2{grid-template-columns:minmax(0,1fr)}#hunt .card{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:290px}#hunt .card .hd img{width:72px;height:72px;margin:-6px -14px 0 -6px}#hunt .card .v{font-size:56px}#hunt .card .w{font-size:25px}
+#hunt .aw5{grid-template-columns:repeat(2,minmax(0,1fr))}#hunt .sm:first-child:nth-last-child(odd){grid-column:1/-1}#hunt .sm .tx img{width:46px;height:46px}#hunt .sm .w{font-size:26px}#hunt .sm .pc{height:140px}
+#hunt .plate{flex-basis:100%!important;min-height:0}#hunt .plate .ct{font-size:104px}#hunt .facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}#hunt .facts b{font-size:33px}
+}
+@media (prefers-reduced-motion:reduce){#hunt .tk.pop{animation:none}#hunt .glow{transition:none}}

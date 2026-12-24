@@ -13,7 +13,7 @@
 <body>
 <header class="top"><div class="wrap">
   <div class="brand"><a class="home" href="index.html" title="Back to the map" aria-label="Back to the map"><img alt="" width="36" height="36" decoding="async" referrerpolicy="no-referrer" src="https://images.evetech.net/corporations/98335809/logo?size=64" srcset="https://images.evetech.net/corporations/98335809/logo?size=64 1x, https://images.evetech.net/corporations/98335809/logo?size=128 2x"></a><div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div></div>
-  <div><a class="chip back" href="index.html">← Map</a> <a class="chip back" id="toBuild" href="build.html">＋ Build a report</a> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v__VERSION__</span></div>
+  <div><a class="chip back" href="index.html">← Map</a> <a class="chip back" id="toBuild" href="build.html">＋ Build a report</a> <span class="seg lookseg" id="lookSeg" role="group" aria-label="How the report looks"><button type="button" data-look="classic" aria-pressed="true">Classic</button><button type="button" data-look="hunt" aria-pressed="false">The hunt</button></span> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v__VERSION__</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
   <a href="#hero">Result</a><a href="#sides">Sides</a><a href="#trophies">Trophies</a><a href="#roam" id="navRoam" hidden>Roam</a><a href="#fight">Fight</a><a href="#ships">Ships</a><a href="#bridge">Bridge</a><a href="#camp">Campaign</a><a href="#share">Share</a>
@@ -25,6 +25,8 @@
 <div class="tools" id="zkbox" style="margin-top:10px"><input id="zkin" type="text" inputmode="url" autocomplete="off" placeholder="Paste a zKillboard related link or kill link" aria-label="zKillboard related link"><button class="btn pri" id="zkgo" type="button">Open fight</button></div>
 
 <section id="err" hidden aria-live="polite"><h2>Report</h2><p id="errtxt"></p><div class="tools"><button type="button" class="btn pri" id="again" hidden>Try again</button> <a class="btn pri" href="index.html">Open the map</a></div></section>
+
+<div id="hunt" hidden></div>
 
 <section id="hero" aria-labelledby="heroH" hidden>
   <div class="kick" id="kick"></div>

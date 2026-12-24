@@ -54,7 +54,7 @@ const hh = (s) => new Date(s * 1000).toISOString().slice(11, 16);
   const small = await p.evaluate(() => [...document.querySelectorAll('main button, header a.chip, nav.mini a')].filter((b) => b.offsetWidth && b.getBoundingClientRect().height < 40).map((b) => b.id || b.textContent.slice(0, 20)));
   check('every button is big enough for a thumb (40 px or more)', small.length === 0, small.join());
   const top = await p.evaluate(() => Math.round(document.getElementById('fight').getBoundingClientRect().top + scrollY));
-  check('the fight starts within three screens', top < 2450, String(top));
+  check('the fight starts within three screens', top < 3 * 844, String(top));
   console.log('A kill while the replay runs');
   await p.click('#vSp'); await p.click('#vPlay'); await until(async () => (await p.$$('#vl .k2')).length >= 3, 15000);
   const at0 = await p.evaluate(() => V.T); await p.evaluate(() => document.querySelector('#vl .k2').scrollIntoView({ block: 'center' })); await sleep(700);

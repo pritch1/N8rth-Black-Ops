@@ -14,6 +14,11 @@ function renderBridge() {
 }
 
 /* ---------- ships ---------- */
+function oursFlown() {
+  /* D.P has one ship for each pilot. Every ship of ours that died and is not the one listed there is added: a second loss, a ship after a pod, a structure (no pilot) */
+  const had = new Set(D.demo ? [] : D.P.filter((p) => p.d !== null).map((p) => p.id + ':' + p.sid + ':' + p.d)), again = D.demo ? [] : D.K.filter((k) => k.v === 'A' && k.sid && !isPod(k.sid) && !(k.vid && had.has(k.vid + ':' + k.sid + ':' + k.t))).map((k) => ({ ship: k.ship, cls: k.cls, sid: k.sid, d: k.t }));
+  return D.P.concat(again);
+}
 function renderShips() { /* 0.17.27: one row per role, one chip per hull; capsules are not ships we flew */
   const STRUCT = /^(Astrahus|Fortizar|Keepstar|Raitaru|Athanor|Tatara|Azbel|Sotiyo|Metenox|Ansiblex|Pharolux|Tenebrex)\b/;
   const kind = (p) => p.cls || (!p.sid ? '' : STRUCT.test(p.ship || '') ? 'Structures' : /\s(I|II|III)$/.test(p.ship || '') ? 'Fighters' : 'Other'); /* 0.17.50: fighters and structures are not ships.json hulls */
@@ -21,10 +26,9 @@ function renderShips() { /* 0.17.27: one row per role, one chip per hull; capsul
   const draw = (P, none) => { const g = new Map(); for (const p of P) { if (p.cls === 'Capsule' || isPod(p.sid)) continue; const kc = kind(p), e = g.get(kc) || { cls: kc, n: 0, lost: 0, ships: new Map() }, h = e.ships.get(p.ship) || { n: 0, lost: 0, sid: p.sid }; e.n++; h.n++; if (p.d !== null) { e.lost++; h.lost++; } e.ships.set(p.ship, h); g.set(kc, e); }
   const list = [...g.values()].sort((a, b) => (ROLE_RANK[a.cls] ?? 9) - (ROLE_RANK[b.cls] ?? 9) || b.n - a.n);
   return list.length ? list.map((e) => '<div class="role"><div><h3>' + e.n + '× ' + E(roleLab(e.cls) || 'No ship type') + '</h3><div>' + (e.lost ? 'lost ' + e.lost : 'all got out') + '</div></div><div class="hulls">' + [...e.ships].sort((a, b) => b[1].n - a[1].n).map(([n, h]) => chip(n, e.cls, h)).join('') + '</div></div>').join('') : '<div class="sub">' + none + '</div>'; };
-  /* D.P has one ship for each pilot. Every ship of ours that died and is not the one listed there is added: a second loss, a ship after a pod, a structure (no pilot) */
-  const had = new Set(D.demo ? [] : D.P.filter((p) => p.d !== null).map((p) => p.id + ':' + p.sid + ':' + p.d)), again = D.demo ? [] : D.K.filter((k) => k.v === 'A' && k.sid && !isPod(k.sid) && !(k.vid && had.has(k.vid + ':' + k.sid + ':' + k.t))).map((k) => ({ ship: k.ship, cls: k.cls, sid: k.sid, d: k.t }));
   const two = !!(D.G && D.G.length);
-  $('shipsOurs').innerHTML = draw(D.P.concat(again), 'No ships of ours were seen.'); $('shipsTheirs').innerHTML = two ? draw(theirShips(), 'No ships of theirs were seen.') : '';
+  $('shipsOurs').innerHTML = draw(oursFlown(), 'No ships of ours were seen.');
+  $('shipsTheirs').innerHTML = two ? draw(theirShips(), 'No ships of theirs were seen.') : '';
   $('shSeg').hidden = !two; $('shCols').classList.toggle('one', !two); document.querySelector('.shcol.b').hidden = !two; if (!two) $('shCols').dataset.show = 'A';
   const bridgeable = D.P.filter((p) => p.cls !== 'Black Ops' && p.sid && shipOf(p.sid) && shipOf(p.sid).flags & 2).length, cond = D.P.filter((p) => p.cls !== 'Black Ops' && p.sid && shipOf(p.sid) && !(shipOf(p.sid).flags & 2) && shipOf(p.sid).flags & 4).length;
   $('bridgeLine').textContent = D.demo ? 'Black Ops bridge: 4 can take it · 0 conduit only · 0 cannot be bridged (demo values). Black Ops jump themselves and are not counted.' : D.fleet ? 'Black Ops bridge: ' + bridgeable + ' can take it · ' + cond + ' conduit only. Black Ops jump themselves and are not counted.' : ''; $('bridgeLine').hidden = !$('bridgeLine').textContent;
