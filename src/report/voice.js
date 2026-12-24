@@ -2,12 +2,12 @@
 /* ---------- the beats: the same for every presenter ---------- */
 const voIsk = (m) => { if (m < 1) return 'next to nothing'; const b = m >= 1000, v = b ? (m >= 10000 ? (m / 1000).toFixed(1) : (m / 1000).toFixed(2)) : String(Math.round(m)); return (b ? v.replace(/\.?0+$/, '') + ' billion' : v + ' million') + ' ISK'; };
 function voBeats() { /* [{ kind, t, v }]: what happened, worked out from the kills; no words yet */
-  if (!D.cm) D.cm = buildCm();
+  if (!D.cm && !D.demo) D.cm = buildCm(); /* the demo has no groups to work with */
   const out = [], add = (kind, t, v) => out.push({ kind, t, v: v || {} }), K = D.K, hulls = K.filter((k) => !isPod(k.sid)), first = hulls[0] || K[0], sys = (i) => D.sys[i] || 'the system', big = K.length >= 25, told = new Set(), ship = (k, v) => Object.assign({ ship: k.ship, isk: voIsk(k.isk) }, v);
   add('open', -1, { sys: sys(first.s), t: clk(first.t) });
   add(first.v === 'B' ? 'firstB' : first.v === 'A' ? 'firstA' : 'firstC', first.t, { ship: first.ship });
   const fw = firstWin(); if (landed() && fw && fw.t >= N.arrive) add('drop', Math.max(first.t, fw.t), { span: dsec(fw.t - N.arrive) });
-  const ev = [], cm = D.cm.out, caps = cm.filter((c) => c.cls === 'cap' && c.k && c.k.v !== 'C').map((c) => c.k).sort((a, b) => b.isk - a.isk), top = caps.slice(0, big ? 4 : 2);
+  const ev = [], cm = D.cm ? D.cm.out : [], caps = cm.filter((c) => c.cls === 'cap' && c.k && c.k.v !== 'C').map((c) => c.k).sort((a, b) => b.isk - a.isk), top = caps.slice(0, big ? 4 : 2);
   const lostCap = caps.find((k) => k.v === 'A'); if (lostCap && !top.includes(lostCap)) top[top.length - 1] = lostCap;
   for (const k of top) { told.add(k); ev.push({ kind: k.v === 'B' ? 'capB' : 'capA', t: k.t, v: ship(k) }); }
   const runs = cm.filter((c) => c.sl).map((c) => ({ c, n: c.sl.filter((k) => !isPod(k.sid)).length })).filter((r) => r.n >= 3).sort((a, b) => b.c.isk - a.c.isk), rs = runs.slice(0, big ? 3 : 1), lost = runs.find((r) => r.c.sd === 'A'); if (lost && !rs.includes(lost)) rs.push(lost);
@@ -50,8 +50,8 @@ function voBest(who) { /* the pilot's own choice, else the best English voice on
 }
 function voStep() { /* one sentence at a time, and the pauses are ours: phones cut long texts off */
   const run = ++VO.run, beat = VO.script[VO.b]; if (!beat) { VO.b = VO.s = 0; voPause(); $('voText').textContent = 'That was the report. Listen again, or try another presenter.'; return; }
-  const L = PRESENTERS[VO.cfg.who], text = beat.s[VO.s], say = voSay(text), u = new SpeechSynthesisUtterance(say), v = voBest(VO.cfg.who), rate = L.rate * VO.cfg.speed; let done = false, begun = false, t = 0;
-  if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB'; u.rate = rate; u.pitch = L.pitch; $('voText').textContent = text; if (!VO.s) voFollow(beat.t);
+  const L = PRESENTERS[VO.cfg.who], say = voSay(beat.s[VO.s]), u = new SpeechSynthesisUtterance(say), v = voBest(VO.cfg.who), rate = L.rate * VO.cfg.speed; let done = false, begun = false, t = 0;
+  if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB'; u.rate = rate; u.pitch = L.pitch; $('voText').innerHTML = beat.s.map((x, i) => '<span' + (i === VO.s ? ' class="now"' : '') + '>' + E(x) + '</span>').join(' '); if (!VO.s) voFollow(beat.t);
   const next = (ok) => { if (done || run !== VO.run) return; done = true; clearTimeout(t); if (ok) VO.bad = 0; else if (++VO.bad >= 2) { VO.bad = 0; voPause(); $('voText').textContent = 'This browser would not speak. Press Listen again, or choose another voice.'; return; }
     const end = ++VO.s >= beat.s.length; if (end) { VO.b++; VO.s = 0; } setTimeout(() => { if (run === VO.run && VO.on) voStep(); }, end ? 750 : 260); };
   u.onstart = () => { begun = true; }; u.onend = () => next(true); u.onerror = () => next(false);
@@ -83,7 +83,7 @@ function voFill() { /* the voices this device has */
   if (!vs.length) opt('', 'The voice of this device'); for (const v of vs) opt(v.voiceURI, v.name + ' (' + v.lang + ')'); if (cur) sel.value = cur.voiceURI; $('voSpeed').value = VO.cfg.speed;
 }
 function voReady() { /* another report, or a group moved: what was being read is no longer true */
-  if (VO.open) voClose(); document.body.classList.toggle('no-voice', !SYN || !window.SpeechSynthesisUtterance || !D.K.length || !!D.neutral); /* neutral: "we" would be wrong */
+  if (VO.open) voClose(); document.body.classList.toggle('no-voice', !SYN || !window.SpeechSynthesisUtterance || !D.K.length || !!D.neutral || !(N.losses.length || N.wins.some((k) => k.at.some((x) => !x.foe)))); /* a fight without us: "we" would be wrong */
 }
 function bindVoice() {
   $('voWho').innerHTML = Object.entries(PRESENTERS).map(([k, x]) => '<button type="button" data-who="' + k + '">' + E(x.name) + '</button>').join('');

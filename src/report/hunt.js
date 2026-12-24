@@ -47,7 +47,7 @@ const shipsOnly = (a) => a.filter((k) => !isPod(k.sid)).length;
 const landed = () => N.arrive !== null && (D.demo || D.arriveThere); /* a recorded jump into the system of the first kill */
 const firstWin = () => N.wins.find((k) => !isPod(k.sid)) || N.wins[0];
 function huntHead(us, them) {
-  if (!D.K.length) return 'A quiet night'; const e = N.eff;
+  if (!D.K.length) return 'A quiet night'; if (!N.wins.length && !N.losses.length) return 'Not our fight'; const e = N.eff;
   return e >= 55 ? us.name + ' won the night' : e >= 45 ? 'A close one' : !D.demo && !D.G.some((g) => g.side === 'B') ? 'A bad night' : them.name + ' won the night';
 }
 function huntSteps() { /* only what is known: the landing needs a fleet record with a jump in it */

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="nbo-report-version" content="0.17.85">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-cvTf+wMU/Wyr7wlLcboW11x68hvB1w3bJojX1up3oz0='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-asrLUPgddh97MygxvyHnujYR7yH24UwBpHVdHsSLEzo='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -378,15 +378,15 @@ body.look-hunt main.wrap{max-width:1440px;padding-left:0;padding-right:0}body.lo
 #hunt .plate{flex-basis:100%!important;min-height:0}#hunt .plate .ct{font-size:104px}#hunt .facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}#hunt .facts b{font-size:33px}
 }
 @media (prefers-reduced-motion:reduce){#hunt .tk.pop{animation:none}#hunt .glow{transition:none}}
-.vo{position:fixed;left:0;right:0;bottom:0;z-index:60;padding:12px max(14px,calc(50vw - 520px)) calc(12px + env(safe-area-inset-bottom));background:rgba(6,11,18,.97);border-top:2px solid #5fb4d6;box-shadow:0 -10px 30px rgba(0,0,0,.5)}
-.vo p{margin:0 0 10px;min-height:2.6em;display:flex;align-items:center;font-size:19px;line-height:1.3;color:#fff;overflow-wrap:anywhere}
+.vo{position:fixed;left:0;right:0;bottom:0;z-index:60;padding:12px max(14px,calc(50vw - 520px)) calc(12px + env(safe-area-inset-bottom));background:#060b12;border-top:2px solid #5fb4d6;box-shadow:0 -10px 30px rgba(0,0,0,.5)}
+.vo p{margin:0 0 10px;min-height:2.6em;font-size:19px;line-height:1.3;color:#fff;overflow-wrap:anywhere}.vo p span{color:#8296a8}.vo p span.now{color:#fff}
 .voc{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.vo button{min-height:44px;padding:6px 14px;border-radius:9px;border:1px solid #2a4058;background:#0f1b2b;color:#d6e2ee;font:inherit;cursor:pointer}.vo button:hover{border-color:#5fb4d6}
 #voPlay{min-width:104px;background:#5fb4d6;border-color:#5fb4d6;color:#04121b}
 .vow{display:flex;gap:0;border:1px solid #2a4058;border-radius:9px;overflow:hidden}.vow button{border:0;border-radius:0;background:transparent}.vow button+button{border-left:1px solid #2a4058}.vow button[aria-pressed=true]{background:#17384a;color:#9fdcf5}
 #voX{margin-left:auto;min-width:44px;padding:6px}
 .vos{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:10px}.vos[hidden]{display:none}.vos label{display:flex;align-items:center;gap:8px;min-width:0}.vos select{min-height:44px;max-width:min(60vw,360px);padding:4px 8px;border-radius:9px;border:1px solid #2a4058;background:#0a111b;color:#d6e2ee;font:inherit}.vos input{width:150px;accent-color:#5fb4d6}
 body.voice-on{padding-bottom:210px}body.no-voice [data-listen]{display:none}
-@media (max-width:760px){.vo p{font-size:17px}.vow{order:3;flex:1 1 100%;display:grid;grid-template-columns:1fr 1fr}.vow button{padding:6px 4px;font-size:14.5px}.vow button:nth-child(3){border-left:0}.vow button:nth-child(n+3){border-top:1px solid #2a4058}body.voice-on{padding-bottom:300px}}
+@media (max-width:760px){.vo p{font-size:17px;min-height:3.9em}.vow{order:3;flex:1 1 100%;display:grid;grid-template-columns:1fr 1fr}.vow button{padding:6px 4px;font-size:14.5px}.vow button:nth-child(3){border-left:0}.vow button:nth-child(n+3){border-top:1px solid #2a4058}body.voice-on{padding-bottom:300px}}
 </style>
 </head>
 <body>
@@ -1492,7 +1492,7 @@ const shipsOnly = (a) => a.filter((k) => !isPod(k.sid)).length;
 const landed = () => N.arrive !== null && (D.demo || D.arriveThere); /* a recorded jump into the system of the first kill */
 const firstWin = () => N.wins.find((k) => !isPod(k.sid)) || N.wins[0];
 function huntHead(us, them) {
-  if (!D.K.length) return 'A quiet night'; const e = N.eff;
+  if (!D.K.length) return 'A quiet night'; if (!N.wins.length && !N.losses.length) return 'Not our fight'; const e = N.eff;
   return e >= 55 ? us.name + ' won the night' : e >= 45 ? 'A close one' : !D.demo && !D.G.some((g) => g.side === 'B') ? 'A bad night' : them.name + ' won the night';
 }
 function huntSteps() { /* only what is known: the landing needs a fleet record with a jump in it */
@@ -1714,12 +1714,12 @@ const PRESENTERS = {
 /* ---------- the beats: the same for every presenter ---------- */
 const voIsk = (m) => { if (m < 1) return 'next to nothing'; const b = m >= 1000, v = b ? (m >= 10000 ? (m / 1000).toFixed(1) : (m / 1000).toFixed(2)) : String(Math.round(m)); return (b ? v.replace(/\.?0+$/, '') + ' billion' : v + ' million') + ' ISK'; };
 function voBeats() { /* [{ kind, t, v }]: what happened, worked out from the kills; no words yet */
-  if (!D.cm) D.cm = buildCm();
+  if (!D.cm && !D.demo) D.cm = buildCm(); /* the demo has no groups to work with */
   const out = [], add = (kind, t, v) => out.push({ kind, t, v: v || {} }), K = D.K, hulls = K.filter((k) => !isPod(k.sid)), first = hulls[0] || K[0], sys = (i) => D.sys[i] || 'the system', big = K.length >= 25, told = new Set(), ship = (k, v) => Object.assign({ ship: k.ship, isk: voIsk(k.isk) }, v);
   add('open', -1, { sys: sys(first.s), t: clk(first.t) });
   add(first.v === 'B' ? 'firstB' : first.v === 'A' ? 'firstA' : 'firstC', first.t, { ship: first.ship });
   const fw = firstWin(); if (landed() && fw && fw.t >= N.arrive) add('drop', Math.max(first.t, fw.t), { span: dsec(fw.t - N.arrive) });
-  const ev = [], cm = D.cm.out, caps = cm.filter((c) => c.cls === 'cap' && c.k && c.k.v !== 'C').map((c) => c.k).sort((a, b) => b.isk - a.isk), top = caps.slice(0, big ? 4 : 2);
+  const ev = [], cm = D.cm ? D.cm.out : [], caps = cm.filter((c) => c.cls === 'cap' && c.k && c.k.v !== 'C').map((c) => c.k).sort((a, b) => b.isk - a.isk), top = caps.slice(0, big ? 4 : 2);
   const lostCap = caps.find((k) => k.v === 'A'); if (lostCap && !top.includes(lostCap)) top[top.length - 1] = lostCap;
   for (const k of top) { told.add(k); ev.push({ kind: k.v === 'B' ? 'capB' : 'capA', t: k.t, v: ship(k) }); }
   const runs = cm.filter((c) => c.sl).map((c) => ({ c, n: c.sl.filter((k) => !isPod(k.sid)).length })).filter((r) => r.n >= 3).sort((a, b) => b.c.isk - a.c.isk), rs = runs.slice(0, big ? 3 : 1), lost = runs.find((r) => r.c.sd === 'A'); if (lost && !rs.includes(lost)) rs.push(lost);
@@ -1762,8 +1762,8 @@ function voBest(who) { /* the pilot's own choice, else the best English voice on
 }
 function voStep() { /* one sentence at a time, and the pauses are ours: phones cut long texts off */
   const run = ++VO.run, beat = VO.script[VO.b]; if (!beat) { VO.b = VO.s = 0; voPause(); $('voText').textContent = 'That was the report. Listen again, or try another presenter.'; return; }
-  const L = PRESENTERS[VO.cfg.who], text = beat.s[VO.s], say = voSay(text), u = new SpeechSynthesisUtterance(say), v = voBest(VO.cfg.who), rate = L.rate * VO.cfg.speed; let done = false, begun = false, t = 0;
-  if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB'; u.rate = rate; u.pitch = L.pitch; $('voText').textContent = text; if (!VO.s) voFollow(beat.t);
+  const L = PRESENTERS[VO.cfg.who], say = voSay(beat.s[VO.s]), u = new SpeechSynthesisUtterance(say), v = voBest(VO.cfg.who), rate = L.rate * VO.cfg.speed; let done = false, begun = false, t = 0;
+  if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB'; u.rate = rate; u.pitch = L.pitch; $('voText').innerHTML = beat.s.map((x, i) => '<span' + (i === VO.s ? ' class="now"' : '') + '>' + E(x) + '</span>').join(' '); if (!VO.s) voFollow(beat.t);
   const next = (ok) => { if (done || run !== VO.run) return; done = true; clearTimeout(t); if (ok) VO.bad = 0; else if (++VO.bad >= 2) { VO.bad = 0; voPause(); $('voText').textContent = 'This browser would not speak. Press Listen again, or choose another voice.'; return; }
     const end = ++VO.s >= beat.s.length; if (end) { VO.b++; VO.s = 0; } setTimeout(() => { if (run === VO.run && VO.on) voStep(); }, end ? 750 : 260); };
   u.onstart = () => { begun = true; }; u.onend = () => next(true); u.onerror = () => next(false);
@@ -1795,7 +1795,7 @@ function voFill() { /* the voices this device has */
   if (!vs.length) opt('', 'The voice of this device'); for (const v of vs) opt(v.voiceURI, v.name + ' (' + v.lang + ')'); if (cur) sel.value = cur.voiceURI; $('voSpeed').value = VO.cfg.speed;
 }
 function voReady() { /* another report, or a group moved: what was being read is no longer true */
-  if (VO.open) voClose(); document.body.classList.toggle('no-voice', !SYN || !window.SpeechSynthesisUtterance || !D.K.length || !!D.neutral); /* neutral: "we" would be wrong */
+  if (VO.open) voClose(); document.body.classList.toggle('no-voice', !SYN || !window.SpeechSynthesisUtterance || !D.K.length || !!D.neutral || !(N.losses.length || N.wins.some((k) => k.at.some((x) => !x.foe)))); /* a fight without us: "we" would be wrong */
 }
 function bindVoice() {
   $('voWho').innerHTML = Object.entries(PRESENTERS).map(([k, x]) => '<button type="button" data-who="' + k + '">' + E(x.name) + '</button>').join('');
