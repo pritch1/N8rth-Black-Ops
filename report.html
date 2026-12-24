@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="nbo-report-version" content="0.17.85">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+v+2819Lphdti33y8HLjqv80KhSU+DQ7xYm7h1Djbag='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OvS89S7Mat9wqqgp/QBXZrTxLMRd8NK8xtSJFPWAzOA='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -385,7 +385,7 @@ body.look-hunt main.wrap{max-width:1440px;padding-left:0;padding-right:0}body.lo
 .vow{display:flex;gap:0;border:1px solid #2a4058;border-radius:9px;overflow:hidden}.vow button{border:0;border-radius:0;background:transparent}.vow button+button{border-left:1px solid #2a4058}.vow button[aria-pressed=true]{background:#17384a;color:#9fdcf5}
 #voX{margin-left:auto;min-width:44px;padding:6px}
 .vos{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:10px}.vos[hidden]{display:none}.vos label{display:flex;align-items:center;gap:8px;min-width:0}.vos select{min-height:44px;max-width:min(60vw,360px);padding:4px 8px;border-radius:9px;border:1px solid #2a4058;background:#0a111b;color:#d6e2ee;font:inherit}.vos input{width:150px;accent-color:#5fb4d6}
-body.voice-on{padding-bottom:210px}body.no-voice [data-listen]{display:none}
+body.voice-on{padding-bottom:210px}body.voice-on .ksheet{bottom:var(--vo,210px);max-height:calc(100vh - var(--vo,210px) - 12px)}body.no-voice [data-listen]{display:none}
 @media (max-width:760px){.vo p{font-size:17px;min-height:3.9em}.vow{order:3;flex:1 1 100%;display:grid;grid-template-columns:1fr 1fr}.vow button{padding:6px 4px;font-size:14.5px}.vow button:nth-child(3){border-left:0}.vow button:nth-child(n+3){border-top:1px solid #2a4058}body.voice-on{padding-bottom:300px}}
 </style>
 </head>
@@ -1647,36 +1647,41 @@ function huntClick(b) {
 }
 /* In a line: {ship} {aship} a ship, {isk}, {p} a pilot, {n} a number, {span} how long, {sys} a system, {t} the EVE time, {who} a group.
    tools/test_M17x.js checks that each line holds the facts of its beat. House rules: no words in the mouth of a named pilot, nothing said as
-   fact that is not in the kills, no commentary labels ("Big swing"), no fixed greeting or sign-off. */
+   fact that is not in the kills, no commentary labels ("Big swing"), no fixed greeting or sign-off.
+   A line that starts with + ("another", "again") is only for the second one of its kind; [text] is left out when the ship had no pilot. */
 const PRESENTERS = {
   jarvis: { name: 'J.A.R.V.I.S.', rate: 0.94, pitch: 0.94, male: true,
     open: ['{sys}, {t} EVE time. We were not invited. We went anyway.', 'The report from {sys}. It begins at {t}, and it does not stay polite for long.', '{sys}, {t}. I have been through every killmail, so you do not have to.'],
     firstB: ['First blood is ours. {Aship}. A promising start.', 'We open with {aship}. Efficient. Almost polite.'], firstA: ['They strike first. We lose {aship}. Not the opening I had in mind.', 'First blood goes to them. {Aship}, one of ours. I did suggest caution. Quietly.'], firstC: ['The first ship to die is {aship}, and it belongs to neither side. Awkward.'],
+    firstT: ['The first ship to die is {aship}, one of theirs, though the honour goes to somebody else.'], firstR: ['The first ship on their killmails is {aship}.'],
     drop: ['From the cyno to our first kill, {span}.', 'The bridge opens, and our first kill follows after {span}.'],
-    capB: ['Then a capital falls. Their {ship}, {isk}. I would give them a moment.', 'Their {ship} goes down. {isk}, spread evenly across the grid.', 'And there goes their {ship}. {isk}. I checked the figure twice, for pleasure.', 'Their {ship} is next. {isk}. This is becoming a habit.'],
-    capA: ['We lose a capital. Our {ship}, {isk}. I suggest we blame the server and move on.', 'Our {ship} does not make it. {isk}. I have taken the liberty of starting the paperwork.', 'Another of ours. The {ship}, {isk}. I shall say nothing.'],
+    capB: ['Then a capital falls. Their {ship}, {isk}. I would give them a moment.', 'Their {ship} goes down. {isk}, spread evenly across the grid.', 'And there goes their {ship}. {isk}. I checked the figure twice, for pleasure.', '+Their {ship} is next. {isk}. This is becoming a habit.'],
+    capA: ['We lose a capital. Our {ship}, {isk}. I suggest we blame the server and move on.', 'Our {ship} does not make it. {isk}. I have taken the liberty of starting the paperwork.', '+Another of ours. The {ship}, {isk}. I shall say nothing.'],
     capN: ['That makes {n} enemy capitals before the end. I may have a chart made.'],
-    runB: ['Then it moves quickly. {n} of their ships in {span}. {isk}, gone.', '{n} hostile ships in {span}, {isk} in all. Tidy work.', 'In {span}, {n} more of theirs. {isk}. I ran the figures twice. They did not improve for them.', '{n} of theirs, {isk}, {span}. One could almost set a watch by it.'],
+    runB: ['Then it moves quickly. {n} of their ships in {span}. {isk}, gone.', '{n} hostile ships in {span}, {isk} in all. Tidy work.', '+In {span}, {n} more of theirs. {isk}. I ran the figures twice. They did not improve for them.', '{n} of theirs, {isk}, {span}. One could almost set a watch by it.'],
     runA: ['Then it turns. We lose {n} ships in {span}, {isk} in all. A minor accounting inconvenience.', '{n} of ours go down in {span}. {isk}. I have pre-filled the SRP forms.', 'In {span} we lose {n} ships. {isk}. I will not raise my voice about it.'],
     move: ['The fight moves to {sys}.', 'Everyone relocates to {sys}. Manners do not follow.'], joinB: ['{who} joins them, {n} pilots. The odds, I am afraid, have changed.', '{n} pilots of {who} arrive on their side. I did say it would not stay quiet.'], joinA: ['{who} arrives on our side, {n} pilots. Friends are a fine thing.', '{n} pilots of {who} join us. Most welcome.'],
     grind: ['For {span} it is a slow grind. {n} more kills.', 'Things settle for {span}, with {n} kills between the big moments.'],
-    best: ['The kill of the night was {aship}, {isk}, flown by {p}.', 'Our finest moment: {aship} flown by {p}. {isk}.'], ouch: ['Our dearest loss was {aship}, {isk}, flown by {p}. O7.', 'On our side of the ledger, {aship} flown by {p}. {isk}. We do not speak of it.'],
+    best: ['The kill of the night was {aship}, {isk}[, flown by {p}].', 'Our finest moment: {aship}[ flown by {p}]. {isk}.'], ouch: ['Our dearest loss was {aship}, {isk}[, flown by {p}]. O7.', 'On our side of the ledger, {aship}[ flown by {p}]. {isk}. We do not speak of it.'],
+    ouchR: ['{Aship}[, flown by {p}], did not come back. {isk}.'], tallyR: ['On these pilots\' killmails: {kn} destroyed, worth {k}, and {ln} lost, worth {l}.'],
     lobby: ['{n} of their pilots went back to the lobby in a pod.', '{n} enemy pods, sent home the quick way.'],
-    tally: ['The final figures. {kn} ships destroyed, worth {k}. {ln} lost, worth {l}.'],
+    tally: ['The final figures. {kn} destroyed, worth {k}. {ln} lost, worth {l}.'],
     end: [[75, ['A very one-sided evening. I will not complain.', 'Efficient from beginning to end.']], [55, ['A good night, and good work.', 'I am told this is called winning. I could get used to it.']], [45, ['A proper brawl. Nobody gets the high ground.']], [0, ['We have had better nights. I suggest we do not discuss this one in the lobby.', 'Not our evening. The coffee, I am told, was excellent.']]],
     bye: ['That concludes the briefing. I will keep an eye on local.', 'End of report. I took the liberty of enjoying it.', 'That is everything. G F local boys. Fly safe.'] },
   wednesday: { name: 'Wednesday', rate: 0.88, pitch: 0.86, male: false,
     open: ['{sys}. {t}. Pay attention. I will not repeat this.', 'At {t}, in {sys}, things began to die. I was finally interested.', '{sys}, {t}. I counted every wreck. It was the most fun I have had all week.'],
     firstB: ['We kill first. {Aship}. It did not have time to be interesting.', 'First to die is {aship}. Theirs. A good omen, if you like omens.'], firstA: ['We die first. {Aship}. How tragically predictable.', 'First to die is {aship}. Ours. I wore black for the occasion. I always do.'], firstC: ['The first corpse is {aship}. It belongs to nobody we care about.'],
-    drop: ['The cyno was lit. {span} later, something was dead. I admire the pace.', 'From the cyno to the first death, {span}. I have waited longer for tea.'],
-    capB: ['Their {ship} dies. {isk}. Somebody will call it a learning experience. I call it a funeral.', 'Then their {ship}. {isk}. It was large. So was the hole it left.', 'Another capital. Their {ship}, {isk}. They really should stop bringing them. Please do not tell them.', 'Their {ship} burns. {isk}. It was almost festive.'],
-    capA: ['We lose our {ship}. {isk}. A bold strategy. It did not survive contact.', 'Our {ship} dies. {isk}. I would offer sympathy, but I do not keep any on hand.', 'And our {ship}. {isk}. I am not angry. This is just my face.'],
+    firstT: ['First to die is {aship}. Theirs. Somebody else got there before us. Rude.'], firstR: ['The first name on the list is {aship}.'],
+    drop: ['The cyno was lit. {span} later, we had our first kill. I admire the pace.', 'From the cyno to our first kill, {span}. I have waited longer for tea.'],
+    capB: ['Their {ship} dies. {isk}. Somebody will call it a learning experience. I call it a funeral.', 'Then their {ship}. {isk}. It was large. So was the hole it left.', '+Another capital. Their {ship}, {isk}. They really should stop bringing them. Please do not tell them.', 'Their {ship} burns. {isk}. It was almost festive.'],
+    capA: ['We lose our {ship}. {isk}. A bold strategy. It did not survive contact.', 'Our {ship} dies. {isk}. I would offer sympathy, but I do not keep any on hand.', '+And our {ship}. {isk}. I am not angry. This is just my face.'],
     capN: ['{n} enemy capitals, in total. I have started a collection.'],
-    runB: ['{n} of their ships in {span}. {isk}. Clean. Disappointingly brief.', 'Then {n} more, in {span}. {isk}. I expected resistance. I received donations.', '{span}. {n} ships. {isk}. None of them ours. I checked, in hope.', 'They lose {n} in {span}, {isk}. After that, I lost interest.'],
+    runB: ['{n} of their ships in {span}. {isk}. Clean. Disappointingly brief.', '+Then {n} more, in {span}. {isk}. I expected resistance. I received donations.', '{span}. {n} of their ships. {isk}. I looked for survivors, in case they were interesting.', 'They lose {n} in {span}, {isk}. After that, I lost interest.'],
     runA: ['We lose {n} ships in {span}. {isk}. At least the killmails will look festive.', '{n} of ours, in {span}. {isk}. I have seen better plans written on napkins.', 'In {span}, {n} of our ships stop being ships. {isk}. Noted.'],
     move: ['The dying moves to {sys}. A change of scenery.', 'They take it to {sys}. The view is better for burials.'], joinB: ['{who} joins them. {n} pilots. How hopeful.', 'More of them. {who}, {n} pilots. The odds became interesting, briefly.'], joinA: ['{who} joins us. {n} pilots. Company. How dreadful.', '{n} pilots of {who} arrive to help. Nobody asked me.'],
     grind: ['{span} pass. {n} more kills. I read a book.', 'Then {span} of slow dying. {n} kills. It has a certain charm.'],
-    best: ['The best corpse of the night was {aship}. {isk}. It belonged to {p}.', 'My favourite: {aship}, flown by {p}. {isk}.'], ouch: ['Our own worst moment was {aship}, flown by {p}. {isk}. I will light a candle. For warmth.', 'We also lost {aship}, flown by {p}. {isk}. There will be a form for that.'],
+    best: ['The best corpse of the night was {aship}. {isk}. I would have framed it.', 'My favourite: {aship}[, flown by {p}]. {isk}.'], ouch: ['Our own worst moment was {aship}[, flown by {p}]. {isk}. I will light a candle. For warmth.', 'We also lost {aship}[, flown by {p}]. {isk}. There will be a form for that.'],
+    ouchR: ['{Aship}[, flown by {p}], stayed behind. {isk}. Permanently.'], tallyR: ['Counting only these pilots. {kn} destroyed, {k}. {ln} lost, {l}.'],
     lobby: ['{n} of their pilots left in pods. They did not get far.', '{n} pods. I consider that thorough.'],
     tally: ['The count. {kn} of theirs, {k}. {ln} of ours, {l}.'],
     end: [[75, ['It was hardly a fight. I enjoyed it anyway.', 'A massacre, by most definitions. Mine included.']], [55, ['Acceptable. I will not say good.', 'We won. Do not make a face about it.']], [45, ['Evenly matched. Tedious.']], [0, ['We lost. I am not surprised.', 'We lost. The mood is finally right.']]],
@@ -1684,33 +1689,37 @@ const PRESENTERS = {
   wizard: { name: 'The Wizard', rate: 1.04, pitch: 1.02, male: true,
     open: ['Wizard senses are tingling! {sys}, {t}. Somebody is about to have a very bad evening.', 'Gather round! It is {t}, we are in {sys}, and I have a plan. The plan is send it.', '{sys}! {t}! I looked into the crystal ball, and it was full of killmails.'],
     firstB: ['And we open with {aship}! This game is so easy.', 'First blood, ours! {Aship}. Never underestimate a wizard that has had time to prepare.'], firstA: ['They get us first. {Aship}. Oh no. That is not good, is it?', 'First to pop is {aship}, one of ours. I start to regret my decision now.'], firstC: ['The first ship to pop is {aship}, and it is nobody\'s! Wrong wizard battle!'],
-    drop: ['Mystery cyno? Send it! {span} later, we have a kill.', 'The portal opens, and {span} later the first one drops. Magic!'],
-    capB: ['And down goes the big one! Their {ship}! {isk}! That is hilarious.', 'Their {ship} is guilty! Of being on grid! The fine is {isk}.', 'Oh, look at that! Their {ship}! {isk}! I did not even use the good wand.', 'Another giant falls! Their {ship}, {isk}! Somebody count them for me!'],
-    capA: ['Ah. That was our {ship}. {isk}. The spell was supposed to go the other way.', 'Our {ship} is gone! {isk}! I meant to do that. I did not mean to do that.', 'And there goes our {ship}. {isk}. Nobody look at the wizard.'],
+    firstT: ['The first one to pop is {aship}, one of theirs, and somebody else did it! Get your own wizard!'], firstR: ['The roam opens with {aship}!'],
+    drop: ['Mystery cyno? Send it! {span} later, we have a kill.', 'The portal opens, and {span} later our first one drops. Magic!'],
+    capB: ['And down goes the big one! Their {ship}! {isk}! That is hilarious.', 'Their {ship} is guilty! Of being on grid! The fine is {isk}.', 'Oh, look at that! Their {ship}! {isk}! I did not even use the good wand.', '+Another giant falls! Their {ship}, {isk}! Somebody count them for me!'],
+    capA: ['Ah. That was our {ship}. {isk}. The spell was supposed to go the other way.', 'Our {ship} is gone! {isk}! I meant to do that. I did not mean to do that.', '+And there goes our {ship}. {isk}. Nobody look at the wizard.'],
     capN: ['{n} enemy capitals in one night! That is not a fight, that is a shopping list!'],
-    runB: ['Boom! {n} of them in {span}! {isk}! This game is so easy!', '{n} ships, {span}, {isk}! The court finds them all guilty!', 'And again! {n} in {span}! {isk}! Who is doing this? We are doing this!', 'I blinked, and {n} of them were gone. {span}. {isk}. Good blink.'],
+    runB: ['Boom! {n} of them in {span}! {isk}! This game is so easy!', '{n} ships, {span}, {isk}! The court finds them all guilty!', '+And again! {n} in {span}! {isk}! Is it raining ships? It is raining ships!', 'I blinked, and {n} of them were gone. {span}. {isk}. Good blink.'],
     runA: ['Oh no. Oh no no no. {n} of ours in {span}. {isk}. That is not good, is it?', 'And here we have a small problem. {n} of our ships, {span}, {isk}. I start to regret my decision now.', 'We lose {n} in {span}! {isk}! The wizard blames the wand!'],
     move: ['Everybody through the gate! Next stop, {sys}!', 'The circus moves to {sys}!'], joinB: ['Wait. Who is that? {who}, {n} pilots, and they are not here for us!', '{n} pilots of {who} join the other side! Rude! Very rude!'], joinA: ['Friends! {who}! {n} pilots! Come in, come in!', '{who} arrives with {n} pilots, and they are with us! I love this part!'],
     grind: ['Then a bit of slow cooking. {span}, {n} kills. Every wizard needs a potion break.', '{span} of simmering, {n} more kills. Stir well.'],
-    best: ['The crown jewel! {Aship} flown by {p}, {isk}! Put it on the wall!', 'Prize of the night goes to {aship}, {isk}, brought to us by {p}! So generous!'], ouch: ['Now, about our own {ship}, flown by {p}. {isk}. A brave sacrifice. We will say it was planned.', 'And our biggest donation was {aship}, {isk}, flown by {p}. Very brave. Very expensive.'],
+    best: ['The crown jewel! {Aship}[ flown by {p}], {isk}! Put it on the wall!', 'Prize of the night goes to {aship}, {isk}! So generous!'], ouch: ['Now, about our own {ship}[, flown by {p}]. {isk}. A brave sacrifice. We will say it was planned.', 'And our biggest donation was {aship}, {isk}. Very brave. Very expensive.'],
+    ouchR: ['We do not talk about {aship}[ flown by {p}]. {isk}. We just did.'], tallyR: ['The scores for these pilots! {kn} destroyed, {k}! {ln} lost, {l}!'],
     lobby: ['{n} pods, back to the lobby! Off you go! Try again!', 'And {n} of them went back to the lobby in a pod! Teleportation, the hard way!'],
-    tally: ['The scores! We destroyed {kn} ships, {k}! We lost {ln}, {l}!'],
+    tally: ['The scores! {kn} of theirs destroyed, {k}! {ln} of ours, {l}!'],
     end: [[75, ['Not even close! Somebody write that down!', 'That was not a battle, that was a magic show!']], [55, ['A win! I never doubted it. I doubted it twice.', 'We win! The robe stays on!']], [45, ['A draw, more or less! Everybody gets a hat!']], [0, ['We lost! But we lost with style, and that is what I will tell people.', 'So, that went badly. The wizard would like a word with the wizard.']]],
     bye: ['Much love, and see you next time!', 'And that, my friends, is how it is done. Or not done. See you next time!', 'G F local boys! Much love, and see you next time!'] },
   correspondent: { name: 'The Correspondent', rate: 1.02, pitch: 0.94, male: true,
     open: ['Breaking from {sys}. It is {t}, and residents are advised to stay docked.', 'I am standing in {sys}, it is {t}, and I am standing slightly too close.', 'Good evening from {sys}. It started at {t} as a routine night out. Then somebody shot somebody.'],
     firstB: ['The first casualty: {aship}, theirs. Our side described the mood as cheerful.', 'It opened with {aship} of theirs exploding, which is how most of my reports begin.'], firstA: ['The first casualty was ours. {Aship}. Officials called it part of the plan. There was no plan.', 'It opened badly for the home side. {Aship}, gone in the first exchange.'], firstC: ['The first casualty was {aship}, belonging to neither side. Wrong place, wrong time, wrong hobby.'],
-    drop: ['From the cyno to the first kill took {span}. I had not even found my notebook.', 'Witnesses put the first kill at {span} after the cyno.'],
-    capB: ['Sources on grid confirm that their {ship} did, in fact, explode. The bill: {isk}.', 'We are getting word of a capital down. Their {ship}, {isk}. The killmail leaves little room for doubt.', 'Another one. Their {ship}, {isk}. I have run out of ways to say explode.', 'Their {ship} is down. {isk}. I lost an eyebrow getting you that story.'],
-    capA: ['Difficult scenes on our side. We have lost our {ship}, {isk}. Morale remains high. The ship replacement fund, less so.', 'Our {ship} is confirmed destroyed. {isk}. An inquiry will be announced, and then forgotten.', 'And now our {ship}. {isk}. I am told there will be a meeting.'],
+    firstT: ['The first casualty: {aship}, one of theirs. Our side denies involvement, and for once that is true.'], firstR: ['The first entry in the log is {aship}.'],
+    drop: ['From the cyno to our first kill took {span}. I had not even found my notebook.', 'Witnesses put our first kill at {span} after the cyno.'],
+    capB: ['Sources on grid confirm that their {ship} did, in fact, explode. The bill: {isk}.', 'We are getting word of a capital down. Their {ship}, {isk}. The killmail leaves little room for doubt.', '+Another one. Their {ship}, {isk}. I have run out of ways to say explode.', 'Their {ship} is down. {isk}. I lost an eyebrow getting you that story.'],
+    capA: ['Difficult scenes on our side. We have lost our {ship}, {isk}. Morale remains high. The ship replacement fund, less so.', 'Our {ship} is confirmed destroyed. {isk}. An inquiry will be announced, and then forgotten.', '+And now our {ship}. {isk}. I am told there will be a meeting.'],
     capN: ['That brings the total to {n} enemy capitals. The insurance industry has asked for time.'],
-    runB: ['What followed was less a fight and more an unscheduled donation drive. {n} of their ships in {span}. {isk}.', 'In {span}, {n} hostile ships were lost. {isk}. Analysts call it a lot.', 'It got worse for them. {n} ships, {span}, {isk}. I stopped taking notes and just watched.', '{n} more down in {span}. {isk}. The debris field now has its own weather.'],
+    runB: ['What followed was less a fight and more an unscheduled donation drive. {n} of their ships in {span}. {isk}.', 'In {span}, {n} hostile ships were lost. {isk}. Analysts call it a lot.', '+It got worse for them. {n} ships, {span}, {isk}. I stopped taking notes and just watched.', '+{n} more down in {span}. {isk}. The debris field now has its own weather.'],
     runA: ['Then the news turned. {n} of our ships gone in {span}. {isk}. Back in staging, somebody opened a spreadsheet.', 'We are seeing heavy losses. {n} of ours in {span}, {isk}. The FC was not available for comment.', 'In {span}, {n} of our ships were lost. {isk}. I would describe the comms as lively.'],
     move: ['The fighting has moved to {sys}, and so, against advice, have I.', 'We now cross to {sys}, where it is exactly as bad.'], joinB: ['A development. {who} has entered on the other side, {n} pilots.', '{n} pilots of {who} have joined the enemy. Nobody told the press.'], joinA: ['Help has arrived. {who}, {n} pilots, on our side.', '{n} pilots of {who} have joined us. The mood on the ground has improved.'],
     grind: ['For {span}, a lull, by local standards. Only {n} kills.', 'Then {span} of skirmishing, {n} kills. I ate a sandwich. It tasted of plasma.'],
-    best: ['Tonight\'s headline: {aship} flown by {p}, {isk}, destroyed.', 'The picture on the front page will be {aship}, {isk}, flown by {p}.'], ouch: ['Our own headline is less cheerful. {Aship} flown by {p}, {isk}.', 'On our side, the costliest loss was {aship}, {isk}, flown by {p}.'],
+    best: ['Tonight\'s headline: {aship}[ flown by {p}], {isk}, destroyed.', 'The picture on the front page will be {aship}, {isk}[, flown by {p}].'], ouch: ['Our own headline is less cheerful. {Aship}[ flown by {p}], {isk}.', 'On our side, the costliest loss was {aship}, {isk}[, flown by {p}].'],
+    ouchR: ['Not everybody made it back. {Aship}[, flown by {p}], {isk}.'], tallyR: ['The figures for the pilots we followed. {kn} destroyed, {k}. {ln} lost, {l}.'],
     lobby: ['{n} enemy pilots were last seen leaving in a pod. Briefly.', '{n} pods were also destroyed. The clone bays are busy tonight.'],
-    tally: ['The figures, as we go to air. {kn} ships destroyed, {k}. {ln} lost, {l}.'],
+    tally: ['The figures, as we go to air. {kn} destroyed, {k}. {ln} lost, {l}.'],
     end: [[75, ['By any measure, a rout.', 'Historians will call it one-sided. The other side will call it lag.']], [55, ['A win, and not a cheap one.', 'Our side is calling it a victory. For once, the numbers agree.']], [45, ['Both sides claim victory. Both sides are nearly right.']], [0, ['Our side calls it a tactical withdrawal. I call it what it was.', 'Not the result the home crowd came for.']]],
     bye: ['Back to you in staging.', 'Reporting live from the debris field. Back to you in staging.', 'This has been a report from far too close. Fly safe.'] }
 };
@@ -1718,32 +1727,32 @@ const PRESENTERS = {
 const voIsk = (m) => { if (m < 1) return 'next to nothing'; const b = m >= 1000, v = b ? (m >= 10000 ? (m / 1000).toFixed(1) : (m / 1000).toFixed(2)) : String(Math.round(m)); return (b ? v.replace(/\.?0+$/, '') + ' billion' : v + ' million') + ' ISK'; };
 function voBeats() { /* [{ kind, t, v }]: what happened, worked out from the kills; no words yet */
   if (!D.cm && !D.demo) D.cm = buildCm(); /* the demo has no groups to work with */
-  const out = [], add = (kind, t, v) => out.push({ kind, t, v: v || {} }), K = D.K, hulls = K.filter((k) => !isPod(k.sid)), first = hulls[0] || K[0], sys = (i) => D.sys[i] || 'the system', big = K.length >= 25, told = new Set(), ship = (k, v) => Object.assign({ ship: k.ship, isk: voIsk(k.isk) }, v);
+  const out = [], add = (kind, t, v) => out.push({ kind, t, v: v || {} }), K = D.K, hulls = K.filter((k) => !isPod(k.sid)), first = hulls[0] || K[0], sys = (i) => D.sys[i] || 'the system', big = K.length >= 25, told = new Set(), roam = D.kind === 'roam', ours = (k) => k.at.some((x) => (x.side ? x.side === 'A' : !x.foe)), ship = (k, v) => Object.assign({ ship: k.ship, isk: voIsk(k.isk) }, v);
   add('open', -1, { sys: sys(first.s), t: clk(first.t) });
-  add(first.v === 'B' ? 'firstB' : first.v === 'A' ? 'firstA' : 'firstC', first.t, { ship: first.ship });
-  const fw = firstWin(); if (landed() && fw && fw.t >= N.arrive) add('drop', Math.max(first.t, fw.t), { span: dsec(fw.t - N.arrive) });
+  add(roam ? 'firstR' : first.v === 'B' ? (ours(first) ? 'firstB' : 'firstT') : first.v === 'A' ? 'firstA' : 'firstC', first.t, { ship: first.ship });
+  const fw = N.wins.find((k) => !isPod(k.sid) && ours(k)); if (landed() && fw && fw.t >= N.arrive) add('drop', Math.max(first.t, fw.t), { span: dsec(fw.t - N.arrive) });
   const ev = [], cm = D.cm ? D.cm.out : [], caps = cm.filter((c) => c.cls === 'cap' && c.k && c.k.v !== 'C').map((c) => c.k).sort((a, b) => b.isk - a.isk), top = caps.slice(0, big ? 4 : 2);
   const lostCap = caps.find((k) => k.v === 'A'); if (lostCap && !top.includes(lostCap)) top[top.length - 1] = lostCap;
   for (const k of top) { told.add(k); ev.push({ kind: k.v === 'B' ? 'capB' : 'capA', t: k.t, v: ship(k) }); }
   const runs = cm.filter((c) => c.sl).map((c) => ({ c, n: c.sl.filter((k) => !isPod(k.sid)).length })).filter((r) => r.n >= 3).sort((a, b) => b.c.isk - a.c.isk), rs = runs.slice(0, big ? 3 : 1), lost = runs.find((r) => r.c.sd === 'A'); if (lost && !rs.includes(lost)) rs.push(lost);
   for (const { c, n } of rs) ev.push({ kind: c.sd === 'B' ? 'runB' : 'runA', t: c.sl[c.sl.length - 1].t, v: { n, isk: voIsk(c.isk), span: dsec(c.span) } });
   for (const c of cm.filter((x) => x.cls === 'move').slice(0, 2)) ev.push({ kind: 'move', t: c.k0.t - 0.01, v: { sys: sys(c.to) } });
-  for (const g of (D.G || []).filter((x) => x.side !== 'C' && x.first > first.t + 1.5 && x.first < 1e8 && x.pil && x.pil.size >= 8).sort((a, b) => b.pil.size - a.pil.size).slice(0, 2)) ev.push({ kind: g.side === 'B' ? 'joinB' : 'joinA', t: g.first, v: { who: g.name.replace(/[.\s]+$/, ''), n: g.pil.size } });
+  for (const g of (D.G || []).filter((x) => x.side !== 'C' && x.first > first.t + 1.5 && x.first < 1e8 && x.pil && x.pil.size >= 8 && D.G.some((y) => y !== x && y.side === x.side && y.first < x.first)).sort((a, b) => b.pil.size - a.pil.size).slice(0, 2)) ev.push({ kind: g.side === 'B' ? 'joinB' : 'joinA', t: g.first, v: { who: g.name.replace(/[.\s]+$/, ''), n: g.pil.size } });
   ev.sort((a, b) => a.t - b.t); let last = first.t;
   for (const e of ev) { const gap = e.t - last, gk = hulls.filter((k) => k.t > last && k.t < e.t).length; if (gap >= 25 && gk > 1) add('grind', e.t - 0.02, { span: dsec(gap), n: gk }); add(e.kind, e.t, e.v); last = Math.max(last, e.t); }
   const wonCaps = caps.filter((k) => k.v === 'B').length; if (wonCaps > 3) add('capN', N.t1, { n: wonCaps });
-  const b = N.best, o = N.ouch; if (b && !told.has(b) && b !== first && !isPod(b.sid)) add('best', b.t, ship(b, { p: b.vn || 'a pilot' })); if (o && !told.has(o) && o !== first && !isPod(o.sid)) add('ouch', o.t, ship(o, { p: o.vn || 'a pilot' }));
+  const b = N.wins.filter(ours).sort((x, y) => y.isk - x.isk)[0], o = N.ouch, who = (k) => ({ p: k.vid || D.demo ? k.vn : '' }); if (b && !told.has(b) && b !== first && !isPod(b.sid)) add('best', b.t, ship(b, who(b))); if (o && !told.has(o) && o !== first && !isPod(o.sid)) add(roam ? 'ouchR' : 'ouch', o.t, ship(o, who(o)));
   const pods = N.wins.filter((k) => isPod(k.sid)).length; if (pods >= 3) add('lobby', D.end, { n: pods });
-  add('tally', D.end, { kn: shipsOnly(N.wins), k: voIsk(N.iskK), ln: shipsOnly(N.losses), l: voIsk(N.iskL) }); add('end', D.end); add('bye', D.end);
+  const cnt = (a) => { const n = shipsOnly(a); return n + (n === 1 ? ' ship' : ' ships'); }; add(roam ? 'tallyR' : 'tally', D.end, { kn: cnt(N.wins), k: voIsk(N.iskK), ln: shipsOnly(N.losses), l: voIsk(N.iskL) }); if (!roam) add('end', D.end); add('bye', D.end); /* a roam reads these pilots only: no verdict on the fight */
   return out;
 }
 function voScript(who) { /* the beats in a presenter's words: [{ t, s: [sentences] }]; no line twice while there are others, and a fight always gets the same words */
-  const L = PRESENTERS[who], rnd = seeded((D.T0 | 0) ^ (D.K.length * 2654435761)), used = new Set();
-  const pick = (a) => { const f = a.filter((x) => !used.has(x)), r = f.length ? f : a, x = r[Math.floor(rnd() * r.length)]; used.add(x); return x; }, an = (s) => (/^[aeiou]/i.test(s) ? 'an ' : 'a ') + s;
+  const L = PRESENTERS[who], rnd = seeded((D.T0 | 0) ^ (D.K.length * 2654435761)), used = new Set(), had = {};
+  const pick = (a, more) => { const ok = a.filter((x) => more || x[0] !== '+'), f = ok.filter((x) => !used.has(x)), r = f.length ? f : ok, x = r[Math.floor(rnd() * r.length)]; used.add(x); return x; }, an = (s) => (/^[aeiou]/i.test(s) ? 'an ' : 'a ') + s;
   return voBeats().map(({ kind, t, v }) => {
-    const line = pick(kind === 'end' ? L.end.find((x) => N.eff >= x[0])[1] : L[kind]), w = Object.assign(v.ship ? { aship: an(v.ship), Aship: an(v.ship)[0].toUpperCase() + an(v.ship).slice(1) } : {}, v);
+    const line = pick(kind === 'end' ? L.end.find((x) => N.eff >= x[0])[1] : L[kind], had[kind]).replace(/^\+/, '').replace(/\[(.*?)\]/g, v.p ? '$1' : ''), w = Object.assign(v.ship ? { aship: an(v.ship), Aship: an(v.ship)[0].toUpperCase() + an(v.ship).slice(1) } : {}, v);
     const said = line.replace(/([.!?])\s+/g, '$1\n').split('\n').map((x) => { const y = x.replace(/\{(\w+)\}/g, (m, k) => (w[k] === undefined ? m : String(w[k]))); return y[0].toUpperCase() + y.slice(1); });
-    return { kind, t, s: said };
+    had[kind] = true; return { kind, t, s: said };
   });
 }
 /* how the voice must say it: system codes letter by letter, EVE's short words, times */
@@ -1770,7 +1779,8 @@ function voStep() { /* one sentence at a time, and the pauses are ours: phones c
   const next = (ok) => { if (done || run !== VO.run) return; done = true; clearTimeout(t); if (ok) VO.bad = 0; else if (++VO.bad >= 2) { VO.bad = 0; voPause(); $('voText').textContent = 'This browser would not speak. Press Listen again, or choose another voice.'; return; }
     const end = ++VO.s >= beat.s.length; if (end) { VO.b++; VO.s = 0; } setTimeout(() => { if (run === VO.run && VO.on) voStep(); }, (end ? 750 : 260) * VO.gap); };
   u.onstart = () => { begun = true; }; u.onend = () => next(true); u.onerror = () => next(false);
-  t = setTimeout(() => { if (done || run !== VO.run) return; SYN.cancel(); next(false); }, 5000 + say.length * 170 / rate); /* some phones forget to say that they are done */
+  document.body.style.setProperty('--vo', $('vo').offsetHeight + 'px');
+  t = setTimeout(() => { if (done || run !== VO.run) return; if (document.hidden) { voPause(); $('voText').textContent = 'Paused while the screen was off.'; return; } SYN.cancel(); next(false); }, 5000 + say.length * 170 / rate); /* some phones forget to say that they are done */
   setTimeout(() => { if (!done && !begun && run === VO.run && !SYN.speaking && !SYN.pending) SYN.speak(u); }, 1200); /* some drop what comes right after a stop */
   VO.u = u; SYN.speak(u); /* kept in VO: a browser may otherwise throw it away while it speaks */
 }
@@ -1784,6 +1794,9 @@ function voStart(again) {
   if (again || !VO.script) { VO.b = VO.s = 0; VO.follow = true; } VO.script = voScript(VO.cfg.who); VO.on = true; VO.open = true; VO.bad = 0;
   if (SYN.speaking || SYN.pending) SYN.cancel(); voDraw(); voStep(); /* straight from the press: iPhones allow the first word only then */
   if (LOOK.hunt && $('hplay') && !VO.b) $('hplay').scrollIntoView({ block: 'start' });
+  voLock();
+}
+function voLock() { /* the screen stays on while it reads */
   if (navigator.wakeLock && !VO.lock) navigator.wakeLock.request('screen').then((l) => { VO.lock = l; if (!VO.on) voUnlock(); }).catch(() => { /* the screen may go dark, then */ });
 }
 function voUnlock() { const l = VO.lock; VO.lock = null; if (l) l.release().catch(() => { /* gone already */ }); }
@@ -1807,10 +1820,10 @@ function bindVoice() {
   $('voWho').addEventListener('click', (e) => { const b = e.target.closest('[data-who]'); if (!b || b.dataset.who === VO.cfg.who) return; VO.cfg.who = b.dataset.who; voSave(); voFill(); VO.s = 0; if (VO.on) { VO.run++; voStart(); } else { voDraw(); $('voText').textContent = PRESENTERS[VO.cfg.who].name + ' is ready.'; } }); /* the other one goes on from the same moment */
   $('voSet').addEventListener('click', () => { const m = $('voMore'); m.hidden = !m.hidden; $('voSet').setAttribute('aria-expanded', String(!m.hidden)); if (!m.hidden) voFill(); });
   $('voVoice').addEventListener('change', () => { VO.cfg.voice[VO.cfg.who] = $('voVoice').value; voSave(); if (VO.on) { VO.run++; voStart(); } }); $('voSpeed').addEventListener('change', () => { VO.cfg.speed = +$('voSpeed').value; voSave(); if (VO.on) { VO.run++; voStart(); } });
-  if (SYN) { voVoices(); if (SYN.addEventListener) SYN.addEventListener('voiceschanged', () => { if (!$('voMore').hidden) voFill(); }); } window.addEventListener('pagehide', () => { if (VO.on) voPause(); });
+  if (SYN) { voVoices(); if (SYN.addEventListener) SYN.addEventListener('voiceschanged', () => { if (!$('voMore').hidden) voFill(); }); } document.addEventListener('visibilitychange', () => { if (!document.hidden && VO.on) { VO.lock = null; voLock(); } }); window.addEventListener('pagehide', () => { if (VO.on) voPause(); });
 }
 function setPlaying(on) { S.playing = on; S.last = performance.now(); const l = on ? '❚❚ Pause' : '▶ Replay'; $('play').textContent = l; document.querySelectorAll('.playbtn').forEach((b) => { b.textContent = l; }); }
-function toggle() { if (!S.playing && S.P >= Math.min(D.end, S.b)) S.P = S.a; else if (!S.playing && S.P < S.a) S.P = S.a; setPlaying(!S.playing); }
+function toggle() { if (VO.on) voPause(); if (!S.playing && S.P >= Math.min(D.end, S.b)) S.P = S.a; else if (!S.playing && S.P < S.a) S.P = S.a; setPlaying(!S.playing); }
 function tick(now) { vStep(now); if (S.playing) { S.P = Math.min(D.end, S.P + (now - S.last) / 1000 * S.speed / 60); S.last = now; if (S.P >= Math.min(D.end, S.b)) setPlaying(false); syncSlider(); redrawViews(); } requestAnimationFrame(tick); }
 
 function showData() {
@@ -1857,7 +1870,7 @@ async function start() {
   window.addEventListener('error', (e) => { if (e.target && e.target !== window) return; shown('Page error: ' + (e.message || 'unknown') + (e.lineno ? ' (line ' + e.lineno + ')' : '')); });
   window.addEventListener('unhandledrejection', (e) => shown('Page error: ' + ((e.reason && e.reason.message) || e.reason || 'unknown')));
   $('vAll').addEventListener('click', () => { V.on = false; V.playing = false; drawVt(); });
-  $('vPlay').addEventListener('click', () => { if (!V.on || V.T >= D.end) V.T = 0; V.on = true; V.playing = !V.playing || V.T === 0; V.last = performance.now(); drawVt(); });
+  $('vPlay').addEventListener('click', () => { if (VO.on) voPause(); if (!V.on || V.T >= D.end) V.T = 0; V.on = true; V.playing = !V.playing || V.T === 0; V.last = performance.now(); drawVt(); });
   const vc = $('vCom'); const vcl = () => { vc.textContent = 'Commentary: ' + (V.com ? 'on' : 'off'); vc.classList.toggle('on', V.com); vc.setAttribute('aria-pressed', V.com ? 'true' : 'false'); }; vcl();
   vc.addEventListener('click', () => { V.com = !V.com; try { localStorage.setItem('nbo.vtcom', V.com ? '1' : '0'); } catch (_) {} vcl(); drawVt(); });
   $('stTog').addEventListener('click', () => { V.story = !V.story; try { localStorage.setItem('nbo.story', V.story ? '1' : '0'); } catch (_) {} renderStory(); });
