@@ -48,18 +48,18 @@ async function build(got) {
     P = [...ids].map((id) => { const e = st.get(id), d = death.get(id), sid = d ? d.sid : e ? prim(e) : 0; return { id, n: nm(id, 'Pilot'), sid, ship: sid ? shipName(sid, names) : '?', cls: shipCls(sid), j: 0, l: end, d: d ? d.t : null, dmg: e ? e.dmg : 0, fb: e ? e.fb : 0, kills: e ? e.kills : 0 }; });
   }
   const bo = P.filter((p) => p.cls === 'Black Ops' && !p.km); /* landing time from the fleet record only */
-  let arrive = bo.length ? Math.max(0, Math.min(...bo.map((p) => p.j))) : null, arriveReal = false, arriveBy = '';
+  let arrive = bo.length ? Math.max(0, Math.min(...bo.map((p) => p.j))) : null, arriveReal = false, arriveBy = '', arriveThere = false;
   { /* 0.17.22: real landing time from EVE's last jump (fatigue read) of fleet pilots: the first jump into the first kill's system,
        up to 2 hours before it; if none went there, the last jump before the first kill */
     const fk = K.find((k) => k.v === 'B');
     const jumps = fleet && fk ? fleet.pilots.flatMap((p) => (Array.isArray(p.jumps) ? p.jumps : []).map((x) => ({ t: (+x[0] / 1000 - T0) / 60, sys: +x[1], n: p.name || nm(p.id, 'Pilot') }))).filter((x) => x.t <= fk.t + 0.05 && x.t >= fk.t - 120) : [];
     if (jumps.length) {
       const there = jumps.filter((x) => x.sys === sysOrder[fk.s]).sort((a, b) => a.t - b.t), pickJ = there.length ? there[0] : jumps.sort((a, b) => b.t - a.t)[0];
-      arrive = clamp(pickJ.t, 0, end); arriveReal = true; arriveBy = pickJ.n;
+      arrive = clamp(pickJ.t, 0, end); arriveReal = true; arriveBy = pickJ.n; arriveThere = there.length > 0;
     }
   }
   const route = sysOrder.map((s, i) => { const f = K.find((k) => k.s === i); return [f ? f.t : null, i, f ? 'first kill' : 'fleet only']; });
   const link = kind === 'rep' ? 'index.html?map=1&rep=' + encodeURIComponent(arg) : 'index.html?map=1&br=' + encodeURIComponent(brArg || arg);
-  return { demo: false, lite: LITE, G: GL, T0, sys: sysOrder.map(sysName), sysIds: sysOrder, route, P, K, end, fleet: !!fleet, fleetRec: fleet, arrive, arriveReal, arriveBy, fuelIsk: null, fuelUnits: null, nights: null, dropsKnown: K.length > 0 && K.every((k) => k.drop !== null), ours, calc, repId: kind === 'rep' ? arg : '', meta, notes: notes.filter(Boolean), link, kind, neutral, win: [t0, t1], oursName: names.get(ours) || '', roam: roamIds ? roamIds.map((id) => ({ id, name: names.get(id) || '' })).filter((p) => raw.some((k) => +k.v[0] === p.id || k.a.some((x) => +x[0] === p.id))) : null };
+  return { demo: false, lite: LITE, G: GL, T0, sys: sysOrder.map(sysName), sysIds: sysOrder, route, P, K, end, fleet: !!fleet, fleetRec: fleet, arrive, arriveReal, arriveBy, arriveThere, fuelIsk: null, fuelUnits: null, nights: null, dropsKnown: K.length > 0 && K.every((k) => k.drop !== null), ours, calc, repId: kind === 'rep' ? arg : '', meta, notes: notes.filter(Boolean), link, kind, neutral, win: [t0, t1], oursName: names.get(ours) || '', roam: roamIds ? roamIds.map((id) => ({ id, name: names.get(id) || '' })).filter((p) => raw.some((k) => +k.v[0] === p.id || k.a.some((x) => +x[0] === p.id))) : null };
 }
 
