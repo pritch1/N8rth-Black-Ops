@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="nbo-report-version" content="0.17.86">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-r4evmGXVwcg7RYQLa5afUrsXFx1SEgdFa3wnDGT5YVI='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MJwwKKuWB38pmVVUd17HoQzv+VG0RGOeN/Z65V4/Zyo='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -414,13 +414,13 @@ body.voice-on{padding-bottom:210px}body.voice-on .ksheet{bottom:var(--vo,210px);
 /* the winner's logo behind the result: in colour, large, with a soft edge */
 #hunt .htop>*{position:relative}#hunt .htop>.stripe{position:absolute}
 #hunt .htop>.wlogo{position:absolute;left:50%;top:50%;width:640px;height:640px;margin:-320px 0 0 -320px;object-fit:contain;opacity:.22;pointer-events:none;-webkit-mask-image:radial-gradient(circle,#000 42%,transparent 71%);mask-image:radial-gradient(circle,#000 42%,transparent 71%)}
-/* a faction's own ship stands before its emblem, on its colour (art/s<ship>.webp, art/b<faction>.png) */
+/* every ship stands before its faction's emblem, on its colour (art/s<ship>.webp, art/b<faction>.png) */
 #hunt .fac{position:absolute;inset:0;overflow:hidden;background:radial-gradient(circle at 50% 42%,rgba(255,255,255,.16),rgba(0,0,0,.34) 80%),var(--g,#2b3033)}
 #hunt .fac img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#hunt .fac img.fb{object-fit:contain;opacity:.36}#hunt .fac img.fb.f500012{transform:translate(-28%,3%) scale(1.12)}
 #hunt .hulls2 .fac{background:none}#hunt .hulls2 .fac img.fb{display:none}#hunt .hu .pc.cut{background:none}
-#hunt .fac.come{animation:hcome .7s ease-out both .15s}#hunt .fac.pass{animation:hpass 3.4s ease-in-out both .25s}
-@keyframes hcome{from{opacity:0}to{opacity:1}}@keyframes hpass{0%,100%{opacity:0}22%,68%{opacity:1}}
-@media (prefers-reduced-motion:reduce){#hunt .fac.come{animation:none}#hunt .fac.pass{display:none}}
+#hunt .fac.come{animation:hcome .5s ease-out both}
+@keyframes hcome{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){#hunt .fac.come{animation:none}}
 /* the fit, on the kill card */
 .fitb{margin-top:14px;border-top:1px solid var(--line2);padding-top:6px}.fitb summary{display:flex;align-items:center;min-height:44px;cursor:pointer;color:var(--accent)}.fitb h4{margin:12px 0 4px;font-size:14px;font-weight:400;color:var(--muted)}.fitb ul{list-style:none;margin:0;padding:0}.fitb li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;line-height:1.3}.fitb li small{display:block;color:var(--muted);font-size:14px}.fitb li span:last-child{flex:none;color:var(--muted)}.fitb li.dr span:first-child{color:#8fe0b0}
 @media (max-width:760px){
@@ -1529,11 +1529,11 @@ const hsid = (x) => x.sid || (D.demo && DEMO_HULL[x.ship]) || 0;
 const hpic = (sid, size, ship) => (sid && !D.lite ? '<img alt="" loading="lazy" src="' + IMG + '/types/' + (+sid) + '/render?size=' + (size || 512) + '">' : '<span>' + E(ship || '') + '</span>');
 const emblem = (sid, cls) => { const f = hullOf(sid)[1]; return FACT[f] ? '<img class="' + (cls || '') + '" alt="' + E(FACT[f][0]) + '" title="' + E(FACT[f][0]) + '" src="art/f' + f + '.png">' : ''; };
 const corner = (sid) => { const m = hullOf(sid)[2], f = m === 2 ? 'tech2' : m === 14 ? 'tech3' : m === 4 ? 'navy' : ''; return f ? '<img class="corner" alt="' + { tech2: 'Tech II', tech3: 'Tech III', navy: 'Faction' }[f] + '" src="art/' + f + '.png">' : ''; };
-/* EVE's own sky behind the ships of the four empires; a faction's own ship (pirates, Triglavian, ORE and the like) stands before its emblem. CUT: the ships there is a cut-out of */
-let CUT = new Set(); const EMPIRE = new Set([500001, 500002, 500003, 500004]);
+/* every ship stands before its faction's emblem, on the faction's colour (the owner, 24 Dec 2026). CUT: the ships there is a cut-out of; the others keep EVE's picture */
+let CUT = new Set();
 const facBack = (sid, cls) => { const f = hullOf(sid)[1], g = FACT[f] && '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(1.75 * parseInt(FACT[f][1].slice(i, i + 2), 16))).toString(16).padStart(2, '0')).join(''); return !g || !CUT.has(+sid) || D.lite ? '' : '<span class="fac ' + (cls || '') + '" style="--g:' + g + '"><img class="fb f' + f + '" alt="" loading="lazy" src="art/b' + f + '.png"><img alt="" loading="lazy" src="art/s' + (+sid) + '.webp"></span>'; };
-const ownFac = (sid) => !EMPIRE.has(hullOf(sid)[1]) && !!facBack(sid);
-const shipShot = (sid, size, ship) => (ownFac(sid) ? facBack(sid) : hpic(sid, size, ship));
+const ownFac = (sid) => !!facBack(sid);
+const shipShot = (sid, size, ship) => facBack(sid) || hpic(sid, size, ship);
 
 /* ---------- who fought ---------- */
 const OURCORP = 98335809;
@@ -1717,7 +1717,7 @@ function huntNow(k) {
   const sid = k ? hsid(k) : D.demo ? 22428 : 0, l = k && k.v === 'A', c = k && k.v === 'C';
   if (!k) { $('hnow').innerHTML = '<div class="nowpic">' + (sid ? hpic(sid, 1024) : '') + '</div><div class="nowtx"><div><div class="who">' + (landed() && S.P >= N.arrive ? 'Cyno up' : 'Cloaked') + '</div><div class="nship">' + (landed() && S.P >= N.arrive ? 'Go, go, go' : 'Hold it') + '</div></div></div><p class="say">Nothing has died yet.</p>'; return; }
   const fb = k.fbx, line = l ? ouchLine(k) : fb ? fb.n + ' got the final blow, in a ' + fb.ship + '.' : '';
-  $('hnow').innerHTML = '<div class="nowpic">' + hpic(sid, 1024, k.ship) + facBack(sid, ownFac(sid) ? 'come' : 'pass') + corner(sid) + '</div><div class="nowtx"><div><div class="who ' + (l ? 'l' : '') + '">' + (l ? 'We lost it' : c ? 'A third party lost it' : 'We killed it') + '</div><div class="nship">' + E(k.ship) + '</div><div class="nisk">' + iskS(k.isk) + '</div></div>' + emblem(sid) + '</div><p class="say">' + E(k.vn + (isPod(k.sid) && !l ? ' is back in the lobby. ' : '. ') + line) + '</p><button type="button" class="hlink" data-kill="' + k.i + '">The whole kill card</button>';
+  $('hnow').innerHTML = '<div class="nowpic">' + (facBack(sid, 'come') || hpic(sid, 1024, k.ship)) + corner(sid) + '</div><div class="nowtx"><div><div class="who ' + (l ? 'l' : '') + '">' + (l ? 'We lost it' : c ? 'A third party lost it' : 'We killed it') + '</div><div class="nship">' + E(k.ship) + '</div><div class="nisk">' + iskS(k.isk) + '</div></div>' + emblem(sid) + '</div><p class="say">' + E(k.vn + (isPod(k.sid) && !l ? ' is back in the lobby. ' : '. ') + line) + '</p><button type="button" class="hlink" data-kill="' + k.i + '">The whole kill card</button>';
 }
 function huntDraw() {
   if (!LOOK.hunt || !$('hlane')) return;
