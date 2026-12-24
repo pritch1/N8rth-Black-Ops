@@ -93,10 +93,11 @@ export const Send = (Base) => class extends Base {
       if (!this.wk[id] && Object.keys(this.wk).length >= 200) return this.out({ error: "too_many_keys" }, 400);
       let k; try { k = { name: who.name, cid, role, ...(await fkSeal(this.env, id, rt)), set: now, used: now, corpAt: now }; } catch (_) { return this.out({ error: "not_set_up" }, 503); }
       if (this.fkTok) this.fkTok.delete("w" + id);
+      await this.sendQuiet(id, body.share !== "on"); /* before EVE is asked: who logs out meanwhile stays logged out */
       let ok = false; try { const sc = jwtScopes(await this.fkAccess(id, k, WP_SCOPE)); if (![WP_SCOPE, ONLINE_SCOPE, LOCATION_SCOPE].every((x) => sc.includes(x))) { this.fkTok.delete("w" + id); return this.out({ error: "bad_key" }, 400); } ok = await may(); } catch (e) { return this.out({ error: e && e.kind === "revoked" ? "bad_key" : "eve_unreachable" }, e && e.kind === "revoked" ? 400 : 503); }
       if (!ok || gen !== (this.wkGen.get(id) || 0)) { this.fkTok.delete("w" + id); return this.out({ error: "not_a_hunter" }, 400); } /* switched off, no Hunter any more or gone while EVE was asked */
       delete k.rot; this.wk[id] = k; await this.wkSave(); S.off = S.off.filter((x) => x !== id); if (!S.told.includes(id)) S.told.push(id);
-      const o = this.sendOrder(id, now); if (o && o.st !== "set") o.st = "wait"; await this.sendQuiet(id, body.share !== "on"); await this.sendReach(id); await this.sendWake(SEND_KEYS_MS);
+      const o = this.sendOrder(id, now); if (o && o.st !== "set") o.st = "wait"; await this.sendReach(id); await this.sendWake(SEND_KEYS_MS);
     } else if (op === "keydel") await this.sendDropKey(id);
     else if (op === "go") { /* the FC: [[pilot, system], ...]; system 0 takes an order back */
       if (!lead) return this.out({ error: "not_found" }, 404);

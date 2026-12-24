@@ -163,9 +163,9 @@ export const Fleet = (Base) => class extends Base {
     }
     const h = this.cfg.fleet;
     if (h && h.auto && this.fleetEnd(h) && !h.saved) await this.autoSave(h, now);
+    let so = 60000; try { so = await this.sendTick(Date.now()); } catch (_) { /* once more in a minute */ } /* 0.17.29: after the fleet, which may not wait; before what is still up is looked at, because this takes seconds and a fleet can start meanwhile */
     const k = this.cfg.fleet, stillUp = !!(k && !this.fleetEnd(k)), pending = !!(k && k.auto && this.fleetEnd(k) && !k.saved);
     const keysLeft = Object.keys((await this.state.storage.get("fk")) || {}).length > 0;
-    let so = 60000; try { so = await this.sendTick(Date.now()); } catch (_) { /* once more in a minute */ } /* 0.17.29: after the fleet, which may not wait */
     const next = Math.min(...[stillUp || pending ? FK_EVERY_MS : keysLeft ? FK_IDLE_MS : 0, so].filter(Boolean)); if (next < Infinity && this.state.storage.setAlarm) await this.state.storage.setAlarm(Date.now() + next);
   }
   fkWake() { if (this.state.storage.setAlarm) return this.state.storage.setAlarm(Date.now() + 2000); }

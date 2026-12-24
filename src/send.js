@@ -61,7 +61,7 @@ function soDraw() {
   for (const [id, r] of SO.rows) if (!keep.has(id)) { r.e.remove(); SO.rows.delete(id); }
   const back = soOrders().filter((p) => SO.box.has(p.id) && !SO.box.get(p.id).trim()).length;
   $('soGo').hidden = watch; $('soSave').hidden = watch; $('soEdit').hidden = $('soBack').hidden = !watch;
-  $('soGo').textContent = SO.busy ? 'Sending…' : n ? 'Send ' + (n === L.length && n > 1 ? 'all ' : '') + n : back ? 'Take back ' + back : 'Send'; $('soGo').disabled = SO.busy || bad > 0 || !(n || back); $('soSave').disabled = !all; $('soBack').disabled = SO.busy;
+  $('soGo').textContent = SO.busy ? 'Sending…' : n ? 'Send ' + (n === L.length && n > 1 ? 'all ' : '') + n : back ? 'Take back ' + back : soOrders().length && !bad ? 'Back' : 'Send'; $('soGo').disabled = SO.busy || bad > 0 || !(n || back || soOrders().length); $('soSave').disabled = !all; $('soBack').disabled = SO.busy;
   const s = $('soLoad'); if (document.activeElement !== s) { s.textContent = ''; for (const [v, t] of [['', 'Plans'], ...SO.plans.map((p, i) => [String(i), p.n])]) { const o = el('option', '', t); o.value = v; s.append(o); } } s.hidden = !SO.plans.length;
 }
 async function soSend(list) {
@@ -70,7 +70,7 @@ async function soSend(list) {
   catch (_) { SO.err = 'The server could not be reached. Nothing was sent.'; }
   SO.busy = false; soDraw();
 }
-function soGo() { const out = []; for (const p of SO.L) { const v = (SO.box.get(p.id) || '').trim(), i = v ? findExact(v) : -1; if (i >= 0 && !soSame(p, i)) out.push([p.id, DATA.systems[i][0]]); else if (!v && p.order && SO.box.has(p.id)) out.push([p.id, 0]); } soSend(out); }
+function soGo() { const out = []; for (const p of SO.L) { const v = (SO.box.get(p.id) || '').trim(), i = v ? findExact(v) : -1; if (i >= 0 && !soSame(p, i)) out.push([p.id, DATA.systems[i][0]]); else if (!v && p.order && SO.box.has(p.id)) out.push([p.id, 0]); } if (!out.length) { SO.edit = false; SO.box.clear(); soDraw(); return; } /* nothing changed */ soSend(out); }
 function soRecall() { const i = findExact(SO.from); if (i < 0) { SO.edit = true; soDraw(); $('soFrom').focus(); flash('Fill in where they come home to.'); return; } soSend(soOrders().map((p) => [p.id, DATA.systems[i][0]])); }
 async function soSuggest() { /* busy ratting systems a Black Ops can reach from the staging, not blue, no two close together; each goes to the pilot nearest to it */
   const from = findExact(SO.from); if (from < 0) { flash('Fill in your staging system first.'); $('soFrom').focus(); return; }
