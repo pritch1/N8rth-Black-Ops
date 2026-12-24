@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.91 | 2026-12-24 | The report read aloud: more lines for the quiet spells, so no presenter repeats itself, and the Correspondent stays on air.
 0.17.90 | 2026-12-24 | The report read aloud by its own five presenters: every report's sound is made once and saved. The fifth presenter has a new act.
 0.17.89 | 2026-12-24 | The report read aloud waits for its own voices: the Listen button is hidden until they are built in.
 0.17.88 | 2026-12-24 | A fifth presenter reads the battle report: Friday, brisk and warm. Wednesday has drier lines.
