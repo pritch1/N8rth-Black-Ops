@@ -297,7 +297,7 @@ try { const o = JSON.parse(localStorage.getItem('nbo.camp') || '{}'); if (o.who 
 const iskBig = (v) => (v >= 999.5e9 ? (v / 1e12).toFixed(2) + 't' : iskText(v));
 function campSum() { /* {k, l} ships, pods and ISK, and per class [killed, lost] */
   const age = { 7: 0, 30: 1, 90: 2 }[CP.days], z = () => ({ n: 0, pods: 0, isk: 0 }), s = { k: z(), l: z(), cls: CLASSES.map(() => [0, 0]) };
-  for (const [a, loss, ship, mine, n, isk] of CP.data.rows) { if (a > age || (CP.who === 'corp' && !mine)) continue; const g = CP.cls.get(+ship), t = loss ? s.l : s.k; t.isk += isk; if (g === 'Capsule') t.pods += n; else t.n += n; const i = CLASSES.findIndex((c) => c.indexOf(g, 2) > 0); if (i >= 0) s.cls[i][loss ? 1 : 0] += n; }
+  for (const [a, loss, ship, mine, n, isk] of CP.data.rows) { if (a > age || (CP.who === 'corp' && !mine)) continue; const g = CP.cls.get(+ship), t = loss ? s.l : s.k; t.isk += isk; if (g === 'Capsule') t.pods += n; else if (g) t.n += n; /* structures and the like: their ISK only */ const i = CLASSES.findIndex((c) => c.indexOf(g, 2) > 0); if (i >= 0) s.cls[i][loss ? 1 : 0] += n; }
   return s;
 }
 function campRender() {
