@@ -1,6 +1,6 @@
 /* Play and pause, showing the report or an error, the buttons, and the start. */
 function setPlaying(on) { S.playing = on; S.last = performance.now(); const l = on ? '❚❚ Pause' : '▶ Replay'; $('play').textContent = l; document.querySelectorAll('.playbtn').forEach((b) => { b.textContent = l; }); }
-function toggle() { if (!S.playing && S.P >= D.end) S.P = S.a; else if (!S.playing && S.P < S.a) S.P = S.a; setPlaying(!S.playing); }
+function toggle() { if (VO.on) voPause(); if (!S.playing && S.P >= Math.min(D.end, S.b)) S.P = S.a; else if (!S.playing && S.P < S.a) S.P = S.a; setPlaying(!S.playing); }
 function tick(now) { vStep(now); if (S.playing) { S.P = Math.min(D.end, S.P + (now - S.last) / 1000 * S.speed / 60); S.last = now; if (S.P >= Math.min(D.end, S.b)) setPlaying(false); syncSlider(); redrawViews(); } requestAnimationFrame(tick); }
 
 function showData() {
@@ -12,15 +12,18 @@ function showData() {
   document.title = 'NØRTH-BLACK-OPS battle report · ' + mainSys() + (D.demo ? ' (demo)' : '');
   $('onmap').href = D.link || 'index.html'; $('onmapNote').textContent = D.demo ? '"Replay on map" opens the main page with the fight loaded (in this demo it opens the main page).' : '"Replay on map" opens the main page with this fight loaded. No map is loaded on this page.';
   $('bridgeSub').textContent = 'What the jump bought.'; $('pstrip').textContent = D.demo || D.fleet ? 'Where it happened: the route' : 'Where it happened: the systems';
-  renderHero(); if (!$('story').hidden) renderStory(); /* 0.17.60: the short story needs the title */ renderTrophies(); renderBridge(); renderShips(); renderCampaign(); menuFor(); $('txt').value = reportText(); redrawViews();
+  $('hunt').hidden = !LOOK.hunt; renderHero(); if (!$('story').hidden) renderStory(); /* 0.17.60: the short story needs the title */ renderTrophies(); renderBridge(); renderShips(); renderCampaign(); menuFor(); $('txt').value = reportText(); redrawViews();
   picP = null; cardP = null; if (!D.demo && !D.lite) setTimeout(() => { if (!picP) picP = cardPicture(); }, 1500); /* 0.17.35: the Discord card picture, ready before Copy link */
   $('zall').hidden = S.a === 0 && S.b === D.end;
   if (D.notes && D.notes.length) { $('notes').hidden = false; $('notes').textContent = 'Note: ' + D.notes.join('; ') + '.'; } else $('notes').hidden = true;
   if (D.meta && D.meta.until) { $('keep').hidden = false; $('keep').textContent = 'Saved report: kept until ' + new Date(D.meta.until).toISOString().slice(0, 10) + '.'; } else $('keep').hidden = true;
+  voReady(); return renderHunt();
 }
 function menuFor() { let n = 0; for (const a of document.querySelectorAll('#mini a')) { a.hidden = document.querySelector(a.getAttribute('href')).hidden; if (!a.hidden) n++; } document.querySelector('nav.mini').hidden = !n; } /* the menu lists what is there */
 function showError(msg) {
-  for (const id of ['hero', 'sides', 'trophies', 'roam', 'fight', 'bridge', 'ships', 'camp', 'share']) $(id).hidden = true; $('ksheet').hidden = true; menuFor(); $('banner').hidden = true; $('chipMode').hidden = true;
+  ldDone(true);
+  if (VO.open) voClose(); document.body.classList.add('no-voice');
+  for (const id of ['hero', 'sides', 'trophies', 'roam', 'fight', 'bridge', 'ships', 'camp', 'share']) $(id).hidden = true; $('hunt').hidden = true; $('ksheet').hidden = true; menuFor(); $('banner').hidden = true; $('chipMode').hidden = true;
   $('err').hidden = false; $('zkbox').hidden = false; $('errtxt').textContent = 'This report could not be opened: ' + msg + '.';
   $('again').hidden = !/could not be read|the relay answered/.test(msg); $('again').onclick = () => location.reload();
 }
@@ -37,38 +40,39 @@ async function start() {
   const storyCopy = () => { if (!D.cm) D.cm = buildCm(); const st = buildStory(); const t = st ? st.brief : ''; return copyLater(cardLink().then((l) => l && t + '\n' + l), cardToast); };
   $('cpStory').addEventListener('click', storyCopy);
   $('cpLink').addEventListener('click', () => copyLater(cardLink(), cardToast)); $('cpText').addEventListener('click', () => copy($('txt').value, $('txt'))); $('cpDisc').addEventListener('click', () => copyLater(cardLink().then((l) => l && discordText(l)), cardToast));
-  let rz = 0; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (D) redrawViews(); }, 120); });
+  let rz = 0; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!D) return; if (LOOK.hunt && $('hlane') && $('hlane').clientWidth !== HL.W) huntTiles(); redrawViews(); }, 120); });
   const links = [...document.querySelectorAll('#mini a')], secs = links.map((a) => document.querySelector(a.getAttribute('href')));
   if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) links.forEach((a, i) => a.classList.toggle('on', secs[i] === e.target)); }), { rootMargin: '-45% 0px -50% 0px' }); secs.forEach((s) => io.observe(s)); }
   requestAnimationFrame(tick);
-  const shown = (m) => { const b = $('banner'); b.hidden = false; b.textContent = m; };
+  const shown = (m) => { ldDone(true); const b = $('banner'); b.hidden = false; b.textContent = m; };
   window.addEventListener('error', (e) => { if (e.target && e.target !== window) return; shown('Page error: ' + (e.message || 'unknown') + (e.lineno ? ' (line ' + e.lineno + ')' : '')); });
   window.addEventListener('unhandledrejection', (e) => shown('Page error: ' + ((e.reason && e.reason.message) || e.reason || 'unknown')));
   $('vAll').addEventListener('click', () => { V.on = false; V.playing = false; drawVt(); });
-  $('vPlay').addEventListener('click', () => { if (!V.on || V.T >= D.end) V.T = 0; V.on = true; V.playing = !V.playing || V.T === 0; V.last = performance.now(); drawVt(); });
+  $('vPlay').addEventListener('click', () => { if (VO.on) voPause(); if (!V.on || V.T >= D.end) V.T = 0; V.on = true; V.playing = !V.playing || V.T === 0; V.last = performance.now(); drawVt(); });
   const vc = $('vCom'); const vcl = () => { vc.textContent = 'Commentary: ' + (V.com ? 'on' : 'off'); vc.classList.toggle('on', V.com); vc.setAttribute('aria-pressed', V.com ? 'true' : 'false'); }; vcl();
   vc.addEventListener('click', () => { V.com = !V.com; try { localStorage.setItem('nbo.vtcom', V.com ? '1' : '0'); } catch (_) {} vcl(); drawVt(); });
   $('stTog').addEventListener('click', () => { V.story = !V.story; try { localStorage.setItem('nbo.story', V.story ? '1' : '0'); } catch (_) {} renderStory(); });
   $('vSp').addEventListener('click', () => { const l = [1, 3, 10, 30]; V.sp = l[(l.indexOf(V.sp) + 1) % l.length]; $('vSp').textContent = V.sp + '×'; });
   $('vMore').addEventListener('click', () => { V.full = !V.full; drawVt(); });
   $('vl').addEventListener('click', (e) => { const b = e.target.closest('.k2'); if (!b) return; pick(+b.dataset.i); });
-  bindViews();
+  bindViews(); bindHunt(); bindVoice();
   $('zkgo').addEventListener('click', () => { const z = parseZk($('zkin').value); if (!z) { toast('Paste a zKillboard link: a related link (zkillboard.com/related/30003978/202612132000/) or a single kill link (zkillboard.com/kill/140467806/)'); return; } location.href = location.pathname + '?zk=' + (z.kill ? 'k' + z.kill : z.sys + '-' + new Date(z.t * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 12)); });
   $('zkin').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('zkgo').click(); });
   const code = new URLSearchParams(location.search).get('r');
-  if (code) { $('banner').hidden = false; $('banner').textContent = 'Opening the report…'; $('chipMode').hidden = true;
+  if (code) { ldShow(); $('banner').hidden = true; $('banner').textContent = 'Opening the report…'; $('chipMode').hidden = true;
     try { await openCode(code); } catch (e) { D = mkDemo(); derive(); showError(e && e.message ? e.message : String(e)); return; } }
   const q = new URLSearchParams(Q), rep = q.get('rep'), br = q.get('br'), zk = q.get('zk'), roam = q.get('roam');
   if (rep || br || zk || roam) {
     try { const k = 'nbo.rpt.busy', old = JSON.parse(sessionStorage.getItem(k) || 'null'); if (old && old.q === Q && Date.now() - old.t < 90000) LITE = true; sessionStorage.setItem(k, JSON.stringify({ q: Q, t: Date.now() })); } catch (_) {}
-    $('banner').hidden = false; $('banner').textContent = 'Opening the report…'; $('chipMode').hidden = true;
+    if (!LD.on) ldShow(); $('banner').hidden = true; $('banner').textContent = 'Opening the report…'; $('chipMode').hidden = true;
     try {
       if (rep && !/^[A-Za-z0-9_-]{16}$/.test(rep)) throw new Error('that is not a valid saved-report link');
       if (zk && !parseZk(zk)) throw new Error('that is not a zKillboard link');
       D = await loadReal(rep ? 'rep' : br ? 'br' : roam ? 'roam' : 'zk', rep || br || roam || zk);
     } catch (e) { D = mkDemo(); derive(); showError(e && e.message ? e.message : String(e)); notBusy(); return; }
   } else { D = mkDemo(); }
-  showData();
+  const drawn = showData();
+  if (LD.on) Promise.resolve(drawn).finally(() => ldDone()); /* The hunt draws itself a moment later: no empty page in between */
   if (!D.demo) hideLink().then(mapLink);
   notBusy();
 }

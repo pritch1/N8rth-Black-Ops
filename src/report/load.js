@@ -43,7 +43,7 @@ async function loadReal(kind, arg) {
     /* 0.17.30: zKillboard is often busy for a moment (503): wait and try twice more before giving up */
     const zget = async (path) => { for (let n = 0; ; n++) { try { return await jget('https://zkillboard.com/api/' + path, null, LIST_MS); } catch (e) {
       if (n >= 2 || e.late || (e.status && e.status !== 429 && e.status < 500)) throw new Error('zKillboard could not be read (' + (e.message || e) + ')');
-      prog('zKillboard is busy, trying again (' + (n + 1) + ' of 2)…'); await new Promise((r) => setTimeout(r, n ? 8000 : 3000)); } } };
+      prog('zKillboard is busy, trying again (' + (n + 1) + ' of 2)…', 0.05); await new Promise((r) => setTimeout(r, n ? 8000 : 3000)); } } };
     if (z.kill) { /* a single kill: find its system and time from EVE, then open the fight around it */
       const j = await zget('killID/' + z.kill + '/'), h = Array.isArray(j) && j[0] && j[0].zkb && j[0].zkb.hash;
       if (!h) throw new Error('zKillboard does not know that kill');
@@ -67,9 +67,9 @@ async function loadReal(kind, arg) {
     let lo = 0, hi = list.length; const tOf = timeFinder(list);
     while (lo < hi) { const m = (lo + hi) >> 1, e = await tOf(m); if (!e || e.t < t0) lo = m + 1; else hi = m; }
     const got = []; let past = 0;
-    for (let i = lo; i < list.length && got.length < 200 && past < 3; i += 5) { const part = await esiKills(list.slice(i, i + 5)); for (const k of part) { if (k.t > t1) past++; else if (k.t >= t0) got.push(k); } }
+    for (let i = lo; i < list.length && got.length < 200 && past < 3; i += 5) { const part = await esiKills(list.slice(i, i + 5)); for (const k of part) { if (k.t > t1) past++; else if (k.t >= t0) got.push(k); } prog('Reading kills from EVE: ' + got.length + '…', 0.06 + 0.76 * got.length / (got.length + 40), [String(got.length), 'kills read']); }
     raw = got.sort((a, b) => a.t - b.t);
-    prog('Read ' + raw.length + ' kills from EVE; building the report…');
+    prog('Read ' + raw.length + ' kills from EVE; building the report…', 0.84);
     if (!raw.length) throw new Error('zKillboard has no kills for that system and time');
     let cl = [[raw[0]]]; for (const k of raw.slice(1)) { const c = cl[cl.length - 1]; if (k.t - c[c.length - 1].t <= 900) c.push(k); else cl.push([k]); }
     cl.sort((a, b) => b.length - a.length); const main = cl[0]; if (cl.length > 1) notes.push('the busiest stretch is shown (' + main.length + ' of ' + raw.length + ' kills); other kills in the hour were separate');
@@ -80,23 +80,23 @@ async function loadReal(kind, arg) {
   }
   raw = raw.filter((k) => k && k.v && Array.isArray(k.a)).sort((a, b) => a.t - b.t);
   if (LITE) { notes.push('lite mode (your browser restarted the page while opening it): no pictures' + (raw.length > 60 ? ', and only the biggest 60 of ' + raw.length + ' kills' : '')); if (raw.length > 60) raw = raw.sort((a, b) => b.isk - a.isk).slice(0, 60).sort((a, b) => a.t - b.t); }
-  raw.forEach((k) => { if (k.a.length > 40) k.a = k.a.slice().sort((x, y) => y[4] - x[4]).slice(0, 40); }); /* keep the 40 hardest hitters of a huge kill */
+  raw.forEach((k) => { if (k.a.length > 40 && !k.all) k.all = k.a.map((x) => [x[0], x[1], x[2]]); if (k.a.length > 40) k.a = k.a.slice().sort((x, y) => y[4] - x[4]).slice(0, 40); }); /* keep the 40 hardest hitters of a huge kill; all = who else was there, for the head count */
   if (kind !== 'rep' && evMiss.size) notes.push('EVE could not give ' + evMiss.size + ' kill' + (evMiss.size === 1 ? '' : 's') + ' just now, so this report may be incomplete'); /* a saved report counts its own */
   if (kind !== 'zk') { /* 0.17.29 */
     const todo = raw.filter((k) => !k.it && k.h);
     for (let i = 0; i < todo.length; i += 8) {
-      prog('Reading what dropped: ' + Math.min(todo.length, i + 8) + ' of ' + todo.length + ' kills…');
+      prog('Reading what dropped: ' + Math.min(todo.length, i + 8) + ' of ' + todo.length + ' kills…', 0.12 + 0.72 * Math.min(todo.length, i + 8) / todo.length, [Math.min(todo.length, i + 8) + ' of ' + todo.length, 'kills read']);
       const part = todo.slice(i, i + 8); (await killmails(part.map((k) => [k.id, k.h]))).forEach((d, n) => { if (!d) return; const k = part[n], e = fromEsi(d, k.h); k.it = e.it; k.fi = e.fi; k.imp = e.imp; });
     }
   }
   if (!ours && fleet) { const ids = new Set(fleet.pilots.map((p) => p.id)), c = new Map(); for (const k of raw) for (const x of [k.v, ...k.a]) if (ids.has(x[0]) && x[2]) c.set(x[2], (c.get(x[2]) || 0) + 1); ours = [...c.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0])[0] || 0; }
   let price = new Map(); /* EVE's average market price, for hulls and for dropped items */
-  if (raw.some((k) => k.fit > 0 || (k.it && k.it.length) || (k.fi && k.fi.length))) { prog('Reading prices…'); try { const want = new Set(raw.flatMap((k) => [k.v[3], ...(k.it || []).map((x) => x[0]), ...(k.fi || []).map((x) => x[0]), ...(k.imp || []).map((x) => x[0])])); price = new Map((await jget(ESI + '/markets/prices/', null, 45000)).filter((x) => want.has(x.type_id)).map((x) => [x.type_id, +x.average_price || 0])); } catch (_) {} }
+  if (raw.some((k) => k.fit > 0 || (k.it && k.it.length) || (k.fi && k.fi.length))) { prog('Reading prices…', 0.88); try { const want = new Set(raw.flatMap((k) => [k.v[3], ...(k.it || []).map((x) => x[0]), ...(k.fi || []).map((x) => x[0]), ...(k.imp || []).map((x) => x[0])])); price = new Map((await jget(ESI + '/markets/prices/', null, 45000)).filter((x) => want.has(x.type_id)).map((x) => [x.type_id, +x.average_price || 0])); } catch (_) {} }
   /* 0.17.31: rare items (officer and the like) can have no EVE average price; ask zKillboard for those. Abyssal modules have no market price anywhere */
   if (price.size) { const none = [...new Set(raw.flatMap((k) => [...(k.it || []), ...(k.fi || [])].map((x) => x[0])))].filter((id) => !(price.get(id) > 0));
     if (none.length) { const nn = await esiNames(none.slice(0, 200)).catch(() => new Map());
       const want = none.filter((id) => nn.has(id) && !/\bAbyssal\b|Blueprint$| SKIN/.test(nn.get(id))).slice(0, 15);
-      for (let i = 0; i < want.length; i++) { prog('Pricing rare items with zKillboard: ' + (i + 1) + ' of ' + want.length + '…');
+      for (let i = 0; i < want.length; i++) { prog('Pricing rare items with zKillboard: ' + (i + 1) + ' of ' + want.length + '…', 0.88 + 0.06 * i / want.length);
         if (i) await new Promise((r) => setTimeout(r, 1100));
         try { const j = await jget('https://zkillboard.com/api/prices/' + want[i] + '/'), v = +(j && j.currentPrice); if (v > 1) price.set(want[i], v); } catch (_) { break; } } } }
   for (const k of raw) { k.best = null; for (const [id, qty] of k.it || []) { const p = price.get(id) || 0; if (p > 0 && (!k.best || p > k.best.p)) k.best = { id, qty, p }; } }
@@ -105,11 +105,11 @@ async function loadReal(kind, arg) {
   for (const k of raw) { if (has(k.drop) || !k.it || !price.size) continue; const hull = price.get(k.v[3]) || 0; k.drop = Math.round(Math.min(worth(k.it), Math.max(0, k.isk - hull))); if (!k.fit && hull) k.fit = hull + worth(k.fi || []); calc = true; }
   const ask = raw.filter((x) => !has(x.drop)).slice(0, 20);
   for (const [n, k] of ask.entries()) {
-    prog('Asking zKillboard what dropped: ' + (n + 1) + ' of ' + ask.length + ' kills…');
+    prog('Asking zKillboard what dropped: ' + (n + 1) + ' of ' + ask.length + ' kills…', 0.9 + 0.06 * n / ask.length);
     try { const j = await jget('https://zkillboard.com/api/killID/' + (+k.id) + '/'), z = j && j[0] && j[0].zkb; if (z && Number.isFinite(z.droppedValue)) { k.drop = z.droppedValue; if (!k.fit) k.fit = +z.fittedValue || 0; } } catch (_) { break; }
     await new Promise((r) => setTimeout(r, 1100));
   }
   GOT = { kind, arg, roamIds, neutral, brArg, raw, t0, t1, fleet, sysIds, ours, meta, notes, price, calc };
-  prog('Reading names…');
+  prog('Reading names…', 0.97);
   return build(GOT);
 }

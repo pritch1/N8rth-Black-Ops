@@ -76,7 +76,7 @@ export const Roles = (Base) => class extends Base {
     if (request.method === "POST") {
       const err = this.roleOp(who, String(body.op || ""), +body.id || 0, body.name);
       if (err) return this.out({ error: err }, err === "not_allowed" || err === "owner" ? 403 : 400);
-      await this.save();
+      await this.save(); await this.sendRoleChanged(String(body.op || ""), +body.id || 0); /* 0.17.29 */
     }
     const R = this.roles(), owners = [...new Set([...csv(this.env.SHARED_ADMINS).filter((x) => /^\d+$/.test(x)).map(Number), ...(this.owners || [])])], names = {};
     for (const id of [...owners, ...R.admins, ...R.fcs, ...R.hunters, ...R.approved, ...R.locators]) if (this.cfg.names[id]) names[id] = this.cfg.names[id];

@@ -43,6 +43,7 @@ Each extra permission must be ticked on the EVE app first. Then tick it in the l
 | Killmails | `esi-killmails.read_killmails.v1` | My stats |
 | Ship type | `esi-location.read_ship_type.v1` | ship class follows your ship; shown to your room |
 | Waypoints | `esi-ui.write_waypoint.v1` | set autopilot destination |
+| In the game | `esi-location.read_online.v1` | Send out with the browser closed, in a login of its own (with Location and Waypoints) |
 | Fleet | `esi-fleets.read_fleet.v1` | read your fleet (EVE may allow the fleet boss only) |
 | Notifications | `esi-characters.read_notifications.v1` | only for some roles, in a login of its own |
 | Structures | `esi-search.search_structures.v1`, `esi-universe.read_structures.v1` | Ansiblex import (experimental) |
@@ -51,6 +52,7 @@ Each extra permission must be ticked on the EVE app first. Then tick it in the l
 
 - **Corporation only:** the relay and the intel server answer pilots of `MEMBER_CORPS` only. The corporation is checked again every 30 minutes and at each login renewal (EVE itself can lag up to an hour). Battle report links stay open to anyone. In `worker/feed.js` the same corporation is `TRACK_CORP` (or set the `MEMBER_CORPS` variable), and in `worker/lock.js` `CLIENT_IDS` is your EVE app.
 - **Roles:** **Settings › Users and roles** (FC and above). One set of roles for the whole site. FCs give **Hunter** and **Approved to see hunters**; Admins also give **Admin** and **FC**. Nobody can choose Hunter, and each extra character needs its own. The page Admin (`SHARED_ADMINS`) is the owner and cannot be changed by others.
+- **Send out (FC/Admin):** **HUNTERS › Send out**. Give each hunter and trouble maker a system and press **Send**: it becomes the destination in their EVE client. Every pilot sees only their own, and can switch it off in **Settings › My characters**.
 - **Shared op (FC/Admin):** set a target in Route, then **BLOPS › Fleet › Share my target and route**.
 - **Corp bridges and structures:** the page Admin's Ansiblex bridges and pinned Keepstars/Fortizars are saved on the relay and shown to every logged-in pilot of the corporation (relay settings `MEMBER_CORPS`, `SHARED_ADMINS`).
 - **Fleet up / Stand down (FC/Admin):** **BLOPS › Fleet › Do it by hand › Fleet up** when the fleet forms; the room records who reports, their ship types and the fleet's systems. **Stand down** opens the fleet report (fleet by ship type, Black Ops first, pilots and ships, and the kills: a fleet pilot on the killmail during their time in the fleet, or our kills in the fleet's systems, 30 seconds either side; zKillboard is used when our intel server cannot be read, or with **Check zKillboard too**). Pilots need the Ship type permission for their ship to show.

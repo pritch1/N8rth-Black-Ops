@@ -3,7 +3,7 @@ const $ = (id) => document.getElementById(id);
 const E = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function rng(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 let D = null, N = null, SH = null, CFG = null, LITE = false;
-const prog = (m) => { const b = $('banner'); if (b && !b.hidden) b.textContent = m; };
+const prog = (m, f, count) => { const b = $('banner'); if (b && (LD.on || !b.hidden)) b.textContent = m; ldSet(f, count, /busy|Asking|Pricing/.test(m) ? m : ''); }; /* the text stays in the (hidden) banner; the load screen shows the ring, and words only when something is slow */
 const S = { P: 0, a: 0, b: 30, speed: 10, playing: false, last: 0, sel: -1 }, L = { W: 600, ml: 40, pw: 550 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const roleCol = (cls) => ROLE_COL[cls] || COL.A;
@@ -31,5 +31,5 @@ function ico(ship, cls, foe, size, sid) {
   if (foe) return '<div class="ico foe ' + (size || '') + '" aria-hidden="true">' + E(String(ship).slice(0, 2).toUpperCase()) + pic + '</div>';
   return '<div class="ico ' + (size || '') + '" style="background:' + roleCol(cls) + ';border-color:#fff3" aria-hidden="true">' + E(String(ship).slice(0, 2).toUpperCase()) + pic + '</div>';
 }
-document.addEventListener('error', (e) => { const t = e.target; if (!t || t.tagName !== 'IMG') return; if (t.src.includes('/render?')) t.src = t.src.replace(/render\?size=\d+/, 'icon?size=64'); else t.remove(); }, true); /* a picture that does not load falls back to its initials */
+document.addEventListener('error', (e) => { const t = e.target; if (!t || t.tagName !== 'IMG') return; if (t.src.includes('/render?')) t.src = t.src.replace(/render\?size=\d+/, 'icon?size=64'); else if (/\/art\/s\d+\.webp/.test(t.src)) t.src = IMG + '/types/' + /s(\d+)\.webp/.exec(t.src)[1] + '/render?size=512'; else t.remove(); }, true); /* a picture that does not load falls back to its initials, a cut-out to EVE's own picture */
 

@@ -22,6 +22,19 @@ function vcard(k, label) {
     '<div class="kisk"><div class="vval">' + iskS(k.isk) + '</div><div class="sub">ISK</div>' + split + '</div></div>' +
     '<div class="vhl">' + hl('FINAL BLOW', k.fbx, k) + hl('TOP DAMAGE', k.top, k) + '</div>' + (other ? '' : '<div class="roast">' + E(ours ? lossLine(k) || k.vn + ' ' + said(k, ROAST_OUCH) : bant(ROAST_KILL, k.vn + k.t)) + '</div>') + (k === N.best ? podBadge(k) : '') + '</div>';
 }
+/* the fit: what was in the slots, and what of it dropped. The names are asked from EVE when somebody opens it */
+const SLOTS = [['High slots', 27, 34], ['Mid slots', 19, 26], ['Low slots', 11, 18], ['Rigs', 92, 99], ['Subsystems', 125, 132]];
+function fitBox(k) { const zk = k.id && !D.demo ? '<div class="tools"><a class="btn" target="_blank" rel="noopener noreferrer" href="https://zkillboard.com/kill/' + (+k.id) + '/">Open on zKillboard</a></div>' : ''; return ((k.fi || []).some((x) => x[2]) ? '<details class="fitb" data-fit="' + k.i + '"><summary>Show the fit</summary><div>Reading the names…</div></details>' : '') + zk; }
+const isAmmo = (n) => (/ (Script|S|M|L|XL|Missile|Torpedo|Rocket|Bomb|Probe|Paste)$|Cap Booster \d+$/.test(n) ? 1 : 0); /* a crystal, a script or a last round is single too */
+async function fitShow(el) {
+  const d = D, k = d.K[+el.dataset.fit], box = el.querySelector('div'); if (!k || el.dataset.done) return; el.dataset.done = '1';
+  try { await namesFor([...new Set(k.fi.map((x) => x[0]))]); } catch (_) { /* then with numbers */ } if (d !== D || !box.isConnected) return;
+  const price = (GOT && GOT.price) || new Map(), nm = (id) => NAMES.get(id) || 'Item ' + id;
+  box.innerHTML = SLOTS.map(([t, a, b]) => { /* a gun and its ammunition share a slot: the module is the single, dearer one */
+    const bySlot = new Map(); for (const x of k.fi) if (x[2] >= a && x[2] <= b) bySlot.set(x[2], [...(bySlot.get(x[2]) || []), x]);
+    const rows = new Map(); for (const [, xs] of [...bySlot].sort((p, q) => p[0] - q[0])) { const [m, c] = xs.sort((p, q) => isAmmo(nm(p[0])) - isAmmo(nm(q[0])) || (p[1] === 1 ? 0 : 1) - (q[1] === 1 ? 0 : 1) || (price.get(q[0]) || 0) - (price.get(p[0]) || 0)), key = m[0] + ':' + (m[3] > 0), e = rows.get(key) || { m, n: 0, c: '' }; e.n++; if (c) e.c = nm(c[0]); rows.set(key, e); }
+    return rows.size ? '<h4>' + t + '</h4><ul>' + [...rows.values()].map((e) => '<li' + (e.m[3] > 0 ? ' class="dr"' : '') + '><span>' + (e.n > 1 ? e.n + ' x ' : '') + E(nm(e.m[0])) + (e.c ? '<small>' + E(e.c) + '</small>' : '') + '</span><span>' + (e.m[3] > 0 ? 'dropped ' : '') + (price.get(e.m[0]) * e.n >= 5e5 ? iskS(price.get(e.m[0]) * e.n / 1e6) : '') + '</span></li>').join('') + '</ul>' : ''; }).join('');
+}
 /* 0.17.30: bottom right of the kill of the night */
 function podBadge(k) { const p = podOf(k, D.K); if (!p) return ''; const pic = !D.demo && !D.lite ? '<img loading="lazy" alt="" src="' + IMG + '/types/670/render?size=64">' : '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="6" ry="10" transform="rotate(35 12 12)" fill="#1c2b3c" stroke="#4fd1e8" stroke-width="1.6"/><circle cx="12" cy="12" r="2.4" fill="#ffb454"/></svg>';
   const body = '<span class="pic">' + pic + '</span><span><b>Podded</b><br>' + E(p.imp > 0 ? 'implants ' + iskS(p.imp) : 'no implants priced') + '</span>';

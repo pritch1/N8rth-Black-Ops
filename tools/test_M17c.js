@@ -102,7 +102,7 @@ const handle = async (route, rq) => {
     await page.click('#cpDisc'); const t2 = await clip();
     check('0.17.35 Copy for Discord ends with the card link, asked for once', /\/b\/CardIdCardId0123$/.test(t2) && /Kill of the night/.test(t2) && S.card.length === 1, t2.slice(-90)); }
   { S.cardDown = true; await page.goto(base + '?rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000);
-    await page.click('#cpLink'); await sleep(500); const t3 = await page.evaluate(() => navigator.clipboard.readText()).catch(() => ''); S.cardDown = false;
+    await page.click('#cpLink'); let t3 = ''; await until(async () => /report\.html\?rep=/.test(t3 = await page.evaluate(() => navigator.clipboard.readText()).catch(() => '')), 8000); S.cardDown = false;
     check('0.17.35 relay cannot make a card: the plain report link is copied instead', /report\.html\?rep=ABCDEFGHIJKLMNOP$/.test(t3), t3); }
   check('"Replay on map" opens the main page with the same saved report', (await page.getAttribute('#onmap', 'href')) === 'index.html?map=1&rep=ABCDEFGHIJKLMNOP');
   REP.fleet.pilots[0].jumps = [[(T0 - 250) * 1000, SYS1]]; /* 0.17.22: a real landing time from EVE's last jump */
@@ -134,7 +134,7 @@ const handle = async (route, rq) => {
     S.intel.length = 0; await openBr(base + '?r=' + code);
     check('0.17.66 opening ?r=<code> shows the same report and keeps the address', S.intel.length >= 1 && /Moros/i.test(await txt(page, '#kotn')) && page.url() === at, page.url());
     await page.reload({ waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(page, '#kotn')), 10000); check('0.17.66 ...and so does a reload', /Moros/i.test(await txt(page, '#kotn')) && page.url() === at);
-    S.cardDown = true; await page.click('#cpLink'); await sleep(500); const t5 = await clip(); S.cardDown = false;
+    S.cardDown = true; await page.click('#cpLink'); await until(async () => (await clip()) === at); const t5 = await clip(); S.cardDown = false;
     check('0.17.66 no Discord card: the private link is copied', t5 === at, t5);
     S.links.set('CardIdCardId0123', BRS); await openBr(base + '?r=CardIdCardId0123'); check('0.17.66 a Discord card link (?r=<card id>) opens the report', /Moros/i.test(await txt(page, '#kotn')) && !(await page.isVisible('#err')));
     const n0 = S.links.size; await page.click('#gcs .gc'); await until(async () => S.links.size > n0 && /You moved 1 group/.test(await txt(page, '#sdNote')), 10000);

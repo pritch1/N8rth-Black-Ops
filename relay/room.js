@@ -8,6 +8,7 @@ import { LinkStore } from "./links.js";
 import { LocatorStore } from "./locator.js";
 import { ReportStore } from "./reports.js";
 import { Roles } from "./roles.js";
+import { Send } from "./send.js";
 import { SharedStore } from "./shared.js";
 import { FLEET_SAVE_MS, HOME_ROOM, STALE_MS, chosen, useSite } from "./site.js";
 
@@ -65,7 +66,7 @@ class Core {
     await this.load();
     if (path === "gone") { /* 0.17.18: sent by the relay when a pilot is not (or no longer) in the corporation */
       this.roster.delete(who.id); this.viewers.delete(who.id);
-      if (this.cfg) await this.dropKey(who, "fleet key removed (not in the corporation)");
+      if (this.cfg) { await this.dropKey(who, "fleet key removed (not in the corporation)"); await this.sendDrop(who.id); }
       return this.out({ ok: true });
     }
     if (this.cfg && !this.watchChecked && this.state.storage.getAlarm) { this.watchChecked = true; try { if (!(await this.state.storage.getAlarm()) && Object.keys((await this.state.storage.get("fk")) || {}).length) await this.state.storage.setAlarm(Date.now() + 2000); } catch (_) { /* next request */ } } /* 0.17.14 */
@@ -75,18 +76,18 @@ class Core {
       for (const k of ["waiting", "denied"]) if (k in this.cfg) { delete this.cfg[k]; ch = true; } /* 0.17.25: pilots who waited to join. The old allow rules stay unread: relay 0.17.24 and older needs the list if we ever go back */
       if (this.isOwner(who) && !this.cfg.admins.includes(who.id)) { this.cfg.admins.push(who.id); this.cfg.names[who.id] = who.name; this.audit(who, "is Admin of N8RTH (page Admin)"); ch = true; }
       if (ch) await this.save(); }
-    const now = Date.now(), ask = { request, who, body, now };
+    await this.sendLoad(); const now = Date.now(), ask = { request, who, body, now };
     if (path === "roles") return this.onRoles(ask);
     if (this.cfg.names[who.id] !== who.name) { this.cfg.names[who.id] = who.name; await this.save(); }
-    if (path === "leave") { this.roster.delete(who.id); return this.out({ ok: true }); }
+    if (path === "leave") { this.roster.delete(who.id); await this.sendQuiet(who.id, true); return this.out({ ok: true }); }
     /* 0.13.1 "sync" = report (if body.report) + roster in ONE request: halves the Cloudflare free-plan request use */
     if (path === "report" || (path === "sync" && body.report && typeof body.report === "object")) {
       if (path === "sync") body = body.report;
       const sys = Number.isSafeInteger(+body.system) && +body.system > 0 ? +body.system : 0;
       const entry = { id: who.id, name: who.name, role: chosen(body.role), hidden: body.hidden === true, blue: Number.isSafeInteger(+body.blue) && body.blue !== null ? Math.min(Math.max(+body.blue, 0), now + 6 * 3600000) : null, sys, ship: Number.isSafeInteger(+body.ship) && +body.ship > 0 ? +body.ship : 0, note: String(body.note || "").slice(0, 80), at: now };
-      this.roster.set(who.id, entry);
+      this.roster.set(who.id, entry); await this.sendNoted(entry);
       if (this.cfg.fleet && !this.fleetEnd(this.cfg.fleet) && (this.fleetNote(entry, now, entry.hidden ? 0 : body.jump) || now - (this.fleetSaved || 0) > FLEET_SAVE_MS)) { this.fleetSaved = now; await this.save(); } /* 0.17.3 */
-      if (path === "report") return this.out({ ok: true, role: this.roleOf(entry) }); /* 0.17.19: an extra character's page learns whether it is a hunter */
+      if (path === "report") return this.out({ ok: true, role: this.roleOf(entry), send: this.sendMine(who.id, now) }); /* 0.17.19: an extra character's page learns whether it is a hunter */
     }
     if (path === "roster" || path === "me" || path === "sync") {
       const mine = this.roster.get(who.id), myRole = this.roleOf({ id: who.id, role: mine && !mine.eve ? mine.role : new URL(request.url).searchParams.get("role") });
@@ -109,7 +110,7 @@ class Core {
         if (this.sees(id, this.roleOf({ id, role: x.role }), mine)) { canSee++; kinds.add(this.isAdmin({ id }) ? "Admin" : this.isFc({ id }) ? "FC" : x.role === "trouble" ? "Trouble maker" : "Hunter"); }
       }
       let fk; if (this.may(who, "fleet.key")) { const keys = (await this.state.storage.get("fk")) || {}; fk = { mine: !!keys[who.id], names: Object.values(keys).map((k) => k.name).slice(0, FK_MAX), srv: this.srvFleet || null, auto: (this.cfg.autoReps || []).slice(0, 3) }; } /* 0.17.9 */
-      return this.out({ ok: true, now, fk, op: this.opNow(), fleet: this.fleetBrief(who), me: { id: who.id, name: who.name, admin: this.isAdmin(who), fc: this.isFc(who), sharing: !!mine, hidden: !!(mine && mine.hidden), role: myRole, roleLock: myRole === "hunter" ? "hunter" : null, approved: this.approved(who.id), locator: this.may(who, "locator") || undefined, view: v, force },
+      return this.out({ ok: true, now, fk, send: this.sendMine(who.id, now), op: this.opNow(), fleet: this.fleetBrief(who), me: { id: who.id, name: who.name, admin: this.isAdmin(who), fc: this.isFc(who), sharing: !!mine, hidden: !!(mine && mine.hidden), role: myRole, roleLock: myRole === "hunter" ? "hunter" : null, approved: this.approved(who.id), locator: this.may(who, "locator") || undefined, view: v, force },
         whoSees: { count: canSee, kinds: [...kinds], fcView: true, hidden: !!(mine && mine.hidden) }, roster: list });
     }
     if (path === "op") return this.onOp(ask);
@@ -118,6 +119,7 @@ class Core {
     if (path === "rep") return this.onReport(ask);
     if (path === "alert") return this.onAlert(ask);
     if (path === "admin") return this.onAdmin(ask);
+    if (path === "send") return this.onSend(ask); /* 0.17.29 */
     return this.out({ error: "not_found" }, 404);
   }
   async onOp({ who, body, now }) { /* 0.17.0: FC/Admin set or clear the shared op (target + planned jump route; system IDs only) */
@@ -152,4 +154,4 @@ class Core {
     return this.out({ ok: true });
   }
 }
-export class Room extends LocatorStore(CardStore(LinkStore(ReportStore(FeedbackStore(SharedStore(Discord(Fleet(Keys(Roles(Core)))))))))) {}
+export class Room extends LocatorStore(CardStore(LinkStore(ReportStore(FeedbackStore(SharedStore(Discord(Fleet(Send(Keys(Roles(Core))))))))))) {}

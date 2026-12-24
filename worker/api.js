@@ -1,8 +1,8 @@
 /* What the page can ask for. */
-import { trackAlliance } from "./feed.js";
+import { TRACK_CORP, trackAlliance } from "./feed.js";
 import { busy, priv, refused, spent } from "./lock.js";
-import { VERSION, cors, reply, safeInt, useSite } from "./site.js";
-import { OURS_DAYS, stateGet } from "./store.js";
+import { VERSION, cors, fault, reply, safeInt, useSite } from "./site.js";
+import { OURS_DAYS, stateGet, stateSet } from "./store.js";
 
 /* ---------- API (each call reads at most one row, or the history rows; cached 30 s per isolate) ---------- */
 export const memo = new Map(), fresh = (key, ms) => { const m = memo.get(key); return !!m && Date.now() - m.at < ms; };
@@ -22,11 +22,28 @@ export async function reportsApi(request, env) {
   await env.DB.prepare("INSERT INTO intel_reports(id,type,system_id,system_name,source,confidence,notes,created_at,expires_at,visibility) VALUES(?,?,?,?,?,?,?,?,?,'PRIVATE')").bind(id, type, systemId, String(b.systemName).slice(0, 80), String(b.source || "").slice(0, 120), confidence, String(b.notes || "").slice(0, 1000), created, created + expiry * 60000).run();
   return { report: { id, type, systemId, systemName: String(b.systemName), createdAt: created, expiresAt: created + expiry * 60000 } };
 }
+/* 0.17.15: the campaign. Every kill of ours still kept (90 days), added up by D1 per ship type; the page knows which class a ship is.
+   rows: [age 0 = last 7 days, 1 = 8-30, 2 = older; loss; victim's ship; 1 = our corporation's; how many; ISK]. The answer is kept in the
+   database and made again when it is 15 minutes old, or older the more rows it had to read: never more than about 900,000 rows a day. */
+let counted = null, counting = null; /* this server copy's last answer, and the count that is running: everybody who asks meanwhile waits for that one */
+export const campaignForget = () => { counted = null; };
+const campaignOld = (v, corp) => !v || v.corp !== corp || Date.now() - v.at >= Math.max(900000, (v.read || 0) * 100);
+export function campaign(env) { if (!campaignOld(counted, Number(env.TRACK_CORP || TRACK_CORP))) return Promise.resolve(counted); return counting || (counting = campaignCount(env).then((v) => (counted = v)).finally(() => { counting = null; })); }
+async function campaignCount(env) {
+  const db = env.DB, corp = Number(env.TRACK_CORP || TRACK_CORP), now = Date.now(), sec = Math.floor(now / 1000);
+  const kept = JSON.parse(await stateGet(db, "campaign") || "null");
+  if (!campaignOld(kept, corp)) return kept;
+  const r = await db.prepare("SELECT CASE WHEN t>=? THEN 0 WHEN t>=? THEN 1 ELSE 2 END AS age,loss,json_extract(data,'$.v[3]') AS ship," +
+    "CASE WHEN loss=1 THEN json_extract(data,'$.v[1]')=? ELSE instr(data,?)>0 END AS mine,COUNT(*) AS n,SUM(isk) AS isk,MIN(t) AS t0 FROM our_kill GROUP BY 1,2,3,4")
+    .bind(sec - 7 * 86400, sec - 30 * 86400, corp, "," + corp + ",").all(), rows = r.results || [];
+  const v = { at: now, corp, read: +(r.meta && r.meta.rows_read) || 0, from: rows.length ? Math.min(...rows.map((x) => x.t0)) : 0, rows: rows.map((x) => [x.age, x.loss, x.ship || 0, x.mine ? 1 : 0, x.n, Math.round(x.isk)]) };
+  try { await stateSet(db, "campaign", JSON.stringify(v)); } catch (e) { fault("campaign", e); } return v; /* no writes left today: it is still kept in memory */
+}
 export async function route(request, env) { /* 0.17.6: the corporation lock in front of everything but the open paths */
   useSite(env);
   const path = new URL(request.url).pathname;
   if (request.method === "OPTIONS" || path === "/api/v1/health" || path === "/api/v1/reports" || path === "/api/v1/ours/full") return route0(request, env);
-  const no = await refused(request, env, path === "/api/v1/ours" ? "fights" : "intel");
+  const no = await refused(request, env, path === "/api/v1/ours" || path === "/api/v1/ours/classes" ? "fights" : "intel");
   return no ? reply(request, { error: no[1] }, no[0]) : priv(await route0(request, env));
 }
 export async function route0(request, env) {
@@ -59,6 +76,7 @@ export async function route0(request, env) {
       return { days, alliance: ally, kills: rows.map((r) => [r.id, r.t, r.sys, r.isk, r.loss, corps(r)]) };
     }), 200, 300);
   }
+  if (path === "/api/v1/ours/classes") { const { read, ...v } = await cached("campaign", 60000, () => campaign(env)); return reply(request, v, 200, 60); }
   if (path === "/api/v1/ours/full") { /* 0.17.1: full kills (all attackers) between from and to (seconds; at most 12 h, last 90 days) */
     const q = new URL(request.url).searchParams, now = Math.floor(Date.now() / 1000);
     let from = safeInt(q.get("from"), 0, now + 3600), to = safeInt(q.get("to"), 0, now + 3600);

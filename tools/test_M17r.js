@@ -33,7 +33,7 @@ const handle = async (route, rq) => {
   const c = await open(browser, { mocks: [LOGO_MOCK], handle }), p = c.page, shown = () => p.evaluate(() => !!D && !D.demo && document.getElementById('banner').hidden);
   console.log('zKillboard never answers');
   const t = Date.now(); await p.goto(LINK, { waitUntil: 'load' });
-  check('it says what it waits for', await until(async () => /Asking zKillboard what dropped: 1 of 4 kills/.test(await p.textContent('#banner'))));
+  check('it says what it waits for', await until(async () => /1 of 4/.test(await p.textContent('#load')) && await p.isVisible('#load')));
   check('the report opens without that answer, after the time limit', await until(shown, 32000) && Date.now() - t > 15000, Math.round((Date.now() - t) / 1000) + ' s');
   check('...and zKillboard was asked once, not once per kill', R.zk === 1, String(R.zk));
   check('a full 12-hour window keeps the kills in its first and last minute', (await p.evaluate(() => D.K.map((k) => k.id).sort().join())) === '1001,1002,1003,1004' && R.win.every(([a, b]) => b - a <= 43200), JSON.stringify(R.win));

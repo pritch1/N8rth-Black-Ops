@@ -1,4 +1,4 @@
-/* offers: HU, huUrl, huCall, huReady, huJoin, huPoll, huLoggedOut, huLoginChanged, altTick, RF, rfAlt, renderRangeFrom, rfSet, setShare, setRole, huSys, gatePath, huInvite, huAskInvite, huAnswerInvite, setWaypoint, huAdminLoad, huResolve, altReturn, renderHunters, huAnim, drawHunters, bindHunters */
+/* offers: HU, huUrl, huCall, huReady, huJoin, huPoll, huLoggedOut, huLoginChanged, altTick, altToken, RF, rfAlt, renderRangeFrom, rfSet, setShare, setRole, huSys, gatePath, huInvite, huAskInvite, huAnswerInvite, setWaypoint, huAdminLoad, huResolve, altReturn, renderHunters, huAnim, drawHunters, bindHunters */
 /* hunters: HUNTERS tab (M12). One list on our relay for every pilot of the corporation; whoever is logged in is on it (0.17.76: no joining or leaving): hunters (cyno ships), trouble makers (looking for
    a fight) and fleet, located live from EVE. Nothing is shown without an EVE login the relay accepts. (0.17.75: private rooms and Demo mode are gone.)
    Sharing is ON by default (last chosen role, FLEET if none; 0.17.69: Hunter is given by an FC or Admin, never chosen) and stays on until the pilot
@@ -82,7 +82,7 @@ async function huPoll0() {
     const first = HU.st !== 'in';
     HU.st = 'in'; HU.err = ''; HU.me = j.me; HU.whoSees = j.whoSees; if ((HU.op && HU.op.at) !== (j.op && j.op.at)) { HU.op = j.op || null; invalidateFx(); } /* M17 */ HU.fleet = j.fleet || null; /* 0.17.3 */ HU.fk = j.fk || null; /* 0.17.9 */ HU.roster = Array.isArray(j.roster) ? j.roster : []; HU.at = Date.now(); HU.skew = Date.now() - (+j.now || Date.now());
     if (body.report) HU.reports = (HU.reports || 0) + 1;
-    urShow(); lcSync();
+    urShow(); lcSync(); soMine(LG.id, j.send);
     if (first) { altTick(); if (LG.hasShip) huShip(); }
     huAfterRoster();
   } catch (e) { HU.err = 'The relay could not be reached (' + (e && e.message || e) + '). Trying again.'; if (HU.st === 'joining') HU.st = 'error'; renderHunters(); renderToolsChip(); }
@@ -113,6 +113,7 @@ async function huLeaveAll(mainTok, mainId) {
 }
 /* called by login.js after Log out (or an expired login). tok/rt: the main login from just before it was cleared */
 async function huLoggedOut(tok, rt, cid, id) {
+  for (const k of [...SO.mine.keys()]) soMine(k);
   if (HU.st !== 'in' && HU.st !== 'joining' && !HU.pollP && !huOwes(id)) { huStop(); return; } /* pollP: a try that is on its way could still put the pilot on the list */
   if (!tok && rt) { try { tok = (await tokenCall({ grant_type: 'refresh_token', refresh_token: rt, client_id: cid })).access_token; } catch (_) { tok = ''; } }
   const ok = await huLeaveAll(tok || 'none', id);
@@ -336,7 +337,7 @@ async function altReport(a) {
     if (a.share === 'off' && huOwes(a.id) && HU.st === 'in' && huReady()) await huLeave(a);
     if (a.share !== 'off' && HU.st === 'in' && huReady()) { /* reported to the room only while you are in one */
       const { s, j: aj } = await huCall('report', { role: a.role, system: a.sys >= 0 ? DATA.systems[a.sys][0] : 0, ship: a.ship || 0, hidden: a.share === 'hidden', blue: a.blueEnd === undefined ? undefined : a.blueEnd ? Math.round(a.blueEnd - (HU.skew || 0)) : 0, jump: a.lastJump > 0 && a.share !== 'hidden' ? a.lastJump : undefined }, 'POST', a);
-      a.hunter = s === 200 && !!aj && aj.role === 'hunter'; /* 0.17.69 */
+      a.hunter = s === 200 && !!aj && aj.role === 'hunter'; /* 0.17.69 */ if (s === 200) soMine(a.id, aj && aj.send);
       if (s === 404 || s === 403) a.err = aj && aj.error === 'not_corp' ? 'not in The Northerners, so not shared to the room' : 'the relay did not let this character in';
     }
   } catch (e) { a.err = e && e.kind === 'expired' || (e && e.code === 'invalid_grant') ? 'login expired: remove and add again' : 'could not reach EVE or the relay'; }
@@ -350,7 +351,7 @@ async function setAltShare(a, state) {
 function setAltRole(a, role) { a.role = huRoleOk(role); a.pingAt = 0; saveAlts(); altReport(a); renderHunters(); }
 async function removeAlt(a) {
   if (HU.st === 'in') { try { await huCall('leave', {}, 'POST', a); } catch (_) { /* fine */ } }
-  huOweSet(a.id, false); HU.alts = HU.alts.filter((x) => x !== a); saveAlts(); renderHunters(); renderToolsChip(); revokeLogin(a.rt, a.cid); flash(a.name + ' removed from this browser.');
+  huOweSet(a.id, false); HU.alts = HU.alts.filter((x) => x !== a); soMine(a.id); saveAlts(); renderHunters(); renderToolsChip(); revokeLogin(a.rt, a.cid); flash(a.name + ' removed from this browser.');
 }
 function altSection(box) {
   box.textContent = '';
@@ -366,6 +367,7 @@ function altSection(box) {
     row.append(nm, sh, rl, huBtn('✕', () => removeAlt(a)));
     box.append(row);
   }
+  for (const id of [LG.id, ...HU.alts.map((a) => a.id)]) { const r = soCharRow(id); if (r) box.append(r); }
   if (LC.on) lcChars(box);
   const add = huBtn('+ Add character', () => { if (!LC.on) { startLogin('alt'); return; } LC.choose = !LC.choose; renderHunters(); }); add.id = 'huAddAlt'; if (LC.on) add.setAttribute('aria-expanded', String(LC.choose)); box.append(add); if (LC.on) lcChooser(box);
   box.append(huMk('div', 'sub', 'Each character logs in at EVE once; the login stays in this browser. For another EVE account, log out on EVE\'s page first.'));
@@ -393,7 +395,7 @@ function huBoxes() {
 }
 /* full = also rebuild the alert settings and the admin panel (not on every roster poll, so typing there is never interrupted) */
 function renderHunters(full) {
-  const D = huBoxes(); if (!D) return;
+  const D = huBoxes(); if (!D) return; soTabs();
   const ab = $('acctAlts'); if (ab) altSection(ab); /* 0.17.69: extra characters live in Settings */
   const box = D.main;
   box.textContent = '';

@@ -2,7 +2,7 @@
 /* ---------- playhead and loop ---------- */
 function syncSlider() { $('slider').value = String(Math.round(S.P / D.end * 1000)); }
 function setP(t) { S.P = clamp(t, 0, D.end); syncSlider(); redrawViews(); }
-function redrawViews() { drawTimeline(); drawStrip(); drawLive(); }
+function redrawViews() { if (LOOK.hunt) { huntDraw(); return; } drawTimeline(); drawStrip(); drawLive(); }
 /* ---------- 0.17.45: two sides, who is on which side, vertical timeline ---------- */
 const V = { on: false, playing: false, T: 0, last: 0, full: false, sp: 1, sig: '' };
 const clk = (m) => new Date((D.T0 + m * 60) * 1000).toISOString().slice(11, 16);

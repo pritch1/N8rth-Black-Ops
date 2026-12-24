@@ -13,18 +13,21 @@
 <body>
 <header class="top"><div class="wrap">
   <div class="brand"><a class="home" href="index.html" title="Back to the map" aria-label="Back to the map"><img alt="" width="36" height="36" decoding="async" referrerpolicy="no-referrer" src="https://images.evetech.net/corporations/98335809/logo?size=64" srcset="https://images.evetech.net/corporations/98335809/logo?size=64 1x, https://images.evetech.net/corporations/98335809/logo?size=128 2x"></a><div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div></div>
-  <div><a class="chip back" href="index.html">← Map</a> <a class="chip back" id="toBuild" href="build.html">＋ Build a report</a> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v__VERSION__</span></div>
+  <div><a class="chip back" href="index.html">← Map</a> <button type="button" class="chip back" id="lsTop" data-listen>Listen</button> <a class="chip back" id="toBuild" href="build.html">＋ Build a report</a> <span class="seg lookseg" id="lookSeg" role="group" aria-label="How the report looks"><button type="button" data-look="classic" aria-pressed="true">Classic</button><button type="button" data-look="hunt" aria-pressed="false">The hunt</button></span> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v__VERSION__</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
   <a href="#hero">Result</a><a href="#sides">Sides</a><a href="#trophies">Trophies</a><a href="#roam" id="navRoam" hidden>Roam</a><a href="#fight">Fight</a><a href="#ships">Ships</a><a href="#bridge">Bridge</a><a href="#camp">Campaign</a><a href="#share">Share</a>
 </div></nav>
 
+<div id="load" hidden><img class="bg" alt="" src="art/phoenix.webp"><div class="ldc"><div id="ldBar" role="progressbar" aria-label="The report is loading" aria-valuemin="0" aria-valuemax="100"><svg id="ldRing" viewBox="0 0 400 400" aria-hidden="true"></svg></div><img class="bird" alt="" src="art/phoenix.webp"><div class="cnt" id="ldN"></div><div class="note" id="ldNote" role="status"></div></div></div>
 <main class="wrap">
 <div class="banner" id="banner">DEMO: an invented fight with invented pilots. Portraits and ship icons are drawn as placeholders here; the real page loads CCP's own pictures. Nothing here is a real battle, and real reports (<code>?rep=</code>, <code>?br=</code>) are not loaded yet.</div>
 
 <div class="tools" id="zkbox" style="margin-top:10px"><input id="zkin" type="text" inputmode="url" autocomplete="off" placeholder="Paste a zKillboard related link or kill link" aria-label="zKillboard related link"><button class="btn pri" id="zkgo" type="button">Open fight</button></div>
 
 <section id="err" hidden aria-live="polite"><h2>Report</h2><p id="errtxt"></p><div class="tools"><button type="button" class="btn pri" id="again" hidden>Try again</button> <a class="btn pri" href="index.html">Open the map</a></div></section>
+
+<div id="hunt" hidden></div>
 
 <section id="hero" aria-labelledby="heroH" hidden>
   <div class="kick" id="kick"></div>
@@ -138,6 +141,9 @@
 <footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v__VERSION__ · ship and pilot pictures © CCP Games.</footer>
 </main>
 <div class="ksheet" id="ksheet" role="dialog" aria-label="Kill card" hidden><button class="btn ksx" id="ksX" type="button" aria-label="Close the kill card">✕</button><div id="kcard"></div></div>
+<div class="vo" id="vo" role="region" aria-label="The report, read to you" hidden><p id="voText"></p>
+  <div class="voc"><button type="button" id="voPlay">Listen</button><button type="button" id="voBack" hidden>From the start</button><div class="vow" id="voWho" role="group" aria-label="Who reads it"></div><button type="button" id="voSet" aria-expanded="false" aria-controls="voMore">Voice</button><button type="button" id="voX" aria-label="Close">✕</button></div>
+  <div class="vos" id="voMore" hidden><label>Voice <select id="voVoice"></select></label><label>Speed <input type="range" id="voSpeed" min="0.7" max="1.4" step="0.05"></label></div></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>

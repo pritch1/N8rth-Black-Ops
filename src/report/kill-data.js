@@ -11,7 +11,7 @@ async function serverWindow(from, to) { /* our kills between from and to (second
 }
 function droppedItems(items, out) { for (const x of Array.isArray(items) ? items : []) { if (+x.quantity_dropped > 0 && x.singleton !== 2) out.set(+x.item_type_id, (out.get(+x.item_type_id) || 0) + +x.quantity_dropped); droppedItems(x.items, out); } return out; }
 /* 0.17.29: what was fitted (slots 11-34, rigs 92-99, subsystems 125-132), dropped or not, for the Modules tile */
-const fittedItems = (items) => (Array.isArray(items) ? items : []).filter((x) => x.singleton !== 2 && ((x.flag >= 11 && x.flag <= 34) || (x.flag >= 92 && x.flag <= 99) || (x.flag >= 125 && x.flag <= 132))).map((x) => [+x.item_type_id, (+x.quantity_dropped || 0) + (+x.quantity_destroyed || 0)]);
+const fittedItems = (items) => (Array.isArray(items) ? items : []).filter((x) => x.singleton !== 2 && ((x.flag >= 11 && x.flag <= 34) || (x.flag >= 92 && x.flag <= 99) || (x.flag >= 125 && x.flag <= 132))).map((x) => [+x.item_type_id, (+x.quantity_dropped || 0) + (+x.quantity_destroyed || 0), x.flag, +x.quantity_dropped || 0]); /* [type, how many, slot, how many dropped] */
 function fromEsi(k, hash, iskV, dropV, fitV) { const v = k.victim || {}, att = Array.isArray(k.attackers) ? k.attackers : [];
   return { id: +k.killmail_id, t: Math.floor(Date.parse(k.killmail_time) / 1000), s: +k.solar_system_id, isk: Math.round(+iskV || 0), h: String(hash || ''), drop: dropV === undefined || dropV === null ? null : +dropV, fit: +fitV || 0, it: [...droppedItems(v.items, new Map())], imp: (Array.isArray(v.items) ? v.items : []).filter((x) => x.flag === 89).map((x) => [+x.item_type_id, (+x.quantity_dropped || 0) + (+x.quantity_destroyed || 0)]), fi: fittedItems(v.items),
     v: [+v.character_id || 0, +v.corporation_id || 0, +v.alliance_id || 0, +v.ship_type_id || 0, +v.damage_taken || 0],
@@ -26,7 +26,7 @@ async function killmails(list) { /* [[id, hash]] -> EVE's killmails in the same 
   evLate = asked && late === asked ? evLate + late : 0; return out;
 }
 async function esiKills(list) { const out = [];
-  for (let k = 0; k < list.length; k += 5) { const part = list.slice(k, k + 5), got = await killmails(part); got.forEach((d, i) => { const [, h, v, dr, ft] = part[i], x = d && fromEsi(d, h, v, dr, ft); if (x && x.id && x.t) out.push(x); }); }
+  for (let k = 0; k < list.length; k += 5) { const part = list.slice(k, k + 5), got = await killmails(part); got.forEach((d, i) => { const [, h, v, dr, ft] = part[i], x = d && fromEsi(d, h, v, dr, ft); if (x && x.id && x.t) out.push(x); }); if (list.length > 10) prog('Reading kills from EVE…', 0.04 + 0.08 * Math.min(1, (k + 5) / list.length), [Math.min(list.length, k + 5) + ' of ' + list.length, 'kills read']); }
   return out; }
 async function esiNames(ids) { const out = new Map(); ids = [...new Set(ids.map(Number))].filter((x) => x > 0).slice(0, 3000);
   const go = async (arr, depth, retry) => { if (!arr.length) return; try { const l = await timed(ESI + '/universe/names/', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(arr) }, (r) => (r.ok ? r.json() : r.status === 404 || r.status === 400 ? null : false)); if (l === false) { if (retry) return; await new Promise((z) => setTimeout(z, 2000)); return go(arr, depth, true); } if (l) { for (const x of l) out.set(+x.id, x.name); return; } } catch (_) { return; } /* only "one of these does not exist" is worth halving the list; a server error gets one more try, as EVE counts every failed request */

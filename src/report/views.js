@@ -16,8 +16,9 @@ function fightView(v) { /* both views share one clock: the replay carries on whe
   showFight();
 }
 /* the kill card: a sheet at the bottom on a phone, a box in the corner on a PC. The replay carries on behind it. */
-function openKill(k) { $('kcard').innerHTML = vcard(k); $('ksheet').hidden = false; $('ksheet').scrollTop = 0; }
-function closeKill() { $('ksheet').hidden = true; if (S.sel >= 0) { S.sel = -1; redrawViews(); } }
+let kFrom = null; /* where the keyboard was */
+function openKill(k) { if ($('ksheet').hidden) kFrom = document.activeElement; $('kcard').innerHTML = vcard(k) + fitBox(k); $('ksheet').hidden = false; $('ksheet').scrollTop = 0; $('ksX').focus({ preventScroll: true }); }
+function closeKill() { if (!$('ksheet').hidden && $('ksheet').contains(document.activeElement) && kFrom && kFrom.isConnected) kFrom.focus({ preventScroll: true }); $('ksheet').hidden = true; if (S.sel >= 0) { S.sel = -1; redrawViews(); } }
 /* the ships of the other side: every ship they lost, and the ship each pilot who lost none was seen in most */
 function theirShips() {
   const ids = new Set(); for (const g of D.G || []) if (g.side === 'B') for (const id of g.pil.keys()) ids.add(id);
@@ -30,6 +31,7 @@ function theirShips() {
   return out;
 }
 function bindViews() {
+  document.addEventListener('toggle', (e) => { if (e.target.open && e.target.dataset && e.target.dataset.fit) fitShow(e.target); }, true);
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-fv],[data-sh]'); if (!b) return;
     if (b.dataset.fv) { fightView(b.dataset.fv); return; }
     $('shCols').dataset.show = b.dataset.sh; for (const x of document.querySelectorAll('[data-sh]')) x.setAttribute('aria-pressed', String(x === b)); });
