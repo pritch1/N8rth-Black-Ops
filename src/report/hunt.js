@@ -30,7 +30,7 @@ function huntSide(sd) { /* our side goes by its corporation when that is at leas
   if (sd === 'A' && top[0] && top[1] * 2 >= who.size) { const n = top[0] === OURCORP ? 'The Northerners' : NAMES.get(top[0]); if (n) return { name: n, corp: top[0], dir: 'corporations', id: top[0] }; }
   const g = gs[0]; if (!g) return sd === 'A' && !D.neutral ? { name: 'The Northerners', corp: OURCORP, dir: 'corporations', id: OURCORP } : { name: sd === 'A' ? 'Us' : 'Nobody', corp: top[0], dir: '', id: 0 };
   const alli = D.K.some((k) => k.aid === g.id || k.at.some((x) => x.alli === g.id));
-  return { name: g.name + (gs.length > 1 ? ' +' + (gs.length - 1) : ''), corp: top[0], dir: alli ? 'alliances' : 'corporations', id: g.id };
+  return { name: g.name, more: gs.length - 1, corp: top[0], dir: alli ? 'alliances' : 'corporations', id: g.id };
 }
 const crest = (s) => (s.id && !D.lite ? '<div class="crest"><img alt="" src="' + IMG + '/' + s.dir + '/' + (+s.id) + '/logo?size=256"></div>' : '<div class="crest no" aria-hidden="true">' + E(String(s.name).split(' ').pop().slice(0, 1).toUpperCase()) + '</div>');
 /* EVE publishes the colours a corporation chose (since July 2026): the stripe is the winner's, everything else keeps its meaning */
@@ -45,11 +45,12 @@ async function stripeOf(corp, them) {
 const shipsOnly = (a) => a.filter((k) => !isPod(k.sid)).length;
 const landed = () => N.arrive !== null && (D.demo || D.arriveThere); /* a recorded jump into the system of the first kill */
 const firstWin = () => N.wins.find((k) => !isPod(k.sid)) || N.wins[0];
+const iskZ = (m) => (m ? iskS(m) : '0 ISK'); /* "0m" reads like no minutes */
 const bare = (s) => String(s).replace(/\.$/, ''); /* "Weapons Of Mass Production." */
 const longDur = (m) => (m >= 60 ? Math.floor(Math.round(m) / 60) + 'h ' + Math.round(m) % 60 + 'm' : dur(m));
 const wordy = (s) => { const n = Math.max(...String(s).split(/[\s-]+/).map((x) => x.length)); return n > 15 ? ' xs' : n > 11 ? ' s' : ''; }; /* long names in smaller letters, never broken in the middle */
 function huntHead(us, them) {
-  if (!D.K.length) return 'A quiet night'; if (!N.wins.length && !N.losses.length) return 'Not our fight'; const e = N.eff;
+  if (!D.K.length) return 'A quiet night'; if (!N.wins.length && !N.losses.length) return 'Not our fight'; const e = N.eff; if (!shipsOnly(N.wins) && !shipsOnly(N.losses)) return D.K.length === 1 ? 'Only a pod' : 'Only pods';
   return e >= 55 ? bare(us.name) + ' won the night' : e >= 45 ? 'A close one' : !D.demo && !D.G.some((g) => g.side === 'B') ? 'A bad night' : bare(them.name) + ' won the night';
 }
 function huntSteps() { /* only what is known: the landing needs a fleet record with a jump in it */
@@ -92,13 +93,14 @@ function plates(list, big, foot) { /* list: { sid, ship, w (what its size stands
     const hs = e.hs.sort((a, b) => b.w - a.w), show = hs.filter((x) => x.sid).slice(0, all.length > 6 ? 4 : 7), rest = new Map(); for (const x of hs) if (!show.includes(x)) rest.set(x.ship, (rest.get(x.ship) || 0) + x.n);
     const px = (x) => Math.round(68 + (big - 68) * Math.sqrt(x.w / max)), grow = (0.55 + 3 * Math.sqrt(e.w / tot)).toFixed(2);
     return '<article class="plate" style="flex:' + grow + ' 1 ' + Math.min(420, Math.max(e.f && FACT[e.f][0].length > 16 ? 285 : 215, 46 + show.slice(0, 2).reduce((t, x) => t + px(x), 0))) + 'px' + (e.f ? ';background:' + FACT[e.f][1] : '') + '">' + (e.f ? '<img class="bk" alt="" loading="lazy" src="art/b' + e.f + '.png">' : '') + '<div class="hd">' + (e.f ? '<img alt="" src="art/f' + e.f + '.png">' : '') + '<div class="nm' + (e.f && FACT[e.f][0].length > 16 ? ' s' : '') + '">' + E(e.f ? FACT[e.f][0] : 'Others') + '<small>' + E(foot(e)) + '</small></div></div><div class="ct">' + e.n + '</div><div class="hulls2">' +
-      show.map((x) => '<div class="hu" style="width:' + px(x) + 'px"><div class="pc' + (ownFac(x.sid) ? ' cut' : '') + '">' + shipShot(x.sid, 512, x.ship) + corner(x.sid) + '</div><b>' + E(x.ship) + '</b><span>' + E(x.note) + '</span>' + '</div>').join('') + '</div>' +
+      show.map((x) => '<div class="hu" style="width:' + px(x) + 'px"><div class="pc' + (ownFac(x.sid) ? ' cut' : '') + '">' + shipShot(x.sid, 512, x.ship) + corner(x.sid) + '</div><b>' + E((x.many > 1 ? x.many + ' ' : '') + x.ship) + '</b><span>' + E(x.note) + '</span>' + '</div>').join('') + '</div>' +
       (rest.size ? '<div class="rest">and ' + E([...rest].slice(0, 6).map(([n, c]) => c + ' ' + n).join(', ') + (rest.size > 6 ? ' and more' : '')) + '</div>' : '') + '</article>';
   }).join('');
 }
 function huntPlates() {
   const box = $('hplates'), b = document.querySelectorAll('#hunt [data-flew]'); for (const x of b) x.setAttribute('aria-pressed', String((x.dataset.flew === '1') === LOOK.flew));
-  if (!LOOK.flew) { box.innerHTML = plates(N.wins.filter((k) => !isPod(k.sid)).map((k) => ({ sid: hsid(k), ship: k.ship, w: Math.max(1, k.isk), isk: k.isk, n: 1, note: iskS(k.isk) })), 236, (e) => iskS(e.isk)) || '<p class="hnote">No enemy ship died.</p>'; return; }
+  if (!LOOK.flew) { const m = new Map(); for (const k of N.wins) { if (isPod(k.sid)) continue; const e = m.get(k.ship) || { sid: hsid(k), ship: k.ship, w: 0, isk: 0, n: 0, many: 0 }; e.n++; e.many++; e.isk += k.isk; e.w = Math.max(1, e.isk); m.set(k.ship, e); } /* one picture for each hull */
+    box.innerHTML = plates([...m.values()].map((e) => Object.assign(e, { note: iskS(e.isk) })), 236, (e) => iskS(e.isk)) || '<p class="hnote">No enemy ship died.</p>'; return; }
   const home = D.demo || D.fleet; /* only a fleet record knows who came home: a killmail list may miss a loss */
   const m = new Map(); for (const p of oursFlown()) { const sid = hsid(p); if (isPod(p.sid) || !p.ship || p.ship === '?' || p.ship === 'no ship type') continue; const e = m.get(p.ship) || { sid, ship: p.ship, w: 0, n: 0, lost: 0 }; e.n++; e.w++; if (p.d !== null) e.lost++; m.set(p.ship, e); }
   box.innerHTML = plates([...m.values()].map((e) => Object.assign(e, { note: e.n + (e.lost ? ', lost ' + e.lost : !home ? '' : e.n > 1 ? ', all home' : ', home') })), 110 + 21 * Math.min(6, Math.max(1, ...[...m.values()].map((e) => e.n)) - 1), (e) => (!home ? (e.lost ? e.lost + ' of ' + e.n + ' lost here' : D.kind === 'roam' ? '' : 'None lost here') : e.lost ? e.n - e.lost + ' of ' + e.n + ' came home' : e.n > 1 ? 'All came home' : 'Came home')) || '<p class="hnote">No ships of ours were seen.</p>';
@@ -118,11 +120,12 @@ async function renderHunt() { /* it waits a moment for the emblems and names; wh
 function drawHunt(no, again) {
   const box = $('hunt'), at = S.P, foc = again && box.contains(document.activeElement) ? document.activeElement.id : '';
   const us = huntSide('A'), them = huntSide('B'), a = shipsOnly(N.wins), b = shipsOnly(N.losses), won = N.eff >= 45;
-  const side = (s, c, isk, did) => '<div class="hside ' + c + '">' + crest(s) + '<div><div class="hname">' + E(s.name) + '</div><div class="hisk" id="hisk' + c + '">' + iskS(isk) + '</div><div>' + did + '</div></div></div>';
+  const side = (s, c, isk, did) => '<div class="hside ' + c + '">' + crest(s) + '<div><div class="hname">' + E(s.name) + (s.more > 0 ? '<small>+' + s.more + (s.more === 1 ? ' group' : ' groups') + '</small>' : '') + '</div><div class="hisk" id="hisk' + c + '">' + iskZ(isk) + '</div><div>' + did + '</div></div></div>';
   const head = huntHead(us, them), win = / won the night$/.test(head) ? (N.eff >= 55 ? us : them) : null; /* the winner's own logo, faded behind the result */
-  box.innerHTML = '<div class="htop">' + (win && win.id && !D.lite ? '<img class="wlogo" alt="" src="' + IMG + '/' + win.dir + '/' + (+win.id) + '/logo?size=512">' : '') + '<div class="stripe"></div><h2>' + E(head) + '</h2><div class="hwhen">' + E(D.sys.slice(0, 3).join(', ') + (D.sys.length > 3 ? ' and ' + (D.sys.length - 3) + ' more' : '') + ', ' + new Date(D.T0 * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ', ' + hm(0) + ' to ' + hm(D.end) + ' EVE') + '</div><div class="hvs">' + side(us, 'a', N.iskK, 'destroyed') + '<div class="hscore' + (String(a).length + String(b).length > 3 ? ' long' : '') + '" role="img" aria-label="Ships: we killed ' + a + ', we lost ' + b + '"><span id="hsA">' + a + '</span><i></i><b id="hsB">' + b + '</b></div>' + side(them, 'b', N.iskL, 'we lost') + '</div></div>' +
+  const none = !N.wins.length && !N.losses.length && D.K.length > 0; box.classList.toggle('none', none); /* a fight without us has no score */
+  box.innerHTML = '<div class="htop">' + (win && win.id && !D.lite ? '<img class="wlogo" alt="" src="' + IMG + '/' + win.dir + '/' + (+win.id) + '/logo?size=512">' : '') + '<div class="stripe"></div><h2>' + E(head) + '</h2><div class="hwhen">' + E(D.sys.slice(0, 3).join(', ') + (D.sys.length > 3 ? ' and ' + (D.sys.length - 3) + ' more' : '') + ', ' + new Date(D.T0 * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ', ' + hm(0) + ' to ' + hm(D.end) + ' EVE') + '</div><div class="hvs">' + side(us, 'a', N.iskK, 'destroyed') + '<div class="hsc"><div class="hscore' + (String(a).length + String(b).length > 3 ? ' long' : '') + '" role="img" aria-label="Ships: we killed ' + a + ', we lost ' + b + '"><span id="hsA">' + a + '</span><i></i><b id="hsB">' + b + '</b></div><div class="hsl">ships killed</div></div>' + side(them, 'b', N.iskL, them.name === 'Nobody' && N.losses.length ? 'we lost' : 'destroyed') + '</div>' + (none ? '<p class="hnone">None of our pilots are on these kills.</p>' : '') + '</div>' +
     '<section class="hdeb" id="hdeb" aria-label="The debrief">' + debrief() + '</section>' +
-    (D.K.length ? '<div class="hfun"><h2>' + E($('heroH').textContent) + '</h2></div><ol class="hsteps" id="hsteps" aria-label="The hunt, step by step"></ol><section class="hplay" id="hplay" aria-label="The replay"></section>' : '') +
+    (D.K.length ? (none || a + b === 0 ? '' : '<div class="hfun"><h2>' + E($('heroH').textContent) + '</h2></div>') + '<ol class="hsteps" id="hsteps" aria-label="The hunt, step by step"></ol><section class="hplay" id="hplay" aria-label="The replay"></section>' : '') +
     (N.best || N.ouch ? '<div class="hs" id="hawards"><h2>Awards</h2>' + huntAwards() + '</div>' : '') +
     '<div class="hs" id="hbuilt"><div class="tabs" role="group" aria-label="Show"><button type="button" data-flew="0">What we killed</button><button type="button" data-flew="1">What we flew</button></div><div class="plates" id="hplates"></div></div>' +
     '<div class="hend"><div class="hrow"><button type="button" class="hb pri" data-do="cpDisc">Copy for Discord</button><button type="button" class="hb" data-do="cpLink">Copy the link</button></div><p class="hnote">' + E([$('notes').hidden ? '' : $('notes').textContent, $('keep').hidden ? '' : $('keep').textContent].filter(Boolean).join(' ')) + (D.demo ? '' : ' <button type="button" class="hlink" data-classic="' + (D.kind === 'roam' ? 'roam' : 'sides') + '">' + (D.kind === 'roam' ? 'See the route on the map, in Classic' : 'A group on the wrong side? Move it in Classic') + '</button>') + '</p><div class="stripe"></div></div>';

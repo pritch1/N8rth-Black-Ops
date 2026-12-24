@@ -75,13 +75,18 @@ function voBest(who) { /* the pilot's own choice, else the best English voice on
   const score = (v) => ((L.male ? isHe(v) : isShe(v)) ? 8 : (L.male ? isShe(v) : isHe(v)) ? -8 : 0) + (/^en[-_]GB/i.test(v.lang) ? 4 : /^en[-_](US|IE|AU)/i.test(v.lang) ? 1 : 0) + (/natural|premium|enhanced|neural|google/i.test(v.name) ? 3 : 0) - (/compact|espeak|eloquence|novelty/i.test(v.name + v.voiceURI) ? 3 : 0);
   return vs.map((v) => [score(v), v]).sort((a, b) => b[0] - a[0]).map((x) => x[1])[0] || null;
 }
+function voBusy(text, f) { /* the voice is on its way: the bird in its ring of runes, in the player. f: how much is done, 0 to 1, when that is known; no text: it is here */
+  const w = $('voWait'), r = w.firstElementChild, svg = r.firstElementChild; w.hidden = !text; $('voText').hidden = !!text; $('vo').classList.toggle('wait', !!text); if (!text) return;
+  if (!svg.childElementCount) svg.innerHTML = runeRing('', LD_RUNES.filter((_, i) => i % 2 === 0)); if ($('voWaitT').textContent !== text) $('voWaitT').textContent = text;
+  const known = f !== undefined; r.classList.toggle('any', !known); const arc = svg.querySelector('.arc'); if (known) arc.setAttribute('stroke-dasharray', (100 * Math.max(0.03, Math.min(1, f))).toFixed(1) + ' 100'); else arc.removeAttribute('stroke-dasharray');
+}
 function voStep() { /* one sentence at a time, and the pauses are ours: phones cut long texts off */
-  const run = ++VO.run, beat = VO.script[VO.b]; if (!beat) { VO.b = VO.s = 0; voPause(); $('voText').textContent = 'That was the report. Listen again, or try another presenter.'; return; }
+  const run = ++VO.run, beat = VO.script[VO.b]; voBusy(''); if (!beat) { VO.b = VO.s = 0; voPause(); $('voText').textContent = 'That was the report. Listen again, or try another presenter.'; return; }
   const L = PRESENTERS[VO.cfg.who], say = voSay(beat.s[VO.s]), u = new SpeechSynthesisUtterance(say), v = voBest(VO.cfg.who), rate = L.rate * VO.cfg.speed; let done = false, begun = false, t = 0;
   if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB'; u.rate = rate; u.pitch = L.pitch; $('voText').innerHTML = beat.s.map((x, i) => '<span' + (i === VO.s ? ' class="now"' : '') + '>' + E(x) + '</span>').join(' '); if (!VO.s) voFollow(beat.t);
   const next = (ok) => { if (done || run !== VO.run) return; done = true; clearTimeout(t); if (ok) VO.bad = 0; else if (++VO.bad >= 2) { VO.bad = 0; voPause(); $('voText').textContent = 'This browser would not speak. Press Listen again, or choose another voice.'; return; }
     const end = ++VO.s >= beat.s.length; if (end) { VO.b++; VO.s = 0; } setTimeout(() => { if (run === VO.run && VO.on) voStep(); }, (end ? 750 : 260) * VO.gap); };
-  u.onstart = () => { begun = true; }; u.onend = () => next(true); u.onerror = () => next(false);
+  u.onstart = () => { begun = true; if (run === VO.run) voBusy(''); }; setTimeout(() => { if (!done && !begun && run === VO.run) voBusy(L.name + ' is getting ready'); }, 400); u.onend = () => next(true); u.onerror = () => next(false);
   document.body.style.setProperty('--vo', $('vo').offsetHeight + 'px');
   t = setTimeout(() => { if (done || run !== VO.run) return; if (document.hidden) { voPause(); $('voText').textContent = 'Paused while the screen was off.'; return; } SYN.cancel(); next(false); }, 5000 + say.length * 170 / rate); /* some phones forget to say that they are done */
   setTimeout(() => { if (!done && !begun && run === VO.run && !SYN.speaking && !SYN.pending) SYN.speak(u); }, 1200); /* some drop what comes right after a stop */
@@ -103,7 +108,7 @@ function voLock() { /* the screen stays on while it reads */
   if (navigator.wakeLock && !VO.lock) navigator.wakeLock.request('screen').then((l) => { VO.lock = l; if (!VO.on) voUnlock(); }).catch(() => { /* the screen may go dark, then */ });
 }
 function voUnlock() { const l = VO.lock; VO.lock = null; if (l) l.release().catch(() => { /* gone already */ }); }
-function voPause() { VO.on = false; VO.run++; if (SYN) SYN.cancel(); voUnlock(); voDraw(); }
+function voPause() { VO.on = false; VO.run++; voBusy(''); if (SYN) SYN.cancel(); voUnlock(); voDraw(); }
 function voClose() { VO.open = false; VO.script = null; VO.b = VO.s = 0; voPause(); }
 function voDraw() {
   $('vo').hidden = !VO.open; document.body.classList.toggle('voice-on', VO.open); $('voPlay').textContent = VO.on ? 'Pause' : VO.b || VO.s ? 'Carry on' : 'Listen'; $('voBack').hidden = !(VO.b || VO.s);

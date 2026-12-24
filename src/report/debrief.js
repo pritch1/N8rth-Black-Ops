@@ -4,17 +4,17 @@ const foes = () => { if (!D.demo) return D.seenB; const ids = new Set(); for (co
 function debTiles() {
   const out = [], first = firstWin(), gone = D.P.filter((p) => p.d === null).length, them = foes(), caps = (a) => a.filter((k) => CAPC.has(k.cls)).length, ck = caps(N.wins), cl = caps(N.losses);
   if (N.wins.length || N.losses.length) out.push([N.eff + '%', 'ISK efficiency', N.eff >= 55 ? 'good' : N.eff < 45 ? 'bad' : '']);
-  if (D.P.length) out.push(them && D.kind !== 'roam' ? [(D.seenA || D.P.length) + ' v ' + them, 'pilots seen, us and them'] : [String(D.P.length), 'of our pilots']);
-  if (D.P.length && (D.demo || D.fleet)) out.push([gone + ' of ' + D.P.length, 'came home']); else if (D.P.length && D.kind !== 'roam') out.push([String(new Set(N.losses.filter((k) => k.vid && !isPod(k.sid)).map((k) => k.vid)).size), 'of our pilots lost a ship']); /* only a fleet record knows who came home; a roam does not read other pilots' losses */
+  if (D.P.length) out.push(them && D.kind !== 'roam' ? ['', D.fleet ? 'our fleet v their pilots on killmails' : 'pilots on killmails, ours v theirs', '', '<i class="us">' + (D.seenA || D.P.length) + '</i> v <i class="them">' + them + '</i>'] : [String(D.P.length), 'of our pilots']);
+  if (D.P.length && (D.demo || D.fleet)) out.push([gone + ' of ' + D.P.length, 'came home']); else if (D.P.length && D.kind !== 'roam') out.push([new Set(N.losses.filter((k) => k.vid && !isPod(k.sid)).map((k) => k.vid)).size + ' of ' + (D.seenA || D.P.length), 'of our pilots lost a ship']); /* only a fleet record knows who came home; a roam does not read other pilots' losses */
   if (landed() && first && first.t >= N.arrive) out.push([longDur(first.t - N.arrive), 'from the cyno to our first kill']);
   if (D.K.length > 1) out.push([longDur(N.t1 - N.t0), 'from the first kill to the last']);
   if (ck + cl) out.push([ck + ' – ' + cl, 'capitals, killed and lost']);
   if (N.drops !== null && N.wins.length) out.push([iskS(N.drops), 'of loot dropped']);
-  return '<div class="dtiles">' + out.map((x) => '<div><b class="' + (x[2] || '') + '">' + E(x[0]) + '</b><span>' + E(x[1]) + '</span></div>').join('') + '</div>';
+  return '<div class="dtiles">' + out.map((x) => '<div><b class="' + (x[2] || '') + '">' + (x[3] || E(x[0])) + '</b><span>' + E(x[1]) + '</span></div>').join('') + '</div>';
 }
 function debList(key, title, list, isk) { /* the dearest first; pods are counted, not listed; a press opens the kill card with the fit */
   const hs = list.filter((k) => !isPod(k.sid)).sort((a, b) => b.isk - a.isk), pods = list.length - hs.length, show = DEB[key] ? hs : hs.slice(0, DEB_ROWS);
-  return '<div class="dl ' + key + '"><h3>' + title + '<span>' + iskS(isk) + '</span></h3><div class="dsub">' + hs.length + ' ship' + (hs.length === 1 ? '' : 's') + (pods ? ' and ' + pods + ' pod' + (pods === 1 ? '' : 's') : '') + '</div>' +
+  return '<div class="dl ' + key + '"><h3>' + title + '<span>' + iskZ(isk) + '</span></h3><div class="dsub">' + hs.length + ' ship' + (hs.length === 1 ? '' : 's') + (pods ? ' and ' + pods + ' pod' + (pods === 1 ? '' : 's') : '') + '</div>' +
     (hs.length ? '<ul>' + show.map((k) => '<li><button type="button" data-kill="' + k.i + '"><span class="dp">' + shipShot(hsid(k), 128, k.ship) + '</span><span class="dn"><b>' + E(k.ship) + '</b><small>' + E((k.vid || D.demo ? k.vn + ', ' : '') + hm(k.t) + (k.us === false && key === 'k' ? ', not by us' : '')) + '</small></span><span class="di">' + iskS(k.isk) + '</span></button></li>').join('') + '</ul>' : '<p class="hnote">' + (key === 'k' ? 'No enemy ship died.' : D.kind === 'roam' ? 'None of these pilots lost a ship.' : 'We lost no ship.') + '</p>') +
     (hs.length > DEB_ROWS ? '<button type="button" class="hlink" data-deb="' + key + '" aria-expanded="' + DEB[key] + '">' + (DEB[key] ? 'Show the top ' + DEB_ROWS : 'Show all ' + hs.length) + '</button>' : '') + '</div>';
 }
