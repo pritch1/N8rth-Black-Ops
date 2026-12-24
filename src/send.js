@@ -3,7 +3,7 @@
    The relay (relay/send.js) keeps the orders and tells every pilot only their own. It is on by default; the card and Settings switch it off.
    Who sets it in EVE: our server if the pilot allowed that once at EVE (works with the browser closed), else this page while it is open. */
 const SCOPE_SEND = 'esi-ui.write_waypoint.v1 esi-location.read_online.v1 esi-location.read_location.v1';
-const SO = { tab: 'pilots', L: [], at: 0, t: 0, err: '', busy: false, edit: false, from: '', box: new Map(), rows: new Map(), plans: [], mine: new Map(), seen: {}, busyId: new Set(), hold: {} };
+const SO = { tab: 'pilots', L: [], n: 0, got: 0, at: 0, t: 0, err: '', busy: false, edit: false, from: '', box: new Map(), rows: new Map(), plans: [], mine: new Map(), seen: {}, busyId: new Set(), hold: {} };
 const SO_ST = { set: '', wait: 'Sending', out: 'Not in game', off: 'Switched off', noperm: 'No permission', err: 'EVE refused' };
 const soLead = () => HU.st === 'in' && !!(HU.me && (HU.me.fc || HU.me.admin));
 const soIdx = (id) => { const i = idById.get(+id); return i === undefined ? -1 : i; };
@@ -19,7 +19,7 @@ function soTabs() { /* called with every drawing of HUNTERS */
 const soOpen = () => soLead() && SO.tab === 'send' && !$('soBody').closest('[data-page]').hidden && !document.hidden;
 async function soPoll() { /* only while the tab is looked at */
   clearTimeout(SO.t); SO.t = 0; if (!soLead() || SO.tab !== 'send') return;
-  if (soOpen() && !SO.busy) { try { const { s, j } = await huCall('send'); if (s === 200 && j && j.ok) { SO.L = j.pilots; SO.err = ''; SO.at = Date.now(); } else SO.err = 'The server refused this list (' + s + ').'; } catch (_) { SO.err = 'The server could not be reached.'; } soDraw(); }
+  if (soOpen() && !SO.busy) { const n = ++SO.n; try { const { s, j } = await huCall('send'); if (n < SO.got) { /* asked before what is on the screen now was answered: too old to show */ } else if (s === 200 && j && j.ok) { SO.got = n; SO.L = j.pilots; SO.err = ''; SO.at = Date.now(); } else SO.err = 'The server refused this list (' + s + ').'; } catch (_) { if (n > SO.got) SO.err = 'The server could not be reached.'; } soDraw(); }
   clearTimeout(SO.t); SO.t = setTimeout(soPoll, SO.at ? 10000 : 3000);
 }
 const soOrders = () => SO.L.filter((p) => p.order);
@@ -65,8 +65,8 @@ function soDraw() {
   const s = $('soLoad'); if (document.activeElement !== s) { s.textContent = ''; for (const [v, t] of [['', 'Plans'], ...SO.plans.map((p, i) => [String(i), p.n])]) { const o = el('option', '', t); o.value = v; s.append(o); } } s.hidden = !SO.plans.length;
 }
 async function soSend(list) {
-  if (SO.busy || !list.length) return; SO.busy = true; soDraw();
-  try { const { s, j } = await huCall('send', { op: 'go', list }); if (s === 200 && j && j.ok) { SO.L = j.pilots; SO.err = ''; SO.edit = false; SO.box.clear(); } else SO.err = s === 429 ? 'Too many requests. Try again in a few seconds.' : 'Nothing was sent (' + ((j && j.error) || s) + ').'; }
+  if (SO.busy || !list.length) return; SO.busy = true; const n = ++SO.n; soDraw();
+  try { const { s, j } = await huCall('send', { op: 'go', list }); if (s === 200 && j && j.ok) { SO.got = n; SO.L = j.pilots; SO.err = ''; SO.edit = false; SO.box.clear(); } else SO.err = s === 429 ? 'Too many requests. Try again in a few seconds.' : 'Nothing was sent (' + ((j && j.error) || s) + ').'; }
   catch (_) { SO.err = 'The server could not be reached. Nothing was sent.'; }
   SO.busy = false; soDraw();
 }
