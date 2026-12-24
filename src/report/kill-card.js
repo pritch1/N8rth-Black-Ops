@@ -20,7 +20,7 @@ function vcard(k, label) {
     '<div class="kgrid"><div class="kship">' + shipPic(k.ship, k.cls, !ours, 'xl', k.sid) + cap(k.ship, k.cls, k.sid) + '</div><div>' + zkChar(k.vid, port(k.vn, 'big vp', k.vid)) + '</div>' +
     '<div class="kwho"><div class="vn">' + zkChar(k.vid, E(k.vn)) + '</div>' + orgs(k) + '<div class="tagline" style="color:' + labc + '">' + E(line) + '</div><div class="sub">' + E(D.sys[k.s]) + ' · ' + hm(k.t, true) + ' EVE' + arr + '</div><div class="sub">' + na + ' attacker' + (na === 1 ? '' : 's') + '</div></div>' +
     '<div class="kisk"><div class="vval">' + iskS(k.isk) + '</div><div class="sub">ISK</div>' + split + '</div></div>' +
-    '<div class="vhl">' + hl('FINAL BLOW', k.fbx, k) + hl('TOP DAMAGE', k.top, k) + '</div>' + (other ? '' : '<div class="roast">' + E(ours ? lossLine(k) || k.vn + ' ' + said(k, ROAST_OUCH) : bant(ROAST_KILL, k.vn + k.t)) + '</div>') + (k === N.best ? podBadge(k) : '') + fitBox(k) + '</div>';
+    '<div class="vhl">' + hl('FINAL BLOW', k.fbx, k) + hl('TOP DAMAGE', k.top, k) + '</div>' + (other ? '' : '<div class="roast">' + E(ours ? lossLine(k) || k.vn + ' ' + said(k, ROAST_OUCH) : bant(ROAST_KILL, k.vn + k.t)) + '</div>') + (k === N.best ? podBadge(k) : '') + '</div>';
 }
 /* the fit: what was in the slots, and what of it dropped. The names are asked from EVE when somebody opens it */
 const SLOTS = [['High slots', 27, 34], ['Mid slots', 19, 26], ['Low slots', 11, 18], ['Rigs', 92, 99], ['Subsystems', 125, 132]];

@@ -16,7 +16,7 @@ function fightView(v) { /* both views share one clock: the replay carries on whe
   showFight();
 }
 /* the kill card: a sheet at the bottom on a phone, a box in the corner on a PC. The replay carries on behind it. */
-function openKill(k) { $('kcard').innerHTML = vcard(k); $('ksheet').hidden = false; $('ksheet').scrollTop = 0; }
+function openKill(k) { $('kcard').innerHTML = vcard(k) + fitBox(k); $('ksheet').hidden = false; $('ksheet').scrollTop = 0; }
 function closeKill() { $('ksheet').hidden = true; if (S.sel >= 0) { S.sel = -1; redrawViews(); } }
 /* the ships of the other side: every ship they lost, and the ship each pilot who lost none was seen in most */
 function theirShips() {

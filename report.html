@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="nbo-report-version" content="0.17.86">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3e4pROwfuDxcTq+MS/NUrhAkpX8dPfp9y6QOdvOqQFk='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NhV1WbfimLHpca77SI/zmYEyh0KqdXEuZFohkQc584c='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -1048,7 +1048,7 @@ function vcard(k, label) {
     '<div class="kgrid"><div class="kship">' + shipPic(k.ship, k.cls, !ours, 'xl', k.sid) + cap(k.ship, k.cls, k.sid) + '</div><div>' + zkChar(k.vid, port(k.vn, 'big vp', k.vid)) + '</div>' +
     '<div class="kwho"><div class="vn">' + zkChar(k.vid, E(k.vn)) + '</div>' + orgs(k) + '<div class="tagline" style="color:' + labc + '">' + E(line) + '</div><div class="sub">' + E(D.sys[k.s]) + ' · ' + hm(k.t, true) + ' EVE' + arr + '</div><div class="sub">' + na + ' attacker' + (na === 1 ? '' : 's') + '</div></div>' +
     '<div class="kisk"><div class="vval">' + iskS(k.isk) + '</div><div class="sub">ISK</div>' + split + '</div></div>' +
-    '<div class="vhl">' + hl('FINAL BLOW', k.fbx, k) + hl('TOP DAMAGE', k.top, k) + '</div>' + (other ? '' : '<div class="roast">' + E(ours ? lossLine(k) || k.vn + ' ' + said(k, ROAST_OUCH) : bant(ROAST_KILL, k.vn + k.t)) + '</div>') + (k === N.best ? podBadge(k) : '') + fitBox(k) + '</div>';
+    '<div class="vhl">' + hl('FINAL BLOW', k.fbx, k) + hl('TOP DAMAGE', k.top, k) + '</div>' + (other ? '' : '<div class="roast">' + E(ours ? lossLine(k) || k.vn + ' ' + said(k, ROAST_OUCH) : bant(ROAST_KILL, k.vn + k.t)) + '</div>') + (k === N.best ? podBadge(k) : '') + '</div>';
 }
 /* the fit: what was in the slots, and what of it dropped. The names are asked from EVE when somebody opens it */
 const SLOTS = [['High slots', 27, 34], ['Mid slots', 19, 26], ['Low slots', 11, 18], ['Rigs', 92, 99], ['Subsystems', 125, 132]];
@@ -1485,7 +1485,7 @@ function fightView(v) { /* both views share one clock: the replay carries on whe
   showFight();
 }
 /* the kill card: a sheet at the bottom on a phone, a box in the corner on a PC. The replay carries on behind it. */
-function openKill(k) { $('kcard').innerHTML = vcard(k); $('ksheet').hidden = false; $('ksheet').scrollTop = 0; }
+function openKill(k) { $('kcard').innerHTML = vcard(k) + fitBox(k); $('ksheet').hidden = false; $('ksheet').scrollTop = 0; }
 function closeKill() { $('ksheet').hidden = true; if (S.sel >= 0) { S.sel = -1; redrawViews(); } }
 /* the ships of the other side: every ship they lost, and the ship each pilot who lost none was seen in most */
 function theirShips() {
