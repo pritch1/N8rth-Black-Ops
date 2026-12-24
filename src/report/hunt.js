@@ -5,21 +5,20 @@ try { const w = new URLSearchParams(location.search).get('look'); LOOK.hunt = (w
 /* data/hulls.json, from EVE's own type data: [hull, faction, the corporation that designed it, meta group] */
 let HULL = null, hullP = null;
 const hullOf = (sid) => (HULL && HULL.get(+sid)) || [0, 0, 0, 0];
-function hullsRead() { if (!hullP) hullP = jget('data/hulls.json').then((j) => { HULL = new Map(j.hulls.map((h) => [h[0], h])); }).catch(() => { hullP = null; HULL = new Map(); }); return hullP; }
+function hullsRead() { if (!hullP) hullP = jget('data/hulls.json').then((j) => { CUT = new Set(j.cut || []); HULL = new Map(j.hulls.map((h) => [h[0], h])); }).catch(() => { hullP = null; HULL = new Map(); }); return hullP; }
 /* the factions whose emblem (art/f*.png) and big shape (art/b*.png) are EVE's own, and the ground each stands on */
 const FACT = { 500001: ['Caldari', '#26323b'], 500002: ['Minmatar', '#3a2020'], 500003: ['Amarr', '#3f3216'], 500004: ['Gallente', '#1c3330'], 500006: ['CONCORD', '#33301a'], 500010: ['Guristas', '#3d2a10'], 500011: ['Angel Cartel', '#2b2f38'], 500012: ['Blood Raiders', '#3d1414'], 500014: ['ORE', '#38301a'],
   500016: ['Sisters of EVE', '#2b3033'], 500017: ['Society of Conscious Thought', '#36331a'], 500018: ["Mordu's Legion", '#2a3230'], 500019: ["Sansha's Nation", '#28332a'], 500020: ['Serpentis', '#343120'], 500026: ['Triglavian Collective', '#3a1a1a'], 500027: ['EDENCOM', '#1f2a3c'], 500029: ['Deathless Circle', '#3b2414'] };
-/* the shipbuilders whose mark (art/m*.png) is EVE's own; the names of the others are asked from EVE */
-const MAKER = { 1000066: 'Viziam', 1000064: 'Carthum Conglomerate', 1000151: 'Khanid Innovation', 1000084: 'Amarr Navy', 1000101: 'CreoDron', 1000102: 'Roden Shipyards', 1000109: 'Duvolle Laboratories', 1000010: 'Kaalakiota Corporation', 1000020: 'Lai Dai Corporation', 1000019: 'Ishukone Corporation', 1000035: 'Caldari Navy',
-  1000057: 'Boundless Creation', 1000056: 'Core Complexion Inc.', 1000160: 'Thukker Mix', 1000051: 'Republic Fleet', 1000049: 'Brutor Tribe', 1000047: 'Krusual Tribe', 1000048: 'Vherokior Tribe', 1000276: 'ORE Technologies' };
 const DEMO_HULL = { Redeemer: 22428, Widow: 22436, Sin: 22430, Falcon: 11957, Rapier: 11963, Hound: 12034, Manticore: 12032, Nemesis: 11377, Purifier: 12038, Muninn: 12015, Scimitar: 11978, Cerberus: 11993, Zealot: 12003, Basilisk: 11985, Guardian: 11987, Sleipnir: 22444, Eagle: 12011, Ishtar: 12005, Curse: 20125, Moros: 19724 };
 const hsid = (x) => x.sid || (D.demo && DEMO_HULL[x.ship]) || 0;
 const hpic = (sid, size, ship) => (sid && !D.lite ? '<img alt="" loading="lazy" src="' + IMG + '/types/' + (+sid) + '/render?size=' + (size || 512) + '">' : '<span>' + E(ship || '') + '</span>');
 const emblem = (sid, cls) => { const f = hullOf(sid)[1]; return FACT[f] ? '<img class="' + (cls || '') + '" alt="' + E(FACT[f][0]) + '" title="' + E(FACT[f][0]) + '" src="art/f' + f + '.png">' : ''; };
 const corner = (sid) => { const m = hullOf(sid)[3], f = m === 2 ? 'tech2' : m === 14 ? 'tech3' : m === 4 ? 'navy' : ''; return f ? '<img class="corner" alt="' + { tech2: 'Tech II', tech3: 'Tech III', navy: 'Faction' }[f] + '" src="art/' + f + '.png">' : ''; };
-const makerName = (id) => MAKER[id] || (id && NAMES.get(id)) || '';
-const makerMark = (id, cls) => (MAKER[id] ? '<img class="' + (cls || '') + '" alt="' + E(MAKER[id]) + '" title="' + E(MAKER[id]) + '" src="art/m' + id + '.png">' : '');
-const builtBy = (sid) => { const id = hullOf(sid)[2], n = makerName(id); return n ? '<div class="by">' + makerMark(id) + 'Built by ' + E(n) + '</div>' : ''; };
+/* EVE's own sky behind the ships of the four empires; a faction's own ship (pirates, Triglavian, ORE and the like) stands before its emblem. CUT: the ships there is a cut-out of */
+let CUT = new Set(); const EMPIRE = new Set([500001, 500002, 500003, 500004]);
+const facBack = (sid, cls) => { const f = hullOf(sid)[1], g = FACT[f] && '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(1.75 * parseInt(FACT[f][1].slice(i, i + 2), 16))).toString(16).padStart(2, '0')).join(''); return !g || !CUT.has(+sid) || D.lite ? '' : '<span class="fac ' + (cls || '') + '" style="--g:' + g + '"><img class="fb f' + f + '" alt="" loading="lazy" src="art/b' + f + '.png"><img alt="" loading="lazy" src="art/s' + (+sid) + '.webp"></span>'; };
+const ownFac = (sid) => !EMPIRE.has(hullOf(sid)[1]) && !!facBack(sid);
+const shipShot = (sid, size, ship) => (ownFac(sid) ? facBack(sid) : hpic(sid, size, ship));
 
 /* ---------- who fought ---------- */
 const OURCORP = 98335809;
@@ -65,9 +64,9 @@ function huntSteps() { /* only what is known: the landing needs a fleet record w
   return out.sort((a, b) => a.t - b.t);
 }
 function bigAward(k, title, say, cls) {
-  const sid = hsid(k); return '<button type="button" class="card ' + cls + '" data-kill="' + k.i + '"><span class="tx"><span class="hd">' + title + emblem(sid) + '</span><span><span class="v">' + iskS(k.isk) + '</span><br><span class="w">' + E(k.ship + ', ' + k.vn) + '</span><br>' + E(say) + builtBy(sid) + '</span></span><span class="pc">' + hpic(sid, 1024, k.ship) + corner(sid) + '</span></button>';
+  const sid = hsid(k); return '<button type="button" class="card ' + cls + '" data-kill="' + k.i + '"><span class="tx"><span class="hd">' + title + emblem(sid) + '</span><span><span class="v">' + iskS(k.isk) + '</span><br><span class="w">' + E(k.ship + ', ' + k.vn) + '</span><br>' + E(say) + '</span></span><span class="pc">' + shipShot(sid, 1024, k.ship) + corner(sid) + '</span></button>';
 }
-const smallAward = (title, who, why, x, item) => { const sid = item ? 0 : hsid(x); return '<div class="sm">' + (item ? (D.demo || D.lite ? '' : '<div class="pc item"><img alt="" loading="lazy" src="' + IMG + '/types/' + (+item) + '/icon?size=64"></div>') : '<div class="pc">' + hpic(sid, 512, x.ship) + corner(sid) + '</div>') + '<div class="tx"><div class="ah"><div class="a">' + E(title) + '</div>' + (item ? '' : emblem(sid)) + '</div><div class="w' + wordy(who) + '">' + E(who) + '</div><div class="y">' + E(why) + '</div></div></div>'; };
+const smallAward = (title, who, why, x, item) => { const sid = item ? 0 : hsid(x); return '<div class="sm">' + (item ? (D.demo || D.lite ? '' : '<div class="pc item"><img alt="" loading="lazy" src="' + IMG + '/types/' + (+item) + '/icon?size=64"></div>') : '<div class="pc">' + shipShot(sid, 512, x.ship) + corner(sid) + '</div>') + '<div class="tx"><div class="ah"><div class="a">' + E(title) + '</div>' + (item ? '' : emblem(sid)) + '</div><div class="w' + wordy(who) + '">' + E(who) + '</div><div class="y">' + E(why) + '</div></div></div>'; };
 function lobby() { /* Back to the lobby: the most pods sent home; without a single pod it goes to the most final blows */
   const m = new Map(); for (const k of N.wins) if (isPod(k.sid) && k.fbx && !k.fbx.foe) { const e = m.get(k.fbx.id) || { x: k.fbx, n: 0 }; e.n++; m.set(k.fbx.id, e); }
   if (D.demo) { const p = D.P.find((q) => q.ship === 'Purifier'); return { n: p.n, ship: p.ship, sid: p.sid, pods: 2 }; }
@@ -93,7 +92,7 @@ function plates(list, big, foot) { /* list: { sid, ship, w (what its size stands
     const hs = e.hs.sort((a, b) => b.w - a.w), show = hs.filter((x) => x.sid).slice(0, all.length > 6 ? 4 : 7), rest = new Map(); for (const x of hs) if (!show.includes(x)) rest.set(x.ship, (rest.get(x.ship) || 0) + x.n);
     const px = (x) => Math.round(68 + (big - 68) * Math.sqrt(x.w / max)), grow = (0.55 + 3 * Math.sqrt(e.w / tot)).toFixed(2);
     return '<article class="plate" style="flex:' + grow + ' 1 ' + Math.min(420, Math.max(e.f && FACT[e.f][0].length > 16 ? 285 : 215, 46 + show.slice(0, 2).reduce((t, x) => t + px(x), 0))) + 'px' + (e.f ? ';background:' + FACT[e.f][1] : '') + '">' + (e.f ? '<img class="bk" alt="" loading="lazy" src="art/b' + e.f + '.png">' : '') + '<div class="hd">' + (e.f ? '<img alt="" src="art/f' + e.f + '.png">' : '') + '<div class="nm' + (e.f && FACT[e.f][0].length > 16 ? ' s' : '') + '">' + E(e.f ? FACT[e.f][0] : 'Others') + '<small>' + E(foot(e)) + '</small></div></div><div class="ct">' + e.n + '</div><div class="hulls2">' +
-      show.map((x) => '<div class="hu" style="width:' + px(x) + 'px"><div class="pc">' + hpic(x.sid, 512, x.ship) + corner(x.sid) + '</div><b>' + E(x.ship) + '</b><span>' + E(x.note) + '</span>' + makerMark(hullOf(x.sid)[2], 'mk') + '</div>').join('') + '</div>' +
+      show.map((x) => '<div class="hu" style="width:' + px(x) + 'px"><div class="pc' + (ownFac(x.sid) ? ' cut' : '') + '">' + shipShot(x.sid, 512, x.ship) + corner(x.sid) + '</div><b>' + E(x.ship) + '</b><span>' + E(x.note) + '</span>' + '</div>').join('') + '</div>' +
       (rest.size ? '<div class="rest">and ' + E([...rest].slice(0, 6).map(([n, c]) => c + ' ' + n).join(', ') + (rest.size > 6 ? ' and more' : '')) + '</div>' : '') + '</article>';
   }).join('');
 }
@@ -104,36 +103,27 @@ function huntPlates() {
   const m = new Map(); for (const p of oursFlown()) { const sid = hsid(p); if (isPod(p.sid) || !p.ship || p.ship === '?' || p.ship === 'no ship type') continue; const e = m.get(p.ship) || { sid, ship: p.ship, w: 0, n: 0, lost: 0 }; e.n++; e.w++; if (p.d !== null) e.lost++; m.set(p.ship, e); }
   box.innerHTML = plates([...m.values()].map((e) => Object.assign(e, { note: e.n + (e.lost ? ', lost ' + e.lost : !home ? '' : e.n > 1 ? ', all home' : ', home') })), 110 + 21 * Math.min(6, Math.max(1, ...[...m.values()].map((e) => e.n)) - 1), (e) => (!home ? (e.lost ? e.lost + ' of ' + e.n + ' lost here' : D.kind === 'roam' ? '' : 'None lost here') : e.lost ? e.n - e.lost + ' of ' + e.n + ' came home' : e.n > 1 ? 'All came home' : 'Came home')) || '<p class="hnote">No ships of ours were seen.</p>';
 }
-function huntFacts() {
-  const f = [], first = firstWin(), pods = N.wins.filter((k) => isPod(k.sid)).length;
-  if (landed() && first && first.t >= N.arrive) f.push([longDur(first.t - N.arrive), 'from the cyno to the first kill']);
-  if (D.K.length > 1) f.push([longDur(N.t1 - N.t0), 'from the first kill to the last']);
-  if (N.wins.length || N.losses.length) f.push([N.eff + '%', 'of the ISK that died was theirs']);
-  if (N.drops !== null && N.wins.length) f.push([iskS(N.drops), 'dropped']);
-  if (pods) f.push([String(pods), 'pod' + (pods === 1 ? '' : 's') + ' sent back to the lobby']);
-  return f.map((x) => '<div><b>' + E(x[0]) + '</b>' + E(x[1]) + '</div>').join('');
-}
 /* ---------- the page ---------- */
 let huntNo = 0; const asked = new Map(); /* names are asked for once; who needs them later waits for the same request */
-async function huntReads() { /* who built what (our own file) and the names only this look needs */
-  const ask = async (ids) => { const need = [...ids].filter((id) => id > 0 && !NAMES.has(+id) && !MAKER[id]), miss = need.filter((id) => !asked.has(+id)).slice(0, 400); if (miss.length) { const p = Promise.resolve(namesFor(miss)).catch(() => { /* then without them */ }); for (const id of miss) asked.set(+id, p); } await Promise.all(need.map((id) => asked.get(+id))); };
+async function huntReads() { /* which faction built what (our own file) and the names only this look needs */
+  const ask = async (ids) => { const need = [...ids].filter((id) => id > 0 && !NAMES.has(+id)), miss = need.filter((id) => !asked.has(+id)).slice(0, 400); if (miss.length) { const p = Promise.resolve(namesFor(miss)).catch(() => { /* then without them */ }); for (const id of miss) asked.set(+id, p); } await Promise.all(need.map((id) => asked.get(+id))); };
   const corps = new Set(), d = D; if (!d.demo) for (const k of d.K) { if (k.v !== 'C') corps.add(k.cid); for (const x of k.at) if (x.side !== 'C') corps.add(x.corp); }
-  await Promise.all([ask(corps), HULL || hullsRead()]); if (!d.demo) await ask(new Set([...d.K, ...d.P].map((x) => hullOf(x.sid)[2])));
+  await Promise.all([ask(corps), HULL || hullsRead()]);
 }
 async function renderHunt() { /* it waits a moment for the emblems and names; when they take longer the page is drawn without them, and once more when they are there */
-  const no = ++huntNo, want = D, here = () => no === huntNo && want === D && LOOK.hunt; if (!LOOK.hunt) return;
+  DEB.k = DEB.l = false; const no = ++huntNo, want = D, here = () => no === huntNo && want === D && LOOK.hunt; if (!LOOK.hunt) return;
   let drawn = false; const reads = huntReads().then(() => { if (drawn && here()) drawHunt(no, true); });
   await Promise.race([reads, new Promise((r) => { setTimeout(r, 1200); })]); if (here()) { drawn = true; drawHunt(no); }
 }
 function drawHunt(no, again) {
   const box = $('hunt'), at = S.P, foc = again && box.contains(document.activeElement) ? document.activeElement.id : '';
-  const us = huntSide('A'), them = huntSide('B'), a = shipsOnly(N.wins), b = shipsOnly(N.losses), won = N.eff >= 45, gone = D.P.filter((p) => p.d === null).length;
+  const us = huntSide('A'), them = huntSide('B'), a = shipsOnly(N.wins), b = shipsOnly(N.losses), won = N.eff >= 45;
   const side = (s, c, isk, did) => '<div class="hside ' + c + '">' + crest(s) + '<div><div class="hname">' + E(s.name) + '</div><div class="hisk" id="hisk' + c + '">' + iskS(isk) + '</div><div>' + did + '</div></div></div>';
-  box.innerHTML = '<div class="htop"><div class="stripe"></div><h2>' + E(huntHead(us, them)) + '</h2><div class="hwhen">' + E($('heroH').textContent + ', ' + new Date(D.T0 * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ', ' + hm(0) + ' to ' + hm(D.end) + ' EVE') + '</div><div class="hvs">' + side(us, 'a', N.iskK, 'destroyed') + '<div class="hscore' + (String(a).length + String(b).length > 3 ? ' long' : '') + '" role="img" aria-label="Ships: we killed ' + a + ', we lost ' + b + '"><span id="hsA">' + a + '</span><i></i><b id="hsB">' + b + '</b></div>' + side(them, 'b', N.iskL, 'we lost') + '</div></div>' +
-    (D.K.length ? '<ol class="hsteps" id="hsteps" aria-label="The hunt, step by step"></ol><section class="hplay" id="hplay" aria-label="The replay"></section>' : '') +
+  box.innerHTML = '<div class="htop"><div class="stripe"></div><h2>' + E(huntHead(us, them)) + '</h2><div class="hwhen">' + E(D.sys.slice(0, 3).join(', ') + (D.sys.length > 3 ? ' and ' + (D.sys.length - 3) + ' more' : '') + ', ' + new Date(D.T0 * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ', ' + hm(0) + ' to ' + hm(D.end) + ' EVE') + '</div><div class="hvs">' + side(us, 'a', N.iskK, 'destroyed') + '<div class="hscore' + (String(a).length + String(b).length > 3 ? ' long' : '') + '" role="img" aria-label="Ships: we killed ' + a + ', we lost ' + b + '"><span id="hsA">' + a + '</span><i></i><b id="hsB">' + b + '</b></div>' + side(them, 'b', N.iskL, 'we lost') + '</div></div>' +
+    '<section class="hdeb" id="hdeb" aria-label="The debrief">' + debrief() + '</section>' +
+    (D.K.length ? '<div class="hfun"><h2>' + E($('heroH').textContent) + '</h2></div><ol class="hsteps" id="hsteps" aria-label="The hunt, step by step"></ol><section class="hplay" id="hplay" aria-label="The replay"></section>' : '') +
     (N.best || N.ouch ? '<div class="hs" id="hawards"><h2>Awards</h2>' + huntAwards() + '</div>' : '') +
     '<div class="hs" id="hbuilt"><div class="tabs" role="group" aria-label="Show"><button type="button" data-flew="0">What we killed</button><button type="button" data-flew="1">What we flew</button></div><div class="plates" id="hplates"></div></div>' +
-    '<div class="hs" id="hhome"><h2>' + E(D.fleet ? D.P.length + ' went in, ' + gone + ' came home' : D.P.length + ' of ours on the killmails' + (D.kind === 'roam' ? '' : ', ' + (D.P.length - gone || 'none') + ' lost a ship here')) + '</h2><div class="facts">' + huntFacts() + '</div></div>' +
     '<div class="hend"><div class="hrow"><button type="button" class="hb pri" data-do="cpDisc">Copy for Discord</button><button type="button" class="hb" data-do="cpLink">Copy the link</button></div><p class="hnote">' + E([$('notes').hidden ? '' : $('notes').textContent, $('keep').hidden ? '' : $('keep').textContent].filter(Boolean).join(' ')) + (D.demo ? '' : ' <button type="button" class="hlink" data-classic="' + (D.kind === 'roam' ? 'roam' : 'sides') + '">' + (D.kind === 'roam' ? 'See the route on the map, in Classic' : 'A group on the wrong side? Move it in Classic') + '</button>') + '</p><div class="stripe"></div></div>';
   huntPlates(); huntLane(); if (again) { S.P = at; huntDraw(); if (foc && $(foc)) $(foc).focus({ preventScroll: true }); }
   const w = won ? us : them; stripeOf(w.corp, !won).then((c) => { if (no === huntNo) box.style.setProperty('--win', c); });
@@ -148,5 +138,5 @@ function bindHunt() {
   showLook();
   $('lookSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-look]'); if (b && (b.dataset.look === 'hunt') !== LOOK.hunt) setLook(b.dataset.look === 'hunt'); });
   $('hunt').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (d.flew) { LOOK.flew = d.flew === '1'; huntPlates(); } else if (d.do) $(d.do).click(); else if (d.classic) setLook(false, d.classic); else if (d.kill) openKill(D.K[+d.kill]); else huntClick(b); });
+    if (d.flew) { LOOK.flew = d.flew === '1'; huntPlates(); } else if (d.do) $(d.do).click(); else if (d.classic) setLook(false, d.classic); else if (d.deb) debToggle(d.deb); else if (d.kill) openKill(D.K[+d.kill]); else huntClick(b); });
 }

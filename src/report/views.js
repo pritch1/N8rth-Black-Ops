@@ -30,6 +30,7 @@ function theirShips() {
   return out;
 }
 function bindViews() {
+  document.addEventListener('toggle', (e) => { if (e.target.open && e.target.dataset && e.target.dataset.fit) fitShow(e.target); }, true);
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-fv],[data-sh]'); if (!b) return;
     if (b.dataset.fv) { fightView(b.dataset.fv); return; }
     $('shCols').dataset.show = b.dataset.sh; for (const x of document.querySelectorAll('[data-sh]')) x.setAttribute('aria-pressed', String(x === b)); });

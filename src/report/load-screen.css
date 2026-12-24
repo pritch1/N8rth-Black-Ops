@@ -1,0 +1,15 @@
+/* The screen while a report loads (load-screen.js). Colours and shapes of the landing page. */
+@font-face{font-family:"NBO Runic";src:url(art/runic.woff2) format("woff2");font-display:block}
+#load{position:fixed;inset:0;z-index:90;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#0d1724 0%,#070b12 70%);color:#eef5fb;transition:opacity .55s ease}
+#load[hidden]{display:none}#load.off{opacity:0;pointer-events:none}
+#load .bg{position:absolute;left:50%;top:50%;width:min(150vw,1000px);transform:translate(-50%,-52%);opacity:.06;pointer-events:none}
+#load .ldc{position:relative;width:min(88vw,430px);aspect-ratio:1;margin-top:-6vh}
+#load svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#load .tr,#load .arc{fill:none;stroke-width:3;stroke:rgba(120,220,255,.14)}#load .arc{stroke:#8fe4ff;stroke-linecap:round;filter:drop-shadow(0 0 6px rgba(120,220,255,.9));transition:stroke-dasharray .5s ease}
+#load .runes{transform-origin:200px 200px;animation:ldspin 48s linear infinite}
+#load text{font:27px "NBO Runic",serif;fill:rgba(140,200,225,.2);transition:fill .6s,filter .6s}#load text.lit{fill:#dff8ff;filter:drop-shadow(0 0 5px rgba(120,220,255,.95)) drop-shadow(0 0 14px rgba(120,220,255,.6))}
+#load .bird{position:absolute;left:50%;top:44%;width:41%;transform:translate(-50%,-50%);filter:drop-shadow(0 0 22px rgba(120,220,255,.35))}
+#load .cnt{position:absolute;left:18%;right:18%;top:71%;text-align:center;color:#a9c4d3;font-size:16px;line-height:1.25;font-variant-numeric:tabular-nums}#load .cnt b{display:block;color:#fff;font-size:24px;font-weight:400}
+#load .note{position:absolute;left:0;right:0;top:calc(100% + 18px);text-align:center;color:#a9c4d3;font-size:16px}
+@keyframes ldspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#load .runes{animation:none}#load,#load .arc,#load text{transition:none}}

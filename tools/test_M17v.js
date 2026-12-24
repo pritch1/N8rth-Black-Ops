@@ -1,5 +1,5 @@
 /* 0.17.83 test: "The hunt", the second look of the battle report: the switch, the result, the steps, the replay, the awards with "Back to the lobby",
-   what we killed and flew by faction and builder, a wide fight on a phone, and Classic untouched. */
+   the debrief (0.17.86), what we killed and flew by faction, a wide fight on a phone, and Classic untouched. */
 const { chromium, serve, open, check, summary } = require('./harness');
 const fs = require('fs'), path = require('path');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -9,7 +9,8 @@ const realErrors = (log) => log.errors.filter((e) => !/^console: Failed to load 
 const J = { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const OWN = 99010468, OURS = 98335809, FOE = 99003581, FCORP = 6100, NOW = Math.floor(Date.now() / 1000), T0 = NOW - 7200, SYS = 30003978;
 const BAD = '<img src=x onerror=alert(1)>Evil';
-const NAMES = { 1: 'Bridger One', 2: 'Bomber Two', 3: 'Bomber Three', 11: 'Rival A', 12: 'Rival B', 13: BAD, 14: 'Rival D', [SYS]: 'P-ZMZV', [OWN]: 'Our Alliance', [FOE]: 'Rival Alliance', [OURS]: 'The Northerners', [FCORP]: 'Rival Corp', 1000141: 'Guristas Production' };
+const NAMES = { 1: 'Bridger One', 2: 'Bomber Two', 3: 'Bomber Three', 11: 'Rival A', 12: 'Rival B', 13: BAD, 14: 'Rival D', [SYS]: 'P-ZMZV', [OWN]: 'Our Alliance', [FOE]: 'Rival Alliance', [OURS]: 'The Northerners', [FCORP]: 'Rival Corp', 3074: 'Neutron Blaster Cannon II', 2977: 'Siege Module II', 5012: 'Null L', 34: 'Tritanium' };
+const ITEMS = [[2977, 29, 1, 0], [3074, 27, 0, 1], [5012, 27, 80, 0], [3074, 28, 0, 1], [5012, 28, 80, 0], [2048, 11, 1, 0], [34, 5, 1000, 0]].map(([t, flag, a, b]) => ({ item_type_id: t, flag, singleton: 0, ...(a ? { quantity_destroyed: a } : { quantity_dropped: b }) }));
 const k = (id, dt, v, a, isk) => ({ id, t: T0 + dt, s: SYS, isk, h: 'h' + id, v, a, n: a.length });
 const us = (id, ship, dmg, fb) => [id, OURS, OWN, ship, dmg, fb ? 1 : 0], foe = (id, ship, dmg) => [id, FCORP, FOE, ship, dmg];
 const SMALL = [
@@ -29,8 +30,9 @@ const handle = async (route, rq) => {
   if (/relay\.northblackops\.workers\.dev\/card$/.test(u)) { await f({ ok: true, id: 'CardIdCardId0123', url: 'https://north-black-ops-relay.northblackops.workers.dev/b/CardIdCardId0123' }); return true; }
   if (/\/api\/v1\/ours\/full/.test(u)) { await f({ alliance: OWN, kills: S.kills }); return true; }
   if (/\/universe\/names\//.test(u)) { const ids = JSON.parse(rq.postData() || '[]'); await f(ids.filter((i) => NAMES[i]).map((i) => ({ id: i, name: NAMES[i], category: 'x' }))); return true; }
-  if (/\/markets\/prices\//.test(u)) { await f([]); return true; }
+  if (/\/markets\/prices\//.test(u)) { await f([{ type_id: 3074, average_price: 4e6 }, { type_id: 2977, average_price: 5e6 }, { type_id: 2048, average_price: 7e5 }, { type_id: 12, average_price: 900 }]); return true; }
   const c = /esi\.evetech\.net\/corporations\/(\d+)\?compatibility_date/.exec(u); if (c) { S.pal.push(+c[1]); await f({ name: 'x', palette: S.palette }); return true; }
+  const km = /\/killmails\/(7)\//.exec(u), x7 = km && S.kills.find((x) => x.id === 7); if (x7) { await f({ killmail_id: 7, killmail_time: new Date(x7.t * 1000).toISOString(), solar_system_id: SYS, victim: { character_id: x7.v[0], corporation_id: x7.v[1], alliance_id: x7.v[2], ship_type_id: x7.v[3], damage_taken: 900, items: ITEMS }, attackers: x7.a.map((a) => ({ character_id: a[0], corporation_id: a[1], alliance_id: a[2], ship_type_id: a[3], damage_done: a[4], final_blow: !!a[5] })) }); return true; }
   if (/\/killmails\/\d+\//.test(u) || /zkillboard/.test(u)) { await f({}, 404); return true; }
   if (/\/universe\/types\//.test(u)) { await f({ dogma_attributes: [] }); return true; }
   return false;
@@ -40,10 +42,10 @@ const handle = async (route, rq) => {
 
   console.log('The data');
   const hulls = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'hulls.json'), 'utf8')).hulls, ships = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'ships.json'), 'utf8')).ships, by = new Map(hulls.map((h) => [h[0], h]));
-  check('every ship the tool knows has its faction and builder', ships.every((s) => by.has(s[0]) && by.get(s[0])[1] >= 500001 && by.get(s[0])[2] >= 1000002), ships.filter((s) => !by.has(s[0])).map((s) => s[1]).join());
+  check('every ship the tool knows has its faction', ships.every((s) => by.has(s[0]) && by.get(s[0])[1] >= 500001 && by.get(s[0])[2] >= 1000002), ships.filter((s) => !by.has(s[0])).map((s) => s[1]).join());
   const art = fs.readdirSync(path.join(__dirname, '..', 'art')), src = fs.readFileSync(path.join(__dirname, '..', 'src', 'report', 'hunt.js'), 'utf8');
-  const facts = [...src.matchAll(/\b(5000\d\d): \[/g)].map((m) => m[1]), makers = [...src.matchAll(/\b(1000\d\d\d): '/g)].map((m) => m[1]);
-  check('a picture is there for every emblem, shape, builder mark and corner the page can ask for', facts.length === 17 && makers.length === 19 && facts.every((f) => art.includes('f' + f + '.png') && art.includes('b' + f + '.png')) && makers.every((m) => art.includes('m' + m + '.png')) && ['navy', 'tech2', 'tech3'].every((x) => art.includes(x + '.png')), facts.length + ' ' + makers.length);
+  const facts = [...src.matchAll(/\b(5000\d\d): \[/g)].map((m) => m[1]), cut = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'hulls.json'), 'utf8')).cut;
+  check('a picture is there for every emblem, shape, cut-out and corner the page can ask for', facts.length === 17 && cut.length > 400 && facts.every((f) => art.includes('f' + f + '.png') && art.includes('b' + f + '.png')) && cut.every((m) => art.includes('s' + m + '.webp')) && ['navy', 'tech2', 'tech3'].every((x) => art.includes(x + '.png')), facts.length + ' ' + cut.length);
 
   console.log('Classic first, then the switch');
   const c = await open(browser, { viewport: { width: 1440, height: 900 }, handle }), p = c.page; await c.ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin }).catch(() => {});
@@ -55,10 +57,25 @@ const handle = async (route, rq) => {
   const st = await p.$$eval('#hsteps li', (l) => l.map((x) => x.innerText.replace(/\s+/g, ' ').trim()));
   check('the steps: cloaked, the landing from the fleet record, first blood, the big one, gone', st.length === 5 && /Cloaked 3 in fleet/.test(st[0]) && /Cyno up Bridger One jumps first/.test(st[1]) && /First blood 1m 12s after the cyno/.test(st[2]) && /The big one Moros Navy Issue, 3\.10b/.test(st[3]) && /Gone 2 of 3 home/.test(st[4]), st.join(' | '));
 
+  console.log('The debrief');
+  const deb = await txt(p, '#hdeb');
+  check('the numbers: efficiency, pilots, home, cyno to first kill, length, capitals', /99% ISK efficiency/.test(deb) && /3 v 4 pilots, us and them/.test(deb) && /2 of 3 came home/.test(deb) && /1m 12s from the cyno to our first kill/.test(deb) && /14m from the first kill/.test(deb) && /2 – 0 capitals/.test(deb), deb.slice(0, 400));
+  check('...before the steps and the replay, right under the result', await p.evaluate(() => { const y = (s) => document.querySelector(s).getBoundingClientRect().top; return y('.htop') < y('#hdeb') && y('#hdeb') < y('#hsteps') && y('#hsteps') < y('#hplay'); }));
+  const kl = await p.$$eval('#hdeb .dl.k li', (l) => l.map((x) => x.innerText.replace(/\s+/g, ' ').trim()));
+  check('what we killed: the dearest first, pods only counted', kl.length === 4 && /^Moros Navy Issue Rival D, \d\d:\d\d 3\.10b$/.test(kl[0]) && /^Muninn .*340m$/.test(kl[3]) && /4 ships and 2 pods/.test(deb), kl.join(' | '));
+  check('what we lost', /We lost 85m 1 ship Purifier Bomber Three, \d\d:\d\d 85m/.test(deb), deb);
+  check('who brought what, by class, with what was lost', /We brought .*2 Stealth Bomber lost 1 /.test(deb) && /1 Black Ops 1 Redeemer/.test(deb) && /They brought Rival Alliance 4 2 Dreadnought lost 2/.test(deb), deb.slice(-500));
+  const skies = await p.evaluate(() => { const r = (n) => { const li = [...document.querySelectorAll('#hdeb .dl li')].find((x) => x.innerText.startsWith(n)); return li ? [...li.querySelectorAll('img')].map((i) => i.getAttribute('src').replace(/^.*\/(?=[^/]*$)/, '')).join() : ''; }; return [r('Rattlesnake'), r('Moros'), r('Purifier'), ...['#hawards', '#hplates'].map((s) => [...document.querySelectorAll(s + ' .fac img[src$=webp]')].map((i) => i.getAttribute('src')).join())]; });
+  check("a pirate ship stands before its emblem; a navy or normal ship keeps EVE's sky", skies[0] === 'b500010.png,s17918.webp' && !/webp/.test(skies[1] + skies[2] + skies[3]) && skies[4] === 'art/s17918.webp', JSON.stringify(skies));
+  await p.click('#hdeb .dl.k [data-kill]'); await p.click('#kcard .fitb summary');
+  const fit = async () => txt(p, '#kcard .fitb'); await until(async () => /High slots/.test(await fit()));
+  check('a press opens the kill card, and there the fit: by slot, ammunition with its gun, what dropped', /High slots 2 x Neutron Blaster Cannon II Null L dropped 8m Siege Module II 5m/.test(await fit()) && /Low slots Item 2048 1m/.test(await fit()) && !/Mid slots|Cargo|Tritanium/.test(await fit()), await fit());
+  check('...and a link to zKillboard', await p.getAttribute('#kcard .tools a', 'href') === 'https://zkillboard.com/kill/7/'); await p.click('#ksX');
+
   console.log('Awards');
   const aw = await txt(p, '#hawards');
   check('Back to the lobby goes to the most pods, next to the most final blows', /Back to the lobby Bomber Two 2 pods sent home/.test(aw) && /Most final blows Bomber Two|Most final blows Bridger One/.test(aw), aw.slice(0, 500));
-  check('kill and lossmail of the night, with who built the ship', /Kill of the night 3\.10b Moros Navy Issue, Rival D .*Built by Duvolle Laboratories/.test(aw) && /Lossmail of the night 85m Purifier, Bomber Three .*Built by Viziam/.test(aw), aw.slice(0, 400));
+  check('kill and lossmail of the night; nothing says who built a ship', /Kill of the night 3\.10b Moros Navy Issue, Rival D /.test(aw) && /Lossmail of the night 85m Purifier, Bomber Three /.test(aw) && !/Built by/i.test(await txt(p, '#hunt')), aw.slice(0, 400));
   check('no faction emblem lies on a ship: they are all outside the pictures', await p.evaluate(() => { const r = (e) => e.getBoundingClientRect(), pics = [...document.querySelectorAll('#hunt .pc,#hunt .nowpic,#hunt .tk')].map(r).filter((a) => a.width), em = [...document.querySelectorAll('#hunt img[src*="art/f5"]')].map(r); return em.length > 8 && em.every((a) => pics.every((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) < 3 || Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) < 3)); }));
   await p.click('#hawards .card'); check('a click on it opens the kill card', await p.isVisible('#ksheet') && /Moros Navy Issue/i.test(await txt(p, '#kcard'))); await p.click('#ksX');
 
@@ -74,7 +91,7 @@ const handle = async (route, rq) => {
   console.log('The replay');
   await p.click('[data-play="1"]'); await sleep(700); const s1 = await txt(p, '#hunt .hscore'), lit1 = (await p.$$('#hlane .tk.on')).length; await p.click('[data-play="1"]');
   check('it plays: the score starts again and ships light up as they die', /^0/.test(s1) && lit1 < 5 && /Carry on/.test(await txt(p, '#hplayB')), s1 + ' ' + lit1);
-  await p.click('#hsteps li:nth-child(4) button'); check('a step takes you there: the last kill is on the card, the score is whole', /We killed it Moros Navy Issue 3\.10b Built by Duvolle Laboratories Rival D\. Bridger One got the final blow, in a Redeemer\./.test(await txt(p, '#hnow')) && (await txt(p, '#hsA')) === '4', await txt(p, '#hnow'));
+  await p.click('#hsteps li:nth-child(4) button'); check('a step takes you there: the last kill is on the card, the score is whole', /We killed it Moros Navy Issue 3\.10b Rival D\. Bridger One got the final blow, in a Redeemer\./.test(await txt(p, '#hnow')) && (await txt(p, '#hsA')) === '4', await txt(p, '#hnow'));
   await p.click('#hlane .tk.l'); check('a ship on the line does too; losses say so', /We lost it Purifier 85m/.test(await txt(p, '#hnow')) && (await txt(p, '#hsA')) === '3', await txt(p, '#hnow'));
   await p.focus('#hslider'); await p.keyboard.press('Home'); check('the slider at the start: nothing has died yet', /Nothing has died yet/.test(await txt(p, '#hnow')) && (await txt(p, '#hiska')) === '0m');
   await p.click('[data-play="2"]'); await p.click('[data-play="2"]'); await p.click('[data-play="1"]'); check('at 4x it runs to the end by itself, and can be played again', await until(async () => /Play the hunt/.test(await txt(p, '#hplayB')), 12000) && (await txt(p, '#hsA')) === '4'); await p.click('[data-play="1"]'); await sleep(200); check('...from the start', /Pause/.test(await txt(p, '#hplayB')) && /^[01]$/.test(await txt(p, '#hsA'))); await p.click('[data-play="3"]');
@@ -91,7 +108,7 @@ const handle = async (route, rq) => {
   await p.goto(base + '?look=hunt&br=' + (T0 - 60) + '-' + (T0 + 1000) + '-' + SYS, { waitUntil: 'load' }); await until(() => p.isVisible('#hplates .plate'));
   check('?look=hunt opens it; the other side won and gives the stripe its colour', /Rival Alliance won the night/.test(await txt(p, '#hunt .htop')) && await until(async () => (await p.$eval('#hunt', (e) => e.style.getPropertyValue('--win'))) === '#ff0000') && S.pal.join() === String(FCORP), await txt(p, '#hunt .htop'));
   const a2 = await txt(p, '#hawards'); check('without a pod the lobby award goes to the most final blows, once', /Back to the lobby Bridger One 1 final blow, Redeemer/.test(a2) && !/Most final blows/.test(a2), a2.slice(0, 300));
-  const s2 = await txt(p, '#hsteps'); check('no landing is claimed that nobody recorded', !/Cloaked|Cyno/.test(s2) && /First blood/.test(s2), s2); check('...nor that anybody came home', /2 of ours on the killmails, 1 lost a ship here/.test(await txt(p, '#hhome')), await txt(p, '#hhome'));
+  const s2 = await txt(p, '#hsteps'); check('no landing is claimed that nobody recorded', !/Cloaked|Cyno/.test(s2) && /First blood/.test(s2), s2); check('...nor that anybody came home', /1 of our pilots lost a ship/.test(await txt(p, '#hdeb')) && !/home|cyno/.test(await txt(p, '#hdeb')), await txt(p, '#hdeb'));
 
   check('without a fleet record nobody is said to be home; what they destroyed is only "we lost"', await until(async () => { await p.click('[data-flew="1"]'); const t = await txt(p, '#hplates'); return /None lost here/.test(t) && /lost 1/.test(t) && !/home/i.test(t); }) && /1\.05b we lost/.test(await txt(p, '#hunt .hside.b')), await txt(p, '#hplates'));
   check('?look=hunt counts for that page only: nothing is remembered', (await p.evaluate(() => localStorage.getItem('nbo.look'))) === 'classic');
@@ -100,12 +117,16 @@ const handle = async (route, rq) => {
   const go = async (q = '') => { await p.goto(base + '?look=hunt&br=' + (T0 - 60) + '-' + (T0 + 1000) + '-' + SYS + q, { waitUntil: 'load' }); };
   S.hang = true; await go(); check('EVE and our list of builders do not answer: the page is there within 3 seconds, with what is known', await until(() => p.isVisible('#hplay'), 3000) && /won the night/.test(await txt(p, '#hunt .htop')));
   await p.focus('#hslider'); await p.keyboard.press('Home'); S.hang = false; for (const f of S.held.splice(0)) f(); check('...when they do, the emblems appear and the replay stays where it was', await until(async () => !!(await p.$('#hplates img[src*="art/f5"]'))) && /Nothing has died yet/.test(await txt(p, '#hnow')) && await p.evaluate(() => document.activeElement.id === 'hslider'));
+  { /* the ring of runes */ let n = 0; const z = await open(browser, { viewport: { width: 390, height: 844 }, mobile: true, handle: async (r, q) => { if (/\/killmails\/\d+\//.test(q.url()) && n++ > 2) await new Promise((x) => { S.held.push(x); }); return handle(r, q); } }), y = z.page; S.kills = SMALL; S.held = [];
+    y.goto(base + '?look=hunt&br=' + (T0 - 60) + '-' + (T0 + 1000) + '-' + SYS).catch(() => {}); const lit = () => y.$$eval('#ldRing text.lit', (l) => l.length).catch(() => -1);
+    check('while it loads: the phoenix, a ring of runes, and how many kills are read; no page under it', await until(async () => /\d of 7 kills read/.test(await txt(y, '#load'))) && await lit() > 0 && await lit() < 24 && !(await y.isVisible('#hero')), await txt(y, '#load') + ' ' + await lit());
+    const was = await lit(); await until(async () => { for (const f of S.held.splice(0)) f(); return y.isVisible('#hplates .plate'); }, 15000); check('...the runes light up as it goes on, then the ring is gone', await lit() > was && await until(async () => !(await y.isVisible('#load'))), was + ' ' + await lit()); await z.ctx.close(); }
   S.kills = [k(20, 100, [2, OURS, OWN, 22430, 100], [[0, 1000125, 0, 0, 100, 1]], 1050e6)]; await go(); await until(() => p.isVisible('#hplay')); check('lost to pirates: nobody "won"', /A bad night/.test(await txt(p, '#hunt .htop')), await txt(p, '#hunt .htop'));
   S.kills = [k(21, 50, [2, OURS, OWN, 12034, 100], [[14, FCORP, FOE, 12015, 100, 1]], 40e6), k(22, 90, foe(11, 670, 10), [us(1, 22428, 10, 1)], 1e4), k(23, 200, foe(12, 12015, 10), [us(1, 22428, 10, 1)], 300e6)]; await go(); await until(() => p.isVisible('#hplay'));
   { const t = await txt(p, '#hsteps'); check('they killed first: ours is the first kill, not first blood, and it is a ship, not a pod', /First kill Muninn/.test(t) && !/First blood/.test(t), t); }
 
   console.log('No kills at all'); /* a saved fleet record without a kill */
-  S.kills = []; await p.goto(base + '?look=hunt&rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); check('a quiet night is still a page', await until(async () => /A quiet night/.test(await txt(p, '#hunt'))) && !(await p.$('#hplay')) && /3 went in, 3 came home/.test(await txt(p, '#hhome')), await txt(p, '#hunt'));
+  S.kills = []; await p.goto(base + '?look=hunt&rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); check('a quiet night is still a page', await until(async () => /A quiet night/.test(await txt(p, '#hunt'))) && !(await p.$('#hplay')) && /3 of 3 came home/.test(await txt(p, '#hdeb')) && !/ISK efficiency/.test(await txt(p, '#hdeb')), await txt(p, '#hunt'));
   await p.goto(base + '?look=hunt&rep=nonsense', { waitUntil: 'load' }); check('a wrong link says so in this look too', await until(() => p.isVisible('#err')) && !(await p.isVisible('#hunt')));
   await p.goto(base + '?look=hunt', { waitUntil: 'load' }); check('the demo has the look as well', await until(() => p.isVisible('#hplates .plate')) && /Demo Alliance B/.test(await txt(p, '#hunt')) && await p.isVisible('#banner'));
   check('no page errors', realErrors(c.log).length === 0, realErrors(c.log).slice(0, 4).join(' | ')); check('nothing unexpected was contacted', c.log.external.filter((u) => !/images\.evetech|esi\.evetech|workers\.dev|zkillboard/.test(u)).length === 0, c.log.external.slice(0, 3).join(' ')); await c.ctx.close();

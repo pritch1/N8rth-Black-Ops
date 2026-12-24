@@ -3,7 +3,7 @@ const $ = (id) => document.getElementById(id);
 const E = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function rng(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 let D = null, N = null, SH = null, CFG = null, LITE = false;
-const prog = (m) => { const b = $('banner'); if (b && !b.hidden) b.textContent = m; };
+const prog = (m, f, count) => { const b = $('banner'); if (b && (LD.on || !b.hidden)) b.textContent = m; ldSet(f, count, /busy|Asking|Pricing/.test(m) ? m : ''); }; /* the text stays in the (hidden) banner; the load screen shows the ring, and words only when something is slow */
 const S = { P: 0, a: 0, b: 30, speed: 10, playing: false, last: 0, sel: -1 }, L = { W: 600, ml: 40, pw: 550 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const roleCol = (cls) => ROLE_COL[cls] || COL.A;

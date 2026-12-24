@@ -17,7 +17,7 @@ check('no test EVE app yet: the page has none, so login stays off', JSON.parse(t
 const asked = []; globalThis.fetch = async (u) => { asked.push(String(u)); return new Response('<title>x</title><body>'); };
 const get = (p, env = {}) => page.fetch(new Request('https://t.example' + p), env);
 check('serves the dev branch', (await get('/')).status === 200 && /\/dev\/index\.html$/.test(asked[0]), asked[0]);
-check('serves the emblems and typefaces of the report', (await get('/art/f500001.png')).headers.get('content-type') === 'image/png' && (await get('/art/saira700.woff2')).status === 200 && (await get('/art/../relay/index.js')).status === 404);
+check('serves the emblems and typefaces of the report', (await get('/art/f500001.png')).headers.get('content-type') === 'image/png' && (await get('/art/saira700.woff2')).status === 200 && (await get('/art/s587.webp')).headers.get('content-type') === 'image/webp' && (await get('/art/../relay/index.js')).status === 404);
 const n = asked.length; for (const p of ['/relay/index.js', '/src/core.js', '/../x.html', '/%2e%2e/x.html', '/CLAUDE.md', '/data/../relay/index.js']) await get(p);
 check('nothing but the page\'s own files', asked.slice(n).every((u) => /\/dev\/[A-Za-z0-9_-]+\.(html|js|json|webmanifest|jpg|png)$/.test(u)), asked.slice(n).join(' '));
 console.log('\n' + pass + ' passed, ' + fails + ' failed'); process.exit(fails ? 1 : 0);

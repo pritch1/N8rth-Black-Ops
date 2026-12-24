@@ -5,7 +5,7 @@
 
 For each ship in data/ships.json: [type id, faction id, designer corporation id, meta group (1 Tech I, 2 Tech II, 4 Faction, 14 Tech III, else as EVE has it)].
 Run it again when data/ships.json gets new ships."""
-import glob, json, os, sys
+import glob, json, os, re, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 types = {}
@@ -18,5 +18,6 @@ for s in json.load(open(os.path.join(ROOT, "data", "ships.json"), encoding="utf-
         miss.append(s[1])
         continue
     out.append([s[0], t.get("factionID") or 0, (t.get("designerIDs") or [0])[0], t.get("metaGroupID") or 1])
-json.dump({"hulls": out}, open(os.path.join(ROOT, "data", "hulls.json"), "w", encoding="utf-8"), separators=(",", ":"))
+cut = sorted(int(f[1:-5]) for f in os.listdir(os.path.join(ROOT, "art")) if re.fullmatch(r"s\d+\.webp", f))  # the ships there is a cut-out picture of
+json.dump({"hulls": out, "cut": cut}, open(os.path.join(ROOT, "data", "hulls.json"), "w", encoding="utf-8"), separators=(",", ":"))
 print(len(out), "hulls; not in EVE's data:", ", ".join(miss) or "none")

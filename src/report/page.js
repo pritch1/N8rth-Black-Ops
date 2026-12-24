@@ -17,10 +17,11 @@ function showData() {
   $('zall').hidden = S.a === 0 && S.b === D.end;
   if (D.notes && D.notes.length) { $('notes').hidden = false; $('notes').textContent = 'Note: ' + D.notes.join('; ') + '.'; } else $('notes').hidden = true;
   if (D.meta && D.meta.until) { $('keep').hidden = false; $('keep').textContent = 'Saved report: kept until ' + new Date(D.meta.until).toISOString().slice(0, 10) + '.'; } else $('keep').hidden = true;
-  voReady(); renderHunt();
+  voReady(); return renderHunt();
 }
 function menuFor() { let n = 0; for (const a of document.querySelectorAll('#mini a')) { a.hidden = document.querySelector(a.getAttribute('href')).hidden; if (!a.hidden) n++; } document.querySelector('nav.mini').hidden = !n; } /* the menu lists what is there */
 function showError(msg) {
+  ldDone(true);
   if (VO.open) voClose(); document.body.classList.add('no-voice');
   for (const id of ['hero', 'sides', 'trophies', 'roam', 'fight', 'bridge', 'ships', 'camp', 'share']) $(id).hidden = true; $('hunt').hidden = true; $('ksheet').hidden = true; menuFor(); $('banner').hidden = true; $('chipMode').hidden = true;
   $('err').hidden = false; $('zkbox').hidden = false; $('errtxt').textContent = 'This report could not be opened: ' + msg + '.';
@@ -58,19 +59,20 @@ async function start() {
   $('zkgo').addEventListener('click', () => { const z = parseZk($('zkin').value); if (!z) { toast('Paste a zKillboard link: a related link (zkillboard.com/related/30003978/202612132000/) or a single kill link (zkillboard.com/kill/140467806/)'); return; } location.href = location.pathname + '?zk=' + (z.kill ? 'k' + z.kill : z.sys + '-' + new Date(z.t * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 12)); });
   $('zkin').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('zkgo').click(); });
   const code = new URLSearchParams(location.search).get('r');
-  if (code) { $('banner').hidden = false; $('banner').textContent = 'Opening the report…'; $('chipMode').hidden = true;
+  if (code) { ldShow(); $('banner').hidden = true; $('banner').textContent = 'Opening the report…'; $('chipMode').hidden = true;
     try { await openCode(code); } catch (e) { D = mkDemo(); derive(); showError(e && e.message ? e.message : String(e)); return; } }
   const q = new URLSearchParams(Q), rep = q.get('rep'), br = q.get('br'), zk = q.get('zk'), roam = q.get('roam');
   if (rep || br || zk || roam) {
     try { const k = 'nbo.rpt.busy', old = JSON.parse(sessionStorage.getItem(k) || 'null'); if (old && old.q === Q && Date.now() - old.t < 90000) LITE = true; sessionStorage.setItem(k, JSON.stringify({ q: Q, t: Date.now() })); } catch (_) {}
-    $('banner').hidden = false; $('banner').textContent = 'Opening the report…'; $('chipMode').hidden = true;
+    if (!LD.on) ldShow(); $('banner').hidden = true; $('banner').textContent = 'Opening the report…'; $('chipMode').hidden = true;
     try {
       if (rep && !/^[A-Za-z0-9_-]{16}$/.test(rep)) throw new Error('that is not a valid saved-report link');
       if (zk && !parseZk(zk)) throw new Error('that is not a zKillboard link');
       D = await loadReal(rep ? 'rep' : br ? 'br' : roam ? 'roam' : 'zk', rep || br || roam || zk);
     } catch (e) { D = mkDemo(); derive(); showError(e && e.message ? e.message : String(e)); notBusy(); return; }
   } else { D = mkDemo(); }
-  showData();
+  const drawn = showData();
+  if (LD.on) Promise.resolve(drawn).then(() => ldDone()); /* The hunt draws itself a moment later: no empty page in between */
   if (!D.demo) hideLink().then(mapLink);
   notBusy();
 }

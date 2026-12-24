@@ -21,8 +21,8 @@ function huntTiles() {
   for (const k of D.K) { const left = 'left:' + (huntX(k.t) * 100).toFixed(2) + '%', l = k.v === 'A', sid = hsid(k);
     if (!tiles.has(k)) { s += '<i class="dt ' + (l ? 'l' : k.v === 'C' ? 'c' : '') + '" data-t="' + k.t + '" title="' + E(k.ship + ', ' + iskS(k.isk)) + '" style="' + left + ';top:' + (l ? line + 9 : line - 12) + 'px"></i>'; continue; }
     const z = size(k), top = l ? line + 17 : line - 12 - z, edge = Math.max(0, Math.min(W - z, huntX(k.t) * W - z / 2));
-    s += '<button type="button" class="tk ' + (l ? 'l' : '') + '" data-seek="' + k.t + '" data-t="' + k.t + '" aria-label="' + E(hm(k.t, true) + ' ' + (l ? 'we lost ' : 'we killed ') + k.ship + ', ' + iskS(k.isk)) + '" style="left:' + (edge / W * 100).toFixed(2) + '%;top:' + top + 'px;width:' + z + 'px;height:' + z + 'px">' + hpic(sid, 256, k.ship) + corner(sid) + '</button>';
-    const em = emblem(sid, 'em'); if (em) s += em.replace('<img ', '<img data-t="' + k.t + '" style="left:' + ((edge + z / 2) / W * 100).toFixed(2) + '%;top:' + (l ? top + z + 4 : top - 36) + 'px" ');
+    s += '<button type="button" class="tk ' + (l ? 'l' : '') + '" data-seek="' + k.t + '" data-t="' + k.t + '" aria-label="' + E(hm(k.t, true) + ' ' + (l ? 'we lost ' : 'we killed ') + k.ship + ', ' + iskS(k.isk)) + '" style="left:' + (edge / W * 100).toFixed(2) + '%;top:' + top + 'px;width:' + z + 'px;height:' + z + 'px">' + shipShot(sid, 256, k.ship) + corner(sid) + '</button>';
+    const em = ownFac(sid) ? '' : emblem(sid, 'em'); if (em) s += em.replace('<img ', '<img data-t="' + k.t + '" style="left:' + ((edge + z / 2) / W * 100).toFixed(2) + '%;top:' + (l ? top + z + 4 : top - 36) + 'px" ');
   }
   lane.style.height = H + 'px'; lane.innerHTML = s; HL.tiles = [...lane.querySelectorAll('[data-t]')];
 }
@@ -30,7 +30,7 @@ function huntNow(k) {
   const sid = k ? hsid(k) : D.demo ? 22428 : 0, l = k && k.v === 'A', c = k && k.v === 'C';
   if (!k) { $('hnow').innerHTML = '<div class="nowpic">' + (sid ? hpic(sid, 1024) : '') + '</div><div class="nowtx"><div><div class="who">' + (landed() && S.P >= N.arrive ? 'Cyno up' : 'Cloaked') + '</div><div class="nship">' + (landed() && S.P >= N.arrive ? 'Go, go, go' : 'Hold it') + '</div></div></div><p class="say">Nothing has died yet.</p>'; return; }
   const fb = k.fbx, line = l ? ouchLine(k) : fb ? fb.n + ' got the final blow, in a ' + fb.ship + '.' : '';
-  $('hnow').innerHTML = '<div class="nowpic">' + hpic(sid, 1024, k.ship) + corner(sid) + '</div><div class="nowtx"><div><div class="who ' + (l ? 'l' : '') + '">' + (l ? 'We lost it' : c ? 'A third party lost it' : 'We killed it') + '</div><div class="nship">' + E(k.ship) + '</div><div class="nisk">' + iskS(k.isk) + '</div></div>' + emblem(sid) + '</div>' + builtBy(sid) + '<p class="say">' + E(k.vn + (isPod(k.sid) && !l ? ' is back in the lobby. ' : '. ') + line) + '</p><button type="button" class="hlink" data-kill="' + k.i + '">The whole kill card</button>';
+  $('hnow').innerHTML = '<div class="nowpic">' + hpic(sid, 1024, k.ship) + facBack(sid, ownFac(sid) ? 'come' : 'pass') + corner(sid) + '</div><div class="nowtx"><div><div class="who ' + (l ? 'l' : '') + '">' + (l ? 'We lost it' : c ? 'A third party lost it' : 'We killed it') + '</div><div class="nship">' + E(k.ship) + '</div><div class="nisk">' + iskS(k.isk) + '</div></div>' + emblem(sid) + '</div><p class="say">' + E(k.vn + (isPod(k.sid) && !l ? ' is back in the lobby. ' : '. ') + line) + '</p><button type="button" class="hlink" data-kill="' + k.i + '">The whole kill card</button>';
 }
 function huntDraw() {
   if (!LOOK.hunt || !$('hlane')) return;
