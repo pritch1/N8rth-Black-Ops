@@ -22,7 +22,7 @@ async function eve(request) { /* everything the servers ask outside comes here: 
   const u = request.url; out.push(u);
   if (u.includes('/oauth/jwks')) return !S.keys ? new Response('', { status: 503 }) : Response.json({ keys: [{ ...pub, kid: 'k1', alg: 'RS256' }] });
   if (u.includes('/characters/affiliation/')) return Response.json((await request.json()).filter((i) => CORP[i]).map((i) => ({ character_id: i, corporation_id: CORP[i], alliance_id: 500 })));
-  if (u.includes('/oauth/token')) { const id = +new URLSearchParams(await request.text()).get('refresh_token').split('-')[1]; return Response.json({ access_token: await token(id, 'Pilot ' + id, 'client123', ['esi-fleets.read_fleet.v1', 'esi-ui.write_waypoint.v1']), expires_in: 1200, refresh_token: 'refresh-' + id + '-x' }); }
+  if (u.includes('/oauth/token')) { const id = +new URLSearchParams(await request.text()).get('refresh_token').split('-')[1]; return Response.json({ access_token: await token(id, 'Pilot ' + id, 'client123', ['esi-fleets.read_fleet.v1', 'esi-ui.write_waypoint.v1', 'esi-location.read_online.v1', 'esi-location.read_location.v1']), expires_in: 1200, refresh_token: 'refresh-' + id + '-x' }); }
   if (/characters\/\d+\/fleet\//.test(u)) { if (S.slow) { S.asked = true; await wait(S.slow); } return S.fleet ? Response.json({ fleet_id: 900, fleet_boss_id: 2 }) : new Response('', { status: 404 }); }
   if (/characters\/\d+\/online\//.test(u)) return Response.json({ online: true });
   if (/characters\/\d+\/location\//.test(u)) return Response.json({ solar_system_id: 30000142 });

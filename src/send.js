@@ -3,7 +3,7 @@
    The relay (relay/send.js) keeps the orders and tells every pilot only their own. It is on by default; the card and Settings switch it off.
    Who sets it in EVE: our server if the pilot allowed that once at EVE (works with the browser closed), else this page while it is open. */
 const SCOPE_SEND = 'esi-ui.write_waypoint.v1 esi-location.read_online.v1 esi-location.read_location.v1';
-const SO = { tab: 'pilots', L: [], at: 0, t: 0, err: '', busy: false, edit: false, from: '', box: new Map(), rows: new Map(), plans: [], mine: new Map(), seen: {}, busyId: new Set(), hold: '' };
+const SO = { tab: 'pilots', L: [], at: 0, t: 0, err: '', busy: false, edit: false, from: '', box: new Map(), rows: new Map(), plans: [], mine: new Map(), seen: {}, busyId: new Set(), hold: {} };
 const SO_ST = { set: '', wait: 'Sending', out: 'Not in game', off: 'Switched off', noperm: 'No permission', err: 'EVE refused' };
 const soLead = () => HU.st === 'in' && !!(HU.me && (HU.me.fc || HU.me.admin));
 const soIdx = (id) => { const i = idById.get(+id); return i === undefined ? -1 : i; };
@@ -23,6 +23,7 @@ async function soPoll() { /* only while the tab is looked at */
   clearTimeout(SO.t); SO.t = setTimeout(soPoll, SO.at ? 10000 : 3000);
 }
 const soOrders = () => SO.L.filter((p) => p.order);
+const soSame = (p, i) => !!p.order && p.order.st === 'set' && soIdx(p.order.sys) === i;
 const soWatch = () => !SO.edit && soOrders().length > 0;
 function soState(p) { /* one or two words: how far, there, or why not */
   const o = p.order, i = soIdx(p.sys), to = soIdx(o.sys);
@@ -41,8 +42,9 @@ function soRow(p) { /* kept between drawings, so typing is never interrupted */
 function soDraw() {
   const watch = soWatch(), D = $('soBody'); if (D.hidden) return;
   $('soPlan').hidden = watch; $('soErr').textContent = SO.err || (SO.at && !SO.L.length ? 'No hunter or trouble maker is sharing.' : ''); $('soErr').hidden = !$('soErr').textContent;
+  for (const [id, r] of SO.rows) if (!SO.L.some((p) => p.id === id)) { r.e.remove(); SO.rows.delete(id); } /* first, so the box being typed in is not moved */
   const L = [...SO.L].sort((a, b) => (a.role === b.role ? a.name.localeCompare(b.name) : a.role === 'hunter' ? -1 : 1)).filter((p) => !watch || p.order), keep = new Set();
-  let n = 0, bad = 0;
+  let n = 0, all = 0, bad = 0; /* n = what Send would send: an order that is already set stays as it is */
   for (const p of L) {
     const r = soRow(p); keep.add(p.id); r.av.dataset.role = p.role;
     r.who.lastChild.textContent = p.ship ? kbName(p.ship, 'ship') : p.role === 'hunter' ? 'Hunter' : 'Trouble maker'; r.e.classList.toggle('off', !p.on);
@@ -51,7 +53,7 @@ function soDraw() {
     else {
       const v = SO.box.has(p.id) ? SO.box.get(p.id) : p.order && soIdx(p.order.sys) >= 0 ? sName[soIdx(p.order.sys)] : ''; if (document.activeElement !== r.inp && r.inp.value !== v) r.inp.value = v; if (v && !SO.box.has(p.id)) SO.box.set(p.id, v);
       const to = v.trim() ? findExact(v) : -1, from = soIdx(p.sys) >= 0 ? soIdx(p.sys) : findExact(SO.from), h = to >= 0 && from >= 0 ? gateHops(to)[from] : -1;
-      const no = !!v.trim() && to < 0; if (no) bad++; if (to >= 0) n++; r.inp.setAttribute('aria-invalid', String(no && document.activeElement !== r.inp));
+      const no = !!v.trim() && to < 0; if (no) bad++; if (to >= 0) { all++; if (!soSame(p, to)) n++; } r.inp.setAttribute('aria-invalid', String(no && document.activeElement !== r.inp));
       r.st.textContent = !p.on ? 'Switched off' : to >= 0 ? (h >= 0 ? soJ(h) : '') : !p.live && !p.key ? 'Tool closed' : p.game === false && !p.live ? 'Not in game' : ''; if (to < 0 || !p.on) r.st.classList.add('no');
     }
     if ($('soRows').children[keep.size - 1] !== r.e) $('soRows').insertBefore(r.e, $('soRows').children[keep.size - 1] || null);
@@ -59,7 +61,7 @@ function soDraw() {
   for (const [id, r] of SO.rows) if (!keep.has(id)) { r.e.remove(); SO.rows.delete(id); }
   const back = soOrders().filter((p) => SO.box.has(p.id) && !SO.box.get(p.id).trim()).length;
   $('soGo').hidden = watch; $('soSave').hidden = watch; $('soEdit').hidden = $('soBack').hidden = !watch;
-  $('soGo').textContent = SO.busy ? 'Sending…' : n ? 'Send ' + (n === L.length && n > 1 ? 'all ' : '') + n : back ? 'Take back ' + back : 'Send'; $('soGo').disabled = SO.busy || bad > 0 || !(n || back); $('soSave').disabled = !n; $('soBack').disabled = SO.busy;
+  $('soGo').textContent = SO.busy ? 'Sending…' : n ? 'Send ' + (n === L.length && n > 1 ? 'all ' : '') + n : back ? 'Take back ' + back : 'Send'; $('soGo').disabled = SO.busy || bad > 0 || !(n || back); $('soSave').disabled = !all; $('soBack').disabled = SO.busy;
   const s = $('soLoad'); if (document.activeElement !== s) { s.textContent = ''; for (const [v, t] of [['', 'Plans'], ...SO.plans.map((p, i) => [String(i), p.n])]) { const o = el('option', '', t); o.value = v; s.append(o); } } s.hidden = !SO.plans.length;
 }
 async function soSend(list) {
@@ -68,12 +70,13 @@ async function soSend(list) {
   catch (_) { SO.err = 'The server could not be reached. Nothing was sent.'; }
   SO.busy = false; soDraw();
 }
-function soGo() { const out = []; for (const p of SO.L) { const v = (SO.box.get(p.id) || '').trim(), i = v ? findExact(v) : -1; if (i >= 0) out.push([p.id, DATA.systems[i][0]]); else if (!v && p.order && SO.box.has(p.id)) out.push([p.id, 0]); } soSend(out); }
+function soGo() { const out = []; for (const p of SO.L) { const v = (SO.box.get(p.id) || '').trim(), i = v ? findExact(v) : -1; if (i >= 0 && !soSame(p, i)) out.push([p.id, DATA.systems[i][0]]); else if (!v && p.order && SO.box.has(p.id)) out.push([p.id, 0]); } soSend(out); }
 function soRecall() { const i = findExact(SO.from); if (i < 0) { SO.edit = true; soDraw(); $('soFrom').focus(); flash('Fill in where they come home to.'); return; } soSend(soOrders().map((p) => [p.id, DATA.systems[i][0]])); }
 async function soSuggest() { /* busy ratting systems a Black Ops can reach from the staging, not blue, no two close together; each goes to the pilot nearest to it */
   const from = findExact(SO.from); if (from < 0) { flash('Fill in your staging system first.'); $('soFrom').focus(); return; }
   const P = SO.L.filter((p) => p.on); if (!P.length) return;
-  if (!ACT.at) { try { await loadActivity(); } catch (_) { /* told below */ } }
+  flash('Reading EVE\'s numbers…'); await Promise.all([loadActivity(), loadSov(), loadOwn()].map((x) => Promise.resolve(x).catch(() => {})));
+  if (!IN.sovAt || !IN.cfg.own || +IN.cfg.own.char !== LG.id) { flash('EVE did not say who owns which space, so nothing is suggested: it could be our own. Try again in a few minutes.'); return; }
   const lim = rangeOf(SHIPS[0].base, RG.jdc) + 1e-9, set = new Uint8Array(N); for (let i = 0; i < N; i++) if (i !== from && !sHigh[i] && tdist(from, i) <= lim) set[i] = 1;
   const C = puRatting({ set }, 80).map((x) => x.i), pick = [];
   for (const gap of [5, 4, 3, 2]) for (const i of C) { if (pick.length >= P.length) break; if (!pick.some(([k, h]) => k === i || (h[i] >= 0 && h[i] < gap))) pick.push([i, gateHops(i)]); }
@@ -93,7 +96,7 @@ const soChar = (id) => (id === LG.id ? { id, name: LG.name, alt: null } : (() =>
 function soMine(id, s) { /* with every answer of the relay to a report */
   if (!s) SO.mine.delete(id); else SO.mine.set(id, s);
   if (s && s.order && s.on && !s.key && s.order.st === 'wait') soSetSelf(id, s);
-  if (s && s.order && SO.seen[id] !== s.order.at && document.hidden && SO.hold !== id + ':' + s.order.at) { SO.hold = id + ':' + s.order.at; try { if (window.Notification && Notification.permission === 'granted') new Notification('NØRTH-BLACK-OPS', { body: s.order.by + ' wants ' + (soChar(id) || {}).name + ' in ' + sName[soIdx(s.order.sys)] }); } catch (_) { /* not available */ } }
+  if (s && s.order && SO.seen[id] !== s.order.at && document.hidden && SO.hold[id] !== s.order.at) { SO.hold[id] = s.order.at; try { if (window.Notification && Notification.permission === 'granted') new Notification('NØRTH-BLACK-OPS', { body: s.order.by + ' wants ' + (soChar(id) || {}).name + ' in ' + sName[soIdx(s.order.sys)] }); } catch (_) { /* not available */ } }
   soCard();
 }
 async function soPost(id, body) { const c = soChar(id); if (!c) return null; const { s, j } = await huCall('send', body, 'POST', c.alt); if (s === 200 && j && j.ok) { if (j.send) SO.mine.set(id, j.send); else SO.mine.delete(id); } soCard(); renderHunters(false); return { s, j }; }
@@ -106,7 +109,7 @@ function soCard() { /* one card at a time: an order first, then "you are a Hunte
   const box = $('soCard'); let id = 0, s = null, order = false;
   if (LG.state === 'in') for (const [k, x] of SO.mine) if (x.order && SO.seen[k] !== x.order.at && soChar(k)) { id = k; s = x; order = true; break; }
   if (!id && LG.state === 'in') for (const [k, x] of SO.mine) if (x.info && !x.order && soChar(k)) { id = k; s = x; break; }
-  box.hidden = !id; if (!id) { box.dataset.k = ''; return; }
+  box.hidden = !id; if (!id) { box.dataset.k = ''; return; } soPlace();
   const c = soChar(id), key = JSON.stringify([id, s, HU.alts.length]); if (!order && box.dataset.k === key) return; box.dataset.k = key;
   const had = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.a : '', me = HU.alts.length ? ' (' + c.name + ')' : '', rows = [], B = [], b = (a, t, fn, pri) => { const x = btn('btn' + (pri ? ' pri' : ''), t, fn); x.dataset.a = a; B.push(x); };
   if (order) {
@@ -122,6 +125,9 @@ function soCard() { /* one card at a time: an order first, then "you are a Hunte
   if (!order && !s.key) b('allow', 'Allow with the browser closed', () => startLogin('send'));
   const t = el('div', 'sot'), r = el('div', 'row'); t.append(...rows); r.append(...B); box.textContent = ''; box.append(t, r); if (had) { const f = r.querySelector('[data-a="' + had + '"]') || r.firstChild; f.focus(); }
 }
+function soPlace() { /* under what is needed all the time: on a phone below the tools and the place line, on a PC below the tools */
+  const b = (i) => { const e = $(i); return e && e.getClientRects().length ? e.getBoundingClientRect().bottom : 0; }; $('soCard').style.top = Math.round(Math.max(b('top'), b('tools'), innerWidth <= 700 ? b('hud') : 0) + 10) + 'px';
+}
 async function soSwitch(id, on) { let r = null; try { r = await soPost(id, { op: on ? 'on' : 'off' }); } catch (_) { /* told below */ } flash(!r || r.s !== 200 ? 'The server could not be told. Try again.' : on ? 'ON: your FC may set your destination.' : 'OFF: your FC cannot set your destination.' + ' Settings › My characters switches it back.'); }
 function soCharRow(id) { /* in Settings › My characters, for hunters and trouble makers */
   const s = SO.mine.get(id), c = soChar(id); if (!s || !c) return null;
@@ -136,8 +142,7 @@ async function soKeyReturn(code, rec) { /* back from EVE: hand the narrow key to
     if (LG.state !== 'in') { no('Log in here first, then allow it again.'); revokeLogin(j.refresh_token, rec.cid); return; }
     if (!soChar(who.id)) { no('You picked ' + who.name + ' at EVE, but that character is not on this page. Pick ' + LG.name + (HU.alts.length ? ' or one of your extra characters' : '') + '.'); revokeLogin(j.refresh_token, rec.cid); return; }
     for (let i = 0; i < 60 && HU.st !== 'in'; i++) await new Promise((r) => setTimeout(r, 250));
-    const c = soChar(who.id); if (c.alt) await huCall('report', { role: c.alt.role, system: 0, hidden: c.alt.share !== 'on' }, 'POST', c.alt).catch(() => {});
-    const r = await soPost(who.id, { op: 'key', rt: j.refresh_token, cid: rec.cid });
+    const c = soChar(who.id), r = await soPost(who.id, { op: 'key', role: c.alt ? c.alt.role : HU.cfg.role, rt: j.refresh_token, cid: rec.cid });
     if (r && r.s === 200) { setStatus('', ''); flash(who.name + ': your FC can set your destination, also with the browser closed.'); }
     else { revokeLogin(j.refresh_token, rec.cid); no(r && r.j && r.j.error === 'not_a_hunter' ? who.name + ' is no hunter or trouble maker now.' : r && r.j && r.j.error === 'bad_key' ? 'EVE did not give every permission that is needed. Try again and accept them.' : 'The server did not take it (' + ((r && r.j && r.j.error) || (r && r.s) || 'no answer') + '). Try again.'); }
   } catch (e) { no(String(e && e.message || e)); }
@@ -149,5 +154,6 @@ function bindSend() {
   $('soFrom').addEventListener('input', () => { const i = findExact($('soFrom').value); if (i >= 0) { SO.from = sName[i]; store.set('nbo.staging', SO.from); } else SO.from = ''; soDraw(); });
   $('soSug').addEventListener('click', soSuggest); $('soGo').addEventListener('click', soGo); $('soSave').addEventListener('click', soSave); $('soBack').addEventListener('click', soRecall);
   $('soEdit').addEventListener('click', () => { SO.edit = true; SO.box.clear(); soDraw(); }); $('soLoad').addEventListener('change', () => { const v = $('soLoad').value; $('soLoad').value = ''; $('soLoad').blur(); if (v !== '') soLoad(+v); });
+  addEventListener('resize', () => { if (!$('soCard').hidden) soPlace(); });
   document.addEventListener('visibilitychange', () => { if (soOpen()) soPoll(); });
 }

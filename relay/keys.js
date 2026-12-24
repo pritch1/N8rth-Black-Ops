@@ -25,6 +25,10 @@ export const Keys = (Base) => class extends Base {
   async fkAccess(id, k, scope = FK_SCOPE) { /* a fresh access token from the stored refresh token; keeps the new refresh token if EVE rotates it */
     const mem = (this.fkTok = this.fkTok || new Map()), mk = scope === "esi-ui.write_waypoint.v1" ? "w" + id : id, hit = mem.get(mk); /* 0.17.29: a pilot can have two keys here: fleet, and destinations */
     if (hit && hit.exp > Date.now()) return hit.at;
+    const RUN = (this.fkRun = this.fkRun || new Map()), run = RUN.get(mk); if (run && run.k === k) return run.p; /* 0.17.29: two askers at once share one renewal: EVE may refuse the old key the moment it gave a new one */
+    const p = this.fkRenew(id, k, scope, mem, mk); RUN.set(mk, { k, p }); try { return await p; } finally { if ((RUN.get(mk) || {}).p === p) RUN.delete(mk); }
+  }
+  async fkRenew(id, k, scope, mem, mk) {
     const rt = await fkOpen(this.env, id, k);
     const r = await fetch(TOKEN_URL, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json", "User-Agent": UA }, body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(rt) + "&client_id=" + encodeURIComponent(k.cid) });
     let j = null; try { j = await r.json(); } catch (_) { j = null; }
