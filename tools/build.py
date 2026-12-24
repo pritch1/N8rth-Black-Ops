@@ -10,8 +10,8 @@ from urllib.parse import urlparse
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 CSS = ["core.css"]
 JS = ["core.js", "map.js", "range.js", "fuel.js","target.js", "login.js", "land.js", "me.js", "shell.js", "sysbox.js", "fleet.js", "timers.js", "intel.js", "chat.js", "plan.js", "gates.js", "kills.js", "hunters.js", "ops.js", "br.js", "status.js", "pulse.js", "foe.js", "shared.js", "roles.js", "locator.js", "feedback.js", "ui.js", "main.js"]
-REPORT_CSS = ["top-cards.css", "sections.css", "roam-sides.css", "phone.css", "hunt.css"]  # src/report/
-REPORT_JS = ["banter.js", "ship-marks.js", "basics.js", "demo.js", "links.js", "kill-data.js", "zkill.js", "load.js", "build-fight.js", "numbers-hero.js", "kill-card.js", "trophies.js", "timeline.js", "bridge-ships-route.js", "share.js", "sides.js", "roam-map.js", "move-commentary.js", "story.js", "minute-timeline.js", "views.js", "hunt.js", "hunt-play.js", "page.js"]
+REPORT_CSS = ["top-cards.css", "sections.css", "roam-sides.css", "phone.css", "hunt.css", "voice.css"]  # src/report/
+REPORT_JS = ["banter.js", "ship-marks.js", "basics.js", "demo.js", "links.js", "kill-data.js", "zkill.js", "load.js", "build-fight.js", "numbers-hero.js", "kill-card.js", "trophies.js", "timeline.js", "bridge-ships-route.js", "share.js", "sides.js", "roam-map.js", "move-commentary.js", "story.js", "minute-timeline.js", "views.js", "hunt.js", "hunt-play.js", "voice-lines.js", "voice.js", "page.js"]
 
 
 def read(*p):

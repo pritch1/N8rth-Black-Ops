@@ -1,0 +1,96 @@
+/* The report read aloud, in both looks: the beats of the fight, the words of the chosen presenter, the phone's own voice, and the player at the bottom of the screen. */
+/* ---------- the beats: the same for every presenter ---------- */
+const voIsk = (m) => { if (m < 1) return 'next to nothing'; const b = m >= 1000, v = b ? (m >= 10000 ? (m / 1000).toFixed(1) : (m / 1000).toFixed(2)) : String(Math.round(m)); return (b ? v.replace(/\.?0+$/, '') + ' billion' : v + ' million') + ' ISK'; };
+function voBeats() { /* [{ kind, t, v }]: what happened, worked out from the kills; no words yet */
+  if (!D.cm) D.cm = buildCm();
+  const out = [], add = (kind, t, v) => out.push({ kind, t, v: v || {} }), K = D.K, hulls = K.filter((k) => !isPod(k.sid)), first = hulls[0] || K[0], sys = (i) => D.sys[i] || 'the system', big = K.length >= 25, told = new Set(), ship = (k, v) => Object.assign({ ship: k.ship, isk: voIsk(k.isk) }, v);
+  add('open', -1, { sys: sys(first.s), t: clk(first.t) });
+  add(first.v === 'B' ? 'firstB' : first.v === 'A' ? 'firstA' : 'firstC', first.t, { ship: first.ship });
+  const fw = firstWin(); if (landed() && fw && fw.t >= N.arrive) add('drop', Math.max(first.t, fw.t), { span: dsec(fw.t - N.arrive) });
+  const ev = [], cm = D.cm.out, caps = cm.filter((c) => c.cls === 'cap' && c.k && c.k.v !== 'C').map((c) => c.k).sort((a, b) => b.isk - a.isk), top = caps.slice(0, big ? 4 : 2);
+  const lostCap = caps.find((k) => k.v === 'A'); if (lostCap && !top.includes(lostCap)) top[top.length - 1] = lostCap;
+  for (const k of top) { told.add(k); ev.push({ kind: k.v === 'B' ? 'capB' : 'capA', t: k.t, v: ship(k) }); }
+  const runs = cm.filter((c) => c.sl).map((c) => ({ c, n: c.sl.filter((k) => !isPod(k.sid)).length })).filter((r) => r.n >= 3).sort((a, b) => b.c.isk - a.c.isk), rs = runs.slice(0, big ? 3 : 1), lost = runs.find((r) => r.c.sd === 'A'); if (lost && !rs.includes(lost)) rs.push(lost);
+  for (const { c, n } of rs) ev.push({ kind: c.sd === 'B' ? 'runB' : 'runA', t: c.sl[c.sl.length - 1].t, v: { n, isk: voIsk(c.isk), span: dsec(c.span) } });
+  for (const c of cm.filter((x) => x.cls === 'move').slice(0, 2)) ev.push({ kind: 'move', t: c.k0.t - 0.01, v: { sys: sys(c.to) } });
+  for (const g of (D.G || []).filter((x) => x.side !== 'C' && x.first > first.t + 1.5 && x.first < 1e8 && x.pil && x.pil.size >= 8).sort((a, b) => b.pil.size - a.pil.size).slice(0, 2)) ev.push({ kind: g.side === 'B' ? 'joinB' : 'joinA', t: g.first, v: { who: g.name.replace(/[.\s]+$/, ''), n: g.pil.size } });
+  ev.sort((a, b) => a.t - b.t); let last = first.t;
+  for (const e of ev) { const gap = e.t - last, gk = hulls.filter((k) => k.t > last && k.t < e.t).length; if (gap >= 25 && gk > 1) add('grind', e.t - 0.02, { span: dsec(gap), n: gk }); add(e.kind, e.t, e.v); last = Math.max(last, e.t); }
+  const wonCaps = caps.filter((k) => k.v === 'B').length; if (wonCaps > 3) add('capN', N.t1, { n: wonCaps });
+  const b = N.best, o = N.ouch; if (b && !told.has(b) && b !== first && !isPod(b.sid)) add('best', b.t, ship(b, { p: b.vn || 'a pilot' })); if (o && !told.has(o) && o !== first && !isPod(o.sid)) add('ouch', o.t, ship(o, { p: o.vn || 'a pilot' }));
+  const pods = N.wins.filter((k) => isPod(k.sid)).length; if (pods >= 3) add('lobby', D.end, { n: pods });
+  add('tally', D.end, { kn: shipsOnly(N.wins), k: voIsk(N.iskK), ln: shipsOnly(N.losses), l: voIsk(N.iskL) }); add('end', D.end); add('bye', D.end);
+  return out;
+}
+function voScript(who) { /* the beats in a presenter's words: [{ t, s: [sentences] }]; no line twice while there are others, and a fight always gets the same words */
+  const L = PRESENTERS[who], rnd = seeded((D.T0 | 0) ^ (D.K.length * 2654435761)), used = new Set();
+  const pick = (a) => { const f = a.filter((x) => !used.has(x)), r = f.length ? f : a, x = r[Math.floor(rnd() * r.length)]; used.add(x); return x; }, an = (s) => (/^[aeiou]/i.test(s) ? 'an ' : 'a ') + s;
+  return voBeats().map(({ kind, t, v }) => {
+    const line = pick(kind === 'end' ? L.end.find((x) => N.eff >= x[0])[1] : L[kind]), w = Object.assign(v.ship ? { aship: an(v.ship), Aship: an(v.ship)[0].toUpperCase() + an(v.ship).slice(1) } : {}, v);
+    const said = line.replace(/([.!?])\s+/g, '$1\n').split('\n').map((x) => { const y = x.replace(/\{(\w+)\}/g, (m, k) => (w[k] === undefined ? m : String(w[k]))); return y[0].toUpperCase() + y.slice(1); });
+    return { kind, t, s: said };
+  });
+}
+/* how the voice must say it: system codes letter by letter, EVE's short words, times */
+function voSay(s) {
+  for (const n of (D.sys || []).filter((x) => /\d|-/.test(x)).sort((a, b) => b.length - a.length)) s = s.split(n).join(n.toUpperCase().split('-').map((x) => x.split('').join(' ')).join(' dash '));
+  return s.replace(/\bo7\b/gi, 'oh seven').replace(/\bSRP\b/g, 'S R P').replace(/\bFC\b/g, 'fleet commander').replace(/\bISK\b/g, 'isk').replace(/\b(\d\d):(\d\d)\b/g, (m, h, x) => +h + (x === '00' ? ' hundred' : x[0] === '0' ? ' oh ' + x[1] : ' ' + x));
+}
+/* ---------- the voice ---------- */
+const VO = { on: false, open: false, b: 0, s: 0, run: 0, go: 0, script: null, follow: true, bad: 0, u: null, lock: null, cfg: { who: 'jarvis', speed: 1, voice: {} } }, SYN = window.speechSynthesis;
+try { const o = JSON.parse(localStorage.getItem('nbo.presenter') || '{}'); if (PRESENTERS[o.who]) VO.cfg.who = o.who; if (o.speed >= 0.7 && o.speed <= 1.4) VO.cfg.speed = o.speed; if (o.voice && typeof o.voice === 'object') VO.cfg.voice = o.voice; } catch (_) { /* no storage */ }
+const voSave = () => { try { localStorage.setItem('nbo.presenter', JSON.stringify(VO.cfg)); } catch (_) { /* no storage */ } };
+const voVoices = () => { try { return SYN.getVoices().filter((v) => /^en/i.test(v.lang)); } catch (_) { return []; } };
+const HE = /\b(daniel|arthur|oliver|james|ryan|george|alfie|thomas|aaron|alex|fred|gordon|rishi|guy|david|mark|christopher|eric|brian)\b/i, SHE = /\b(serena|hazel|libby|sonia|kate|samantha|victoria|ava|martha|stephanie|karen|moira|tessa|zira|susan|jenny|aria|allison|fiona|maisie)\b/i;
+function voBest(who) { /* the pilot's own choice, else the best English voice on this device for the presenter */
+  const L = PRESENTERS[who], vs = voVoices(), own = vs.find((v) => v.voiceURI === VO.cfg.voice[who]); if (own) return own;
+  const isShe = (v) => SHE.test(v.name) || /female/i.test(v.name), isHe = (v) => !isShe(v) && (HE.test(v.name) || /\bmale\b/i.test(v.name));
+  const score = (v) => ((L.male ? isHe(v) : isShe(v)) ? 8 : (L.male ? isShe(v) : isHe(v)) ? -8 : 0) + (/^en[-_]GB/i.test(v.lang) ? 4 : /^en[-_](US|IE|AU)/i.test(v.lang) ? 1 : 0) + (/natural|premium|enhanced|neural|google/i.test(v.name) ? 3 : 0) - (/compact|espeak|eloquence|novelty/i.test(v.name + v.voiceURI) ? 3 : 0);
+  return vs.map((v) => [score(v), v]).sort((a, b) => b[0] - a[0]).map((x) => x[1])[0] || null;
+}
+function voStep() { /* one sentence at a time, and the pauses are ours: phones cut long texts off */
+  const run = ++VO.run, beat = VO.script[VO.b]; if (!beat) { VO.b = VO.s = 0; voPause(); $('voText').textContent = 'That was the report. Listen again, or try another presenter.'; return; }
+  const L = PRESENTERS[VO.cfg.who], text = beat.s[VO.s], say = voSay(text), u = new SpeechSynthesisUtterance(say), v = voBest(VO.cfg.who), rate = L.rate * VO.cfg.speed; let done = false, begun = false, t = 0;
+  if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB'; u.rate = rate; u.pitch = L.pitch; $('voText').textContent = text; if (!VO.s) voFollow(beat.t);
+  const next = (ok) => { if (done || run !== VO.run) return; done = true; clearTimeout(t); if (ok) VO.bad = 0; else if (++VO.bad >= 2) { VO.bad = 0; voPause(); $('voText').textContent = 'This browser would not speak. Press Listen again, or choose another voice.'; return; }
+    const end = ++VO.s >= beat.s.length; if (end) { VO.b++; VO.s = 0; } setTimeout(() => { if (run === VO.run && VO.on) voStep(); }, end ? 750 : 260); };
+  u.onstart = () => { begun = true; }; u.onend = () => next(true); u.onerror = () => next(false);
+  t = setTimeout(() => { if (done || run !== VO.run) return; SYN.cancel(); next(false); }, 5000 + say.length * 170 / rate); /* some phones forget to say that they are done */
+  setTimeout(() => { if (!done && !begun && run === VO.run && !SYN.speaking && !SYN.pending) SYN.speak(u); }, 1200); /* some drop what comes right after a stop */
+  VO.u = u; SYN.speak(u); /* kept in VO: a browser may otherwise throw it away while it speaks */
+}
+function voFollow(t) { /* The hunt's replay goes to the moment that is told, until the pilot takes it over */
+  if (!LOOK.hunt || !VO.follow || !$('hlane') || S.playing) return;
+  const no = ++VO.go, from = Math.min(S.P, HL.b), to = t < 0 ? HL.a : t >= N.t1 ? D.end : Math.max(HL.a, Math.min(HL.b, t)), t0 = performance.now(), ms = t < 0 || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900;
+  const step = (now) => { if (no !== VO.go || !VO.follow || S.playing || !LOOK.hunt) return; const x = ms ? Math.min(1, Math.max(0, (now - t0) / ms)) : 1; S.P = x === 1 ? to : from + (Math.min(to, HL.b) - from) * x; huntDraw(); if (x < 1) requestAnimationFrame(step); }; step(t0);
+}
+function voStart(again) {
+  if (!SYN || !D || !D.K.length) return; if (S.playing) setPlaying(false);
+  if (again || !VO.script) { VO.b = VO.s = 0; VO.follow = true; } VO.script = voScript(VO.cfg.who); VO.on = true; VO.open = true; VO.bad = 0;
+  if (SYN.speaking || SYN.pending) SYN.cancel(); voDraw(); voStep(); /* straight from the press: iPhones allow the first word only then */
+  if (LOOK.hunt && $('hplay') && !VO.b) $('hplay').scrollIntoView({ block: 'start' });
+  if (navigator.wakeLock && !VO.lock) navigator.wakeLock.request('screen').then((l) => { VO.lock = l; if (!VO.on) voUnlock(); }).catch(() => { /* the screen may go dark, then */ });
+}
+function voUnlock() { const l = VO.lock; VO.lock = null; if (l) l.release().catch(() => { /* gone already */ }); }
+function voPause() { VO.on = false; VO.run++; if (SYN) SYN.cancel(); voUnlock(); voDraw(); }
+function voClose() { VO.open = false; VO.script = null; VO.b = VO.s = 0; voPause(); }
+function voDraw() {
+  $('vo').hidden = !VO.open; document.body.classList.toggle('voice-on', VO.open); $('voPlay').textContent = VO.on ? 'Pause' : VO.b || VO.s ? 'Carry on' : 'Listen'; $('voBack').hidden = !(VO.b || VO.s);
+  for (const b of document.querySelectorAll('[data-who]')) b.setAttribute('aria-pressed', String(b.dataset.who === VO.cfg.who));
+}
+function voFill() { /* the voices this device has */
+  const sel = $('voVoice'), vs = voVoices(), cur = voBest(VO.cfg.who); sel.textContent = ''; const opt = (v, n) => { const o = document.createElement('option'); o.value = v; o.textContent = n; sel.append(o); };
+  if (!vs.length) opt('', 'The voice of this device'); for (const v of vs) opt(v.voiceURI, v.name + ' (' + v.lang + ')'); if (cur) sel.value = cur.voiceURI; $('voSpeed').value = VO.cfg.speed;
+}
+function voReady() { /* another report, or a group moved: what was being read is no longer true */
+  if (VO.open) voClose(); document.body.classList.toggle('no-voice', !SYN || !window.SpeechSynthesisUtterance || !D.K.length || !!D.neutral); /* neutral: "we" would be wrong */
+}
+function bindVoice() {
+  $('voWho').innerHTML = Object.entries(PRESENTERS).map(([k, x]) => '<button type="button" data-who="' + k + '">' + E(x.name) + '</button>').join('');
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-listen]'); if (b) voStart(true); });
+  $('voPlay').addEventListener('click', () => (VO.on ? voPause() : voStart())); $('voBack').addEventListener('click', () => voStart(true)); $('voX').addEventListener('click', voClose);
+  $('voWho').addEventListener('click', (e) => { const b = e.target.closest('[data-who]'); if (!b || b.dataset.who === VO.cfg.who) return; VO.cfg.who = b.dataset.who; voSave(); voFill(); VO.s = 0; if (VO.on) { VO.run++; voStart(); } else { voDraw(); $('voText').textContent = PRESENTERS[VO.cfg.who].name + ' is ready.'; } }); /* the other one goes on from the same moment */
+  $('voSet').addEventListener('click', () => { const m = $('voMore'); m.hidden = !m.hidden; $('voSet').setAttribute('aria-expanded', String(!m.hidden)); if (!m.hidden) voFill(); });
+  $('voVoice').addEventListener('change', () => { VO.cfg.voice[VO.cfg.who] = $('voVoice').value; voSave(); if (VO.on) { VO.run++; voStart(); } }); $('voSpeed').addEventListener('change', () => { VO.cfg.speed = +$('voSpeed').value; voSave(); if (VO.on) { VO.run++; voStart(); } });
+  if (SYN) { voVoices(); if (SYN.addEventListener) SYN.addEventListener('voiceschanged', () => { if (!$('voMore').hidden) voFill(); }); } window.addEventListener('pagehide', () => { if (VO.on) voPause(); });
+}

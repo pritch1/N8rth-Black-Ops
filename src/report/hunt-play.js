@@ -8,8 +8,8 @@ function huntLane() { /* drawn once; huntDraw() only lights what has happened */
   const from = Math.min(N.t0, landed() ? N.arrive : N.t0); const pad = Math.max(0.5, (N.t1 - from) * 0.05); HL.a = Math.max(0, from - pad); HL.b = Math.max(HL.a + 2, Math.min(D.end, N.t1 + pad)); HL.last = undefined;
   if (!S.playing) S.P = D.end;
   $('hsteps').innerHTML = huntSteps().map((s) => '<li data-t="' + s.t + '"><button type="button" data-seek="' + s.t + '"><span class="t">' + hm(s.t, true) + '</span><span><span class="n">' + E(s.n) + '</span><span class="s">' + E(s.s) + '</span></span></button></li>').join('');
-  box.innerHTML = '<div><div class="lane" id="hlane"></div><div class="hclock"><span>' + hm(HL.a) + '</span><b id="hclock"></b><span>' + hm(HL.b) + '</span></div><input type="range" id="hslider" min="0" max="1000" step="1" aria-label="Replay time"><div class="hrow"><button type="button" class="hb pri big" data-play="1" id="hplayB"></button><button type="button" class="hb" data-play="2" id="hsp"></button><button type="button" class="hb" data-play="3">Whole fight</button></div></div><div id="hnow" aria-live="off"></div>';
-  $('hslider').addEventListener('input', () => { setPlaying(false); S.P = HL.a + +$('hslider').value / 1000 * (HL.b - HL.a); huntDraw(); });
+  box.innerHTML = '<div><div class="lane" id="hlane"></div><div class="hclock"><span>' + hm(HL.a) + '</span><b id="hclock"></b><span>' + hm(HL.b) + '</span></div><input type="range" id="hslider" min="0" max="1000" step="1" aria-label="Replay time"><div class="hrow"><button type="button" class="hb pri big" data-play="1" id="hplayB"></button><button type="button" class="hb" data-play="2" id="hsp"></button><button type="button" class="hb" data-play="3">Whole fight</button><button type="button" class="hb" data-listen>Listen</button></div></div><div id="hnow" aria-live="off"></div>';
+  $('hslider').addEventListener('input', () => { VO.follow = false; setPlaying(false); S.P = HL.a + +$('hslider').value / 1000 * (HL.b - HL.a); huntDraw(); });
   huntTiles(); huntDraw();
 }
 function huntTiles() {
@@ -44,8 +44,8 @@ function huntDraw() {
   $('hplayB').textContent = S.playing ? 'Pause' : whole || P <= HL.a ? 'Play the hunt' : 'Carry on'; $('hsp').textContent = 'Speed ' + HL.sp + 'x';
   const key = last ? last.i : landed() && P >= N.arrive ? -1 : -2; if (key !== HL.last) { HL.last = key; huntNow(last); }
 }
-function huntPlay() { if (!S.playing) { if (S.P >= HL.b - 1e-6 || S.P < HL.a) S.P = HL.a; S.a = HL.a; S.b = HL.b; huntSpeed(true); } setPlaying(!S.playing); huntDraw(); }
+function huntPlay() { if (VO.on) voPause(); VO.follow = false; if (!S.playing) { if (S.P >= HL.b - 1e-6 || S.P < HL.a) S.P = HL.a; S.a = HL.a; S.b = HL.b; huntSpeed(true); } setPlaying(!S.playing); huntDraw(); }
 function huntClick(b) {
-  if (b.dataset.seek) { setPlaying(false); S.P = Math.max(HL.a, Math.min(HL.b, +b.dataset.seek)); huntDraw(); if (b.closest('#hsteps') && innerWidth <= 760) $('hplay').scrollIntoView({ block: 'start' }); }
-  else if (b.dataset.play === '1') huntPlay(); else if (b.dataset.play === '2') { HL.sp = HL.sp === 4 ? 1 : HL.sp * 2; if (S.playing) huntSpeed(true); huntDraw(); } else if (b.dataset.play === '3') { setPlaying(false); S.P = D.end; huntDraw(); }
+  if (b.dataset.seek) { VO.follow = false; setPlaying(false); S.P = Math.max(HL.a, Math.min(HL.b, +b.dataset.seek)); huntDraw(); if (b.closest('#hsteps') && innerWidth <= 760) $('hplay').scrollIntoView({ block: 'start' }); }
+  else if (b.dataset.play === '1') huntPlay(); else if (b.dataset.play === '2') { HL.sp = HL.sp === 4 ? 1 : HL.sp * 2; if (S.playing) huntSpeed(true); huntDraw(); } else if (b.dataset.play === '3') { VO.follow = false; setPlaying(false); S.P = D.end; huntDraw(); }
 }
