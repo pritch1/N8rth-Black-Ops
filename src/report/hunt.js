@@ -14,11 +14,11 @@ const hsid = (x) => x.sid || (D.demo && DEMO_HULL[x.ship]) || 0;
 const hpic = (sid, size, ship) => (sid && !D.lite ? '<img alt="" loading="lazy" src="' + IMG + '/types/' + (+sid) + '/render?size=' + (size || 512) + '">' : '<span>' + E(ship || '') + '</span>');
 const emblem = (sid, cls) => { const f = hullOf(sid)[1]; return FACT[f] ? '<img class="' + (cls || '') + '" alt="' + E(FACT[f][0]) + '" title="' + E(FACT[f][0]) + '" src="art/f' + f + '.png">' : ''; };
 const corner = (sid) => { const m = hullOf(sid)[2], f = m === 2 ? 'tech2' : m === 14 ? 'tech3' : m === 4 ? 'navy' : ''; return f ? '<img class="corner" alt="' + { tech2: 'Tech II', tech3: 'Tech III', navy: 'Faction' }[f] + '" src="art/' + f + '.png">' : ''; };
-/* EVE's own sky behind the ships of the four empires; a faction's own ship (pirates, Triglavian, ORE and the like) stands before its emblem. CUT: the ships there is a cut-out of */
-let CUT = new Set(); const EMPIRE = new Set([500001, 500002, 500003, 500004]);
+/* every ship stands before its faction's emblem, on the faction's colour (the owner, 24 Dec 2026). CUT: the ships there is a cut-out of; the others keep EVE's picture */
+let CUT = new Set();
 const facBack = (sid, cls) => { const f = hullOf(sid)[1], g = FACT[f] && '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(1.75 * parseInt(FACT[f][1].slice(i, i + 2), 16))).toString(16).padStart(2, '0')).join(''); return !g || !CUT.has(+sid) || D.lite ? '' : '<span class="fac ' + (cls || '') + '" style="--g:' + g + '"><img class="fb f' + f + '" alt="" loading="lazy" src="art/b' + f + '.png"><img alt="" loading="lazy" src="art/s' + (+sid) + '.webp"></span>'; };
-const ownFac = (sid) => !EMPIRE.has(hullOf(sid)[1]) && !!facBack(sid);
-const shipShot = (sid, size, ship) => (ownFac(sid) ? facBack(sid) : hpic(sid, size, ship));
+const ownFac = (sid) => !!facBack(sid);
+const shipShot = (sid, size, ship) => facBack(sid) || hpic(sid, size, ship);
 
 /* ---------- who fought ---------- */
 const OURCORP = 98335809;
