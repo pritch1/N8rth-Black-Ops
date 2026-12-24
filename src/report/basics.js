@@ -31,5 +31,5 @@ function ico(ship, cls, foe, size, sid) {
   if (foe) return '<div class="ico foe ' + (size || '') + '" aria-hidden="true">' + E(String(ship).slice(0, 2).toUpperCase()) + pic + '</div>';
   return '<div class="ico ' + (size || '') + '" style="background:' + roleCol(cls) + ';border-color:#fff3" aria-hidden="true">' + E(String(ship).slice(0, 2).toUpperCase()) + pic + '</div>';
 }
-document.addEventListener('error', (e) => { const t = e.target; if (!t || t.tagName !== 'IMG') return; if (t.src.includes('/render?')) t.src = t.src.replace(/render\?size=\d+/, 'icon?size=64'); else t.remove(); }, true); /* a picture that does not load falls back to its initials */
+document.addEventListener('error', (e) => { const t = e.target; if (!t || t.tagName !== 'IMG') return; if (t.src.includes('/render?')) t.src = t.src.replace(/render\?size=\d+/, 'icon?size=64'); else if (/\/art\/s\d+\.webp/.test(t.src)) t.src = IMG + '/types/' + /s(\d+)\.webp/.exec(t.src)[1] + '/render?size=512'; else t.remove(); }, true); /* a picture that does not load falls back to its initials, a cut-out to EVE's own picture */
 

@@ -33,8 +33,10 @@ export const Send = (Base) => class extends Base {
       return { id, name: (e && e.name) || (this.wk[id] || {}).name || this.cfg.names[id] || "#" + id, role: this.sendRole(id), sys: (live ? e.sys : s.sys || (e && e.sys)) || 0, ship: (e && e.ship) || 0, live, key: !!this.wk[id], on: !this.so.off.includes(id), game: s.game === undefined ? null : s.game, order: o ? { sys: o.sys, at: o.at, st: o.st } : null };
     });
   }
+  sendHush(id) { return this.so.quiet.includes(id) || this.sendRole(id) === "fleet"; }
   async wpAsk(id, k, path, opt = {}) {
     const tok = await this.fkAccess(id, k, WP_SCOPE); if (k.rot) { delete k.rot; if (this.wk[id] === k) await this.wkSave(); }
+    if (this.sendHush(id) || this.wk[id] !== k) throw Object.assign(new Error("quiet"), { kind: "quiet" }); /* logged out, switched off or taken back while the login was renewed: EVE is not asked */
     return fetch(ESI + path, { ...opt, headers: { Accept: "application/json", "User-Agent": UA, Authorization: "Bearer " + tok }, signal: AbortSignal.timeout(6000) });
   }
   sendReach(id) { /* one at a time for each pilot, so EVE never gets an old order after a new one; who comes in between makes it run once more */
@@ -45,7 +47,7 @@ export const Send = (Base) => class extends Base {
   }
   async sendReach1(id, now) { /* one pilot the server has a key for: in game? where? and an order that still waits is passed on */
     const k = this.wk[id]; if (!k) return; const s = this.seenAt.get(id) || {}; s.at = now; this.seenAt.set(id, s);
-    const waits = () => (this.wk[id] === k && this.sendWaits().includes(id) ? this.so.o[id] : null), quiet = () => this.so.quiet.includes(id) || this.sendRole(id) === "fleet"; if (quiet()) return; /* a promise: nothing is asked, nothing is set */
+    const waits = () => (this.wk[id] === k && this.sendWaits().includes(id) ? this.so.o[id] : null), quiet = () => this.sendHush(id); if (quiet()) return; /* a promise: nothing is asked, nothing is set */
     try {
       if (!mayEnter(await charInfo(id, fetch), this.env)) { await this.sendDrop(id); return; }
       if (quiet()) return; const r = await this.wpAsk(id, k, "/characters/" + id + "/online/"); if (!r.ok) throw new Error("online " + r.status); s.game = (await r.json()).online === true;
@@ -56,6 +58,7 @@ export const Send = (Base) => class extends Base {
         if (this.so.o[id] !== o) continue; o.st = w.ok ? "set" : "err"; k.used = now; break;
       }
     } catch (e) {
+      if (e && e.kind === "quiet") return;
       if (e && e.kind === "revoked" && this.wk[id] === k) { const o = this.sendOrder(id, now); await this.sendDropKey(id); if (o && ["out", "err"].includes(o.st)) o.st = "wait"; return; } /* taken back at EVE: the pilot's page asks again */
       const o = waits(); if (o) o.st = "err";
     }

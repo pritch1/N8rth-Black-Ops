@@ -22,8 +22,7 @@ const S = { kills: SMALL, palette: { main_color: '#0d0d0d', secondary_color: '#5
 const FLEET = () => ({ byName: 'FC Test', endByName: 'FC Test', peak: 3, sys: [SYS], pilots: [{ id: 1, name: 'Bridger One', ships: [22428], first: (T0 - 300) * 1000, last: (T0 + 1100) * 1000, jumps: [[(T0 - 12) * 1000, SYS]] }, { id: 2, name: 'Bomber Two', ships: [12034], first: (T0 - 300) * 1000, last: (T0 + 1100) * 1000 }, { id: 3, name: 'Bomber Three', ships: [12038], first: (T0 - 300) * 1000, last: (T0 + 500) * 1000 }] });
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200, h = J) => route.fulfill({ status: s, headers: h, body: Buffer.isBuffer(b) ? b : JSON.stringify(b) });
-  if (S.hang && (/hulls\.json/.test(u) || (/universe\/names/.test(u) && !JSON.parse(rq.postData()).includes(FOE)))) await new Promise((r) => { S.held.push(r); });
-  if (/\/art\//.test(u)) { S.art.push(u); return false; }
+  if (S.hang && /universe\/names/.test(u) && !JSON.parse(rq.postData()).includes(FOE)) await new Promise((r) => { S.held.push(r); });
   if (/images\.evetech\.net\//.test(u)) { await f(PNG, 200, { 'content-type': 'image/png' }); return true; }
   if (/\/rep\/ABCDEFGHIJKLMNOP$/.test(u)) { await f({ ok: true, id: 'ABCDEFGHIJKLMNOP', t0: T0 - 300, t1: T0 + 1100, byName: 'FC Test', at: Date.now(), until: Date.now() + 9e9, kills: S.kills.map((x) => [x.id, x.h, x.isk]), sys: [SYS], fleet: FLEET() }); return true; }
   if (/relay\.northblackops\.workers\.dev\/link$/.test(u)) { await f({ ok: true, id: 'Code123456' }); return true; }
@@ -48,10 +47,10 @@ const handle = async (route, rq) => {
   check('a picture is there for every emblem, shape, cut-out and corner the page can ask for', facts.length === 17 && cut.length > 400 && facts.every((f) => art.includes('f' + f + '.png') && art.includes('b' + f + '.png')) && cut.every((m) => art.includes('s' + m + '.webp')) && ['navy', 'tech2', 'tech3'].every((x) => art.includes(x + '.png')), facts.length + ' ' + cut.length);
 
   console.log('Classic first, then the switch');
-  const c = await open(browser, { viewport: { width: 1440, height: 900 }, handle }), p = c.page; await c.ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin }).catch(() => {});
+  const c = await open(browser, { viewport: { width: 1440, height: 900 }, handle }), p = c.page; p.on('request', (q) => { if (/\/art\/(?!phoenix|runic)/.test(q.url())) S.art.push(q.url()); }); await c.ctx.route('**/hulls.json', async (r) => { if (S.hang) await new Promise((d) => { S.held.push(d); }); await r.continue(); }); /* our own files pass the harness by, so they are watched here */ await c.ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin }).catch(() => {});
   await p.goto(base + '?rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); await until(async () => /Moros/i.test(await txt(p, '#kotn')));
-  check('a report opens in the look everybody knows, and none of the new pictures are read', await p.isVisible('#hero') && !(await p.isVisible('#hunt')) && S.art.length === 0 && await p.getAttribute('[data-look="classic"]', 'aria-pressed') === 'true', S.art.length + '');
-  await p.click('[data-look="hunt"]'); check('one click: The hunt', await until(() => p.isVisible('#hplates .plate')) && !(await p.isVisible('#hero')) && !(await p.isVisible('#fight')) && !(await p.isVisible('nav.mini')));
+  check('a report opens in the look everybody knows, and none of the new pictures are read', await p.isVisible('#hero') && !(await p.isVisible('#hunt')) && S.art.length === 0 && await p.getAttribute('[data-look="classic"]', 'aria-pressed') === 'true', S.art.join());
+  await p.click('[data-look="hunt"]'); check('one click: The hunt', await until(() => p.isVisible('#hplates .plate')) && S.art.length > 0 && !(await p.isVisible('#hero')) && !(await p.isVisible('#fight')) && !(await p.isVisible('nav.mini')));
   check('the result: who won, by name, and the score without pods', /The Northerners won the night/.test(await txt(p, '#hunt .htop')) && (await txt(p, '#hsA')) === '4' && (await txt(p, '#hsB')) === '1' && /Rival Alliance/.test(await txt(p, '#hunt .hside.b')) && /5\.96b/.test(await txt(p, '#hiska')), await txt(p, '#hunt .htop'));
   check("the winner's logo stands faded behind the result, under the words", await p.evaluate(() => { const i = document.querySelector('#hunt .htop>.wlogo'); return !!i && /\/logo\?size=512$/.test(i.src) && i === i.parentNode.firstElementChild && +getComputedStyle(i).opacity < 0.3; }));
   check('the stripe has the winner\'s own colour, without asking EVE for ours', await until(async () => (await p.$eval('#hunt', (e) => e.style.getPropertyValue('--win'))) === '#5fb4d6') && S.pal.length === 0);
