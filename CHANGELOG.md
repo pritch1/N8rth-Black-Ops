@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.93 | 2026-12-24 | The five presenters: 251 jokes of their own about EVE, a few in each report and spread out, so no two evenings sound the same; the facts are said plainly.
 0.17.92 | 2026-12-24 | The report read aloud fits the fight: about 30 seconds for a small one, 45 for a medium one, 90 seconds to 2 minutes for a long one, and longer when there is a story in it.
 0.17.91 | 2026-12-24 | The report read aloud: more lines for the quiet spells, so no presenter repeats itself, and the Correspondent stays on air.
 0.17.90 | 2026-12-24 | The report read aloud by its own five presenters: every report's sound is made once and saved. The fifth presenter has a new act.

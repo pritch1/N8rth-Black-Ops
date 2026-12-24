@@ -37,14 +37,22 @@ function voBeats() { /* [{ kind, t, v }]: what happened, worked out from the kil
   const cnt = (a) => { const n = shipsOnly(a); return n + (n === 1 ? ' ship' : ' ships'); }; add(roam ? 'tallyR' : 'tally', D.end, { kn: cnt(N.wins), k: voIsk(N.iskK), ln: shipsOnly(N.losses), l: voIsk(N.iskL) }); if (!roam) add('end', D.end); add('bye', D.end); /* a roam reads these pilots only: no verdict on the fight */
   return out;
 }
+const VO_FUN = { capA: 7, capB: 7, grind: 7, runA: 6, ouch: 5, runB: 4, best: 4, joinB: 3, lobby: 3, joinA: 2, firstA: 2, firstB: 2 }; /* where a joke is wanted most */
 function voScript(who) { /* the beats in a presenter's words: [{ t, s: [sentences] }]; no line twice while there are others, and a fight always gets the same words */
   const L = PRESENTERS[who], rnd = seeded((D.T0 | 0) ^ (D.K.length * 2654435761)), used = new Set(), had = {};
   const pick = (a, more) => { const ok = a.filter((x) => more || x[0] !== '+'), f = ok.filter((x) => !used.has(x)), r = f.length ? f : ok, x = r[Math.floor(rnd() * r.length)]; used.add(x); return x; }, an = (s) => (/^[aeiou]/i.test(s) ? 'an ' : 'a ') + s;
-  return voBeats().map(({ kind, t, v }) => {
+  const parts = (x) => x.replace(/([.!?])\s+/g, '$1\n').split('\n');
+  const said = voBeats().map(({ kind, t, v }) => {
     const line = pick(kind === 'end' ? L.end.find((x) => N.eff >= x[0])[1] : L[kind], had[kind]).replace(/^\+/, '').replace(/\[(.*?)\]/g, v.p ? '$1' : ''), w = Object.assign(v.ship ? { aship: an(v.ship), Aship: an(v.ship)[0].toUpperCase() + an(v.ship).slice(1) } : {}, v);
-    const said = line.replace(/([.!?])\s+/g, '$1\n').split('\n').map((x) => { const y = x.replace(/\{(\w+)\}/g, (m, k) => (w[k] === undefined ? m : String(w[k]))); return y[0].toUpperCase() + y.slice(1); });
-    had[kind] = true; return { kind, t, s: said };
+    const s = parts(line).map((x) => { const y = x.replace(/\{(\w+)\}/g, (m, k) => (w[k] === undefined ? m : String(w[k]))); return y[0].toUpperCase() + y.slice(1); });
+    had[kind] = true; return { kind, t, s };
   });
+  /* the jokes: a few, spread out, one for each kind of beat; the big moments and the lulls first, but not always the same ones */
+  const turn = Math.floor(D.T0 / 86400) + 3 * Math.floor((D.T0 % 86400) / 10800); /* the jokes take turns, by day and time of day: two evenings in a row never share one, other fights seldom do */
+  const max = Math.min(L.jokes, said.length <= 7 ? 1 : said.length <= 10 ? 2 : said.length <= 13 ? 3 : 5), on = new Set();
+  const spots = said.map((b, i) => [i, (VO_FUN[b.kind] || 0) + rnd() * 5]).filter(([i]) => (L.aside[said[i].kind] || []).length).sort((a, b) => b[1] - a[1]);
+  for (const [i] of spots) { if (on.size >= max || on.has(i - 1) || on.has(i + 1) || [...on].some((j) => said[j].kind === said[i].kind)) continue; on.add(i); const l = L.aside[said[i].kind]; said[i].s.push(...parts(l[turn % l.length])); }
+  return said;
 }
 /* how the voice must say it: system codes letter by letter, EVE's short words, times */
 function voSay(s) {
