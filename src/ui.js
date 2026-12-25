@@ -20,6 +20,7 @@ function showTip(i, x, y, sticky) {
     td.textContent = RG.dist[i].toFixed(2) + ' ly from origin · ' + (RG.dist[i] > RG.range + 1e-9 ? 'out of range' : sHigh[i] ? 'in range, but high-sec: cannot jump' : 'in range');
     td.hidden = false;
   } else td.hidden = true;
+  const w8 = dangerOf(i), wl = tip.querySelector('.tw'); wl.hidden = !w8; wl.textContent = w8 ? FLAG_NAME[w8.type] + ' · ' + w8.text : '';
   tip.hidden = false;
   const w = tip.offsetWidth, h = tip.offsetHeight;
   let tx = sticky ? x - w / 2 : x + 14, ty = sticky ? y - h - 14 : y + 16;
@@ -40,9 +41,9 @@ function maskField(i) {
   else { i.type = 'password'; i.autocomplete = 'new-password'; }
   return i;
 }
-function flash(text) {
+function flash(text, ms) {
   msgEl.textContent = text; msgEl.classList.add('on');
-  clearTimeout(msgTimer); msgTimer = setTimeout(() => msgEl.classList.remove('on'), 3200);
+  clearTimeout(msgTimer); msgTimer = setTimeout(() => msgEl.classList.remove('on'), ms || 3200);
 }
 
 function updateModeUi() {

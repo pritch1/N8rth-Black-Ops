@@ -60,7 +60,7 @@ const ratio = (a, b) => { const x = Lum(a), y = Lum(b); return (Math.max(x, y) +
   const jump = await page.evaluate(() => { const i = __nbo.idx('Jita'); document.getElementById('q') ? 0 : 0; const s = window.__nbo; return null; });
   await page.press('#q', 'Enter').catch(() => {});
   await sleep(60);
-  const rm = await page.evaluate(() => ({ settled: __nbo.settled(), w: __nbo.world(__nbo.idx('Jita')), cx: __nbo.M.cx, cy: __nbo.M.cy }));
+  const rm = await page.evaluate(() => ({ settled: __nbo.settled(), w: __nbo.world(__nbo.idx('Jita')), ...__nbo.mid() }));
   check('with reduced motion the map jumps at once (no glide, no pulse)', rm.settled && Math.abs(rm.w.x - rm.cx) < 1e-6 && Math.abs(rm.w.y - rm.cy) < 1e-6, JSON.stringify(rm));
   await c.ctx.close();
 

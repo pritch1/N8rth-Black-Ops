@@ -149,8 +149,8 @@ async function dragMap(page, dx, dy) {
   check('character name (with non-ASCII letters) and ID read from the token', m.name === CHAR_NAME && m.id === CHAR_ID, m.name);
   check('first location: Jita, and the origin follows it', m.sys === 'Jita' && (await page.evaluate(() => window.__nbo.RG.origin === window.__nbo.idx('Jita'))));
   check('the map is centred on you (right of the open Range panel)', (await centred(page, 'Jita')).ok, JSON.stringify(await centred(page, 'Jita')));
-  const e0 = S.esi[0] || {};
-  check('first ESI call: current style route with compatibility date, bearer token',
+  const e0 = S.esi.find((x) => /\/location/.test(x.url)) || {};
+  check('first location call: current style route with compatibility date, bearer token',
     e0.url === 'https://esi.evetech.net/characters/' + CHAR_ID + '/location?compatibility_date=2026-12-10&user_agent=NORTH-BLACK-OPS%2F' + VERSION + '%20(unofficial%20fan%20tool)' && /^Bearer eyJ/.test(e0.auth), e0.url);
   check('portrait loads for the pin, the button, the login box and the header',
     await page.evaluate(() => [...document.querySelectorAll('img.pimg')].every((i) => i.complete && i.naturalWidth > 0 && /characters\/2112000001\/portrait/.test(i.currentSrc || i.src))));
@@ -301,6 +301,7 @@ async function dragMap(page, dx, dy) {
   check('Log out: state out, tokens gone from memory and storage', m.state === 'out' && !m.hasAccess && !m.hasRefresh && (await page.evaluate(() => localStorage.getItem('nbo.auth'))) === null);
   check('after logout: button, pin, arrow, follow row all gone; origin stays as it was', !(await page.isVisible('#locBtn')) && !(await rect(page, '#mePin')) && !(await rect(page, '#meEdge')) && !(await page.isVisible('#followRow')) && (await page.evaluate(() => window.__nbo.RG.origin === window.__nbo.idx('Jita'))));
   const nEsi = S.esi.length; await sleep(1000);
+  check('after logout intel stops asking as well (0.17.98)', await page.evaluate(() => !__nbo.intel.IN.started && !__nbo.intel.IN.feedTimer));
   check('after logout no more requests go to ESI', S.esi.length === nEsi);
   await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await sleep(400);
   check('after logout + reload you stay logged out', (await me(page)).state === 'out');
@@ -316,7 +317,7 @@ async function dragMap(page, dx, dy) {
   check('refresh token rejected (revoked/expired): logged out with a clear message', await until(page, () => window.__nbo.me().state === 'out' && /login expired/.test((window.__nbo.me().msg || {}).text || '')) && (await page.evaluate(() => localStorage.getItem('nbo.auth'))) === null, await msgText(page));
   await shot(page, 'NBO-M3-error-expired.jpg');
   check('no page errors in the login, poll, logout runs (only the browser notes on deliberate 4xx replies)', realErrors(log).length === 0, realErrors(log).join(' | '));
-  check('no requests outside the mocks (EVE login, ESI, portrait, logo)', log.external.length === 0, log.external.join(' '));
+  check('no requests outside the mocks (EVE login, ESI, portrait, logo)', log.external.filter((u) => !/north-black-ops-intel\.|r2z2\.zkillboard/.test(u)).length === 0, log.external.filter((u) => !/north-black-ops-intel\.|r2z2\.zkillboard/.test(u)).join(' ')); /* intel starts with the login (0.17.98): the harness blocks it here */
   await c.ctx.close();
 
   /* ===================== G. login failures ===================== */
@@ -376,7 +377,7 @@ async function dragMap(page, dx, dy) {
   await page.tap('#rpHead'); await sleep(200);
   check('phone: with the Range sheet open you are centred in the visible part above it', (await (async () => { await page.tap('#locBtn'); return centred(page, 'Jita', 4); })()).ok);
   await shot(page, 'NBO-M3-phone-loggedin.jpg');
-  check('phone: no page errors, no outside requests', c.log.errors.length === 0 && c.log.external.length === 0, c.log.errors.concat(c.log.external).join(' | '));
+  check('phone: no page errors, no outside requests', c.log.errors.filter((e) => !/ERR_FAILED/.test(e)).length === 0 && c.log.external.filter((u) => !/north-black-ops-intel\.|r2z2\.zkillboard/.test(u)).length === 0, c.log.errors.concat(c.log.external).join(' | '));
   await c.ctx.close();
 
   /* ===================== I. restored session screenshot set, wide layout ===================== */

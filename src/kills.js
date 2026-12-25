@@ -43,13 +43,14 @@ function kbPrune() {
   if (KB.kills.size > 3000) { const l = [...KB.kills.values()].sort((a, b) => b.t - a.t).slice(3000); for (const r of l) KB.kills.delete(r.id); }
 }
 const kbList = (maxAgeMin) => { const now = Date.now(), out = []; for (const r of KB.kills.values()) if (now - r.t <= maxAgeMin * 60000 && r.t <= now + 300000) out.push(r); return out; };
-const kbNeeded = () => UI.open.has('kills') || KB.me.open || (IN.started && (LY.kills || UI.open.has('system'))) || (OP.cfg.watch.length > 0 && OP.cfg.watchOn); /* M17: watchlist */
+const kbNeeded = () => !loggedOut() && (UI.open.has('kills') || KB.me.open || (IN.started && (LY.kills || UI.open.has('system'))) || (OP.cfg.watch.length > 0 && OP.cfg.watchOn)); /* M17: watchlist. 0.17.99: nothing while logged out */
 async function kbTick() {
   clearTimeout(KB.timer); KB.timer = 0;
   if (!kbNeeded()) return;
-  KB.timer = setTimeout(kbTick, 60000);
+  const eager = OP.cfg.watch.length > 0 && OP.cfg.watchOn, open = UI.open.has('kills') || KB.me.open || UI.open.has('system');
+  KB.timer = setTimeout(kbTick, eager ? 60000 : document.hidden ? 300000 : open ? 60000 : 120000); /* 0.17.98: only marks on the map: every two minutes; nobody looking: every five */
   if (KB.busy) return;
-  KB.busy = true;
+  KB.busy = true; KB.tried = Date.now();
   try {
     const u = inUrl(); if (!u) throw new Error('no server');
     const r = await fetch(u + '/api/v1/summary', { headers: await intelHead(), cache: 'no-store' });
@@ -67,7 +68,7 @@ async function kbTick() {
   if (UI.open.has('system') && (IN.started || KB.at)) loadHistory();
 }
 function kbChanged() { opsOnKills(); renderBr(); renderBrWin(); if (UI.open.has('kills')) renderKills(); if (UI.open.has('system')) renderSystem(); if (KB.me.open) renderStats(); invalidateFx(); }
-function kbStart() { if (!KB.timer && !KB.busy) kbTick(); }
+function kbStart(look) { /* look: a pilot is looking at it now, so nothing older than a minute */ if (!KB.busy && (!KB.timer || ((look || UI.open.has('kills') || KB.me.open) && Date.now() - (KB.tried || 0) > 60000))) kbTick(); } /* 0.17.99: since the last try, not the last answer: a server in trouble was asked without a pause */
 
 /* ---------- names (characters, corporations, alliances, ship types) via ESI /universe/names ---------- */
 function kbName(id, fallback) {
@@ -313,6 +314,7 @@ function closeStats() { KB.me.open = false; $('win-stats').hidden = true; }
 
 /* ---------- System panel extras ---------- */
 async function loadHistory() {
+  if (loggedOut()) return;
   const now = Date.now();
   if ((KB.histAt && now - KB.histAt < 1800000) || (KB.histTried && now - KB.histTried < 300000)) return;
   KB.histTried = now;

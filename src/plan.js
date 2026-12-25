@@ -265,7 +265,7 @@ function drawPlan() {
 
 /* ---------- wiring ---------- */
 function savePlan() { store.set('nbo.plan', JSON.stringify({ mode: PL.mode, extra: PL.extra, aim: PL.aim })); }
-function replan() { computePlan(); renderPlan(); invalidateFx(); }
+function replan() { const had = plShown(); computePlan(); renderPlan(); if (plShown() !== had) renderTarget(); /* 0.17.99: which route is folded away */ invalidateFx(); }
 function bindPlan() {
   const o = readJson('nbo.plan');
   if (o && PL_MODES[o.mode]) PL.mode = o.mode;

@@ -133,6 +133,7 @@ function setTarget(i, how) {
   computeTarget(); renderPanel(); invalidateFx();
   if (i >= 0 && how !== 'quiet') { fitToTarget(); if (how === 'card' || how === 'pick') flash('Target: ' + sName[i] + (rpEl.body.hidden ? '. Open the panel to see the route.' : '')); }
   if (i < 0 && how === 'card') flash('Target cleared');
+  if (i >= 0 && IN.started) checkAlerts(); /* 0.17.99: a camp already known as "in range" may now lie on your route */
 }
 function setPickTarget(on) {
   TG.pick = on; tgEl.pick.setAttribute('aria-pressed', String(on));
@@ -146,7 +147,7 @@ function pickTargetAt(i) { if (i >= 0) setTarget(i, 'pick'); else flash('Click r
 function fitToTarget() {
   const t = TG.t, res = TG.res;
   if (t < 0) return;
-  if (RG.origin < 0) { focusSystem(t); return; }
+  if (RG.origin < 0) { focusSystem(t, true); return; } /* the panel says what is missing */
   finishAnims();
   const pts = [t, RG.origin]; if (res) for (const p of res.path) pts.push(p); if (gtShown()) for (const p of GT.res.path) pts.push(p); /* M15: the open gate route too */
   let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
@@ -189,7 +190,9 @@ function renderTarget() {
 
   if (res.legs.length) {
     const tot = res.legs.reduce((x, y, k) => x + (res.ans[k] ? 0 : y), 0), f = legFuel(res.legs, res.ans);
-    out.append(tgMk('h3', '', 'Route · ' + jumpsWord(res.legs.length - res.hops) + (res.hops ? ' + ' + hopsWord(res.hops) : '') + ' · ' + ly2(tot) + ' ly'));
+    const line = jumpsWord(res.legs.length - res.hops) + (res.hops ? ' + ' + hopsWord(res.hops) : '') + ' · ' + ly2(tot) + ' ly', main = out;
+    if (plShown()) { out = tgMk('details', 'tgfold'); out.append(tgMk('summary', '', 'Shortest route, ignores danger: ' + line)); main.append(out); } /* 0.17.98: the map draws the safe route, below */
+    else out.append(tgMk('h3', '', 'Route · ' + line));
     st('tgf', 'Fuel: ' + fuelTotalText(f));
     if (res.hops) st('sub', 'Violet = Ansiblex hop: no fuel, no fatigue.');
     const ol = tgMk('ol', 'tgl lg');
@@ -199,13 +202,12 @@ function renderTarget() {
       b.append(n, tgMk('span', 'ds', ly2(d) + ' ly'), tgMk('span', 'fu', res.ans[k] ? 'Ansiblex (no fuel)' : fuelShort(d)));
       li.append(b); ol.append(li);
     });
-    out.append(ol);
+    out.append(ol); out = main;
   }
   if (res.stage.length) {
     /* v0.13.1: staging folds away (closed by default on a phone) so the jump route and safe route stay near the top */
-    if (TG.stageOpen === undefined) TG.stageOpen = window.innerWidth > 700;
-    const det = tgMk('details', 'stg'); det.open = TG.stageOpen; det.addEventListener('toggle', () => { TG.stageOpen = det.open; });
-    det.append(tgMk('summary', '', 'Staging systems (' + res.stage.length + ')'));
+    const det = tgMk('details', 'stg'), sum = tgMk('summary', '', 'Staging systems (' + res.stage.length + ')'); det.open = TG.stageOpen === undefined ? window.innerWidth > 700 && !plShown() : TG.stageOpen; /* 0.17.98: also folded while a safe route stands below it */
+    sum.addEventListener('click', () => { TG.stageOpen = !det.open; }); det.append(sum);
     const host = out; out = det; host.append(det);
     const row = tgMk('div', 'row'), mkSort = (key, label) => { const b = tgMk('button', 'btn sm', label); b.type = 'button'; b.dataset.sort = key; b.setAttribute('aria-pressed', String(TG.sort === key)); return b; };
     row.append(mkSort('total', 'Total distance'), mkSort('close', 'Closest to target'));

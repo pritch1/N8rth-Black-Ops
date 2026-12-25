@@ -8,7 +8,7 @@ async function renderRoam() {
   RM.vis = []; for (const k of D.K) { const sid = D.sysIds[k.s], last = RM.vis[RM.vis.length - 1]; if (last && last.sid === sid) { last.t1 = k.t; last.n++; if (k.v === 'A') last.l++; else if (k.v === 'B') last.w++; } else RM.vis.push({ sid, name: D.sys[k.s], t0: k.t, t1: k.t, n: 1, w: k.v === 'B' ? 1 : 0, l: k.v === 'A' ? 1 : 0 }); }
   drawVt(); /* the "→ system" lines in the timeline */
   const uniq = new Set(RM.vis.map((v) => v.sid)).size;
-  $('rmSub').textContent = uniq + ' system' + (uniq === 1 ? '' : 's') + ' with kills · ' + clk(0) + '–' + clk(D.end) + ' EVE · ' + D.roam.length + ' pilot' + (D.roam.length === 1 ? '' : 's');
+  $('rmSub').textContent = uniq + ' system' + (uniq === 1 ? '' : 's') + ' with kills · ' + spanTxt('–') + ' EVE · ' + D.roam.length + ' pilot' + (D.roam.length === 1 ? '' : 's');
   $('rmMap').innerHTML = '<div class="sub" style="padding:12px">Drawing the map…</div>';
   try { if (!RM.U) RM.U = await jget('data/universe.json'); } catch (e) { $('rmMap').innerHTML = '<div class="sub" style="padding:12px">The map could not be loaded (' + E(e.message || e) + ').</div>'; return; }
   const U = RM.U, idx = new Map(U.systems.map((x, i) => [x[0], i]));

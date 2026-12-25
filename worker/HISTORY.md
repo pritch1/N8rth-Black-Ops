@@ -23,3 +23,5 @@ the rows they really read (150,000 an hour), so nobody can use up the day's data
 - 0.17.13: logins work again on Cloudflare; the fault of 0.17.11 and 0.17.12 is told in ../relay/HISTORY.md under 0.17.26.
 - 0.17.14: faults are written to Cloudflare's log (the error only, never a request or a login).
 - 0.17.15: /api/v1/ours/classes, the campaign counters of the build page (kills and losses per ship type, 7, 30 and 90 days).
+- 0.17.16: /api/v1/voice/<key>, the report read aloud: recordings made elsewhere, kept 200 days in Workers KV (binding VOICE; without it: no
+recordings). Open to anyone with the report, like /ours/full; putting one in needs a pass that lives for a day at most.

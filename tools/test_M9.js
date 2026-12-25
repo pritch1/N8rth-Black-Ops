@@ -53,17 +53,20 @@ const flagsOf = (page) => page.evaluate(() => Object.fromEntries(__nbo.intel.fla
   console.log('Quiet start, then the Intel tab');
   check('nothing intel-related is requested before the Intel tab is opened', calls.length === 0, calls.join(' | '));
   await page.fill('#origin', O[1]); await page.press('#origin', 'Enter');
+  await page.evaluate(() => { for (let k = 0; k < 40 && !document.getElementById('rpMore').hidden; k++) document.getElementById('rpMore').click(); }); /* the whole Range list, before any news */
   await page.click('#subtabs [data-sub="intel"]');
   await until(async () => (await page.textContent('#inStat')).includes('our server'));
   check('opening Intel loads sov, kills, jumps and the live feed (our server)', calls.some((u) => /sovereignty/.test(u)) && calls.some((u) => /system_kills/.test(u)) && calls.some((u) => /api\/v1\/intelligence/.test(u)) && /Live feed: our server/.test(await page.textContent('#inStat')), await page.textContent('#inStat'));
   let fl = await flagsOf(page);
   check('camp flag: 4 ships + 1 pod in the last hour (ESI)', (fl[A[1]] || []).includes('camp/ESI hourly'), JSON.stringify(fl[A[1]]));
   check('gang flag: 7 ships (ESI)', (fl[B[1]] || []).includes('gang/ESI hourly'));
+  const rowOf = (n) => page.evaluate((x) => { const r = [...document.querySelectorAll('#rpList .rw')].find((e) => e.querySelector('.n').textContent === x); return r ? r.textContent : ''; }, n);
   check('3 ships, 0 pods: no flag with default thresholds', !fl[C[1]]);
+  check('the Range list names the camp instead of the fuel, by itself, and only there (0.17.98)', /Gate camp/.test(await rowOf(A[1])) && /Gang/.test(await rowOf(B[1])) && !/camp|Gang/i.test(await rowOf(C[1])), await rowOf(A[1]) + ' | ' + await rowOf(B[1]) + ' | ' + await rowOf(C[1]));
   check('camp from the live feed (our server)', (fl[D[1]] || []).includes('camp/live feed'));
   await page.fill('#inCampPods', '0'); await page.press('#inCampPods', 'Tab'); await sleep(100);
   fl = await flagsOf(page);
-  check('thresholds are editable: camp pods 0 flags the 3-ship system', (fl[C[1]] || []).includes('camp/ESI hourly'));
+  check('thresholds are editable: camp pods 0 flags the 3-ship system', (fl[C[1]] || []).includes('camp/ESI hourly')); check('...and its row in the Range list follows', /Gate camp/.test(await rowOf(C[1])));
   await page.fill('#inCampPods', 'x'); await page.press('#inCampPods', 'Tab');
   check('bad threshold refused with a message', /Use a number/.test(await page.textContent('#msg')));
   await page.fill('#inCampPods', '1'); await page.press('#inCampPods', 'Tab');
@@ -147,6 +150,7 @@ const flagsOf = (page) => page.evaluate(() => Object.fromEntries(__nbo.intel.fla
   c = await open(browser, { viewport: { width: 390, height: 844 }, dpr: 2, touch: true, mobile: true, mocks: [LOGO_MOCK, PRICES_MOCK], handle }); page = c.page;
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await page.evaluate(() => { for (const k of ['mkBox', 'inSet', 'blWrap']) document.getElementById(k).open = true; });
   await page.tap('#rpHead'); await page.tap('#subtabs [data-sub="intel"]'); await sleep(800);
+  { await page.tap('#subtabs [data-sub="route"]'); await page.evaluate(() => { __nbo.RG.origin = -1; }); await page.fill('#target', FAR[1]); await page.press('#target', 'Enter'); await sleep(900); check('phone: a target without an origin leaves the panel open, which says what is missing (0.17.98)', await page.isVisible('#tgtOut') && /origin/i.test(await page.textContent('#tgtOut')), (await page.textContent('#tgtOut')).slice(0, 90)); await page.tap('#subtabs [data-sub="intel"]'); await sleep(300); }
   check('phone: Intel tab fits, no sideways scroll', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.screenshot({ path: path.join(SHOTS, 'NBO-M9-phone-intel.jpg'), type: 'jpeg', quality: 82 });
   check('phone: no page errors', !realErrors(c.log).length, realErrors(c.log).join(' | '));

@@ -90,7 +90,7 @@
     <main id="stage" tabindex="0" aria-label="Map of New Eden. Arrow keys pan, plus and minus zoom, 0 shows everything.">
     <canvas id="cMain"></canvas>
     <canvas id="cFx"></canvas>
-    <div id="tip" role="tooltip" hidden><div class="tn"></div><div class="tr"></div><div class="ts"><i></i><span></span></div><div class="td" hidden></div><div class="tf" hidden></div><div class="ta" hidden><button id="tipOrigin" class="btn sm" type="button">Set as origin</button><button id="tipTarget" class="btn sm" type="button">Set as target</button></div></div>
+    <div id="tip" role="tooltip" hidden><div class="tn"></div><div class="tr"></div><div class="ts"><i></i><span></span></div><div class="tw" hidden></div><div class="td" hidden></div><div class="tf" hidden></div><div class="ta" hidden><button id="tipOrigin" class="btn sm" type="button">Set as origin</button><button id="tipTarget" class="btn sm" type="button">Set as target</button></div></div>
     <div id="note"></div>
     <div id="msg" role="status" aria-live="polite"></div>
     <div id="fatal" hidden></div>
@@ -357,7 +357,7 @@
 
       <h3>The short version</h3>
       <ul>
-        <li>The map works without logging in.</li>
+        <li>You need an EVE login of The Northerners to use it.</li>
         <li>With a login, your location is read by this page in your browser. It goes to nobody but our server, for the HUNTERS tab of the corporation.</li>
         <li>Sharing is <b>ON</b> from your first login until you switch it <b>OFF</b>.</li>
         <li><b>Closing the page does not switch it off.</b> Switch to OFF or log out first.</li>
@@ -368,7 +368,7 @@
 
       <h3>With an EVE login</h3>
       <ul>
-        <li>EVE always asks for your location. Every other permission is your choice.</li>
+        <li>EVE always asks for your location. The other permissions are asked for at the same login.</li>
         <li>The login is kept in this browser. Your location is read about every 6 seconds (every 30 while the page is hidden).</li>
         <li>Fatigue, killmails, fleet, structures and waypoints are used by this page in your browser. Ship type is too, and HUNTERS shows it to those who may see you.</li>
         <li>My stats and the Kills window ask zKillboard about your character, corporation or alliance by ID number. Portraits come from CCP's image server.</li>
@@ -424,12 +424,13 @@
         <li><b>Fleet up</b> (FC/Admin): while a fleet is up, the in-game fleet boss's page reads EVE's fleet member list once a minute and shows every member's system and ship to FCs and Admins only (members who choose HIDDEN are left out). Systems are kept in the server's memory only; the fleet record keeps names, ships and the fleet's systems.</li>
         <li><b>HUNTERS</b>: when you log in with EVE you share your location there (switch it OFF or HIDDEN at any time). Other pilots see only their own pin; the FCs and the Admin see everyone.</li>
         <li><b>Send out</b> (hunters and trouble makers): the system an FC gave you, for 6 hours. Only you and the FCs and Admins see it. If you press "Allow with the browser closed", one more EVE login gives our server a key that can do three things: set your destination, see whether you are in the game, and see where you are. It asks EVE that when you allow it, while an FC has Send out open, and once a minute while an order waits for you to log in. The key is kept encrypted and deleted when you switch it off, when Hunter is taken from you, when you leave the corporation (checked every few hours), when EVE revokes it, or when you have not opened this page or been sent anywhere for 30 days. Sharing OFF, HIDDEN or logging out here stops the look-ups too.</li>
-        <li><b>Server fleet read</b> (fleet bosses who choose it, Ops › Let the server read my fleet): a second EVE login that asks only for the fleet permission. Its key is kept by our server, encrypted, used only to read that pilot's fleet once a minute while a fleet is up, and deleted on Stop, when EVE revokes it (you can revoke it on EVE's own site), or after 30 days unused. Your main login still stays in this browser.</li>
+        <li><b>Server fleet read</b> (fleet bosses who choose it, Fleet › Let the server read my fleet): a second EVE login that asks only for the fleet permission. Its key is kept by our server, encrypted, used only to read that pilot's fleet once a minute while a fleet is up, and deleted on Stop, when EVE revokes it (you can revoke it on EVE's own site), or after 30 days unused. Your main login still stays in this browser.</li>
         <li><b>Feedback</b> (Settings › Send feedback): your note, the page version, and your character name if you are logged in. Only the page Admin reads it; kept 90 days. Your address is used only to limit how many notes are sent and is not stored.</li>
         <li><b>Settings of HUNTERS and Ops</b> (kept until changed, with no automatic expiry): settings, the Discord webhook address (if set), and the name and ID of every pilot who has used it. The shared op is kept for up to 24 hours. A fleet record (pilot names, ship types, the fleet's systems) is kept until 24 hours after the fleet ends.</li>
         <li><b>Roles</b> (one list for the whole site, kept until changed): the ID and name of every pilot who was given a role or approved.</li>
         <li class="lconly" hidden><b>Locator</b> (you see this because you have the role): the target list, who added each target, where and in what ship each was seen (public killmails and locate results) for 90 days, who was on the same public kills (for company), the last alerts and which of them you closed, the Discord webhook address if the owner set one (encrypted), and an encrypted key for each linked locator character with the main it belongs to. The key lets the server read that character's EVE notifications; only locate results for listed targets are kept. It is deleted on Remove, when EVE revokes it, or when the main loses the role or leaves the corporation. Only pilots with the role see the list; alerts go to those who are also FC or Admin, and to the owner's Discord channel if set. Usual hours, home systems and company come from public killmails only (zKillboard and EVE). The owner also sees which characters are linked to whom.</li>
         <li><b>Saved reports:</b> kept 90 days from saving, then deleted. Each holds the kill IDs and values, the systems, the name of who saved it and, for a fleet report, the pilot names and ship types.</li>
+        <li><b>Recordings of a report</b> (Listen): the sound and its words, with what the public killmails say, for 200 days. Anyone who has the report can play them.</li>
         <li><b>Report links:</b> the code and what it opens (kill or saved-report ID, times, systems, pilot IDs of a roam, side changes), for 90 days after the link was last asked for. Not who made it. Your address is used only to limit how many are made and is not stored.</li>
         <li><b>Join requests:</b> up to 24 hours (a refusal blocks for 24 hours). <b>Pilots using the tool:</b> 7 days after you were last seen.</li>
         <li><b>Audit trail:</b> the last 200 admin actions and lock-outs, with names. No locations.</li>

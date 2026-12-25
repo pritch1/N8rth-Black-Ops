@@ -67,7 +67,8 @@ def report_csp(html, login=False):
     own = sorted({"%s://%s" % (urlparse(cfg[k]).scheme, urlparse(cfg[k]).netloc) for k in ("relayUrl", "intelUrl") if cfg.get(k)})
     connect = ["'self'", "https://esi.evetech.net", "https://zkillboard.com"] + (["https://login.eveonline.com"] if login else []) + own  # 0.17.67: build.html renews the map's login
     return "; ".join(["default-src 'none'", "script-src 'sha256-%s'" % digest, "style-src 'unsafe-inline'", "img-src 'self' data: https://images.evetech.net", "font-src 'self' data:",
-                      "connect-src " + " ".join(dict.fromkeys(connect)), "base-uri 'none'", "form-action 'none'", "object-src 'none'"])
+                      "connect-src " + " ".join(dict.fromkeys(connect)), *([] if login else ["media-src " + " ".join(o for o in own if "intel" in o)]),  # the report read aloud: recordings from our own server only
+                      "base-uri 'none'", "form-action 'none'", "object-src 'none'"])
 
 
 def map_part(name):

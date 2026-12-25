@@ -79,7 +79,7 @@ function lcSelect(id, show) {
   LC.sel = id; if (id) lcHist();
   const T = LC.T.find((x) => x.id === id), i = T && lcSys(T);
   if (id && show && UI.tab !== 'locator') { UI.tab = 'locator'; renderTabs(); setPanelOpen(true); }
-  if (id && !show && i !== undefined) focusSystem(i);
+  if (id && !show && i !== undefined) focusSystem(i, true); /* its details are in the panel */
   lcRender(true);
   if (id && LC.dom) { if (!lcPhone.matches) $('wins').append(LC.dom.win); LC.dom.win.scrollIntoView({ block: 'nearest' }); } /* like the map tools: the newest window last, and in view */
 }

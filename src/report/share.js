@@ -3,7 +3,7 @@
 const pageUrl = () => { /* the address to share: never one that spells out the fight. '' = there is none yet */
   const b = location.origin + location.pathname, src = cardSrcNow(); return D.demo || !src ? b : CODE ? b + '?r=' + CODE : bareRep(src) ? b + '?' + src : ''; };
 function reportText() {
-  const L = ['NØRTH-BLACK-OPS battle report' + (D.demo ? ' (DEMO)' : ''), mainSys() + ' · ' + dayTxt() + ' ' + hm(0) + '-' + hm(D.end) + ' EVE', 'We destroyed ' + isk(N.iskK) + ' (' + N.wins.length + ' ships), lost ' + isk(N.iskL) + ' (' + N.losses.length + ' ships): ' + N.eff + '% win rate'];
+  const L = ['NØRTH-BLACK-OPS battle report' + (D.demo ? ' (DEMO)' : ''), mainSys() + ' · ' + dayTxt() + ' ' + spanTxt('-') + ' EVE', 'We destroyed ' + isk(N.iskK) + ' (' + ships(N.wins) + '), lost ' + isk(N.iskL) + ' (' + ships(N.losses) + '): ' + N.eff + '% win rate'];
   const first = N.best; if (first) L.push('Kill of the night: ' + first.ship + ' (' + isk(first.isk) + ')' + (first.fbx ? ', final blow ' + first.fbx.n : '') + (first.top ? ', top damage ' + first.top.n : ''));
   if (N.topDmg) L.push('Top damage: ' + N.topDmg.n + ' (' + N.topDmg.ship + ', ' + num(N.topDmg.dmg) + ')' + (N.spoon ? ' · Wooden spoon: ' + N.spoon.n : ''));
   if (D.fleet) { if (N.firstKill !== null && N.arrive !== null) L.push((D.demo || D.arriveReal ? 'Bridge: first kill ' + dur(N.firstKill - N.arrive) + ' after the first bridger landed' : 'First kill ' + dur(Math.max(0, N.firstKill - N.arrive)) + ' after Fleet up') + ' · '); L[L.length - 1] = (L[L.length - 1] || '').replace(/ · $/, '') + ' · ' + D.P.filter((p) => p.d === null).length + ' of ' + D.P.length + ' got out alive'; }
@@ -40,7 +40,7 @@ async function cardPicture() {
     if (logo) { g.save(); rrect(g, 52, 44, 58, 58, 12); g.clip(); g.drawImage(logo, 52, 44, 58, 58); g.restore(); }
     g.textBaseline = 'alphabetic'; g.fillStyle = '#d6e2ee'; g.font = '30px ' + F; sp('3.6px'); g.fillText('NØRTH-BLACK-OPS', logo ? 126 : 52, 74);
     g.fillStyle = '#7f93a8'; g.font = '20px ' + F; sp('1.6px'); g.fillText('BATTLE REPORT', logo ? 126 : 52, 98);
-    g.fillStyle = COL.A; g.font = '28px ' + F; sp('1.4px'); g.fillText(dayTxt() + ' · ' + hm(0) + ' EVE · ' + mainSys(), 52, 166);
+    g.fillStyle = COL.A; g.font = '28px ' + F; sp('1.4px'); g.fillText(dayTxt() + ' · ' + spanTxt('|').split('|')[0] + ' EVE · ' + mainSys(), 52, 166);
     const head = ($('heroH').textContent || '').toUpperCase(); let size = 70, lines = [];
     for (; size >= 44; size -= 4) { g.font = size + 'px ' + F; sp((size * 0.03).toFixed(1) + 'px'); lines = []; let cur = ''; for (const w of head.split(/\s+/)) { const t = cur ? cur + ' ' + w : w; if (g.measureText(t).width > 690 && cur) { lines.push(cur); cur = w; } else cur = t; } lines.push(cur); if (lines.length <= 2) break; }
     g.fillStyle = '#eef5fb'; lines.slice(0, 2).forEach((l, i) => g.fillText(l, 52, 236 + i * size * 1.02));

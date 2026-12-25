@@ -10,12 +10,14 @@ const SH = { ansi: '', harb: [], at: 0, byName: '', admin: false, loaded: false,
 const GATE = { st: 'open', msg: '', t: 0 };
 function gateStart() {
   clearTimeout(GATE.t); GATE.msg = ''; GATE.st = 'open';
-  if (!shUrl() || store.get('nbo.member') === String(LG.id)) return;
+  if (!shUrl()) return;
+  if (store.get('nbo.member') === String(LG.id)) { GATE.t = setTimeout(() => gateOpen(false), 3000); return; } /* 0.17.99: a relay that hangs does not hold back the camp signs either */
   GATE.st = 'check'; GATE.t = setTimeout(() => gateOpen(false), 10000);
 }
 function gateOpen(member) {
   clearTimeout(GATE.t); if (member) store.set('nbo.member', String(LG.id));
   if (GATE.st !== 'open') { GATE.st = 'open'; landSync(); huAskInvite(); }
+  if (LG.state === 'in') { startIntel(false); kbStart(); } /* 0.17.98: a map without camp signs looks safe: intel starts with the login; 0.17.99: also when the relay cannot be reached */
 }
 function notCorp() { /* the relay answered "not_corp" for the main login: back to the landing page */
   if (LG.state !== 'in') return;

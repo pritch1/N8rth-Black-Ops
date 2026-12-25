@@ -266,7 +266,7 @@ function logout(reason) {
   LG.gen++; clearTimeout(LG.timer); LG.timer = 0;
   LG.state = 'out'; LG.at = ''; LG.atExp = 0; LG.rt = ''; LG.id = 0; LG.name = ''; LG.busy = false; LG.stopped = false; LG.verified = false; for (const p of PERMS) LG['has' + p.key] = false; LG.ship = 0; clearTimeout(LG.shipT); LG.shipT = 0;
   LG.loc = { sys: -1, kind: 'none', at: 0, id: 0 };
-  store.del('nbo.auth');
+  store.del('nbo.auth'); if (IN.started) stopIntel();
   if (reason === 'expired') setStatus('bad', 'Your EVE login expired.', 'Please log in again.', 'login'); else setStatus('', '');
   renderAcct(); invalidateFx();
   huLoggedOut(keep.tok, keep.rt, keep.cid, keep.id).catch(() => {}).then(() => revokeLogin(keep.rt, keep.cid)); /* v0.16.2: leave the HUNTERS room (every character on this browser) and stop reporting; only then, as leaving may need the login */

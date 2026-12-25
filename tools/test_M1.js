@@ -35,7 +35,7 @@ const settle = (page) => page.waitForFunction(() => window.__nbo.settled(), null
 
     /* tooltip on hover (zoomed in so neighbours are apart) */
     await page.fill('#q', 'Jita'); await page.press('#q', 'Enter'); await settle(page);
-    const j = await page.evaluate(() => { const i = __nbo.idx('Jita'); return { s: __nbo.screen(i), w: __nbo.world(i), cx: __nbo.M.cx, cy: __nbo.M.cy, scale: __nbo.M.scale, W: __nbo.M.W, H: __nbo.M.H }; });
+    const j = await page.evaluate(() => { const i = __nbo.idx('Jita'); return { s: __nbo.screen(i), w: __nbo.world(i), ...__nbo.mid(), scale: __nbo.M.scale, W: __nbo.M.W, H: __nbo.M.H }; });
     check('search centres on Jita', Math.abs(j.cx - j.w.x) < 0.01 && Math.abs(j.cy - j.w.y) < 0.01 && j.scale >= 79, 'scale ' + j.scale.toFixed(0) + ' px/ly');
     const box = await page.locator('#stage').boundingBox();
     await page.mouse.move(box.x + j.s.x + 2, box.y + j.s.y + 2);
@@ -49,7 +49,7 @@ const settle = (page) => page.waitForFunction(() => window.__nbo.settled(), null
 
     /* search variants */
     await page.fill('#q', 'amarr'); await page.press('#q', 'Enter'); await settle(page);
-    const am = await page.evaluate(() => ({ cx: __nbo.M.cx, cy: __nbo.M.cy, w: __nbo.world(__nbo.idx('Amarr')), q: document.getElementById('q').value }));
+    const am = await page.evaluate(() => ({ ...__nbo.mid(), w: __nbo.world(__nbo.idx('Amarr')), q: document.getElementById('q').value }));
     check('search is case-insensitive and moves the view', Math.abs(am.cx - am.w.x) < 0.01 && Math.abs(am.cy - am.w.y) < 0.01 && am.q === 'Amarr');
     await page.fill('#q', 'Zzzzqq'); await page.press('#q', 'Enter'); await sleep(250);
     check('unknown system gives a message', /No system found/.test(await page.textContent('#msg')));
@@ -59,7 +59,7 @@ const settle = (page) => page.waitForFunction(() => window.__nbo.settled(), null
     check('search finds all 5,432 systems by name', all.bad === 0, all.bad + ' misses');
     await page.evaluate(() => { const q = document.getElementById('q'); q.value = 'Rens'; q.dispatchEvent(new InputEvent('input', { inputType: 'insertReplacementText', bubbles: true })); });
     await settle(page);
-    check('picking a suggestion jumps to the system', await page.evaluate(() => { const w = __nbo.world(__nbo.idx('Rens')); return Math.abs(__nbo.M.cx - w.x) < 0.01 && Math.abs(__nbo.M.cy - w.y) < 0.01; }));
+    check('picking a suggestion jumps to the system', await page.evaluate(() => { const w = __nbo.world(__nbo.idx('Rens')); const c = __nbo.mid(); return Math.abs(c.cx - w.x) < 0.01 && Math.abs(c.cy - w.y) < 0.01; }));
 
     /* wheel zoom + drag pan */
     const before = await page.evaluate(() => ({ s: __nbo.M.scale, cx: __nbo.M.cx, cy: __nbo.M.cy }));
@@ -85,7 +85,7 @@ const settle = (page) => page.waitForFunction(() => window.__nbo.settled(), null
     /* projection toggle: zoomed view keeps the focus system, fitted view stays fitted */
     await page.fill('#q', 'Jita'); await page.press('#q', 'Enter'); await settle(page);
     await setView(page, '3d'); await settle(page); await sleep(100);
-    const t3 = await page.evaluate(() => { const i = __nbo.idx('Jita'), s = __nbo.screen(i); return { mode: __nbo.M.mode, t: __nbo.M.t, dx: s.x - __nbo.M.W / 2, dy: s.y - __nbo.M.H / 2, pressed: document.getElementById('m3d').getAttribute('aria-pressed') }; });
+    const t3 = await page.evaluate(() => { const i = __nbo.idx('Jita'), s = __nbo.screen(i); return { mode: __nbo.M.mode, t: __nbo.M.t, dx: s.x - __nbo.mid().x, dy: s.y - __nbo.mid().y, pressed: document.getElementById('m3d').getAttribute('aria-pressed') }; });
     check('true-space toggle works, Jita stays centred', t3.mode === '3d' && t3.t === 1 && t3.pressed === 'true' && Math.abs(t3.dx) < 2 && Math.abs(t3.dy) < 2, 'offset ' + t3.dx.toFixed(1) + ',' + t3.dy.toFixed(1) + ' px');
     await page.click('#fitBtn'); await settle(page); await sleep(150);
     check('Fit returns to the whole universe (3D)', await page.evaluate(() => __nbo.allInView()));

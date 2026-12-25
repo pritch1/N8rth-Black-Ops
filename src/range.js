@@ -47,6 +47,7 @@ function renderList() {
     ds.className = 'ds'; ds.textContent = RG.dist[i].toFixed(2) + ' ly';
     rg.className = 'rg'; rg.textContent = REGIONS[sReg[i]];
     const fu = document.createElement('span'); fu.className = 'fu'; fu.textContent = fuelShort(RG.dist[i]);
+    const w = dangerOf(i); if (w) { fu.className = 'fu dgr'; fu.textContent = FLAG_NAME[w.type]; b.title = w.text; } /* 0.17.98: danger before fuel */
     b.append(n, sc, ds, rg, fu); li.append(b); frag.append(li);
   }
   l.append(frag);
@@ -84,7 +85,7 @@ function renderPanel() {
     rpEl.list.textContent = ''; rpEl.more.hidden = true;
   } else {
     const shown = renderList(), q = rpEl.filter.value.trim();
-    rpEl.count.innerHTML = '<b>' + RG.count.toLocaleString('en-GB') + '</b> system' + (RG.count === 1 ? '' : 's') + ' in range';
+    rpEl.count.innerHTML = '<b>' + RG.count.toLocaleString('en-GB') + '</b> system' + (RG.count === 1 ? '' : 's') + ' in range' + ((d) => d ? ' · <span class="dgr">' + d + ' with a camp or gang</span>' : '')(RG.list.filter((i) => dangerOf(i)).length);
     rpEl.sub.textContent = (RG.highCount ? RG.highCount + ' high-sec in range (cannot jump)' : 'No high-sec in range') + (q ? ' · ' + shown + ' match "' + q + '"' : '');
   }
   renderLegend();

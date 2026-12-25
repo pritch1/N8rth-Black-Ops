@@ -38,7 +38,7 @@ const STORE = fs.mkdtempSync(path.join(os.tmpdir(), 'nbo-engine-')); /* kept bet
 const start = () => new Miniflare({ durableObjectsPersist: STORE, workers: [
   { name: 'front', modules: [{ type: 'ESModule', path: 'front.js', contents: FRONT }], compatibilityDate: DATE, serviceBindings: { relay: 'relay', intel: 'intel' } },
   { name: 'relay', modules: mods('relay'), compatibilityDate: DATE, durableObjects: { ROOMS: 'Room' }, outboundService: eve, bindings: { ...vars, MEMBER_CORPS: '98335809', CREATORS: '98335809', SHARED_ADMINS: '1', FLEETKEY_SECRET: 'test-secret-0123456789abcdef0123456789abcdef' } },
-  { name: 'intel', modules: mods('worker'), compatibilityDate: DATE, durableObjects: { ROOMS: { className: 'Room', scriptName: 'relay' } }, d1Databases: { DB: 'test' }, outboundService: eve, bindings: vars },
+  { name: 'intel', modules: mods('worker'), compatibilityDate: DATE, durableObjects: { ROOMS: { className: 'Room', scriptName: 'relay' } }, kvNamespaces: { VOICE: 'voice' }, d1Databases: { DB: 'test' }, outboundService: eve, bindings: vars },
 ] });
 let mf = start();
 async function ask(server, p, tok, body) {
@@ -67,6 +67,10 @@ try {
   r = await ask('relay', '/r/n8rth/roster'); check('no login: refused', r.s === 404, say(r));
   const db = await mf.getD1Database('DB', 'intel'); await db.exec('CREATE TABLE collector_state (key TEXT PRIMARY KEY, value TEXT, updated_at INTEGER)');
   r = await ask('intel', '/api/v1/health'); check('the intel server starts', r.s === 200 && r.j.ok, say(r));
+  { const kv = await mf.getKVNamespace('VOICE', 'intel'), K = 'ab'.repeat(16), pass = 'q'.repeat(40), mp3 = new Uint8Array(3000).fill(9); mp3.set([0x49, 0x44, 0x33]); await kv.put('p:' + Buffer.from(await subtle.digest('SHA-256', new TextEncoder().encode(pass))).toString('hex'), '1');
+    const f = (p, o = {}) => mf.dispatchFetch('https://server.example/api/v1/voice/' + p, { ...o, headers: { 'X-To': 'intel', ...(o.headers || {}) } }), auth = { Authorization: 'Bearer ' + pass };
+    const a = await f(K + '/friday.mp3', { method: 'PUT', body: mp3, headers: auth }), b = await f(K, { method: 'PUT', body: JSON.stringify({ friday: { m: 1, s: 9, b: [[0, [['It starts with a Muninn.', 0, 2]]]] } }), headers: auth }), c = await f(K), d = await f(K + '/friday.mp3', { headers: { Range: 'bytes=0-1' } });
+    check('a recording of the report read aloud goes in and comes out, in pieces too', a.status === 200 && b.status === 200 && (await c.json()).voices.friday.s === 9 && d.status === 206 && (await d.arrayBuffer()).byteLength === 2, [a.status, b.status, c.status, d.status].join()); }
   r = await ask('intel', '/api/v1/summary', T.pilot); check('a pilot of the corporation may read the intel', r.s === 200, say(r));
   await db.exec('CREATE TABLE our_kill (id INTEGER PRIMARY KEY, t INTEGER NOT NULL, sys INTEGER NOT NULL, isk REAL NOT NULL, loss INTEGER NOT NULL, data TEXT NOT NULL)');
   for (const [id, loss, corp] of [[1, 0, 98335809], [2, 0, 5], [3, 1, 98335809]]) await db.prepare('INSERT INTO our_kill VALUES(?,?,?,?,?,?)').bind(id, Math.floor(Date.now() / 1000) - 3600, 30002537, 5e9, loss, JSON.stringify({ v: [1, loss ? corp : 77, 99, 11567, 0], a: [[2, loss ? 77 : corp, 99, 587, 1, 1]] })).run();

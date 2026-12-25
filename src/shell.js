@@ -1,4 +1,4 @@
-/* offers: UI, PINS, readJson, el, btn, TITLES, renderTabs, showSub, setPanelOpen, openTool, closeTop, onMapClick, ACT, loadActivity, hereSys, hudSys, select, openSystem, renderSystem, drawPins, ctxOpen, closeCtx, openCtx, renderShell, bindShell */
+/* offers: UI, PINS, readJson, el, btn, TITLES, renderTabs, showSub, setPanelOpen, openTool, closeTop, onMapClick, ACT, loadActivity, hereSys, hudSys, select, openSystem, renderSystem, drawPins, ctxOpen, closeCtx, openCtx, renderHud, renderShell, bindShell */
 /* shell: tabs, map tools, layers, HUD, System panel, pins, right-click menu (M6) */
 const ICON = {
   layers: '<path d="M3 6l6-2.5 6 2.5 6-2.5v14.5L15 20.5 9 18l-6 2.5z"/><path d="M9 3.5V18M15 6v14.5"/>',
@@ -51,7 +51,7 @@ function openTool(id) {
 function closeTool(id) { UI.open.delete(id); renderTools(); }
 function pressTool(id) {
   if (UI.open.has(id)) { closeTool(id); return; }
-  if (id === 'system') UI.sys = hudSys();
+  if (id === 'system') UI.sys = UI.sel >= 0 ? UI.sel : hudSys(); /* 0.17.98: the system you tapped comes first */
   openTool(id);
 }
 function closeTop() { const id = [...UI.open].pop(); if (id) closeTool(id); } /* Esc: the window opened last */
@@ -101,7 +101,8 @@ function renderHud() {
   sec.style.color = SEC_COLORS[sBand[i]];
   h.append(el('span', 'l', hereSys() >= 0 ? 'You are in' : 'Selected'), el('b', '', sName[i]), sec,
     el('span', '', 'Kills ' + (a ? a.ship : '—')), el('span', '', 'Jumps ' + (a ? a.jumps : '—')));
-  h.title = a ? 'Ship kills and jumps in the last hour. Click for the System panel.' : 'Click for the System panel' + (ACT.failed ? ' (kills and jumps could not be loaded).' : ' and to load kills and jumps.');
+  const w = dangerOf(i); if (w) h.append(el('span', 'dgr', FLAG_NAME[w.type])); /* 0.17.98 */
+  h.title = w ? FLAG_NAME[w.type] + ' (' + w.src + '): ' + w.text + '. Click for the System panel.' : a ? 'Ship kills and jumps in the last hour. Click for the System panel.' : 'Click for the System panel' + (ACT.failed ? ' (kills and jumps could not be loaded).' : ' and to load kills and jumps.');
 }
 function openSystem(i) { UI.sys = i; openTool('system'); }
 function renderSystem() {

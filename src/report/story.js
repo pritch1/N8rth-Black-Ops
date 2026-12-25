@@ -16,7 +16,7 @@ function buildStory() {
   const opener = fill(pick(ST.open), { sys: sys(K[0].s), t: clk(K[0].t) });
   const f = K[0], first = 'First blood goes to ' + (f.v === 'A' ? 'them' : f.v === 'B' ? 'us' : 'a third party') + ': ' + sh(f) + ' (' + pn(f) + ') at ' + clk(f.t) + '.' + (f.v === 'A' ? ' Apparently we were the bait.' : '');
   const effLine = ST.eff.find((x) => eff >= x[0])[1], bye = pick(ST.bye), bye2 = pick(ST.bye.filter((x) => x !== bye));
-  const tally = tot(N.iskK) + ' destroyed (' + N.wins.length + ' ships), ' + tot(N.iskL) + ' lost (' + N.losses.length + '), ' + eff + '% win. ' + effLine;
+  const tally = tot(N.iskK) + ' destroyed (' + ships(N.wins) + '), ' + tot(N.iskL) + ' lost (' + ships(N.losses) + '), ' + eff + '% win. ' + effLine;
   const best = N.best, ouch = N.ouch, foot = bye + ' ' + bye2 + ' Fly safe!';
   const bestL = best ? sh(best) + ' (' + pn(best) + ', ' + tot(best.isk) + ') was the kill of the night' + (natk(best) >= 10 ? ', with ' + natk(best) + ' pilots on it' : '') + '. ' + fill(pick(ST.theirs), { p: pn(best) }) : '';
   const ouchL = ouch ? 'Our biggest bill: ' + sh(ouch) + ' (' + pn(ouch) + ', ' + tot(ouch.isk) + '). ' + fill(pick(ST.ours), { p: pn(ouch) }) : '';
