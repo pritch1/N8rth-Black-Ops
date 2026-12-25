@@ -12,7 +12,7 @@ function moveGroup(id) {
 async function showSides(parts) { /* 0.17.71: no reload. The kills already read are added up again and the address is swapped in place. */
   const n = ++moveN, src = cardSrcNow().replace(/&s=.*$/, '') + (parts.length ? '&s=' + parts.slice(0, 60).join(',') : '');
   Q = '?' + src; CODE = ''; hideP = null;
-  const d = await build(GOT); if (n !== moveN) return;
+  let d; do { d = await build(GOT); if (n !== moveN) return; } while (d.loot && !GOT.loot); /* the loot came in while the names were read: once more, with it */
   D = d; setPlaying(false); showData();
   const c = bareRep(src) ? '' : await codeFor(src); if (n !== moveN) return;
   CODE = c; const was = reportText();

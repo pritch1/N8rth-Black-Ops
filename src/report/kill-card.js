@@ -13,7 +13,7 @@ const tile = (lab, val, col) => '<div class="tile"><b' + (col ? ' style="color:'
 function vcard(k, label) {
   const ours = k.v === 'A', other = k.v === 'C';
   const line = ours ? 'Ours. We lost it.' : other ? 'A third party\'s ship' : tagline(k), labc = ours ? COL.B : other ? COL.C : COL.A;
-  const split = k.drop === null ? '<div class="sub nr" style="margin-top:8px">dropped / destroyed: could not be read</div>' :
+  const split = k.drop === null ? '<div class="sub nr" style="margin-top:8px">' + (D.loot ? 'Reading what dropped…' : 'dropped / destroyed: could not be read') + '</div>' :
     '<div class="tiles">' + tile('Destroyed', k.isk - k.drop, COL.B) + tile('Dropped', k.drop, COL.C) + (k.fit > 0 && k.hull > 0 && k.fit > k.hull ? tile('Modules', k.fit - k.hull) + tile('Ship (est.)', k.hull) : '') + '</div>' + (D.demo ? '<div class="sub">demo split</div>' : '');
   const arr = N.arrive !== null && (D.demo || D.arriveReal) && k.t >= N.arrive ? ' · ' + dur(k.t - N.arrive) + ' after the first bridger' : '', na = k.n || k.at.length;
   return '<div class="vc k">' + (label ? '<div class="kick" style="margin-bottom:10px">' + E(label) + '</div>' : '') +
@@ -24,7 +24,7 @@ function vcard(k, label) {
 }
 /* the fit: what was in the slots, and what of it dropped. The names are asked from EVE when somebody opens it */
 const SLOTS = [['High slots', 27, 34], ['Mid slots', 19, 26], ['Low slots', 11, 18], ['Rigs', 92, 99], ['Subsystems', 125, 132]];
-function fitBox(k) { const zk = k.id && !D.demo ? '<div class="tools"><a class="btn" target="_blank" rel="noopener noreferrer" href="https://zkillboard.com/kill/' + (+k.id) + '/">Open on zKillboard</a></div>' : ''; return ((k.fi || []).some((x) => x[2]) ? '<details class="fitb" data-fit="' + k.i + '"><summary>Show the fit</summary><div>Reading the names…</div></details>' : '') + zk; }
+function fitBox(k) { const zk = k.id && !D.demo ? '<div class="tools"><a class="btn" target="_blank" rel="noopener noreferrer" href="https://zkillboard.com/kill/' + (+k.id) + '/">Open on zKillboard</a></div>' : ''; return ((k.fi || []).some((x) => x[2]) ? '<details class="fitb" data-fit="' + k.i + '"><summary>Show the fit</summary><div>Reading the names…</div></details>' : D.loot && k.id ? '<div class="sub nr">Reading the fit from EVE…</div>' : '') + zk; }
 const isAmmo = (n) => (/ (Script|S|M|L|XL|Missile|Torpedo|Rocket|Bomb|Probe|Paste)$|Cap Booster \d+$/.test(n) ? 1 : 0); /* a crystal, a script or a last round is single too */
 async function fitShow(el) {
   const d = D, k = d.K[+el.dataset.fit], box = el.querySelector('div'); if (!k || el.dataset.done) return; el.dataset.done = '1';

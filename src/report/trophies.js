@@ -18,10 +18,11 @@ function renderTrophies() {
     if (b) out.push(lootTile(b));
     else out.push(nr('💰 Best drop', 'No dropped item with a market price was found.'));
     out.push(t('📦 Everything dropped', iskS(N.drops), 'across ' + N.wins.length + ' kills', '<div class="ico" style="background:var(--amber);border-color:#fff3;font-size:20px" aria-hidden="true">$</div>')); }
+  else if (D.loot) out.push('<div class="tro"><div class="ico" aria-hidden="true">…</div><div><div class="tt">💰 Best drop</div><div class="tn nr">Reading the loot…</div><div class="ts">EVE is asked for every kill.</div></div></div>');
   else { out.push(nr('💰 Best drop', 'The dropped items could not be read for every kill.')); out.push(nr('📦 Everything dropped', 'Reload to try again.')); }
   if (N.ouch) out.push(t(N.ouch.isk >= 10000 ? '🐅 Tiger King award' : '💥 Lossmail of the night', N.ouch.ship + ' · ' + iskS(N.ouch.isk), N.ouch.vn + ' at ' + mmss(N.ouch.t) + ': ' + (lossLine(N.ouch) || said(N.ouch, ROAST_OUCH)), ico(N.ouch.ship, N.ouch.cls, false, '', N.ouch.sid)));
   $('tro').innerHTML = out.join('');
   rarity();
-  $('dropnote').textContent = D.dropsKnown ? '' : 'The dropped items could not be read for every kill, so those two tiles stay empty rather than guess.'; $('dropnote').hidden = D.dropsKnown;
+  $('dropnote').textContent = D.dropsKnown ? '' : 'The dropped items could not be read for every kill, so those two tiles stay empty rather than guess.'; $('dropnote').hidden = D.dropsKnown || !!D.loot;
 }
 
