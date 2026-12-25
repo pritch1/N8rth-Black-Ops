@@ -75,7 +75,7 @@ const voHas = () => (VO.have ? Object.keys(PRESENTERS).filter((w) => VO.have[w])
 async function voFind() { /* has anybody recorded this report? Asked after it stands on the page; without an answer there is simply no Listen */
   const no = ++VO.ask, d = D; let key = '', v = null; if (d.demo || !d.K.length || !window.crypto || !crypto.subtle) return;
   try { key = await voKey(); v = (await jget(voUrl() + key, {}, 15000)).voices; } catch (_) { /* then without */ }
-  if (no !== VO.ask || d !== D) return; if (WORDS_ON && $('voWords')) $('voWords').dataset.key = key;
+  if (no !== VO.ask || d !== D) return; if (WORDS_ON && $('voWords')) $('voWords').textContent = JSON.stringify(Object.assign({ key }, voWords())); /* the maker files the recording under this */
   VO.key = key; VO.have = v && typeof v === 'object' ? v : null; if (!voHas().length) VO.have = null; document.body.classList.toggle('no-voice', !VO.have); if (VO.have) voDraw();
 }
 function voReady() { /* another report, or a group moved: what was being read is no longer true */

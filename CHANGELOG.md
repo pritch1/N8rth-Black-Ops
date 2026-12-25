@@ -1,6 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
-0.17.96 | 2026-12-25 | Listen plays our own recordings: the report read aloud by the presenters who have read it, sentence by sentence in step with the replay, also with the screen of the phone off. No more voices of the phone itself. A report nobody has read has no Listen button.
+0.17.97 | 2026-12-25 | Listen plays our own recordings: the report read aloud by the presenters who have read it, sentence by sentence in step with the replay, also with the screen of the phone off. No more voices of the phone itself. A report nobody has read has no Listen button.
 0.17.95 | 2026-12-24 | The report read aloud says more in less time: shorter lines, one to three jokes at most and only where the moment is worth it, none on some evenings. Friday speaks slower, jokes less and hardly says "boss"; Wednesday is darker and pauses less.
 0.17.94 | 2026-12-24 | The hunt: each side has what it destroyed under its own name; clearer pilot numbers; the top fits tablets; on a phone the replay says what just died; one picture for each hull; the replay opens on the kill of the night. A voice on its way shows the bird in its ring of runes.
 0.17.93 | 2026-12-24 | The five presenters: 251 jokes of their own about EVE, a few in each report and spread out, so no two evenings sound the same; the facts are said plainly.
