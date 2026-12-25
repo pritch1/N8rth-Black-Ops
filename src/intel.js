@@ -1,4 +1,4 @@
-/* offers: bluesFail, bluesFrom, bluesOut, setBlues, bluesReturn, MK_TYPES, HB_KIND, IN, inUrl, esiQ, sysId, saveIntel, blueAlliances, sovOf, harbourOf, esiJson, loadSov, loadOwn, FLAG_NAME, intelChanged, feedTick, startIntel, intelTick, onScreen, drawIntel, intelRows, intelActions, dangerOf, renderIntel, bindIntel */
+/* offers: bluesFail, bluesFrom, bluesOut, setBlues, bluesReturn, MK_TYPES, HB_KIND, IN, inUrl, esiQ, sysId, saveIntel, blueAlliances, sovOf, harbourOf, esiJson, loadSov, loadOwn, FLAG_NAME, intelChanged, feedTick, startIntel, stopIntel, intelTick, onScreen, drawIntel, intelRows, intelActions, dangerOf, renderIntel, bindIntel */
 /* intel: threat intel (M9). Sovereignty, hourly kills/jumps flags (camp / gang), blues, harbours (Keepstar / Fortizar / blue sov),
    avoid list, markers with 2-hour expiry (cyno jammers permanent), hunter zones, alerts for new flags on route / in range,
    and a live kill feed: our Cloudflare worker first, zKillboard R2Z2 read directly from the browser as fallback (experimental).
@@ -171,10 +171,12 @@ function checkAlerts(was) { /* was: the route drawn before this news; the safe r
   fresh.sort((a, b) => b.text.includes('on your route') - a.text.includes('on your route'));
   IN.alerts = fresh.concat(IN.alerts).slice(0, 30); IN.alertCount = (IN.alertCount || 0) + 1;
   saveIntel();
-  flash(fresh[0].text + (fresh.length > 1 ? ' And ' + (fresh.length - 1) + ' more: see Intel.' : ''), 9000);
+  flash(fresh[0].text + (fresh.length > 1 ? '. And ' + (fresh.length - 1) + ' more: see Intel.' : ''), 9000);
   try { if (window.Notification && Notification.permission === 'granted' && document.hidden) new Notification('NØRTH-BLACK-OPS', { body: fresh[0].text }); } catch (_) { /* not available */ }
 }
-function intelChanged() { const was = onRoute(); computeFlags(); computeZone(); if (TG.t >= 0) { computePlan(); renderPlan(); computeGates(); renderGates(); } checkAlerts(was); renderIntel(); renderHud(); invalidateFx(); if (UI.open.has('system')) renderSystem(); }
+function intelChanged() { const was = onRoute(), had = plShown(); computeFlags(); computeZone(); if (TG.t >= 0) { computePlan(); renderPlan(); computeGates(); renderGates(); if (plShown() !== had || IN.fold !== TG.t) { IN.fold = TG.t; renderTarget(); } } checkAlerts(was); renderIntel(); renderHud();
+  const sig = RG.list.filter((i) => dangerOf(i)).map((i) => i + dangerOf(i).type).join(); if (sig !== IN.rangeSig) { IN.rangeSig = sig; renderPanel(); } /* the Range list names the danger too */
+  invalidateFx(); if (UI.open.has('system')) renderSystem(); }
 
 /* ---------- live kill feed ---------- */
 async function feedWorker() {
@@ -188,6 +190,7 @@ async function feedWorker() {
 }
 async function feedDirect() { /* zKillboard R2Z2 straight from the browser; camps worked out here from the last hour */
   const F = IN.feed, base = 'https://r2z2.zkillboard.com/ephemeral/';
+  if (Date.now() - (F.readAt || 0) > 200000) F.seq = 0; F.readAt = Date.now(); /* after a pause: start at the newest, not hours behind */
   if (!F.seq) { const r = await fetch(base + 'sequence.json', { cache: 'no-store' }); if (!r.ok) throw new Error('R2Z2 HTTP ' + r.status); F.seq = +(await r.json()).sequence - 5; }
   for (let n = 0; n < 10; n++) {
     const r = await fetch(base + (F.seq + 1) + '.json', { cache: 'no-store' });
@@ -204,6 +207,8 @@ async function feedDirect() { /* zKillboard R2Z2 straight from the browser; camp
   for (const [s, g] of by) { const rep = [...g.att.values()].filter((x) => x >= 2).length; if (g.n >= 3 && g.att.size >= 3 && rep >= 2) camps.push({ systemId: s, killmails: g.n, attackers: g.att.size, repeatedAttackers: rep }); }
   F.data = { generatedAt: now, camps, fights: [], gangs: [] }; F.at = now; F.mode = 'direct'; F.err = '';
 }
+const wakesPilot = () => { try { return !!(IN.cfg.alert && window.Notification && Notification.permission === 'granted'); } catch (_) { return false; } }; /* an alert reaches a pilot who is in the game: then a hidden page may not be slow */
+function stopIntel() { IN.started = false; clearInterval(IN.timer); clearTimeout(IN.feedTimer); IN.feedTimer = 0; IN.flags = new Map(); IN.feed.data = null; intelChanged(); } /* logged out: nothing more is asked */
 async function feedTick() {
   clearTimeout(IN.feedTimer); IN.feedTimer = 0; IN.feedAt = Date.now();
   if (!IN.cfg.feed || !IN.started) { IN.feed.mode = 'off'; renderIntel(); return; }
@@ -218,7 +223,7 @@ async function feedTick() {
     catch (e2) { IN.feed.mode = 'failed'; IN.feed.err = 'Live feed unavailable (' + (why || 'server') + '; zKillboard: ' + e2.message + '). Using hourly ESI data only.'; IN.feed.fails++; next = 120000; }
   }
   intelChanged();
-  if (IN.cfg.feed) IN.feedTimer = setTimeout(feedTick, IN.testDelay || (document.hidden ? 300000 : next));
+  if (IN.cfg.feed) IN.feedTimer = setTimeout(feedTick, IN.testDelay || (document.hidden && !wakesPilot() ? 300000 : next));
 }
 
 /* ---------- start / tick ---------- */
@@ -377,7 +382,7 @@ function bindIntel() {
   const numIn = (id, key, a, b) => $(id).addEventListener('change', () => { const v = +$(id).value; if (!(v >= a && v <= b)) { $(id).value = c[key]; flash('Use a number from ' + a + ' to ' + b + '.'); return; } c[key] = v; saveIntel(); intelChanged(); });
   numIn('inReach', 'reach', 1, 20); numIn('inCampShips', 'campShips', 1, 99); numIn('inCampPods', 'campPods', 0, 99); numIn('inGangShips', 'gangShips', 1, 999);
   $('subtabs').addEventListener('click', (e) => { const b = e.target.closest('[data-sub="intel"]'); if (b) startIntel(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && IN.started) { intelTick(); if (Date.now() - (IN.feedAt || 0) > 60000) feedTick(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && IN.started) { intelTick(); kbStart(true); if (Date.now() - (IN.feedAt || 0) > 60000) feedTick(); } });
   renderIntel();
   if (c.auto) startIntel();
 }

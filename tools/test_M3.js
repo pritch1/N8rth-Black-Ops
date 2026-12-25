@@ -301,6 +301,7 @@ async function dragMap(page, dx, dy) {
   check('Log out: state out, tokens gone from memory and storage', m.state === 'out' && !m.hasAccess && !m.hasRefresh && (await page.evaluate(() => localStorage.getItem('nbo.auth'))) === null);
   check('after logout: button, pin, arrow, follow row all gone; origin stays as it was', !(await page.isVisible('#locBtn')) && !(await rect(page, '#mePin')) && !(await rect(page, '#meEdge')) && !(await page.isVisible('#followRow')) && (await page.evaluate(() => window.__nbo.RG.origin === window.__nbo.idx('Jita'))));
   const nEsi = S.esi.length; await sleep(1000);
+  check('after logout intel stops asking as well (0.17.98)', await page.evaluate(() => !__nbo.intel.IN.started && !__nbo.intel.IN.feedTimer));
   check('after logout no more requests go to ESI', S.esi.length === nEsi);
   await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await sleep(400);
   check('after logout + reload you stay logged out', (await me(page)).state === 'out');

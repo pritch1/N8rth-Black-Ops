@@ -2,7 +2,7 @@
 
   python make.py words.json outdir [presenter ...]
 words.json is what the report page shows with words=1. MODELS (environment) is the folder with the open models; PRIVATE a folder that is
-never in this repository: a presenter who lends us his own voice, with his permission. Without it he is left out.
+never in this repository, with extra voices. Without it they are left out.
 Says nothing about the fight on the screen: the log of a public repository is public."""
 import sys, os, json, re, subprocess, difflib, time
 import numpy as np, soundfile as sf

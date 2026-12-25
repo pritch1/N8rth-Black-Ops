@@ -47,7 +47,8 @@ const kbNeeded = () => UI.open.has('kills') || KB.me.open || (IN.started && (LY.
 async function kbTick() {
   clearTimeout(KB.timer); KB.timer = 0;
   if (!kbNeeded()) return;
-  KB.timer = setTimeout(kbTick, 60000);
+  const eager = OP.cfg.watch.length > 0 && OP.cfg.watchOn, open = UI.open.has('kills') || KB.me.open || UI.open.has('system');
+  KB.timer = setTimeout(kbTick, eager ? 60000 : document.hidden ? 300000 : open ? 60000 : 120000); /* 0.17.98: only marks on the map: every two minutes; nobody looking: every five */
   if (KB.busy) return;
   KB.busy = true;
   try {
@@ -67,7 +68,7 @@ async function kbTick() {
   if (UI.open.has('system') && (IN.started || KB.at)) loadHistory();
 }
 function kbChanged() { opsOnKills(); renderBr(); renderBrWin(); if (UI.open.has('kills')) renderKills(); if (UI.open.has('system')) renderSystem(); if (KB.me.open) renderStats(); invalidateFx(); }
-function kbStart() { if (!KB.timer && !KB.busy) kbTick(); }
+function kbStart(look) { /* look: a pilot is looking at it now, so nothing older than a minute */ if (!KB.busy && (!KB.timer || ((look || UI.open.has('kills') || KB.me.open) && Date.now() - KB.at > 60000))) kbTick(); }
 
 /* ---------- names (characters, corporations, alliances, ship types) via ESI /universe/names ---------- */
 function kbName(id, fallback) {

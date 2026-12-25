@@ -421,7 +421,7 @@ h1 i{font-style:normal;color:var(--accent);opacity:.75}
 .hun{flex:1;display:grid;grid-template-columns:1fr auto;gap:1px 8px;text-align:left;border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:4px 4px;border-radius:6px}
 .hun:hover{background:#0f1c2c}.hun span{font-size:11.5px;color:var(--muted)}.hun .hd{font:600 11.5px var(--mono);text-align:right}.hun .st{font:10px var(--mono);text-align:right}
 .dgr,.rw .fu.dgr{color:#ff9a8f;font-weight:700}
-.tgfold summary{cursor:pointer;padding:9px 0;color:var(--muted);font-size:13px}
+.tgo .tgfold summary{cursor:pointer;padding:9px 0;color:var(--muted);font-size:13px;text-transform:none;letter-spacing:0}
 .hub input.num,.pb input.num{flex:0 0 auto;width:52px}
 .btn.warn{border-color:#8a3b2a;color:#ffb3a0}
 #huPins{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden}

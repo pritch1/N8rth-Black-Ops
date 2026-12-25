@@ -3,8 +3,8 @@ import { cors, reply } from "./site.js";
 
 /* In the store:  "v:<key>" = { jarvis: { m: made (ms), s: seconds, b: [[t, [[sentence, from s, to s], ...]], ...] }, ... }   t = minutes into the report
                   "s:<key>:<who>" = the mp3        "p:<sha256 of a pass>" = who may put recordings in, for a day at most (written by the lead, never by this server)
-   <key> is made by the page from the number of every kill in the report and the side it is on. So nobody finds a recording without having the report,
-   and a recording is never played over other facts than the ones it tells. A recording that nobody makes again goes away after KEEP_S. */
+   <key> is made by the page from the number of every kill in the report and the side it is on. A recording holds nothing the public killmails do not say. It is
+   never played over other facts than the ones it tells. A recording that nobody makes again goes away after KEEP_S. */
 export const READERS = ["jarvis", "wednesday", "friday", "wizard", "correspondent"], KEEP_S = 200 * 86400, MAX_SOUND = 2000000, MAX_WORDS = 120000;
 const KEY = /^[0-9a-f]{32}$/, asks = new Map(), ASKS_10 = 120; /* questions of one address in ten minutes, per server copy: a listener needs two or three */
 
@@ -46,5 +46,5 @@ export async function voice(request, env, path) {
   if (who) { const b = new Uint8Array(body); if (b.length < 1000 || b.length > MAX_SOUND || !((b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0))) return no("bad_sound", 400); await KV.put("s:" + key + ":" + who, body, { expirationTtl: KEEP_S }); return reply(request, { ok: true, bytes: b.length }); }
   if (body.byteLength > MAX_WORDS) return no("too_long", 400);
   let v = null; try { v = clean(JSON.parse(new TextDecoder().decode(body))); } catch (_) { /* not JSON */ } if (!v) return no("bad_words", 400);
-  await KV.put("v:" + key, JSON.stringify(v), { expirationTtl: KEEP_S }); return reply(request, { ok: true, voices: Object.keys(v) });
+  v = { ...((await KV.get("v:" + key, "json")) || {}), ...v }; /* the other presenters of this report stay */ await KV.put("v:" + key, JSON.stringify(v), { expirationTtl: KEEP_S }); return reply(request, { ok: true, voices: Object.keys(v) });
 }

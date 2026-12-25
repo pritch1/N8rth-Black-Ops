@@ -1,6 +1,9 @@
 /* Playwright harness: serves dist/ on localhost, blocks every outside request (or answers it from `mocks`),
    and records page errors. M1 has no network calls, so any outside request is a failure. */
-const { chromium } = require('playwright');
+const pw = require('playwright').chromium;
+/* The browser itself may not leave this computer either: it likes to open a connection to the next page's server before a test can answer for it. */
+const SHUT = ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost'];
+const chromium = { ...pw, launch: (o = {}) => pw.launch({ ...o, args: [...(o.args || []), ...SHUT] }) };
 const http = require('http'), fs = require('fs'), path = require('path');
 
 const DIST = path.join(__dirname, '..', 'dist');
