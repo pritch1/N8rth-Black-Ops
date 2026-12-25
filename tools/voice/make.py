@@ -85,10 +85,11 @@ def perform(who, beats, out):
         eng = once('st', supertonic) if c['eng'] == 'st' else once(c['eng'], lambda: kokoro(us, once('lex' + c['eng'], lambda: lexicon(us, [W.spoken(s) for b in ALL for s in b['s']]))[0]))
         one = lambda i, j, text: say(eng, who, text)
     for i, b in enumerate(beats):
-        for j, s in enumerate(b['s']):
-            x, sr = one(i, j, W.spoken(s)); pause = c['beat'] if j == len(b['s']) - 1 else c['punch'] if j + 1 == b.get('j') else c['gap']
-            if len(x): parts.append([i, j, round(at / sr, 2), round((at + len(x)) / sr, 2)])
-            for y in (x, np.zeros(int(sr * pause), 'f4')) if len(x) else (): bits.append(y); at += len(y)
+        got = [(j, *one(i, j, W.spoken(s))) for j, s in enumerate(b['s'])]; got = [(j, x, r) for j, x, r in got if len(x)]  # no sound of its own: said together with the one before
+        for k, (j, x, sr) in enumerate(got):
+            pause = c['beat'] if k == len(got) - 1 else c['punch'] if got[k + 1][0] == b.get('j') else c['gap']
+            parts.append([i, j, round(at / sr, 2), round((at + len(x)) / sr, 2)])
+            for y in (x, np.zeros(int(sr * pause), 'f4')): bits.append(y); at += len(y)
     raw = f'{out}/{who}.wav'; sf.write(raw, np.concatenate(bits), sr)
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', raw, '-af', (RADIO if c.get('radio') else '') + 'loudnorm=I=-16:TP=-1.5:LRA=11', '-ar', '24000', '-ac', '1', '-c:a', 'libmp3lame', '-b:a', '48k', f'{out}/{who}.mp3'], check=True)
     return parts, at / sr

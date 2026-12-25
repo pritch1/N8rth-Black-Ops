@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-report-version" content="0.17.95">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SC9zN7Y1CcmNlIIMWlA+Obphnw6XQRDlOjFW/BsmxKk='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-report-version" content="0.17.96">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/hIRfbYaDu4KX1o1FaggcKfX8lpDXRPsXsTgS/K3QN0='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; media-src https://north-black-ops-intel.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -387,12 +387,11 @@ body.look-hunt main.wrap{max-width:1440px;padding-left:0;padding-right:0}body.lo
 .vring.any .arc{stroke-dasharray:22 78;transform:none;transform-origin:200px 200px;animation:ldspin 1.6s linear infinite}@media (prefers-reduced-motion:reduce){.vring .runes,.vring.any .arc{animation:none}}
 .voc{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.vo button{min-height:44px;padding:6px 14px;border-radius:9px;border:1px solid #2a4058;background:#0f1b2b;color:#d6e2ee;font:inherit;cursor:pointer}.vo button:hover{border-color:#5fb4d6}
 #voPlay{min-width:104px;background:#5fb4d6;border-color:#5fb4d6;color:#04121b}
-.vow{display:flex;gap:0;border:1px solid #2a4058;border-radius:9px;overflow:hidden}.vow button{border:0;border-radius:0;background:transparent}.vow button+button{border-left:1px solid #2a4058}.vow button[aria-pressed=true]{background:#17384a;color:#9fdcf5}
-#voX{margin-left:auto;min-width:44px;padding:6px}
-.vos{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:10px}.vos[hidden]{display:none}.vos label{display:flex;align-items:center;gap:8px;min-width:0}.vos select{min-height:44px;max-width:min(60vw,360px);padding:4px 8px;border-radius:9px;border:1px solid #2a4058;background:#0a111b;color:#d6e2ee;font:inherit}.vos input{width:150px;accent-color:#5fb4d6}
-body.voice-on{padding-bottom:210px}body.voice-on .ksheet{bottom:var(--vo,210px);max-height:calc(100vh - var(--vo,210px) - 12px)}body.no-voice [data-listen],body.look-hunt #lsTop{display:none}#lsTop{padding:5px 14px;cursor:pointer;background:#5fb4d6;border-color:#5fb4d6;color:#04121b}
-@media (max-width:760px){#lsTop{min-height:40px}.vo p{font-size:17px;min-height:3.9em}.vow{order:3;flex:1 1 100%;display:grid;grid-template-columns:1fr 1fr}.vow button{padding:6px 4px;font-size:14.5px}.vow button:nth-child(odd){border-left:0}.vow button:last-child:nth-child(odd){grid-column:1/-1}.vow button:nth-child(n+3){border-top:1px solid #2a4058}body.voice-on{padding-bottom:345px}}
-.vo.wait .vow,.vo.wait #voSet,.vo.wait #voBack{display:none}
+#voX{margin-left:auto;min-width:44px;padding:6px}#voPlay,#voSpeed{white-space:nowrap}
+.vow{display:flex;gap:6px;margin-top:8px;overflow-x:auto;scrollbar-width:none}.vow[hidden]{display:none}.vow::-webkit-scrollbar{display:none}.vow button{flex:1 0 auto;white-space:nowrap;background:transparent}.vow button[aria-pressed=true]{border-color:#5fb4d6;background:#17384a;color:#cdeffc}
+body.voice-on{padding-bottom:calc(var(--vo,190px) + 12px)}body.voice-on .ksheet{bottom:var(--vo,190px);max-height:calc(100vh - var(--vo,190px) - 12px)}body.no-voice [data-listen],body.look-hunt #lsTop{display:none}#lsTop{padding:5px 14px;cursor:pointer;background:#5fb4d6;border-color:#5fb4d6;color:#04121b}
+@media (max-width:760px){#lsTop{min-height:40px}.vo p{font-size:17px;min-height:3.9em}.vo button{padding:6px 12px}}
+.vo.wait .vow,.vo.wait #voSpeed,.vo.wait #voBack{display:none}
 body.look-hunt .vo,body.look-hunt .ksheet{font-family:"NBO Barlow",system-ui,sans-serif;font-weight:500}
 @font-face{font-family:"NBO Runic";src:url(art/runic.woff2) format("woff2");font-display:block}
 #load{position:fixed;inset:0;z-index:90;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#0d1724 0%,#070b12 70%);color:#eef5fb;transition:opacity .55s ease}
@@ -444,7 +443,7 @@ body.look-hunt .vo,body.look-hunt .ksheet{font-family:"NBO Barlow",system-ui,san
 <body>
 <header class="top"><div class="wrap">
   <div class="brand"><a class="home" href="index.html" title="Back to the map" aria-label="Back to the map"><img alt="" width="36" height="36" decoding="async" referrerpolicy="no-referrer" src="https://images.evetech.net/corporations/98335809/logo?size=64" srcset="https://images.evetech.net/corporations/98335809/logo?size=64 1x, https://images.evetech.net/corporations/98335809/logo?size=128 2x"></a><div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div></div>
-  <div><a class="chip back" href="index.html">← Map</a> <button type="button" class="chip back" id="lsTop" data-listen>Listen</button> <a class="chip back" id="toBuild" href="build.html">＋ Build a report</a> <span class="seg lookseg" id="lookSeg" role="group" aria-label="How the report looks"><button type="button" data-look="classic" aria-pressed="true">Classic</button><button type="button" data-look="hunt" aria-pressed="false">The hunt</button></span> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.95</span></div>
+  <div><a class="chip back" href="index.html">← Map</a> <button type="button" class="chip back" id="lsTop" data-listen>Listen</button> <a class="chip back" id="toBuild" href="build.html">＋ Build a report</a> <span class="seg lookseg" id="lookSeg" role="group" aria-label="How the report looks"><button type="button" data-look="classic" aria-pressed="true">Classic</button><button type="button" data-look="hunt" aria-pressed="false">The hunt</button></span> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.96</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
   <a href="#hero">Result</a><a href="#sides">Sides</a><a href="#trophies">Trophies</a><a href="#roam" id="navRoam" hidden>Roam</a><a href="#fight">Fight</a><a href="#ships">Ships</a><a href="#bridge">Bridge</a><a href="#camp">Campaign</a><a href="#share">Share</a>
@@ -569,12 +568,12 @@ body.look-hunt .vo,body.look-hunt .ksheet{font-family:"NBO Barlow",system-ui,san
   <div class="sub warn" style="margin-top:6px">Pilots seen = in the fleet record or on a public killmail. A pilot who was OFF or HIDDEN shows only if a killmail names them.</div>
 </section>
 
-<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.95 · ship and pilot pictures © CCP Games.</footer>
+<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.96 · ship and pilot pictures © CCP Games.</footer>
 </main>
 <div class="ksheet" id="ksheet" role="dialog" aria-label="Kill card" hidden><button class="btn ksx" id="ksX" type="button" aria-label="Close the kill card">✕</button><div id="kcard"></div></div>
 <div class="vo" id="vo" role="region" aria-label="The report, read to you" hidden><div class="vwait" id="voWait" role="status" hidden><span class="vring"><svg viewBox="0 0 400 400" aria-hidden="true"></svg><img alt="" src="art/phoenix.webp"></span><span id="voWaitT"></span></div><p id="voText"></p>
-  <div class="voc"><button type="button" id="voPlay">Listen</button><button type="button" id="voBack" hidden>From the start</button><div class="vow" id="voWho" role="group" aria-label="Who reads it"></div><button type="button" id="voSet" aria-expanded="false" aria-controls="voMore">Voice</button><button type="button" id="voX" aria-label="Close">✕</button></div>
-  <div class="vos" id="voMore" hidden><label>Voice <select id="voVoice"></select></label><label>Speed <input type="range" id="voSpeed" min="0.7" max="1.4" step="0.05"></label></div></div>
+  <div class="voc"><button type="button" id="voPlay">Listen</button><button type="button" id="voBack" hidden>From the start</button><button type="button" id="voSpeed">Speed 1x</button><button type="button" id="voX" aria-label="Close">✕</button></div>
+  <div class="vow" id="voWho" role="group" aria-label="Who reads it"></div></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -1760,7 +1759,7 @@ function huntClick(b) {
    never more than `jokes` in one report. A bank is there to choose from, not to be used up. tools/test_M17x.js checks all of this. House rules: short (72 letters at most);
    the joke is on us, on them or on the ship, never on a named pilot; nothing said as fact that is not in the kills; no fixed greeting or sign-off. */
 const PRESENTERS = {
-  jarvis: { name: 'J.A.R.V.I.S.', rate: 0.94, pitch: 0.94, male: true, jokes: 2,
+  jarvis: { name: 'J.A.R.V.I.S.', jokes: 2,
     open: ['{sys}, {t} EVE time. We were not invited. We went anyway.', 'The report from {sys}. It begins at {t}, and it does not stay polite for long.', '{sys}, {t}. I have been through every killmail, so you do not have to.', 'Good evening. {sys}, from {t}. The losses are in a separate folder.', 'The briefing on {sys}, starting at {t}. Do sit down.', '{sys}, {t}. It was described to me as a quick roam.'],
     firstB: ['First blood is ours. {Aship}.', 'We open with {aship}. Efficient.', '{Aship} of theirs is the first to go.'], firstA: ['They strike first. We lose {aship}.', 'First blood goes to them. {Aship}, one of ours.', 'It begins with a loss. {Aship}.'], firstC: ['The first ship to die is {aship}, and it belongs to neither side. Awkward.'],
     firstT: ['The first ship to die is {aship}, one of theirs, though the honour goes to somebody else.'], firstR: ['The first ship on their killmails is {aship}.'],
@@ -1787,7 +1786,7 @@ const PRESENTERS = {
       grind: ['I used the time to tidy your overview.', 'I sorted your ammunition. Most of it is the wrong kind.', 'I read the patch notes. You would not like them.', 'I watched local. Local watched me.', 'Somewhere, a miner did not notice any of this.', 'I rearranged the hangar by colour.'],
       best: ['That one will be linked in local for some time.'], ouch: ['I have hidden the receipt.', 'We do not speak of it.'], lobby: ['Implants, I am told, are only money.'] } },
   /* darker than the others, and hard on us; a little of the series she comes from, only in lines that also work without it */
-  wednesday: { name: 'Wednesday', rate: 0.88, pitch: 0.86, male: false, jokes: 3,
+  wednesday: { name: 'Wednesday', jokes: 3,
     open: ['{sys}, {t}. Pay attention. I will not repeat this.', 'At {t}, in {sys}, things began to die. I was finally interested.', '{sys}, {t}. They came for a fight. I came for the wreckage.', '{sys}, {t}. Space is cold, dark and empty. It feels like home.', 'It began at {t}, in {sys}. Everything after that was avoidable.', '{t}, {sys}. Somebody undocked. They always do.'],
     firstB: ['We kill first. {Aship}.', 'First to die is {aship}, one of theirs.', 'The first corpse is theirs. {Aship}.'], firstA: ['We die first. {Aship}.', 'First to die is {aship}, one of ours.', 'We open with a loss. {Aship}.'], firstC: ['The first corpse is {aship}. It belongs to nobody we care about.'],
     firstT: ['First to die is {aship}, one of theirs. Somebody else got there before us. Rude.'], firstR: ['The first name on the list is {aship}.'],
@@ -1815,7 +1814,7 @@ const PRESENTERS = {
       best: ['I kept the killmail. Other girls keep flowers.', 'I would have it stuffed.'], ouch: ['Do not send flowers. Send isk.', 'I will light a candle. For warmth.'],
       lobby: ['They wake up elsewhere. I envy them the nap.', 'A clone is a waste of a good ending.', 'Counting them relaxes me.'] } },
   /* the voice in the helmet: quick, warm, to the point. "Boss" once or twice in a report at most, only in the first and last words; one joke */
-  friday: { name: 'Friday', rate: 1, pitch: 1.02, male: false, jokes: 1,
+  friday: { name: 'Friday', jokes: 1,
     open: ['Right, boss. {sys}, {t}. Here is how it went.', 'Report is in. {sys}, from {t}. I tidied it up a bit.', '{sys}, {t}. Get a tea, this one is worth hearing.', 'So, {sys}. It kicks off at {t}. I have cleaned up the comms.', 'Evening, boss. {sys}, {t}. You said one quick fight.', 'Here we go. {t}, {sys}, and local was not happy to see you.'],
     firstB: ['First one is ours. {Aship}.', 'We get there first. {Aship}.', 'You are off the mark. {Aship}, one of theirs.'], firstA: ['They get the first one. {Aship}, one of ours.', 'Not the best start. We lose {aship}.', 'First one down is ours. {Aship}.'], firstC: ['The first one to go is {aship}, and it is with neither of us. Poor thing.'],
     firstT: ['The first one to go is {aship}, one of theirs. Not our doing, but I will take it.'], firstR: ['It starts with {aship}.'],
@@ -1841,20 +1840,20 @@ const PRESENTERS = {
       joinB: ['I am not saying run. I am saying align.'], joinA: ['That is a proper house party.'],
       grind: ['I ran diagnostics on the suit. We do not have a suit.', 'I checked your skill queue. We need to talk.', 'I repainted a hangar. It is still grey.', 'I beat you at station spinning.', 'You own ships in places I cannot pronounce.', 'I put the kettle on. Then I drank all of it.'],
       best: ['That is going in the corp channel.'], ouch: ['Somebody owes somebody a drink.', 'I saw the receipt.'], lobby: ['Free trip home. No luggage.'] } },
-  wizard: { name: 'Bombeldo', rate: 1.04, pitch: 1.02, male: true, jokes: 2,
+  wizard: { name: 'Bombeldo', jokes: 2,
     open: ['Greetings. I am Bombeldo. This is {sys}, at {t}, and I have no idea what I am doing.', 'Greetings. I am Bombeldo. {sys}, {t}. I have a very good plan. It is not a very good plan.', 'Greetings. I am Bombeldo. {sys}, {t}. I only came here for a quiet evening.', 'Greetings. I am Bombeldo. It is {t}, in {sys}. I have undocked. That was the first mistake.', 'Greetings. I am Bombeldo. This is {sys}, at {t}, and everybody is shouting.', 'Greetings. I am Bombeldo. {sys}, {t}. Somebody said there would be content.'],
-    firstB: ['Oh, look. {Aship}. Bong! Not any more.', 'We start with {aship} of theirs. Bong! Lovely.', 'There is {aship}, one of theirs. Bong!'], firstA: ['And they shoot {aship} of ours.', 'First to go is {aship}, one of ours. Ah, shit.', 'We lose {aship}. Already.'], firstC: ['First to go is {aship}, and it is nobody we know. Awkward.'],
+    firstB: ['Oh, look. {Aship}. Bong! Not any more.', 'We start with {aship} of theirs. Bong! Lovely.', 'Bong! And that is {aship}, one of theirs.'], firstA: ['And they shoot {aship} of ours.', 'First to go is {aship}, one of ours. Ah, shit.', 'We lose {aship}. Already.'], firstC: ['First to go is {aship}, and it is nobody we know. Awkward.'],
     firstT: ['First to go is {aship}, one of theirs, and it was not us. Bastards. That was mine.'], firstR: ['We begin with {aship}. As one does.'],
     drop: ['The cyno goes up. {span} later, our first kill. Bong! There he goes.', 'I press the big button. {span} later, we have a kill. Magic.'],
-    capB: ['Their {ship}. Bong! {isk}.', 'Then their {ship} goes. {isk}. Bong!', 'And that is their {ship}, {isk}. What a fucking beautiful kill.', '+Oh, there is another one! Their {ship}, {isk}. Bong!'],
-    capA: ['Ah, fuck. That is our {ship}. {isk}.', 'Oh no. Our {ship}. {isk}.', 'That was our {ship}, {isk}. Shit.', '+Oh, for fuck\'s sake. Our {ship} as well, {isk}.'],
+    capB: ['Bong! There goes their {ship}, {isk}.', 'Then their {ship}, {isk}. Bong, and gone.', 'And that is their {ship}, {isk}. What a fucking beautiful kill.', '+Oh, there is another one! Bong! Their {ship}, {isk}.'],
+    capA: ['Ah, fuck. That is our {ship}, {isk}.', 'Oh no. Our {ship}, {isk}.', 'That was our {ship}, {isk}. Shit.', '+Oh, for fuck\'s sake. Our {ship} as well, {isk}.'],
     capN: ['{n} enemy capitals. I have run out of bongs.'],
-    runB: ['Bong! Bong! Bong! {n} of them, in {span}. {isk}.', 'Then {n} of them die in {span}, {isk}.', '{n} ships, {span}, {isk}. Come on, come on, come on!', '+Oh, we are doing it again! {n} more, in {span}. {isk}.'],
-    runA: ['Oh shit. Oh shit! {n} of ours, in {span}. {isk}.', 'And now {n} of ours are dead, in {span}. {isk}.', 'We lose {n}, in {span}. {isk}.'],
+    runB: ['Bong! Bong! Bong! {n} of them in {span}, {isk}.', 'Then {n} of them die in {span}, {isk}.', '{n} ships, {span}, {isk}. Come on, come on, come on!', '+Oh, we are doing it again! {n} more in {span}, {isk}.'],
+    runA: ['Oh shit. Oh shit! {n} of ours in {span}, {isk}.', 'And now {n} of ours are dead, in {span}, {isk}.', 'We lose {n} in {span}, {isk}.'],
     move: ['Everybody goes to {sys}. I follow them. Very slowly.', 'Next, {sys}. Nobody tells me anything.', 'And off we go, to {sys}.'], joinB: ['Oh. They have friends. {who}, {n} pilots.', 'And here is {who}, {n} pilots. Not for us.', '{who} is here, {n} pilots, on the wrong side.'], joinA: ['Oh, we have friends! {who}, {n} pilots.', '{who} turns up for us, with {n} pilots. Hello! Hello!'],
-    grind: ['Then {span} of shooting. {n} kills.', '{span} go by, with {n} kills.', '{n} kills in {span}.', 'For {span}, not very much. {n} kills.'],
-    best: ['The best one is {aship}[, flown by {p}]. {isk}. Bong!', 'My favourite is {aship}[, flown by {p}]. {isk}.'], ouch: ['We also lost {aship}[, flown by {p}]. {isk}.', 'And {aship} of ours[, flown by {p}]. {isk}. Ouch.'],
-    ouchR: ['We lost {aship}[, flown by {p}]. {isk}.'], tallyR: ['For these pilots, then. {kn} destroyed, {k}. {ln} lost, {l}.'],
+    grind: ['Then {span} of shooting, {n} kills.', '{span} go by, with {n} kills.', '{n} kills in {span}.', 'For {span}, not very much. {n} kills.'],
+    best: ['Bong! The best one is {aship}[, flown by {p}], {isk}.', 'My favourite is {aship}[, flown by {p}], {isk}.'], ouch: ['We also lost {aship}[, flown by {p}], {isk}.', 'And {aship} of ours[, flown by {p}], {isk}. Ouch.'],
+    ouchR: ['We lost {aship}[, flown by {p}], {isk}.'], tallyR: ['For these pilots, then. {kn} destroyed, {k}. {ln} lost, {l}.'],
     lobby: ['{n} pods, back to the lobby.', 'And {n} of them went home in a pod. Bye bye!'],
     tally: ['So, the score. {kn} of theirs, {k}. {ln} of ours, {l}.', 'Right. Counting. {kn} of theirs, {k}. {ln} of ours, {l}.'],
     end: [[75, ['That was a massacre. I feel bad. No, I do not.', 'Fucking hell. That was easy.']], [55, ['We won! I am as surprised as you are.', 'A win. This was the plan all along.']], [45, ['I think that was a draw. I was not really watching.', 'Nobody won. Everybody is poor. Wonderful.']], [0, ['We lost. I regret nothing. I regret some of it.', 'Well. That was a fucking disaster. Same time tomorrow?', 'We lost. It was lag. It was not lag.']]],
@@ -1868,7 +1867,7 @@ const PRESENTERS = {
       grind: ['I may have fallen asleep.', 'Is anybody still there? Hello?', 'I looked out of the window. It is space.', 'I tried to orbit something. It was a planet.', 'I spun my ship for a bit. Very relaxing.', 'I read the fitting guide. I have been doing it all wrong.'],
       best: ['What a stupid, beautiful kill.', 'Did you see that? I was reloading.'], ouch: ['We do not talk about it.', 'My poor little wallet.'], lobby: ['Off you go. Mind the step.', 'It is quicker than the gate, to be fair.'] } },
   /* on air: a joke or two about a big loss or a lull, and otherwise the news */
-  correspondent: { name: 'The Correspondent', rate: 1.02, pitch: 0.94, male: true, jokes: 2,
+  correspondent: { name: 'The Correspondent', jokes: 2,
     open: ['Breaking from {sys}. It is {t}, and residents are advised to stay docked.', 'I am standing in {sys}, it is {t}, and I am standing slightly too close.', 'Good evening from {sys}. It started at {t} as a routine night out.', 'We go live to {sys}, where fighting broke out at {t}.', 'Reports are coming in from {sys}. First shots at {t}, EVE time.', 'Good evening. Tonight, {sys}, and a story that begins at {t}.'],
     firstB: ['The first casualty: {aship}, theirs.', 'It opened with {aship} of theirs exploding.', 'First to fall, {aship} from the other side.'], firstA: ['The first casualty was ours. {Aship}.', 'It opened badly for the home side. {Aship}, gone in the first exchange.', 'First to fall, {aship}, one of ours.'], firstC: ['The first casualty was {aship}, belonging to neither side. Wrong place, wrong time.'],
     firstT: ['The first casualty: {aship}, one of theirs. Our side denies involvement, and for once that is true.'], firstR: ['The first entry in the log is {aship}.'],
@@ -1952,79 +1951,85 @@ function voSay(s) {
   for (const n of (D.sys || []).filter((x) => /\d|-/.test(x)).sort((a, b) => b.length - a.length)) s = s.split(n).join(n.toUpperCase().split('-').map((x) => x.split('').join(' ')).join(' dash '));
   return s.replace(/\bo7\b/gi, 'oh seven').replace(/\bSRP\b/g, 'S R P').replace(/\bFC\b/g, 'fleet commander').replace(/\bISK\b/g, 'isk').replace(/\b(\d\d):(\d\d)\b/g, (m, h, x) => +h + (x === '00' ? ' hundred' : x[0] === '0' ? ' oh ' + x[1] : ' ' + x));
 }
-/* every presenter's words for this report, as the voice maker reads them (tools/voice) */
-const voWords = () => ({ v: 1, words: Object.fromEntries(Object.keys(PRESENTERS).map((who) => [who, voScript(who).map((b) => ({ kind: b.kind, t: b.t, s: b.s.map(voSay), j: b.j }))])) });
-/* ---------- the voice ---------- */
-const WORDS_ON = /[?&]words=1\b/.test(location.search); /* read now: the address becomes a short link once the report is there */
-const VOICE_ON = /[?&]listen=1\b/.test(location.search); /* the presenters' own voices are not built in yet; the phone's voices were turned down, so Listen shows only when asked for in the address */
-const VO = { on: false, open: false, b: 0, s: 0, run: 0, go: 0, script: null, follow: true, gap: 1, bad: 0, u: null, lock: null, cfg: { who: 'jarvis', speed: 1, voice: {} } }, SYN = window.speechSynthesis;
-try { const o = JSON.parse(localStorage.getItem('nbo.presenter') || '{}'); if (PRESENTERS[o.who]) VO.cfg.who = o.who; if (o.speed >= 0.7 && o.speed <= 1.4) VO.cfg.speed = o.speed; if (o.voice && typeof o.voice === 'object') VO.cfg.voice = o.voice; } catch (_) { /* no storage */ }
-const voSave = () => { try { localStorage.setItem('nbo.presenter', JSON.stringify(VO.cfg)); } catch (_) { /* no storage */ } };
-const voVoices = () => { try { return SYN.getVoices().filter((v) => /^en/i.test(v.lang)); } catch (_) { return []; } };
-const HE = /\b(daniel|arthur|oliver|james|ryan|george|alfie|thomas|aaron|alex|fred|gordon|rishi|guy|david|mark|christopher|eric|brian)\b/i, SHE = /\b(serena|hazel|libby|sonia|kate|samantha|victoria|ava|martha|stephanie|karen|moira|tessa|zira|susan|jenny|aria|allison|fiona|maisie)\b/i;
-function voBest(who) { /* the pilot's own choice, else the best English voice on this device for the presenter */
-  const L = PRESENTERS[who], vs = voVoices(), own = vs.find((v) => v.voiceURI === VO.cfg.voice[who]); if (own) return own;
-  const isShe = (v) => SHE.test(v.name) || /female/i.test(v.name), isHe = (v) => !isShe(v) && (HE.test(v.name) || /\bmale\b/i.test(v.name));
-  const score = (v) => ((L.male ? isHe(v) : isShe(v)) ? 8 : (L.male ? isShe(v) : isHe(v)) ? -8 : 0) + (/^en[-_]GB/i.test(v.lang) ? 4 : /^en[-_](US|IE|AU)/i.test(v.lang) ? 1 : 0) + (/natural|premium|enhanced|neural|google/i.test(v.name) ? 3 : 0) - (/compact|espeak|eloquence|novelty/i.test(v.name + v.voiceURI) ? 3 : 0);
-  return vs.map((v) => [score(v), v]).sort((a, b) => b[0] - a[0]).map((x) => x[1])[0] || null;
+/* every presenter's words for this report, as the voice maker reads them (tools/voice): s = how to say it, w = how to write it */
+const voWords = () => ({ v: 2, words: Object.fromEntries(Object.keys(PRESENTERS).map((who) => [who, voScript(who).map((b) => ({ kind: b.kind, t: b.t, s: b.s.map(voSay), w: b.s, j: b.j }))])) });
+async function voKey() { /* a recording is found by the number of every kill it tells and the side each one is on. One kill more, or a group moved to the other side, and it no longer fits */
+  const t = ['1', D.kind === 'roam' ? 'roam' : '', landed() ? Math.round(N.arrive * 60) : '', D.K.map((k) => k.id + String(k.v).toLowerCase()).sort().join()].join('|');
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 32);
 }
+/* ---------- the recordings ---------- */
+const voUrl = () => (CFG.intelUrl || '').replace(/\/$/, '') + '/api/v1/voice/';
+const WORDS_ON = /[?&]words=1\b/.test(location.search); /* read now: the address becomes a short link once the report is there */
+const VO = { on: false, open: false, ask: 0, key: '', have: null, who: '', line: [], n: -1, from: null, go: 0, raf: 0, late: 0, follow: true, lock: null, a: null, cfg: { who: 'jarvis', speed: 1 } }, VO_SPEEDS = [1, 1.15, 1.3, 0.9];
+try { const o = JSON.parse(localStorage.getItem('nbo.presenter') || '{}'); if (PRESENTERS[o.who]) VO.cfg.who = o.who; if (VO_SPEEDS.includes(o.speed)) VO.cfg.speed = o.speed; } catch (_) { /* no storage */ }
+const voSave = () => { try { localStorage.setItem('nbo.presenter', JSON.stringify(VO.cfg)); } catch (_) { /* no storage */ } };
+const voHas = () => (VO.have ? Object.keys(PRESENTERS).filter((w) => VO.have[w]) : []), voNow = () => (VO.have && VO.have[VO.cfg.who] ? VO.cfg.who : voHas()[0]);
+async function voFind() { /* has anybody recorded this report? Asked after it stands on the page; without an answer there is simply no Listen */
+  const no = ++VO.ask, d = D; let key = '', v = null; if (d.demo || !d.K.length || !window.crypto || !crypto.subtle) return;
+  try { key = await voKey(); v = (await jget(voUrl() + key, {}, 15000)).voices; } catch (_) { /* then without */ }
+  if (no !== VO.ask || d !== D) return; if (WORDS_ON && $('voWords')) $('voWords').dataset.key = key;
+  VO.key = key; VO.have = v && typeof v === 'object' ? v : null; if (!voHas().length) VO.have = null; document.body.classList.toggle('no-voice', !VO.have); if (VO.have) voDraw();
+}
+function voReady() { /* another report, or a group moved: what was being read is no longer true */
+  if (VO.open) voClose(); VO.ask++; VO.have = null; VO.who = ''; document.body.classList.add('no-voice');
+  if (WORDS_ON) { const w = $('voWords') || document.body.appendChild(Object.assign(document.createElement('pre'), { id: 'voWords' })); w.textContent = JSON.stringify(voWords()); } /* for the voice maker */
+  voFind();
+}
+/* ---------- the player ---------- */
 function voBusy(text, f) { /* the voice is on its way: the bird in its ring of runes, in the player. f: how much is done, 0 to 1, when that is known; no text: it is here */
   const w = $('voWait'), r = w.firstElementChild, svg = r.firstElementChild; w.hidden = !text; $('voText').hidden = !!text; $('vo').classList.toggle('wait', !!text); if (!text) return;
   if (!svg.childElementCount) svg.innerHTML = runeRing('', LD_RUNES.filter((_, i) => i % 2 === 0)); if ($('voWaitT').textContent !== text) $('voWaitT').textContent = text;
   const known = f !== undefined; r.classList.toggle('any', !known); const arc = svg.querySelector('.arc'); if (known) arc.setAttribute('stroke-dasharray', (100 * Math.max(0.03, Math.min(1, f))).toFixed(1) + ' 100'); else arc.removeAttribute('stroke-dasharray');
 }
-function voStep() { /* one sentence at a time, and the pauses are ours: phones cut long texts off */
-  const run = ++VO.run, beat = VO.script[VO.b]; voBusy(''); if (!beat) { VO.b = VO.s = 0; voPause(); $('voText').textContent = 'That was the report. Listen again, or try another presenter.'; return; }
-  const L = PRESENTERS[VO.cfg.who], say = voSay(beat.s[VO.s]), u = new SpeechSynthesisUtterance(say), v = voBest(VO.cfg.who), rate = L.rate * VO.cfg.speed; let done = false, begun = false, t = 0;
-  if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB'; u.rate = rate; u.pitch = L.pitch; $('voText').innerHTML = beat.s.map((x, i) => '<span' + (i === VO.s ? ' class="now"' : '') + '>' + E(x) + '</span>').join(' '); if (!VO.s) voFollow(beat.t);
-  const next = (ok) => { if (done || run !== VO.run) return; done = true; clearTimeout(t); if (ok) VO.bad = 0; else if (++VO.bad >= 2) { VO.bad = 0; voPause(); $('voText').textContent = 'This browser would not speak. Press Listen again, or choose another voice.'; return; }
-    const end = ++VO.s >= beat.s.length; if (end) { VO.b++; VO.s = 0; } setTimeout(() => { if (run === VO.run && VO.on) voStep(); }, (end ? 750 : 260) * VO.gap); };
-  u.onstart = () => { begun = true; if (run === VO.run) voBusy(''); }; setTimeout(() => { if (!done && !begun && run === VO.run) voBusy(L.name + ' is getting ready'); }, 400); u.onend = () => next(true); u.onerror = () => next(false);
-  document.body.style.setProperty('--vo', $('vo').offsetHeight + 'px');
-  t = setTimeout(() => { if (done || run !== VO.run) return; if (document.hidden) { voPause(); $('voText').textContent = 'Paused while the screen was off.'; return; } SYN.cancel(); next(false); }, 5000 + say.length * 170 / rate); /* some phones forget to say that they are done */
-  setTimeout(() => { if (!done && !begun && run === VO.run && !SYN.speaking && !SYN.pending) SYN.speak(u); }, 1200); /* some drop what comes right after a stop */
-  VO.u = u; SYN.speak(u); /* kept in VO: a browser may otherwise throw it away while it speaks */
+function voLoad(who) { /* the sentences with their times, and the sound */
+  const v = VO.have[who], src = voUrl() + VO.key + '/' + who + '.mp3?m=' + v.m; VO.who = who; VO.n = -1;
+  VO.line = v.b.flatMap(([t, l], b) => l.map((x, s) => ({ b, s, t, a: x[1], z: x[2], l }))); if (VO.a.src !== src) VO.a.src = src;
+}
+function voSeek(sec) { VO.from = sec; try { VO.a.currentTime = sec; } catch (_) { /* some phones cannot before the sound is there: voThere does it then */ } }
+function voThere() { VO.a.playbackRate = VO.cfg.speed; if (VO.from !== null && Math.abs(VO.a.currentTime - VO.from) > 0.3) try { VO.a.currentTime = VO.from; } catch (_) { /* from where it is, then */ } }
+function voStart(again) {
+  const who = voNow(); if (!who) return; if (S.playing) setPlaying(false); const at = !again && VO.line[VO.n] ? VO.line[VO.n].b : 0;
+  if (VO.who !== who) { voLoad(who); const l = VO.line.find((x) => x.b >= at); voSeek(l ? l.a : 0); } else if (again || VO.a.ended) voSeek(0); /* another presenter goes on from the same moment: they all tell the same ones */
+  if (again) VO.follow = true; VO.on = true; VO.open = true; VO.a.playbackRate = VO.cfg.speed; voLate(); const p = VO.a.play(); if (p) p.catch((e) => { if (VO.on && e.name !== 'AbortError') voFail(); }); /* straight from the press: phones allow a sound only then */
+  voDraw(); voTick(); if (again && LOOK.hunt && $('hplay')) $('hplay').scrollIntoView({ block: 'start' }); voLock(); voCard();
+}
+function voLate() { clearTimeout(VO.late); VO.late = setTimeout(() => { if (VO.on && VO.a.readyState < 3) voBusy(PRESENTERS[VO.who].name + ' is on the way'); }, 350); } /* only when it takes a moment */
+function voFail() { voPause(); $('voText').textContent = 'The recording did not come through. Press Listen to try again.'; VO.who = ''; VO.n = -1; VO.a.removeAttribute('src'); }
+function voTick() { /* which sentence is being said: light it, and take the replay along when the story moves on */
+  cancelAnimationFrame(VO.raf); if (!VO.open || !VO.line.length) return; const t = VO.a.currentTime + 0.05; let n = -1; if (VO.from === null || Math.abs(VO.a.currentTime - VO.from) < 1.5) { VO.from = null; for (let i = 0; i < VO.line.length && VO.line[i].a <= t; i++) n = i; if (n < 0) n = 0; }
+  if (n >= 0 && n !== VO.n) { const was = VO.line[VO.n], x = VO.line[n]; VO.n = n; $('voText').innerHTML = x.l.map((y, i) => '<span' + (i === x.s ? ' class="now"' : '') + '>' + E(y[0]) + '</span>').join(' '); if (!was || was.b !== x.b) voFollow(x.t); document.body.style.setProperty('--vo', $('vo').offsetHeight + 'px'); }
+  if (VO.on) VO.raf = requestAnimationFrame(voTick);
 }
 function voFollow(t) { /* The hunt's replay goes to the moment that is told, until the pilot takes it over */
   if (!LOOK.hunt || !VO.follow || !$('hlane') || S.playing) return;
   const no = ++VO.go, from = Math.min(S.P, HL.b), to = t < 0 ? HL.a : t >= N.t1 ? D.end : Math.max(HL.a, Math.min(HL.b, t)), t0 = performance.now(), ms = t < 0 || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900;
   const step = (now) => { if (no !== VO.go || !VO.follow || S.playing || !LOOK.hunt) return; const x = ms ? Math.min(1, Math.max(0, (now - t0) / ms)) : 1; S.P = x === 1 ? to : from + (Math.min(to, HL.b) - from) * x; huntDraw(); if (x < 1) requestAnimationFrame(step); }; step(t0);
 }
-function voStart(again) {
-  if (!SYN || !D || !D.K.length) return; if (S.playing) setPlaying(false);
-  if (again || !VO.script) { VO.b = VO.s = 0; VO.follow = true; } VO.script = voScript(VO.cfg.who); VO.on = true; VO.open = true; VO.bad = 0;
-  if (SYN.speaking || SYN.pending) SYN.cancel(); voDraw(); voStep(); /* straight from the press: iPhones allow the first word only then */
-  if (LOOK.hunt && $('hplay') && !VO.b) $('hplay').scrollIntoView({ block: 'start' });
-  voLock();
-}
-function voLock() { /* the screen stays on while it reads */
-  if (navigator.wakeLock && !VO.lock) navigator.wakeLock.request('screen').then((l) => { VO.lock = l; if (!VO.on) voUnlock(); }).catch(() => { /* the screen may go dark, then */ });
+function voLock() { /* the screen stays on while it reads; with the screen off the sound goes on */
+  if (navigator.wakeLock && !VO.lock) navigator.wakeLock.request('screen').then((l) => { VO.lock = l; l.addEventListener('release', () => { if (VO.lock === l) VO.lock = null; }); if (!VO.on) voUnlock(); }).catch(() => { /* the screen may go dark, then */ });
 }
 function voUnlock() { const l = VO.lock; VO.lock = null; if (l) l.release().catch(() => { /* gone already */ }); }
-function voPause() { VO.on = false; VO.run++; voBusy(''); if (SYN) SYN.cancel(); voUnlock(); voDraw(); }
-function voClose() { VO.open = false; VO.script = null; VO.b = VO.s = 0; voPause(); }
+function voCard() { /* what the lock screen of a phone shows, with its own Play and Pause */
+  const m = navigator.mediaSession; if (!m || !window.MediaMetadata) return; m.metadata = new MediaMetadata({ title: 'Battle report, ' + (D.sys[0] || ''), artist: PRESENTERS[VO.who].name, album: 'NØRTH-BLACK-OPS' });
+  try { m.setActionHandler('play', () => voStart()); m.setActionHandler('pause', voPause); } catch (_) { /* not on this phone */ }
+}
+function voPause() { VO.on = false; clearTimeout(VO.late); cancelAnimationFrame(VO.raf); VO.a.pause(); voBusy(''); voUnlock(); voDraw(); }
+function voClose() { VO.open = false; VO.on = false; voSeek(0); VO.n = -1; voPause(); }
 function voDraw() {
-  $('vo').hidden = !VO.open; document.body.classList.toggle('voice-on', VO.open); $('voPlay').textContent = VO.on ? 'Pause' : VO.b || VO.s ? 'Carry on' : 'Listen'; $('voBack').hidden = !(VO.b || VO.s);
-  for (const b of document.querySelectorAll('[data-who]')) b.setAttribute('aria-pressed', String(b.dataset.who === VO.cfg.who));
-}
-function voFill() { /* the voices this device has */
-  const sel = $('voVoice'), vs = voVoices(), cur = voBest(VO.cfg.who); sel.textContent = ''; const opt = (v, n) => { const o = document.createElement('option'); o.value = v; o.textContent = n; sel.append(o); };
-  if (!vs.length) opt('', 'The voice of this device'); for (const v of vs) opt(v.voiceURI, v.name + ' (' + v.lang + ')'); if (cur) sel.value = cur.voiceURI; $('voSpeed').value = VO.cfg.speed;
-}
-function voReady() { /* another report, or a group moved: what was being read is no longer true */
-  if (VO.open) voClose();
-  if (WORDS_ON) { const w = $('voWords') || document.body.appendChild(Object.assign(document.createElement('pre'), { id: 'voWords' })); w.textContent = JSON.stringify(voWords()); } /* for the voice maker */
-  document.body.classList.toggle('no-voice', !VOICE_ON || !SYN || !window.SpeechSynthesisUtterance || !D.K.length || !!D.neutral || !(N.losses.length || N.wins.some((k) => k.at.some((x) => !x.foe)))); /* a fight without us: "we" would be wrong */
+  const has = voHas(), now = voNow(), key = has.join(); $('vo').hidden = !VO.open; document.body.classList.toggle('voice-on', VO.open); $('voPlay').textContent = VO.on ? 'Pause' : VO.n > 0 ? 'Carry on' : 'Listen'; $('voBack').hidden = !(VO.n > 0); $('voSpeed').textContent = 'Speed ' + VO.cfg.speed + 'x';
+  if ($('voWho').dataset.has !== key) { $('voWho').dataset.has = key; $('voWho').innerHTML = has.map((k) => '<button type="button" data-who="' + k + '">' + E(PRESENTERS[k].name) + '</button>').join(''); } /* only who has read this report */
+  $('voWho').hidden = has.length < 2; for (const b of document.querySelectorAll('[data-who]')) b.setAttribute('aria-pressed', String(b.dataset.who === now)); document.body.style.setProperty('--vo', $('vo').offsetHeight + 'px');
 }
 function bindVoice() {
-  document.body.classList.add('no-voice'); /* until there is a report to read */
-  $('voWho').innerHTML = Object.entries(PRESENTERS).map(([k, x]) => '<button type="button" data-who="' + k + '">' + E(x.name) + '</button>').join('');
+  document.body.classList.add('no-voice'); /* until there is a recording */ VO.a = new Audio(); VO.a.preload = 'none'; const a = VO.a;
+  a.addEventListener('loadedmetadata', voThere); a.addEventListener('playing', () => { clearTimeout(VO.late); if (VO.on) voBusy(''); }); a.addEventListener('waiting', () => { if (VO.on) voLate(); }); a.addEventListener('error', () => { if (VO.on && a.getAttribute('src')) voFail(); });
+  a.addEventListener('pause', () => { if (VO.on && !a.ended && !a.seeking) voPause(); }); /* a call, or the headphones came out */
+  a.addEventListener('ended', () => { VO.on = false; VO.n = 0; voPause(); VO.n = -1; $('voText').textContent = 'That was the report. Listen again' + (voHas().length > 1 ? ', or try another presenter.' : '.'); voDraw(); });
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-listen]'); if (b) voStart(true); });
   $('voPlay').addEventListener('click', () => (VO.on ? voPause() : voStart())); $('voBack').addEventListener('click', () => voStart(true)); $('voX').addEventListener('click', voClose);
-  $('voWho').addEventListener('click', (e) => { const b = e.target.closest('[data-who]'); if (!b || b.dataset.who === VO.cfg.who) return; VO.cfg.who = b.dataset.who; voSave(); voFill(); VO.s = 0; if (VO.on) { VO.run++; voStart(); } else { voDraw(); $('voText').textContent = PRESENTERS[VO.cfg.who].name + ' is ready.'; } }); /* the other one goes on from the same moment */
-  $('voSet').addEventListener('click', () => { const m = $('voMore'); m.hidden = !m.hidden; $('voSet').setAttribute('aria-expanded', String(!m.hidden)); if (!m.hidden) voFill(); });
-  $('voVoice').addEventListener('change', () => { VO.cfg.voice[VO.cfg.who] = $('voVoice').value; voSave(); if (VO.on) { VO.run++; voStart(); } }); $('voSpeed').addEventListener('change', () => { VO.cfg.speed = +$('voSpeed').value; voSave(); if (VO.on) { VO.run++; voStart(); } });
-  if (SYN) { voVoices(); if (SYN.addEventListener) SYN.addEventListener('voiceschanged', () => { if (!$('voMore').hidden) voFill(); }); } document.addEventListener('visibilitychange', () => { if (!document.hidden && VO.on) { VO.lock = null; voLock(); } }); window.addEventListener('pagehide', () => { if (VO.on) voPause(); });
+  $('voWho').addEventListener('click', (e) => { const b = e.target.closest('[data-who]'); if (!b || b.dataset.who === voNow()) return; VO.cfg.who = b.dataset.who; voSave(); if (VO.on) voStart(); else { voDraw(); $('voText').textContent = PRESENTERS[VO.cfg.who].name + ' is ready.'; } });
+  $('voSpeed').addEventListener('click', () => { VO.cfg.speed = VO_SPEEDS[(VO_SPEEDS.indexOf(VO.cfg.speed) + 1) % VO_SPEEDS.length]; voSave(); a.playbackRate = VO.cfg.speed; voDraw(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && VO.on) { voLock(); voTick(); } }); window.addEventListener('pagehide', () => { if (VO.on) voPause(); });
 }
 function setPlaying(on) { S.playing = on; S.last = performance.now(); const l = on ? '❚❚ Pause' : '▶ Replay'; $('play').textContent = l; document.querySelectorAll('.playbtn').forEach((b) => { b.textContent = l; }); }
 function toggle() { if (VO.on) voPause(); if (!S.playing && S.P >= Math.min(D.end, S.b)) S.P = S.a; else if (!S.playing && S.P < S.a) S.P = S.a; setPlaying(!S.playing); }

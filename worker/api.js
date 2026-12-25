@@ -3,6 +3,7 @@ import { TRACK_CORP, trackAlliance } from "./feed.js";
 import { busy, priv, refused, spent } from "./lock.js";
 import { VERSION, cors, fault, reply, safeInt, useSite } from "./site.js";
 import { OURS_DAYS, stateGet, stateSet } from "./store.js";
+import { voice } from "./voice.js";
 
 /* ---------- API (each call reads at most one row, or the history rows; cached 30 s per isolate) ---------- */
 export const memo = new Map(), fresh = (key, ms) => { const m = memo.get(key); return !!m && Date.now() - m.at < ms; };
@@ -42,7 +43,7 @@ async function campaignCount(env) {
 export async function route(request, env) { /* 0.17.6: the corporation lock in front of everything but the open paths */
   useSite(env);
   const path = new URL(request.url).pathname;
-  if (request.method === "OPTIONS" || path === "/api/v1/health" || path === "/api/v1/reports" || path === "/api/v1/ours/full") return route0(request, env);
+  if (request.method === "OPTIONS" || path === "/api/v1/health" || path === "/api/v1/reports" || path === "/api/v1/ours/full" || path.startsWith("/api/v1/voice/")) return route0(request, env);
   const no = await refused(request, env, path === "/api/v1/ours" || path === "/api/v1/ours/classes" ? "fights" : "intel");
   return no ? reply(request, { error: no[1] }, no[0]) : priv(await route0(request, env));
 }
@@ -51,6 +52,7 @@ export async function route0(request, env) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(request) });
   if (path === "/api/v1/health") return reply(request, { ok: true, version: VERSION, service: "nbo-intelligence", now: Date.now() });
   if (path === "/api/v1/reports") { const r = await reportsApi(request, env); return reply(request, r, r.error === "unauthorised" ? 401 : r.error ? 400 : 200); }
+  if (path.startsWith("/api/v1/voice/")) return voice(request, env, path);
   if (request.method !== "GET") return reply(request, { error: "method_not_allowed" }, 405);
   if (path === "/api/v1/summary") return reply(request, await cached("summary", 30000, async () => JSON.parse(await stateGet(db, "summary_cache") || '{"ok":true,"version":"' + VERSION + '","pending":"first build after start-up","killmails":[]}')), 200, 30);
   if (path === "/api/v1/intelligence") return reply(request, await cached("intel", 30000, async () => JSON.parse(await stateGet(db, "intel_cache") || '{"generatedAt":null,"camps":[],"fights":[],"gangs":[]}')), 200, 30);
