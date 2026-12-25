@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="nbo-report-version" content="0.17.100">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OBjjaaQR6kAmjRDkbMUHOm5OEOV3VOT5CfIK18SwSI4='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; media-src https://north-black-ops-intel.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HkBeuIu4W39ykZtNUme0vg25OE4GkKOxOv6vxwteCew='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; media-src https://north-black-ops-intel.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -917,13 +917,13 @@ async function loadReal(kind, arg) {
 }
 const LOOT_AT_ONCE = 8, pricesRead = () => jget(ESI + '/markets/prices/', null, 45000);
 async function lootItems(raw) { /* what was fitted and what dropped, from EVE. The next kill is asked for as soon as one is answered: a slow one holds up nobody.
-   Stops when EVE is silent for as many in a row as are asked at once, or says it is too much; a kill that failed for another reason gets one more try */
-  let list = raw.filter((k) => !k.it && k.h), late = 0, stop = false;
+   Stops when as many in a row as are asked at once get no answer or an error (EVE shuts out who makes too many failed requests), or when EVE says it is too much; a kill that failed gets one more try, a moment later */
+  let list = raw.filter((k) => !k.it && k.h), bad = 0, stop = false;
   for (let turn = 0; turn < 2 && list.length && !stop; turn++) {
-    const again = []; let at = 0;
+    if (turn) await new Promise((r) => setTimeout(r, 3000)); const again = []; let at = 0; bad = 0;
     const one = async () => { while (at < list.length && !stop) { const k = list[at++];
-      try { const e = fromEsi(await jget(ESI + '/killmails/' + (+k.id) + '/' + encodeURIComponent(k.h) + '/'), k.h); k.it = e.it; k.fi = e.fi; k.imp = e.imp; late = 0; }
-      catch (e) { if (e.late && ++late >= LOOT_AT_ONCE) stop = true; if (e.status === 420 || e.status === 429) stop = true; if (!(e.status >= 400 && e.status < 500)) again.push(k); } } };
+      try { const e = fromEsi(await jget(ESI + '/killmails/' + (+k.id) + '/' + encodeURIComponent(k.h) + '/'), k.h); k.it = e.it; k.fi = e.fi; k.imp = e.imp; bad = 0; }
+      catch (e) { if (++bad >= LOOT_AT_ONCE || e.status === 420 || e.status === 429) stop = true; if (!(e.status >= 400 && e.status < 500)) again.push(k); } } };
     await Promise.all(Array.from({ length: Math.min(LOOT_AT_ONCE, list.length) }, one)); list = again;
   }
 }
@@ -960,7 +960,7 @@ async function lootLater() { /* the report is on the screen already: the loot go
 }
 /* 0.17.71: everything that depends on which side a group is on. Nothing is read again except names not yet known. */
 async function build(got) {
-  const { kind, arg, roamIds, neutral, brArg, raw, t0, t1, fleet, sysIds, ours, meta, notes, price, calc } = got;
+  const { kind, arg, roamIds, neutral, brArg, raw, t0, t1, fleet, sysIds, ours, meta, notes, price, calc, loot } = got; /* all taken now: the loot can come in while the names are read */
   const side = sidesOf(raw, ours), autoSide = new Map(side), sideOf = (c, a) => side.get(gOf(c, a)) || 'C';
   const sOv = new URLSearchParams(Q).get('s'); /* 0.17.45: &s=<group id>:<A|B|C>,... moves a group to Us / Them / Third */
   if (sOv) for (const p of sOv.split(',').slice(0, 60)) { const m = /^(\d{5,12}):([ABC])$/.exec(p); if (m && side.has(+m[1])) side.set(+m[1], m[2]); }
@@ -1021,7 +1021,7 @@ async function build(got) {
   }
   const route = sysOrder.map((s, i) => { const f = K.find((k) => k.s === i); return [f ? f.t : null, i, f ? 'first kill' : 'fleet only']; });
   const link = kind === 'rep' ? 'index.html?map=1&rep=' + encodeURIComponent(arg) : 'index.html?map=1&br=' + encodeURIComponent(brArg || arg);
-  return { demo: false, lite: LITE, loot: !!got.loot, G: GL, cut: raw.some((k) => k.all), seenA: new Set([...P.map((p) => p.id), ...GL.filter((g) => g.side === 'A').flatMap((g) => [...(head.get(g.id) || [])])]).size, seenB: new Set(GL.filter((g) => g.side === 'B').flatMap((g) => [...(head.get(g.id) || [])])).size, T0, sys: sysOrder.map(sysName), sysIds: sysOrder, route, P, K, end, fleet: !!fleet, fleetRec: fleet, arrive, arriveReal, arriveBy, arriveThere, fuelIsk: null, fuelUnits: null, nights: null, dropsKnown: K.length > 0 && K.every((k) => k.drop !== null), ours, calc, repId: kind === 'rep' ? arg : '', meta, notes: notes.filter(Boolean), link, kind, neutral, win: [t0, t1], oursName: names.get(ours) || '', roam: roamIds ? roamIds.map((id) => ({ id, name: names.get(id) || '' })).filter((p) => raw.some((k) => +k.v[0] === p.id || k.a.some((x) => +x[0] === p.id))) : null };
+  return { demo: false, lite: LITE, loot: !!loot, G: GL, cut: raw.some((k) => k.all), seenA: new Set([...P.map((p) => p.id), ...GL.filter((g) => g.side === 'A').flatMap((g) => [...(head.get(g.id) || [])])]).size, seenB: new Set(GL.filter((g) => g.side === 'B').flatMap((g) => [...(head.get(g.id) || [])])).size, T0, sys: sysOrder.map(sysName), sysIds: sysOrder, route, P, K, end, fleet: !!fleet, fleetRec: fleet, arrive, arriveReal, arriveBy, arriveThere, fuelIsk: null, fuelUnits: null, nights: null, dropsKnown: K.length > 0 && K.every((k) => k.drop !== null), ours, calc, repId: kind === 'rep' ? arg : '', meta, notes: notes.filter(Boolean), link, kind, neutral, win: [t0, t1], oursName: names.get(ours) || '', roam: roamIds ? roamIds.map((id) => ({ id, name: names.get(id) || '' })).filter((p) => raw.some((k) => +k.v[0] === p.id || k.a.some((x) => +x[0] === p.id))) : null };
 }
 
 /* ---------- numbers ---------- */
@@ -1101,7 +1101,7 @@ async function fitShow(el) {
 }
 /* 0.17.30: bottom right of the kill of the night */
 function podBadge(k) { const p = podOf(k, D.K); if (!p) return ''; const pic = !D.demo && !D.lite ? '<img loading="lazy" alt="" src="' + IMG + '/types/670/render?size=64">' : '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="6" ry="10" transform="rotate(35 12 12)" fill="#1c2b3c" stroke="#4fd1e8" stroke-width="1.6"/><circle cx="12" cy="12" r="2.4" fill="#ffb454"/></svg>';
-  const body = '<span class="pic">' + pic + '</span><span><b>Podded</b><br>' + E(p.imp > 0 ? 'implants ' + iskS(p.imp) : 'no implants priced') + '</span>';
+  const body = '<span class="pic">' + pic + '</span><span><b>Podded</b><br>' + E(p.imp > 0 ? 'implants ' + iskS(p.imp) : D.loot ? 'reading the implants…' : 'no implants priced') + '</span>';
   return '<div class="podrow">' + (p.id && !D.demo ? '<a class="podb" target="_blank" rel="noopener" href="https://zkillboard.com/kill/' + (+p.id) + '/">' + body + '</a>' : '<span class="podb">' + body + '</span>') + '</div>'; }
 /* who got a piece: the five hardest hitters on the kill of the night */
 function piece(k) { if (!k || k.at.length < 2) return ''; const top = k.at.slice().sort((a, b) => b.dmg - a.dmg).slice(0, 5), max = Math.max(1, top[0].dmg), more = (k.n || k.at.length) - top.length;
@@ -2075,10 +2075,11 @@ function showData() {
   voReady(); return renderHunt();
 }
 function lootShow() { /* 0.17.100: the loot is here. Only what shows loot is written again */
-  derive(); renderTrophies(); if (!$('story').hidden) renderStory();
+  for (const k of D.K) if (k.v === 'A' && ((k.hull > 0 && k.fit - k.hull >= 1000) || (k.cls === 'Black Ops' && baitLine(k, D.K)))) SAID.delete(k); /* now a better line about this loss is possible */
+  derive(); renderTrophies(); if (!$('story').hidden) renderStory(); V.sig = ''; if (LOOK.hunt) { HL.last = undefined; huntDraw(); } else drawVt();
   if (LOOK.hunt && $('hdeb')) { const t = document.querySelector('#hdeb .dtiles'), a = $('hawards'), on = a && a.contains(document.activeElement) ? document.activeElement.dataset.kill : ''; if (t) t.outerHTML = debTiles();
     if (a) { a.innerHTML = '<h2>Awards</h2>' + huntAwards(); const b = on && a.querySelector('[data-kill="' + on + '"]'); if (b) b.focus({ preventScroll: true }); } }
-  if (!$('ksheet').hidden && kOpen) { const y = $('ksheet').scrollTop, x = $('kcard').contains(document.activeElement); $('kcard').innerHTML = vcard(kOpen) + fitBox(kOpen); $('ksheet').scrollTop = y; if (x) $('ksX').focus({ preventScroll: true }); }
+  if (!$('ksheet').hidden && kOpen) { const y = $('ksheet').scrollTop, x = $('kcard').contains(document.activeElement), fit = !!document.querySelector('#kcard .fitb[open]'); $('kcard').innerHTML = vcard(kOpen) + fitBox(kOpen); if (fit && document.querySelector('#kcard .fitb')) document.querySelector('#kcard .fitb').open = true; $('ksheet').scrollTop = y; if (x) $('ksX').focus({ preventScroll: true }); }
 }
 function menuFor() { let n = 0; for (const a of document.querySelectorAll('#mini a')) { a.hidden = document.querySelector(a.getAttribute('href')).hidden; if (!a.hidden) n++; } document.querySelector('nav.mini').hidden = !n; } /* the menu lists what is there */
 function showError(msg) {

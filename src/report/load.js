@@ -91,13 +91,13 @@ async function loadReal(kind, arg) {
 }
 const LOOT_AT_ONCE = 8, pricesRead = () => jget(ESI + '/markets/prices/', null, 45000);
 async function lootItems(raw) { /* what was fitted and what dropped, from EVE. The next kill is asked for as soon as one is answered: a slow one holds up nobody.
-   Stops when EVE is silent for as many in a row as are asked at once, or says it is too much; a kill that failed for another reason gets one more try */
-  let list = raw.filter((k) => !k.it && k.h), late = 0, stop = false;
+   Stops when as many in a row as are asked at once get no answer or an error (EVE shuts out who makes too many failed requests), or when EVE says it is too much; a kill that failed gets one more try, a moment later */
+  let list = raw.filter((k) => !k.it && k.h), bad = 0, stop = false;
   for (let turn = 0; turn < 2 && list.length && !stop; turn++) {
-    const again = []; let at = 0;
+    if (turn) await new Promise((r) => setTimeout(r, 3000)); const again = []; let at = 0; bad = 0;
     const one = async () => { while (at < list.length && !stop) { const k = list[at++];
-      try { const e = fromEsi(await jget(ESI + '/killmails/' + (+k.id) + '/' + encodeURIComponent(k.h) + '/'), k.h); k.it = e.it; k.fi = e.fi; k.imp = e.imp; late = 0; }
-      catch (e) { if (e.late && ++late >= LOOT_AT_ONCE) stop = true; if (e.status === 420 || e.status === 429) stop = true; if (!(e.status >= 400 && e.status < 500)) again.push(k); } } };
+      try { const e = fromEsi(await jget(ESI + '/killmails/' + (+k.id) + '/' + encodeURIComponent(k.h) + '/'), k.h); k.it = e.it; k.fi = e.fi; k.imp = e.imp; bad = 0; }
+      catch (e) { if (++bad >= LOOT_AT_ONCE || e.status === 420 || e.status === 429) stop = true; if (!(e.status >= 400 && e.status < 500)) again.push(k); } } };
     await Promise.all(Array.from({ length: Math.min(LOOT_AT_ONCE, list.length) }, one)); list = again;
   }
 }
