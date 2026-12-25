@@ -1,4 +1,4 @@
-/* offers: bluesFail, bluesFrom, bluesOut, setBlues, bluesReturn, MK_TYPES, HB_KIND, IN, inUrl, esiQ, sysId, saveIntel, blueAlliances, sovOf, harbourOf, esiJson, loadSov, loadOwn, FLAG_NAME, intelChanged, feedTick, startIntel, stopIntel, intelTick, onScreen, drawIntel, intelRows, intelActions, dangerOf, renderIntel, bindIntel */
+/* offers: bluesFail, bluesFrom, bluesOut, setBlues, bluesReturn, MK_TYPES, HB_KIND, IN, inUrl, esiQ, sysId, saveIntel, blueAlliances, sovOf, harbourOf, esiJson, loadSov, loadOwn, FLAG_NAME, intelChanged, feedTick, startIntel, stopIntel, checkAlerts, intelTick, onScreen, drawIntel, intelRows, intelActions, dangerOf, renderIntel, bindIntel */
 /* intel: threat intel (M9). Sovereignty, hourly kills/jumps flags (camp / gang), blues, harbours (Keepstar / Fortizar / blue sov),
    avoid list, markers with 2-hour expiry (cyno jammers permanent), hunter zones, alerts for new flags on route / in range,
    and a live kill feed: our Cloudflare worker first, zKillboard R2Z2 read directly from the browser as fallback (experimental).
@@ -153,7 +153,7 @@ function pruneMarks() {
 }
 const FLAG_NAME = { camp: 'Gate camp', gang: 'Gang', fight: 'Fight' };
 const onRoute = () => new Set(plShown() ? PL.res.path : (TG.res && TG.res.path) || []); /* 0.17.98: the route the map draws */
-function checkAlerts(was) { /* was: the route drawn before this news; the safe route may have moved away from it already.  once per system + type + source: remembered for 3 hours, also across reloads */
+function checkAlerts(was) { /* was: the route drawn before this news; the safe route may have moved away from it already.  once per system + type, and once more when it comes to lie on your route: remembered for 3 hours, also across reloads */
   if (!IN.cfg.alert || RG.origin < 0) return;
   const route = onRoute(), now = Date.now(), fresh = [];
   for (const [i, list] of IN.flags) {
@@ -161,9 +161,9 @@ function checkAlerts(was) { /* was: the route drawn before this news; the safe r
     if (!where) continue;
     for (const f of list) {
       if (f.type === 'fight') continue;
-      const key = f.type + ':' + sysId(i) + ':' + f.src;
-      if (IN.cfg.seen[key]) continue;
-      IN.cfg.seen[key] = now;
+      const key = f.type + ':' + sysId(i), onIt = where === 'on your route', S = IN.cfg.seen;
+      if (S[key + ':route'] || (!onIt && S[key])) continue;
+      S[key] = now; if (onIt) S[key + ':route'] = now;
       fresh.push({ at: now, i, text: FLAG_NAME[f.type] + ' ' + where + ': ' + sName[i] + ' (' + f.src + ')' + (left ? '. Your route now goes around it.' : '') });
     }
   }
@@ -384,5 +384,5 @@ function bindIntel() {
   $('subtabs').addEventListener('click', (e) => { const b = e.target.closest('[data-sub="intel"]'); if (b) startIntel(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && IN.started) { intelTick(); kbStart(true); if (Date.now() - (IN.feedAt || 0) > 60000) feedTick(); } });
   renderIntel();
-  if (c.auto) startIntel();
+  if (c.auto && !loggedOut()) startIntel();
 }

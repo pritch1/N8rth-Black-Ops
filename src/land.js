@@ -1,7 +1,8 @@
-/* offers: landSync */
+/* offers: landSync, loggedOut */
 /* 0.17.54: landing page. Everyone who is not logged in lands here; a logged-in member goes straight to the map. It is only the front door (the relay and intel server are the real lock). */
 const LAND = { on: false, t: 0, run: false, P: [], raf: 0 };
 const landForced = /[?&]land=1\b/.test(location.search), landSkip = !!navigator.webdriver && !landForced; /* tests drive the map directly */
+const loggedOut = () => !landSkip && !LG.id; /* 0.17.99: then our server is asked nothing; the login starts what is needed (gateOpen) */
 (function landPrep() {
   const wrap = (id) => { const e = $(id), t = e.textContent; e.textContent = ''; let i = 0; const n = t.replace(/ /g, '').length; t.split(' ').forEach((w, k) => { if (k) e.append(' '); const wd = document.createElement('span'); wd.className = 'lwd'; for (const c of w) { const s = document.createElement('span'); s.textContent = c; s.style.setProperty('--i', i++); s.style.setProperty('--n', n); wd.append(s); } e.append(wd); }); };
   for (const id of ['lt1', 'lt2', 'lr1', 'lr2']) wrap(id);

@@ -149,8 +149,8 @@ async function dragMap(page, dx, dy) {
   check('character name (with non-ASCII letters) and ID read from the token', m.name === CHAR_NAME && m.id === CHAR_ID, m.name);
   check('first location: Jita, and the origin follows it', m.sys === 'Jita' && (await page.evaluate(() => window.__nbo.RG.origin === window.__nbo.idx('Jita'))));
   check('the map is centred on you (right of the open Range panel)', (await centred(page, 'Jita')).ok, JSON.stringify(await centred(page, 'Jita')));
-  const e0 = S.esi[0] || {};
-  check('first ESI call: current style route with compatibility date, bearer token',
+  const e0 = S.esi.find((x) => /\/location/.test(x.url)) || {};
+  check('first location call: current style route with compatibility date, bearer token',
     e0.url === 'https://esi.evetech.net/characters/' + CHAR_ID + '/location?compatibility_date=2026-12-10&user_agent=NORTH-BLACK-OPS%2F' + VERSION + '%20(unofficial%20fan%20tool)' && /^Bearer eyJ/.test(e0.auth), e0.url);
   check('portrait loads for the pin, the button, the login box and the header',
     await page.evaluate(() => [...document.querySelectorAll('img.pimg')].every((i) => i.complete && i.naturalWidth > 0 && /characters\/2112000001\/portrait/.test(i.currentSrc || i.src))));

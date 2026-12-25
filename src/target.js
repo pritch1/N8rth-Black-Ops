@@ -133,6 +133,7 @@ function setTarget(i, how) {
   computeTarget(); renderPanel(); invalidateFx();
   if (i >= 0 && how !== 'quiet') { fitToTarget(); if (how === 'card' || how === 'pick') flash('Target: ' + sName[i] + (rpEl.body.hidden ? '. Open the panel to see the route.' : '')); }
   if (i < 0 && how === 'card') flash('Target cleared');
+  if (i >= 0 && IN.started) checkAlerts(); /* 0.17.99: a camp already known as "in range" may now lie on your route */
 }
 function setPickTarget(on) {
   TG.pick = on; tgEl.pick.setAttribute('aria-pressed', String(on));
