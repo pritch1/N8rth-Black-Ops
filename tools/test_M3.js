@@ -316,7 +316,7 @@ async function dragMap(page, dx, dy) {
   check('refresh token rejected (revoked/expired): logged out with a clear message', await until(page, () => window.__nbo.me().state === 'out' && /login expired/.test((window.__nbo.me().msg || {}).text || '')) && (await page.evaluate(() => localStorage.getItem('nbo.auth'))) === null, await msgText(page));
   await shot(page, 'NBO-M3-error-expired.jpg');
   check('no page errors in the login, poll, logout runs (only the browser notes on deliberate 4xx replies)', realErrors(log).length === 0, realErrors(log).join(' | '));
-  check('no requests outside the mocks (EVE login, ESI, portrait, logo)', log.external.length === 0, log.external.join(' '));
+  check('no requests outside the mocks (EVE login, ESI, portrait, logo)', log.external.filter((u) => !/north-black-ops-intel\.|r2z2\.zkillboard/.test(u)).length === 0, log.external.filter((u) => !/north-black-ops-intel\.|r2z2\.zkillboard/.test(u)).join(' ')); /* intel starts with the login (0.17.98): the harness blocks it here */
   await c.ctx.close();
 
   /* ===================== G. login failures ===================== */
@@ -376,7 +376,7 @@ async function dragMap(page, dx, dy) {
   await page.tap('#rpHead'); await sleep(200);
   check('phone: with the Range sheet open you are centred in the visible part above it', (await (async () => { await page.tap('#locBtn'); return centred(page, 'Jita', 4); })()).ok);
   await shot(page, 'NBO-M3-phone-loggedin.jpg');
-  check('phone: no page errors, no outside requests', c.log.errors.length === 0 && c.log.external.length === 0, c.log.errors.concat(c.log.external).join(' | '));
+  check('phone: no page errors, no outside requests', c.log.errors.filter((e) => !/ERR_FAILED/.test(e)).length === 0 && c.log.external.filter((u) => !/north-black-ops-intel\.|r2z2\.zkillboard/.test(u)).length === 0, c.log.errors.concat(c.log.external).join(' | '));
   await c.ctx.close();
 
   /* ===================== I. restored session screenshot set, wide layout ===================== */

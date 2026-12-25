@@ -210,11 +210,11 @@ async function goTo(page, name) { await page.fill('#q', name); await page.press(
   check('...and shows more rows', (await rowNames()).length === Math.min(33, refP.stage.length));
   await page.evaluate(() => { document.querySelector('.tgo ol.tgl:not(.lg) .rw').click(); });
   await until(page, () => window.__nbo.settled(), null, 5000); await sleep(100);
-  const firstStage = S[refP.byTotal[0].v][1], mid = await page.evaluate(() => { const s = window.__nbo.M; return { cx: s.cx, cy: s.cy }; }), wp = await page.evaluate((n) => window.__nbo.world(window.__nbo.idx(n)), firstStage);
+  const firstStage = S[refP.byTotal[0].v][1], mid = await page.evaluate(() => { return window.__nbo.mid(); }), wp = await page.evaluate((n) => window.__nbo.world(window.__nbo.idx(n)), firstStage);
   check('clicking a staging row centres the map on it', Math.abs(mid.cx - wp.x) < 0.5 && Math.abs(mid.cy - wp.y) < 0.5);
   await page.evaluate(() => { document.querySelector('.tgo ol.lg .rw').click(); });
   await until(page, () => window.__nbo.settled(), null, 5000);
-  check('clicking a route step centres the map on that landing', await page.evaluate(() => { const r = window.__nbo.target.res(), w = window.__nbo.world(r.path[1]), M = window.__nbo.M; return Math.abs(M.cx - w.x) < 0.5 && Math.abs(M.cy - w.y) < 0.5; }));
+  check('clicking a route step centres the map on that landing', await page.evaluate(() => { const r = window.__nbo.target.res(), w = window.__nbo.world(r.path[1]), M = window.__nbo.mid(); return Math.abs(M.cx - w.x) < 0.5 && Math.abs(M.cy - w.y) < 0.5; }));
   const legend = await page.textContent('#legend');
   check('legend explains the target marks', /Target/.test(legend) && /Jump path/.test(legend));
   await shot(page, 'NBO-M5-panel.jpg');

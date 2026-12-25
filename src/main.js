@@ -30,7 +30,7 @@ try {
   initLogin().catch((e) => setStatus('bad', 'The login could not start.', String(e && e.message || e), 'login')); /* coming back from EVE, or restoring a saved login (async; never blocks the map) */
   if (document.fonts && document.fonts.load) document.fonts.load('13px "NBO Nord"', 'NØRTH').then(() => { widthCache.clear(); invalidate(); }).catch(() => {});
   /* test hook (read-only helpers used by tools/test_M1.js) */
-  window.__nbo = {
+  window.__nbo = { mid: () => { const p = viewPads(); return { cx: M.cx + p.padL / (2 * M.scale), cy: M.cy + p.padB / (2 * M.scale), x: (M.W + p.padL) / 2, y: (M.H - p.padB) / 2 }; }, /* the middle of the part of the map the panel leaves free */
     version: VERSION, M, N, G, R,
     find: findSystem, RG,
     applyRange: (o, ship, jdc) => { RG.origin = o; RG.ship = ship; RG.jdc = jdc; rpEl.ship.value = ship; rpEl.jdc.value = jdc; rpEl.origin.value = o >= 0 ? sName[o] : ''; refreshRange(); },

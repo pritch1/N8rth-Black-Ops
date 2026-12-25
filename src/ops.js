@@ -341,7 +341,7 @@ function renderOps() {
   if (!opInRoom()) RB.append(opMk('div', 'sub', 'Not connected yet (see HUNTERS).'));
   else {
     const R = opReadyList(), now = opNow();
-    RB.append(opMk('div', 'tgs' + (R.ready ? ' ok' : ''), R.known === 0 ? 'Nobody in view shares a blue timer yet.' : R.ready ? 'Fleet ready now (' + R.known + ' pilot' + (R.known === 1 ? '' : 's') + ').' : 'Fleet ready at ' + opT(R.fleetAt) + '.'));
+    RB.append(opMk('div', 'tgs' + (R.ready && !R.unknown ? ' ok' : R.ready ? ' warn' : ''), R.known === 0 ? 'Nobody in view shares a blue timer yet.' : R.ready && R.unknown ? R.known + ' of ' + R.list.length + ' ready · ' + R.unknown + ' share no timer.' : R.ready ? 'Fleet ready now (' + R.known + ' pilot' + (R.known === 1 ? '' : 's') + ').' : 'Fleet ready at ' + opT(R.fleetAt) + (R.unknown ? ' · ' + R.unknown + ' share no timer' : '') + '.'));
     for (const x of R.list) {
       const row = opMk('div', 'opr' + (x.ready ? ' ok' : x.at === null ? ' unk' : ''));
       row.append(opMk('b', '', x.e.name + (x.e.me ? ' (you)' : '')), opMk('span', '', x.at === null ? 'no timer shared' : x.ready ? 'ready' : 'ready in ' + fmtDur((x.at - now) / 60000) + ' (' + new Date(x.at).toISOString().slice(11, 16) + ')'));

@@ -14,7 +14,7 @@ function gateStart() {
   GATE.st = 'check'; GATE.t = setTimeout(() => gateOpen(false), 10000);
 }
 function gateOpen(member) {
-  clearTimeout(GATE.t); if (member) store.set('nbo.member', String(LG.id));
+  clearTimeout(GATE.t); if (member) { store.set('nbo.member', String(LG.id)); startIntel(false); } /* 0.17.98: a map without camp signs looks safe: intel starts with the login */
   if (GATE.st !== 'open') { GATE.st = 'open'; landSync(); huAskInvite(); }
 }
 function notCorp() { /* the relay answered "not_corp" for the main login: back to the landing page */

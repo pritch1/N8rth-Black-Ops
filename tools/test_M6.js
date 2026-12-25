@@ -121,7 +121,8 @@ const inkCount = (page) => page.evaluate(() => { const c = document.getElementBy
   await item('Set target'); check('Set target sets it and switches to Route', await page.evaluate(() => __nbo.target.TG.t === __nbo.idx('Amamake')) && await page.isVisible('#tgtOut'));
   await goTo(page, 'Jita'); await page.click('#pins .pn'); await settle(page);
   p = await at(page, 'Amamake'); let b = await page.locator('#stage').boundingBox();
-  check('clicking a chip centres on the pin', Math.abs(p.x - b.x - b.width / 2) < 4 && Math.abs(p.y - b.y - b.height / 2) < 4);
+  const pr = await page.locator('#rangePanel').boundingBox().catch(() => null) || { x: 0, width: 0 };
+  check('clicking a chip centres on the pin, in the part of the map the panel leaves free', Math.abs(p.x - (pr.x + pr.width + 12 + b.x + b.width) / 2) < 4 && Math.abs(p.y - b.y - b.height / 2) < 4);
   await tool(page, 'pin'); check('Pin tool lists the count', /1 pinned/.test(await page.textContent('#pinBody'))); await goTo(page, 'Jita');
   await page.click('#pinBody button'); check('Pin tool pins the selected system', (await page.$$('#pins li')).length === 2);
   await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo);

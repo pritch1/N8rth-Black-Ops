@@ -25,6 +25,7 @@ function landCycle() {
 function landSync() { /* called from the login render: show for anyone not logged in, hide for a logged-in member */
   const want = !landSkip && (LG.state !== 'in' || GATE.st === 'check'), el = $('land'), chk = LG.state === 'in' && GATE.st === 'check', busy = LG.state === 'busy' || chk; $('landLogin').disabled = busy; $('landLoginTxt').textContent = chk ? 'Checking your corporation…' : busy ? 'Logging in…' : 'Log in with EVE Online';
   if (GATE.msg || $('landNote').dataset.gate) { const n = $('landNote'); n.textContent = GATE.msg ? GATE.msg + ' This tool is for the corporation only.' : 'THE NORTHERNERS ONLY'; n.classList.toggle('bad', !!GATE.msg); if (GATE.msg) n.dataset.gate = '1'; else delete n.dataset.gate; } /* 0.17.67 */
+  else { const n = $('landNote'), bad = LG.state !== 'in' && !busy && LG.msg && LG.msg.level !== 'info' ? LG.msg : null; n.classList.toggle('bad', !!bad); n.textContent = bad ? bad.text + ' Press the button to try again.' : 'THE NORTHERNERS ONLY'; } /* 0.17.98: a login that failed says so here */
   if (want === LAND.on && (el.hidden === !want)) return;
   LAND.on = want; el.hidden = !want; document.documentElement.classList.toggle('landed', want);
   if (want) { clearTimeout(LAND.t); LAND.run = true; LAND.t = setTimeout(landCycle, 2500); } else { clearTimeout(LAND.t); LAND.run = false; el.classList.remove('go', 'back'); }

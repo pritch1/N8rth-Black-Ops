@@ -151,7 +151,7 @@ const dashes = (page) => page.evaluate(() => __nbo.ops.dashes());
   R.roster.get(2).blue = Date.now() - 60000; await page.evaluate(() => __nbo.timers.setEnds(0, 0)); await page.evaluate(() => __nbo.hunters.poll());
   await until(async () => R.alerts.some((a) => a.kind === 'ready'));
   check('when every shared timer is under the threshold: "Fleet ready" alert, once', R.alerts.filter((a) => a.kind === 'ready').length === 1 && /Fleet ready: 2 pilots/.test(R.alerts.find((a) => a.kind === 'ready').text), JSON.stringify(R.alerts.filter((a) => a.kind === 'ready')));
-  check('...and the panel says so', /Fleet ready now/.test(await txt(page, '#opReady')));
+  { const t = await txt(page, '#opReady'), ok = await page.evaluate(() => !!document.querySelector('#opReady .tgs.ok')), miss = /no timer shared/.test(t); check('...and the panel says so, in green only when nobody is missing', miss ? /\d of \d ready · \d share no timer/.test(t) && !ok : /Fleet ready now/.test(t) && ok, t.slice(0, 120)); }
 
   console.log('Watchlist');
   await page.click('#subtabs [data-sub="intel"]'); await page.click('#opWatchBox summary'); await page.selectOption('#opWKind', 'alliance'); await page.fill('#opWName', 'Fraternity.'); await page.click('#opWAdd');

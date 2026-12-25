@@ -199,7 +199,7 @@ function renderTarget() {
       b.append(n, tgMk('span', 'ds', ly2(d) + ' ly'), tgMk('span', 'fu', res.ans[k] ? 'Ansiblex (no fuel)' : fuelShort(d)));
       li.append(b); ol.append(li);
     });
-    out.append(ol);
+    if (plShown()) { const d = tgMk('details', 'tgfold'); d.append(tgMk('summary', '', 'Shortest route, ignores danger (not the one on the map)'), ol); out.append(d); } else out.append(ol);
   }
   if (res.stage.length) {
     /* v0.13.1: staging folds away (closed by default on a phone) so the jump route and safe route stay near the top */

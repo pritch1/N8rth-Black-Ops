@@ -41,7 +41,8 @@ const st = (page) => page.evaluate(() => ({ s: window.__nbo.me().state, gate: wi
   R.wait = 3000; await p.reload({ waitUntil: 'load' }); await until(async () => (await st(p)).s === 'in'); s = await st(p);
   check('next time: no waiting on the landing page', s.s === 'in' && !s.land); R.wait = 0;
   await sleep(3500);
-  check('BUILD A BR is offered without opening Intel first', await p.evaluate(() => !document.getElementById('buildLink').hidden && !window.__nbo.intel.IN.started));
+  check('BUILD A BR is offered without opening Intel first', await p.evaluate(() => !document.getElementById('buildLink').hidden));
+  check('intel runs from the login on, without opening Intel (0.17.98)', await p.evaluate(() => window.__nbo.intel.IN.started && !window.__nbo.intel.IN.cfg.auto));
   R.intel.length = 0; await p.evaluate(() => window.__nbo.intel.start()); await until(async () => R.intel.some((x) => /intelligence/.test(x.p))); await p.evaluate(() => window.__nbo.br.load(true)); await p.evaluate(() => window.__nbo.kills.tick());
   check('every read of the intel server carries the login', R.intel.length >= 2 && R.intel.every((x) => x.auth.startsWith('Bearer ')), R.intel.map((x) => x.p + (x.auth ? '+' : '-')).join());
 

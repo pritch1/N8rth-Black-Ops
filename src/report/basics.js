@@ -11,6 +11,7 @@ const roleLab = (cls) => ROLE_LABEL[cls] || cls;
 
 /* ---------- formatting ---------- */
 const hm = (m, s) => new Date((D.T0 + m * 60) * 1000).toISOString().slice(11, s ? 19 : 16);
+const spanTxt = (sep) => { const all = D.demo || D.fleet || !D.K.length; return hm(all ? 0 : D.K[0].t) + sep + hm(all ? D.end : D.K[D.K.length - 1].t); }; /* 0.17.98: first kill to last (a fleet: from its start to its end) */
 const dayTxt = () => new Date(D.T0 * 1000).toISOString().slice(0, 10);
 const mmss = (m) => hm(m, true); /* 0.17.38: "at" times are the EVE clock (server time), not minutes into the fight */
 const dur = (m) => { const x = Math.round(m * 60), a = Math.floor(x / 60), b = x % 60; return a ? a + 'm' + (b ? ' ' + b + 's' : '') : b + 's'; };

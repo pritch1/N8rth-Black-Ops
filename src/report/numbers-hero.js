@@ -25,7 +25,7 @@ const mainSys = () => { const c = new Map(); for (const k of D.K) c.set(k.s, (c.
 
 /* ---------- hero ---------- */
 function renderHero() {
-  const ms = mainSys(); $('kick').textContent = dayTxt() + ' · ' + hm(0) + '–' + hm(D.end) + ' EVE · ' + D.sys.slice(0, 3).map(E).join(' → ').replace(/&amp;/g, '&') + (D.sys.length > 3 ? ' +' + (D.sys.length - 3) : '') + (D.demo ? ' (DEMO)' : '');
+  const ms = mainSys(); $('kick').textContent = dayTxt() + ' · ' + spanTxt('–') + ' EVE · ' + D.sys.slice(0, 3).map(E).join(' → ').replace(/&amp;/g, '&') + (D.sys.length > 3 ? ' +' + (D.sys.length - 3) : '') + (D.demo ? ' (DEMO)' : '');
   const e = N.eff, nW = N.wins.length;
   const bo = D.K.some((k) => k.cls === 'Black Ops' || (k.at || []).some((a) => a.cls === 'Black Ops')), pk = (kind) => bant(PUN[kind](ms, bo), ms + D.T0); /* 0.17.56: Black Ops puns only when a Black Ops was on a kill */
   $('heroH').textContent = !D.K.length ? pk('quiet') : !nW ? pk('bad') : e >= 75 ? pk('big') : e >= 55 ? pk('win') : e >= 45 ? pk('brawl') : pk('bad');

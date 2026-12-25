@@ -322,21 +322,21 @@ function stepMode(now) {
   const a = modeAnim, p = Math.min(1, (now - a.t0) / a.ms), e = ease(p);
   setBlend(lerp(a.t0v, a.t1v, e));
   if (a.fit) { M.cx = lerp(a.cx0, a.fit.cx, e); M.cy = lerp(a.cy0, a.fit.cy, e); M.scale = Math.exp(lerp(a.ls0, Math.log(a.fit.scale), e)); }
-  else { M.cx = curX[a.f] + a.dx * (1 - e); M.cy = curY[a.f] + a.dy * (1 - e); }
+  else { M.cx = curX[a.f] + lerp(a.dx, a.dx1, e); M.cy = curY[a.f] + lerp(a.dy, a.dy1, e); }
   dirty = true;
   if (p >= 1) { modeAnim = null; setBlend(a.t1v); buildGrid(); }
 }
 function finishAnims() {
   cam = null;
-  if (modeAnim) { const a = modeAnim; modeAnim = null; setBlend(a.t1v); if (a.fit) { M.cx = a.fit.cx; M.cy = a.fit.cy; M.scale = a.fit.scale; } else { M.cx = curX[a.f]; M.cy = curY[a.f]; } buildGrid(); }
+  if (modeAnim) { const a = modeAnim; modeAnim = null; setBlend(a.t1v); if (a.fit) { M.cx = a.fit.cx; M.cy = a.fit.cy; M.scale = a.fit.scale; } else { M.cx = curX[a.f] + a.dx1; M.cy = curY[a.f] + a.dy1; } buildGrid(); }
 }
 
 /* ---------- public map actions ---------- */
 function setMode(mode) {
   if (mode === M.mode) return;
   finishAnims();
-  const f = nearestAny(M.cx, M.cy), wasFit = M.fitted, t1v = mode === '3d' ? 1 : 0;
-  modeAnim = { t0: performance.now(), ms: 500, t0v: M.t, t1v, f, dx: M.cx - curX[f], dy: M.cy - curY[f], cx0: M.cx, cy0: M.cy, ls0: Math.log(M.scale), fit: wasFit ? fitTarget(t1v) : null };
+  const { padL, padB } = viewPads(), f = nearestAny(M.cx + padL / (2 * M.scale), M.cy + padB / (2 * M.scale)), wasFit = M.fitted, t1v = mode === '3d' ? 1 : 0;
+  modeAnim = { t0: performance.now(), ms: 500, t0v: M.t, t1v, f, dx: M.cx - curX[f], dy: M.cy - curY[f], dx1: -padL / (2 * M.scale), dy1: -padB / (2 * M.scale), cx0: M.cx, cy0: M.cy, ls0: Math.log(M.scale), fit: wasFit ? fitTarget(t1v) : null };
   M.mode = mode; hideTip(); M.hover = -1; updateModeUi(); invalidate();
 }
 function fitView(animate) {
@@ -348,10 +348,12 @@ function zoomAt(px, py, factor) {
   const wx = toWorldX(px), wy = toWorldY(py), s2 = clamp(M.scale * factor, M.minScale, M.maxScale);
   M.scale = s2; M.cx = wx - (px - M.W / 2) / s2; M.cy = wy + (py - M.H / 2) / s2; M.fitted = false; clampCam(); invalidate();
 }
-function focusSystem(i) {
+function focusSystem(i, keepPanel) {
   if (tipOpen()) hideTip();
+  if (!keepPanel && window.innerWidth <= 700 && !rpEl.body.hidden) setPanelOpen(false); /* 0.17.98: on a phone the panel hid the very system you pressed */
   select(i); finishAnims(); M.fitted = false; M.marker = i; pulses.length = 0; if (!REDUCED) pulses.push(performance.now());
-  animateTo({ cx: curX[i], cy: curY[i], scale: clamp(Math.max(M.scale, 80), 80, 200) }, 650);
+  const { padL, padB } = viewPads(), sc = clamp(Math.max(M.scale, 80), 80, 200);
+  animateTo({ cx: curX[i] - padL / (2 * sc), cy: curY[i] - padB / (2 * sc), scale: sc }, 650);
   invalidateFx();
 }
 function clearMarker() { if (M.marker >= 0) { M.marker = -1; pulses.length = 0; invalidateFx(); } }
