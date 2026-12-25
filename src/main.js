@@ -1,6 +1,8 @@
 /* offers: nothing */
 /* main: boot + test hook (M1) */
 function showFatal(text) { const f = $('fatal'); f.textContent = text; f.hidden = false; $('land').hidden = true; /* 0.17.68: the landing page is up from the first paint; do not hide the message behind it */ }
+/* 0.17.101: an iPhone zooms the page on a pinch whatever the style sheet says, unless the pinch itself is refused */
+if (matchMedia('(pointer:coarse)').matches) for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
 try {
   bindUi();
   bindFuel();
