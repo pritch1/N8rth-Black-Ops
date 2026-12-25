@@ -314,6 +314,7 @@ function closeStats() { KB.me.open = false; $('win-stats').hidden = true; }
 
 /* ---------- System panel extras ---------- */
 async function loadHistory() {
+  if (loggedOut()) return;
   const now = Date.now();
   if ((KB.histAt && now - KB.histAt < 1800000) || (KB.histTried && now - KB.histTried < 300000)) return;
   KB.histTried = now;

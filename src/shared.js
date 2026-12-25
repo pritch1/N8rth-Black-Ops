@@ -10,7 +10,8 @@ const SH = { ansi: '', harb: [], at: 0, byName: '', admin: false, loaded: false,
 const GATE = { st: 'open', msg: '', t: 0 };
 function gateStart() {
   clearTimeout(GATE.t); GATE.msg = ''; GATE.st = 'open';
-  if (!shUrl() || store.get('nbo.member') === String(LG.id)) return;
+  if (!shUrl()) return;
+  if (store.get('nbo.member') === String(LG.id)) { GATE.t = setTimeout(() => gateOpen(false), 3000); return; } /* 0.17.99: a relay that hangs does not hold back the camp signs either */
   GATE.st = 'check'; GATE.t = setTimeout(() => gateOpen(false), 10000);
 }
 function gateOpen(member) {

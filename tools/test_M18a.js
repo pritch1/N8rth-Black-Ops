@@ -6,7 +6,7 @@ const { e2e, sleep, until, ROOT, CFG } = require('./e2e');
 const UNI = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'universe.json'), 'utf8')), S = (n) => UNI.systems.find((s) => s[1] === n)[0], nameOf = (i) => UNI.systems[i][1];
 const OWN = 1086224349, P = { [OWN]: 'Owner', 302: 'Fern Pilot' }, LOC = { [OWN]: S('1DQ1-A'), 302: S('1DQ1-A') };
 const J = { 'access-control-allow-origin': '*', 'content-type': 'application/json', 'access-control-allow-headers': '*' };
-const F = { down: false, camps: [], act: [], n: {} };
+const F = { hang: false, down: false, camps: [], act: [], n: {} };
 const errs = (l) => l.errors.filter((x) => !/Failed to load resource|50[03]|404/.test(x));
 const camp = (n) => ({ systemId: S(n), killmails: 5, attackers: 6, repeatedAttackers: 3 });
 
@@ -70,7 +70,7 @@ const camp = (n) => ({ systemId: S(n), killmails: 5, attackers: 6, repeatedAttac
   F.camps = [camp(A)];
   const c2 = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], home: true, handle: async (route, rq) => {
     const u = rq.url(), f = async (d, s = 200) => { await route.fulfill({ status: s, headers: J, body: JSON.stringify(d) }); return true; };
-    if (/north-black-ops-relay/.test(u)) return rq.method() === 'OPTIONS' ? f({}, 204) : f({ error: 'x' }, 503);
+    if (/north-black-ops-relay/.test(u)) { if (rq.method() === 'OPTIONS') return f({}, 204); if (F.hang) await sleep(20000); return f({ error: 'x' }, 503).catch(() => true); }
     if (await client(u, route, rq)) return true;
     if (/oauth\/token/.test(u)) return f({ access_token: 'h.' + Buffer.from(JSON.stringify({ sub: 'CHARACTER:EVE:302', name: 'Fern Pilot', exp: Math.floor(Date.now() / 1000) + 1199, iss: 'https://login.eveonline.com', aud: [CFG.clientId, 'EVE Online'], azp: CFG.clientId, scp: [] })).toString('base64url') + '.s', refresh_token: 'rt', expires_in: 1199 });
     if (/location/.test(u)) return f({ solar_system_id: LOC[302] });
@@ -82,13 +82,17 @@ const camp = (n) => ({ systemId: S(n), killmails: 5, attackers: 6, repeatedAttac
   await c2.page.goto(url + '?land=1', { waitUntil: 'load' }); await c2.page.waitForFunction(() => window.__nbo);
   check('the map opens, and the camp is on it although the relay does not answer', await until(() => ev(c2, (n) => document.getElementById('land').hidden && __nbo.intel.flags().some((x) => x[0] === n), A), 15000), JSON.stringify(await ev(c2, () => [document.getElementById('land').hidden, __nbo.intel.IN.started])));
 
+  F.hang = true; await ev(c2, () => localStorage.setItem('nbo.member', '302')); await c2.page.reload({ waitUntil: 'load' }); await c2.page.waitForFunction(() => window.__nbo);
+  check('a known pilot, and a relay that never answers: the camp is there within seconds', await until(() => ev(c2, (n) => __nbo.intel.flags().some((x) => x[0] === n), A), 9000)); F.hang = false;
+
   console.log('Logged out');
   await ev(c2, () => { __nbo.intel.start(); const o = JSON.parse(localStorage.getItem('nbo.ops') || '{}'); o.watch = [{ kind: 'char', id: 5, name: 'x' }]; o.watchOn = true; localStorage.setItem('nbo.ops', JSON.stringify(o)); });
   await c2.page.reload({ waitUntil: 'load' }); await c2.page.waitForFunction(() => window.__nbo);
   check('(a watch list is on and asks while logged in)', await until(async () => await ev(c2, () => __nbo.ops.OP.cfg.watch.length) === 1 && F.n.summary > 0));
+  await tool(c2, 'system'); await sleep(300); await ev(c2, () => { __nbo.kills.KB.histAt = __nbo.kills.KB.histTried = 0; }); F.n = {};
   await ev(c2, () => document.getElementById('logoutBtn').click()); await until(() => ev(c2, () => !document.getElementById('land').hidden)); await sleep(400);
-  F.n = {}; await ev(c2, () => { __nbo.kills.KB.tried = 0; document.dispatchEvent(new Event('visibilitychange')); return __nbo.kills.tick(); }); await sleep(600);
-  check('after logging out our server is asked nothing, watch list or not', !Object.keys(F.n).length, JSON.stringify(F.n));
+  await ev(c2, () => { __nbo.kills.KB.tried = 0; document.dispatchEvent(new Event('visibilitychange')); return __nbo.kills.tick(); }); await sleep(600);
+  check('after logging out our server is asked nothing, watch list or System window or not', !Object.keys(F.n).length, JSON.stringify(F.n));
   F.n = {}; await c2.page.reload({ waitUntil: 'load' }); await c2.page.waitForFunction(() => window.__nbo); await sleep(3000);
   check('...nor by a page opened while logged out, although Intel was opened before', !Object.keys(F.n).length && !(await ev(c2, () => __nbo.intel.IN.started)), JSON.stringify(F.n));
   log.push(...errs(c2.log)); check('no page errors', !log.length, log.join(' | '));

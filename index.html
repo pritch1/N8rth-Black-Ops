@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MROy8oGLk2DNlP92UmU8hBBsiScEju7LXx4P6vETc68='; style-src 'unsafe-inline'; img-src 'self' data: blob: https://images.evetech.net https://north-black-ops-relay.northblackops.workers.dev; font-src data:; connect-src 'self' https://esi.evetech.net https://login.eveonline.com https://zkillboard.com https://r2z2.zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MkdYb2DNtIUMbiYxMjyUlDb0zPyX/MGxqH4bisFBoas='; style-src 'unsafe-inline'; img-src 'self' data: blob: https://images.evetech.net https://north-black-ops-relay.northblackops.workers.dev; font-src data:; connect-src 'self' https://esi.evetech.net https://login.eveonline.com https://zkillboard.com https://r2z2.zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#05080d">
@@ -5201,6 +5201,7 @@ function closeStats() { KB.me.open = false; $('win-stats').hidden = true; }
 
 /* ---------- System panel extras ---------- */
 async function loadHistory() {
+  if (loggedOut()) return;
   const now = Date.now();
   if ((KB.histAt && now - KB.histAt < 1800000) || (KB.histTried && now - KB.histTried < 300000)) return;
   KB.histTried = now;
@@ -7426,7 +7427,8 @@ const SH = { ansi: '', harb: [], at: 0, byName: '', admin: false, loaded: false,
 const GATE = { st: 'open', msg: '', t: 0 };
 function gateStart() {
   clearTimeout(GATE.t); GATE.msg = ''; GATE.st = 'open';
-  if (!shUrl() || store.get('nbo.member') === String(LG.id)) return;
+  if (!shUrl()) return;
+  if (store.get('nbo.member') === String(LG.id)) { GATE.t = setTimeout(() => gateOpen(false), 3000); return; } /* 0.17.99: a relay that hangs does not hold back the camp signs either */
   GATE.st = 'check'; GATE.t = setTimeout(() => gateOpen(false), 10000);
 }
 function gateOpen(member) {
