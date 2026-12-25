@@ -120,7 +120,7 @@ const hh = (s) => new Date(s * 1000).toISOString().slice(11, 16);
   check('&s= moves Rival Alliance to third and the note says so', ch2.some((x) => /gc C[\s\S]*Rival Alliance/.test(x)) && /You moved 1 group/.test(await txt(page, '#sdNote')), ch2.join(' | '));
   check('with no pick, nothing "us" is lost to them: their kills are now amber', (await page.$$eval('#vl .k2.C', (e) => e.length)) >= 4);
   check('0.17.46: a link with &s= gets a card link that keeps the sides', /&all=1&s=99003581:C$/.test(await page.evaluate(() => cardSrcNow())), await page.evaluate(() => cardSrcNow()));
-  await page.evaluate(() => { window.__same = 1; }); const before = []; const count = (rq) => { if (/killmails|ours\/|zkillboard\.com\/api|markets\/prices/.test(rq.url())) before.push(rq.url()); }; page.on('request', count);
+  await until(() => page.evaluate(() => !D.loot), 40000); /* 0.17.100: the loot is read behind the report */ await page.evaluate(() => { window.__same = 1; }); const before = []; const count = (rq) => { if (/killmails|ours\/|zkillboard\.com\/api|markets\/prices/.test(rq.url())) before.push(rq.url()); }; page.on('request', count);
   await page.click('#gcs .gc.C'); await sleep(1500); await until(async () => await page.isVisible('#sides'), 20000);
   check('tapping a chip moves it on (Third -> Us) and keeps the choice in the link', /&s=.*\d+:A/.test(S.links.get((/r=(\w+)$/.exec(page.url()) || [])[1]) || ''), page.url() + ' ' + [...S.links.values()].pop());
   check('0.17.71 switching a side does not reload the page', await page.evaluate(() => window.__same === 1));

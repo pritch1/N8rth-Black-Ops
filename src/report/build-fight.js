@@ -1,7 +1,7 @@
 /* Turning the kills read into the fight the page shows (again when a group changes side). */
 /* 0.17.71: everything that depends on which side a group is on. Nothing is read again except names not yet known. */
 async function build(got) {
-  const { kind, arg, roamIds, neutral, brArg, raw, t0, t1, fleet, sysIds, ours, meta, notes, price, calc } = got;
+  const { kind, arg, roamIds, neutral, brArg, raw, t0, t1, fleet, sysIds, ours, meta, notes, price, calc, loot } = got; /* all taken now: the loot can come in while the names are read */
   const side = sidesOf(raw, ours), autoSide = new Map(side), sideOf = (c, a) => side.get(gOf(c, a)) || 'C';
   const sOv = new URLSearchParams(Q).get('s'); /* 0.17.45: &s=<group id>:<A|B|C>,... moves a group to Us / Them / Third */
   if (sOv) for (const p of sOv.split(',').slice(0, 60)) { const m = /^(\d{5,12}):([ABC])$/.exec(p); if (m && side.has(+m[1])) side.set(+m[1], m[2]); }
@@ -62,6 +62,6 @@ async function build(got) {
   }
   const route = sysOrder.map((s, i) => { const f = K.find((k) => k.s === i); return [f ? f.t : null, i, f ? 'first kill' : 'fleet only']; });
   const link = kind === 'rep' ? 'index.html?map=1&rep=' + encodeURIComponent(arg) : 'index.html?map=1&br=' + encodeURIComponent(brArg || arg);
-  return { demo: false, lite: LITE, G: GL, cut: raw.some((k) => k.all), seenA: new Set([...P.map((p) => p.id), ...GL.filter((g) => g.side === 'A').flatMap((g) => [...(head.get(g.id) || [])])]).size, seenB: new Set(GL.filter((g) => g.side === 'B').flatMap((g) => [...(head.get(g.id) || [])])).size, T0, sys: sysOrder.map(sysName), sysIds: sysOrder, route, P, K, end, fleet: !!fleet, fleetRec: fleet, arrive, arriveReal, arriveBy, arriveThere, fuelIsk: null, fuelUnits: null, nights: null, dropsKnown: K.length > 0 && K.every((k) => k.drop !== null), ours, calc, repId: kind === 'rep' ? arg : '', meta, notes: notes.filter(Boolean), link, kind, neutral, win: [t0, t1], oursName: names.get(ours) || '', roam: roamIds ? roamIds.map((id) => ({ id, name: names.get(id) || '' })).filter((p) => raw.some((k) => +k.v[0] === p.id || k.a.some((x) => +x[0] === p.id))) : null };
+  return { demo: false, lite: LITE, loot: !!loot, G: GL, cut: raw.some((k) => k.all), seenA: new Set([...P.map((p) => p.id), ...GL.filter((g) => g.side === 'A').flatMap((g) => [...(head.get(g.id) || [])])]).size, seenB: new Set(GL.filter((g) => g.side === 'B').flatMap((g) => [...(head.get(g.id) || [])])).size, T0, sys: sysOrder.map(sysName), sysIds: sysOrder, route, P, K, end, fleet: !!fleet, fleetRec: fleet, arrive, arriveReal, arriveBy, arriveThere, fuelIsk: null, fuelUnits: null, nights: null, dropsKnown: K.length > 0 && K.every((k) => k.drop !== null), ours, calc, repId: kind === 'rep' ? arg : '', meta, notes: notes.filter(Boolean), link, kind, neutral, win: [t0, t1], oursName: names.get(ours) || '', roam: roamIds ? roamIds.map((id) => ({ id, name: names.get(id) || '' })).filter((p) => raw.some((k) => +k.v[0] === p.id || k.a.some((x) => +x[0] === p.id))) : null };
 }
 

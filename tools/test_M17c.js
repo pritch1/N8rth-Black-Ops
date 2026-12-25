@@ -72,7 +72,7 @@ const handle = async (route, rq) => {
 
   console.log('Saved report (?rep=)');
   S.relay.length = 0; S.intel.length = 0;
-  await page.goto(base + '?rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); await until(async () => /Moros|Jita|Perimeter/i.test(await txt(page, '#kick')) || /Moros/i.test(await txt(page, '#kotn')), 10000);
+  await page.goto(base + '?rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); await until(async () => /Moros|Jita|Perimeter/i.test(await txt(page, '#kick')) || /Moros/i.test(await txt(page, '#kotn')), 10000); await until(() => page.evaluate(() => !D.demo && !D.loot), 10000); /* 0.17.100: the loot comes in behind the report */
   check('?rep= reads the saved report from the relay, the kills from the intel server, and each killmail from EVE for its items', S.relay.length >= 1 && S.intel.length >= 1 && S.esi.length === 4);
   check('it is a real report: no DEMO chip, names and systems come from EVE', !(await page.isVisible('#chipMode')) && /jita/i.test(await txt(page, '#kick')) && /saved battle report/i.test(await txt(page, '#subline')), await txt(page, '#kick'));
   const kot = await txt(page, '#kotn');

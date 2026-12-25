@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-report-version" content="0.17.99">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ThvV0QhfkTBNskcWQPTIcZ9WPNEuI26z4iJK8f0I/lk='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; media-src https://north-black-ops-intel.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-report-version" content="0.17.100">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HkBeuIu4W39ykZtNUme0vg25OE4GkKOxOv6vxwteCew='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; media-src https://north-black-ops-intel.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -443,7 +443,7 @@ body.look-hunt .vo,body.look-hunt .ksheet{font-family:"NBO Barlow",system-ui,san
 <body>
 <header class="top"><div class="wrap">
   <div class="brand"><a class="home" href="index.html" title="Back to the map" aria-label="Back to the map"><img alt="" width="36" height="36" decoding="async" referrerpolicy="no-referrer" src="https://images.evetech.net/corporations/98335809/logo?size=64" srcset="https://images.evetech.net/corporations/98335809/logo?size=64 1x, https://images.evetech.net/corporations/98335809/logo?size=128 2x"></a><div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div></div>
-  <div><a class="chip back" href="index.html">← Map</a> <button type="button" class="chip back" id="lsTop" data-listen>Listen</button> <a class="chip back" id="toBuild" href="build.html">＋ Build a report</a> <span class="seg lookseg" id="lookSeg" role="group" aria-label="How the report looks"><button type="button" data-look="classic" aria-pressed="true">Classic</button><button type="button" data-look="hunt" aria-pressed="false">The hunt</button></span> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.99</span></div>
+  <div><a class="chip back" href="index.html">← Map</a> <button type="button" class="chip back" id="lsTop" data-listen>Listen</button> <a class="chip back" id="toBuild" href="build.html">＋ Build a report</a> <span class="seg lookseg" id="lookSeg" role="group" aria-label="How the report looks"><button type="button" data-look="classic" aria-pressed="true">Classic</button><button type="button" data-look="hunt" aria-pressed="false">The hunt</button></span> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.100</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
   <a href="#hero">Result</a><a href="#sides">Sides</a><a href="#trophies">Trophies</a><a href="#roam" id="navRoam" hidden>Roam</a><a href="#fight">Fight</a><a href="#ships">Ships</a><a href="#bridge">Bridge</a><a href="#camp">Campaign</a><a href="#share">Share</a>
@@ -568,7 +568,7 @@ body.look-hunt .vo,body.look-hunt .ksheet{font-family:"NBO Barlow",system-ui,san
   <div class="sub warn" style="margin-top:6px">Pilots seen = in the fleet record or on a public killmail. A pilot who was OFF or HIDDEN shows only if a killmail names them.</div>
 </section>
 
-<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.99 · ship and pilot pictures © CCP Games.</footer>
+<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.100 · ship and pilot pictures © CCP Games.</footer>
 </main>
 <div class="ksheet" id="ksheet" role="dialog" aria-label="Kill card" hidden><button class="btn ksx" id="ksX" type="button" aria-label="Close the kill card">✕</button><div id="kcard"></div></div>
 <div class="vo" id="vo" role="region" aria-label="The report, read to you" hidden><div class="vwait" id="voWait" role="status" hidden><span class="vring"><svg viewBox="0 0 400 400" aria-hidden="true"></svg><img alt="" src="art/phoenix.webp"></span><span id="voWaitT"></span></div><p id="voText"></p>
@@ -908,16 +908,29 @@ async function loadReal(kind, arg) {
   if (LITE) { notes.push('lite mode (your browser restarted the page while opening it): no pictures' + (raw.length > 60 ? ', and only the biggest 60 of ' + raw.length + ' kills' : '')); if (raw.length > 60) raw = raw.sort((a, b) => b.isk - a.isk).slice(0, 60).sort((a, b) => a.t - b.t); }
   raw.forEach((k) => { if (k.a.length > 40 && !k.all) k.all = k.a.map((x) => [x[0], x[1], x[2]]); if (k.a.length > 40) k.a = k.a.slice().sort((x, y) => y[4] - x[4]).slice(0, 40); }); /* keep the 40 hardest hitters of a huge kill; all = who else was there, for the head count */
   if (kind !== 'rep' && evMiss.size) notes.push('EVE could not give ' + evMiss.size + ' kill' + (evMiss.size === 1 ? '' : 's') + ' just now, so this report may be incomplete'); /* a saved report counts its own */
-  if (kind !== 'zk') { /* 0.17.29 */
-    const todo = raw.filter((k) => !k.it && k.h);
-    for (let i = 0; i < todo.length; i += 8) {
-      prog('Reading what dropped: ' + Math.min(todo.length, i + 8) + ' of ' + todo.length + ' kills…', 0.12 + 0.72 * Math.min(todo.length, i + 8) / todo.length, [Math.min(todo.length, i + 8) + ' of ' + todo.length, 'kills read']);
-      const part = todo.slice(i, i + 8); (await killmails(part.map((k) => [k.id, k.h]))).forEach((d, n) => { if (!d) return; const k = part[n], e = fromEsi(d, k.h); k.it = e.it; k.fi = e.fi; k.imp = e.imp; });
-    }
-  }
   if (!ours && fleet) { const ids = new Set(fleet.pilots.map((p) => p.id)), c = new Map(); for (const k of raw) for (const x of [k.v, ...k.a]) if (ids.has(x[0]) && x[2]) c.set(x[2], (c.get(x[2]) || 0) + 1); ours = [...c.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0])[0] || 0; }
-  let price = new Map(); /* EVE's average market price, for hulls and for dropped items */
-  if (raw.some((k) => k.fit > 0 || (k.it && k.it.length) || (k.fi && k.fi.length))) { prog('Reading prices…', 0.88); try { const want = new Set(raw.flatMap((k) => [k.v[3], ...(k.it || []).map((x) => x[0]), ...(k.fi || []).map((x) => x[0]), ...(k.imp || []).map((x) => x[0])])); price = new Map((await jget(ESI + '/markets/prices/', null, 45000)).filter((x) => want.has(x.type_id)).map((x) => [x.type_id, +x.average_price || 0])); } catch (_) {} }
+  const loot = kind !== 'zk' && raw.some((k) => !k.it && k.h); /* 0.17.100: our server's kills carry no items. The report is shown without them; lootLater() reads them behind it */
+  GOT = { kind, arg, roamIds, neutral, brArg, raw, t0, t1, fleet, sysIds, ours, meta, notes, price: new Map(), calc: false, loot };
+  if (!loot) await lootRead(GOT, prog);
+  prog('Reading names…', 0.97);
+  return build(GOT);
+}
+const LOOT_AT_ONCE = 8, pricesRead = () => jget(ESI + '/markets/prices/', null, 45000);
+async function lootItems(raw) { /* what was fitted and what dropped, from EVE. The next kill is asked for as soon as one is answered: a slow one holds up nobody.
+   Stops when as many in a row as are asked at once get no answer or an error (EVE shuts out who makes too many failed requests), or when EVE says it is too much; a kill that failed gets one more try, a moment later */
+  let list = raw.filter((k) => !k.it && k.h), bad = 0, stop = false;
+  for (let turn = 0; turn < 2 && list.length && !stop; turn++) {
+    if (turn) await new Promise((r) => setTimeout(r, 3000)); const again = []; let at = 0; bad = 0;
+    const one = async () => { while (at < list.length && !stop) { const k = list[at++];
+      try { const e = fromEsi(await jget(ESI + '/killmails/' + (+k.id) + '/' + encodeURIComponent(k.h) + '/'), k.h); k.it = e.it; k.fi = e.fi; k.imp = e.imp; bad = 0; }
+      catch (e) { if (++bad >= LOOT_AT_ONCE || e.status === 420 || e.status === 429) stop = true; if (!(e.status >= 400 && e.status < 500)) again.push(k); } } };
+    await Promise.all(Array.from({ length: Math.min(LOOT_AT_ONCE, list.length) }, one)); list = again;
+  }
+}
+async function lootRead(got, prog) { /* items, prices, what dropped: written into the kills of got.raw */
+  const { raw } = got; let price = new Map(), prices = null; /* EVE's average market price, for hulls and for dropped items */
+  if (raw.some((k) => !k.it && k.h)) { prices = pricesRead(); prices.catch(() => { /* looked at below */ }); await lootItems(raw); }
+  if (raw.some((k) => k.fit > 0 || (k.it && k.it.length) || (k.fi && k.fi.length))) { prog('Reading prices…', 0.88); try { const want = new Set(raw.flatMap((k) => [k.v[3], ...(k.it || []).map((x) => x[0]), ...(k.fi || []).map((x) => x[0]), ...(k.imp || []).map((x) => x[0])])); price = new Map((await (prices || pricesRead())).filter((x) => want.has(x.type_id)).map((x) => [x.type_id, +x.average_price || 0])); } catch (_) {} }
   /* 0.17.31: rare items (officer and the like) can have no EVE average price; ask zKillboard for those. Abyssal modules have no market price anywhere */
   if (price.size) { const none = [...new Set(raw.flatMap((k) => [...(k.it || []), ...(k.fi || [])].map((x) => x[0])))].filter((id) => !(price.get(id) > 0));
     if (none.length) { const nn = await esiNames(none.slice(0, 200)).catch(() => new Map());
@@ -935,13 +948,19 @@ async function loadReal(kind, arg) {
     try { const j = await jget('https://zkillboard.com/api/killID/' + (+k.id) + '/'), z = j && j[0] && j[0].zkb; if (z && Number.isFinite(z.droppedValue)) { k.drop = z.droppedValue; if (!k.fit) k.fit = +z.fittedValue || 0; } } catch (_) { break; }
     await new Promise((r) => setTimeout(r, 1100));
   }
-  GOT = { kind, arg, roamIds, neutral, brArg, raw, t0, t1, fleet, sysIds, ours, meta, notes, price, calc };
-  prog('Reading names…', 0.97);
-  return build(GOT);
+  got.price = price; got.calc = calc;
+}
+const LOOT_PARTS = ['cyno', 'covert', 'imp', 'drop', 'fit', 'fi', 'bi', 'hull'];
+async function lootLater() { /* the report is on the screen already: the loot goes into the same kills, so a replay, an open kill card or the place on the page stays as it is */
+  const got = GOT; if (!got || !got.loot) return;
+  try { await lootRead(got, () => { /* nothing on the screen for each step */ }); } catch (_) { /* then with what there is */ }
+  got.loot = false; let full; try { full = await build(got); } catch (_) { full = null; } if (GOT !== got || !D || D.demo) return;
+  if (full) { full.K.forEach((k, i) => { for (const x of LOOT_PARTS) D.K[i][x] = k[x]; }); D.dropsKnown = full.dropsKnown; D.calc = full.calc; }
+  D.loot = false; D.cm = null; lootShow();
 }
 /* 0.17.71: everything that depends on which side a group is on. Nothing is read again except names not yet known. */
 async function build(got) {
-  const { kind, arg, roamIds, neutral, brArg, raw, t0, t1, fleet, sysIds, ours, meta, notes, price, calc } = got;
+  const { kind, arg, roamIds, neutral, brArg, raw, t0, t1, fleet, sysIds, ours, meta, notes, price, calc, loot } = got; /* all taken now: the loot can come in while the names are read */
   const side = sidesOf(raw, ours), autoSide = new Map(side), sideOf = (c, a) => side.get(gOf(c, a)) || 'C';
   const sOv = new URLSearchParams(Q).get('s'); /* 0.17.45: &s=<group id>:<A|B|C>,... moves a group to Us / Them / Third */
   if (sOv) for (const p of sOv.split(',').slice(0, 60)) { const m = /^(\d{5,12}):([ABC])$/.exec(p); if (m && side.has(+m[1])) side.set(+m[1], m[2]); }
@@ -1002,7 +1021,7 @@ async function build(got) {
   }
   const route = sysOrder.map((s, i) => { const f = K.find((k) => k.s === i); return [f ? f.t : null, i, f ? 'first kill' : 'fleet only']; });
   const link = kind === 'rep' ? 'index.html?map=1&rep=' + encodeURIComponent(arg) : 'index.html?map=1&br=' + encodeURIComponent(brArg || arg);
-  return { demo: false, lite: LITE, G: GL, cut: raw.some((k) => k.all), seenA: new Set([...P.map((p) => p.id), ...GL.filter((g) => g.side === 'A').flatMap((g) => [...(head.get(g.id) || [])])]).size, seenB: new Set(GL.filter((g) => g.side === 'B').flatMap((g) => [...(head.get(g.id) || [])])).size, T0, sys: sysOrder.map(sysName), sysIds: sysOrder, route, P, K, end, fleet: !!fleet, fleetRec: fleet, arrive, arriveReal, arriveBy, arriveThere, fuelIsk: null, fuelUnits: null, nights: null, dropsKnown: K.length > 0 && K.every((k) => k.drop !== null), ours, calc, repId: kind === 'rep' ? arg : '', meta, notes: notes.filter(Boolean), link, kind, neutral, win: [t0, t1], oursName: names.get(ours) || '', roam: roamIds ? roamIds.map((id) => ({ id, name: names.get(id) || '' })).filter((p) => raw.some((k) => +k.v[0] === p.id || k.a.some((x) => +x[0] === p.id))) : null };
+  return { demo: false, lite: LITE, loot: !!loot, G: GL, cut: raw.some((k) => k.all), seenA: new Set([...P.map((p) => p.id), ...GL.filter((g) => g.side === 'A').flatMap((g) => [...(head.get(g.id) || [])])]).size, seenB: new Set(GL.filter((g) => g.side === 'B').flatMap((g) => [...(head.get(g.id) || [])])).size, T0, sys: sysOrder.map(sysName), sysIds: sysOrder, route, P, K, end, fleet: !!fleet, fleetRec: fleet, arrive, arriveReal, arriveBy, arriveThere, fuelIsk: null, fuelUnits: null, nights: null, dropsKnown: K.length > 0 && K.every((k) => k.drop !== null), ours, calc, repId: kind === 'rep' ? arg : '', meta, notes: notes.filter(Boolean), link, kind, neutral, win: [t0, t1], oursName: names.get(ours) || '', roam: roamIds ? roamIds.map((id) => ({ id, name: names.get(id) || '' })).filter((p) => raw.some((k) => +k.v[0] === p.id || k.a.some((x) => +x[0] === p.id))) : null };
 }
 
 /* ---------- numbers ---------- */
@@ -1058,7 +1077,7 @@ const tile = (lab, val, col) => '<div class="tile"><b' + (col ? ' style="color:'
 function vcard(k, label) {
   const ours = k.v === 'A', other = k.v === 'C';
   const line = ours ? 'Ours. We lost it.' : other ? 'A third party\'s ship' : tagline(k), labc = ours ? COL.B : other ? COL.C : COL.A;
-  const split = k.drop === null ? '<div class="sub nr" style="margin-top:8px">dropped / destroyed: could not be read</div>' :
+  const split = k.drop === null ? '<div class="sub nr" style="margin-top:8px">' + (D.loot ? 'Reading what dropped…' : 'dropped / destroyed: could not be read') + '</div>' :
     '<div class="tiles">' + tile('Destroyed', k.isk - k.drop, COL.B) + tile('Dropped', k.drop, COL.C) + (k.fit > 0 && k.hull > 0 && k.fit > k.hull ? tile('Modules', k.fit - k.hull) + tile('Ship (est.)', k.hull) : '') + '</div>' + (D.demo ? '<div class="sub">demo split</div>' : '');
   const arr = N.arrive !== null && (D.demo || D.arriveReal) && k.t >= N.arrive ? ' · ' + dur(k.t - N.arrive) + ' after the first bridger' : '', na = k.n || k.at.length;
   return '<div class="vc k">' + (label ? '<div class="kick" style="margin-bottom:10px">' + E(label) + '</div>' : '') +
@@ -1069,7 +1088,7 @@ function vcard(k, label) {
 }
 /* the fit: what was in the slots, and what of it dropped. The names are asked from EVE when somebody opens it */
 const SLOTS = [['High slots', 27, 34], ['Mid slots', 19, 26], ['Low slots', 11, 18], ['Rigs', 92, 99], ['Subsystems', 125, 132]];
-function fitBox(k) { const zk = k.id && !D.demo ? '<div class="tools"><a class="btn" target="_blank" rel="noopener noreferrer" href="https://zkillboard.com/kill/' + (+k.id) + '/">Open on zKillboard</a></div>' : ''; return ((k.fi || []).some((x) => x[2]) ? '<details class="fitb" data-fit="' + k.i + '"><summary>Show the fit</summary><div>Reading the names…</div></details>' : '') + zk; }
+function fitBox(k) { const zk = k.id && !D.demo ? '<div class="tools"><a class="btn" target="_blank" rel="noopener noreferrer" href="https://zkillboard.com/kill/' + (+k.id) + '/">Open on zKillboard</a></div>' : ''; return ((k.fi || []).some((x) => x[2]) ? '<details class="fitb" data-fit="' + k.i + '"><summary>Show the fit</summary><div>Reading the names…</div></details>' : D.loot && k.id ? '<div class="sub nr">Reading the fit from EVE…</div>' : '') + zk; }
 const isAmmo = (n) => (/ (Script|S|M|L|XL|Missile|Torpedo|Rocket|Bomb|Probe|Paste)$|Cap Booster \d+$/.test(n) ? 1 : 0); /* a crystal, a script or a last round is single too */
 async function fitShow(el) {
   const d = D, k = d.K[+el.dataset.fit], box = el.querySelector('div'); if (!k || el.dataset.done) return; el.dataset.done = '1';
@@ -1082,7 +1101,7 @@ async function fitShow(el) {
 }
 /* 0.17.30: bottom right of the kill of the night */
 function podBadge(k) { const p = podOf(k, D.K); if (!p) return ''; const pic = !D.demo && !D.lite ? '<img loading="lazy" alt="" src="' + IMG + '/types/670/render?size=64">' : '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="6" ry="10" transform="rotate(35 12 12)" fill="#1c2b3c" stroke="#4fd1e8" stroke-width="1.6"/><circle cx="12" cy="12" r="2.4" fill="#ffb454"/></svg>';
-  const body = '<span class="pic">' + pic + '</span><span><b>Podded</b><br>' + E(p.imp > 0 ? 'implants ' + iskS(p.imp) : 'no implants priced') + '</span>';
+  const body = '<span class="pic">' + pic + '</span><span><b>Podded</b><br>' + E(p.imp > 0 ? 'implants ' + iskS(p.imp) : D.loot ? 'reading the implants…' : 'no implants priced') + '</span>';
   return '<div class="podrow">' + (p.id && !D.demo ? '<a class="podb" target="_blank" rel="noopener" href="https://zkillboard.com/kill/' + (+p.id) + '/">' + body + '</a>' : '<span class="podb">' + body + '</span>') + '</div>'; }
 /* who got a piece: the five hardest hitters on the kill of the night */
 function piece(k) { if (!k || k.at.length < 2) return ''; const top = k.at.slice().sort((a, b) => b.dmg - a.dmg).slice(0, 5), max = Math.max(1, top[0].dmg), more = (k.n || k.at.length) - top.length;
@@ -1107,11 +1126,12 @@ function renderTrophies() {
     if (b) out.push(lootTile(b));
     else out.push(nr('💰 Best drop', 'No dropped item with a market price was found.'));
     out.push(t('📦 Everything dropped', iskS(N.drops), 'across ' + N.wins.length + ' kills', '<div class="ico" style="background:var(--amber);border-color:#fff3;font-size:20px" aria-hidden="true">$</div>')); }
+  else if (D.loot) out.push('<div class="tro"><div class="ico" aria-hidden="true">…</div><div><div class="tt">💰 Best drop</div><div class="tn nr">Reading the loot…</div><div class="ts">EVE is asked for every kill.</div></div></div>');
   else { out.push(nr('💰 Best drop', 'The dropped items could not be read for every kill.')); out.push(nr('📦 Everything dropped', 'Reload to try again.')); }
   if (N.ouch) out.push(t(N.ouch.isk >= 10000 ? '🐅 Tiger King award' : '💥 Lossmail of the night', N.ouch.ship + ' · ' + iskS(N.ouch.isk), N.ouch.vn + ' at ' + mmss(N.ouch.t) + ': ' + (lossLine(N.ouch) || said(N.ouch, ROAST_OUCH)), ico(N.ouch.ship, N.ouch.cls, false, '', N.ouch.sid)));
   $('tro').innerHTML = out.join('');
   rarity();
-  $('dropnote').textContent = D.dropsKnown ? '' : 'The dropped items could not be read for every kill, so those two tiles stay empty rather than guess.'; $('dropnote').hidden = D.dropsKnown;
+  $('dropnote').textContent = D.dropsKnown ? '' : 'The dropped items could not be read for every kill, so those two tiles stay empty rather than guess.'; $('dropnote').hidden = D.dropsKnown || !!D.loot;
 }
 
 /* ---------- timeline with ship tokens ---------- */
@@ -1379,7 +1399,7 @@ function moveGroup(id) {
 async function showSides(parts) { /* 0.17.71: no reload. The kills already read are added up again and the address is swapped in place. */
   const n = ++moveN, src = cardSrcNow().replace(/&s=.*$/, '') + (parts.length ? '&s=' + parts.slice(0, 60).join(',') : '');
   Q = '?' + src; CODE = ''; hideP = null;
-  const d = await build(GOT); if (n !== moveN) return;
+  let d; do { d = await build(GOT); if (n !== moveN) return; } while (d.loot && !GOT.loot); /* the loot came in while the names were read: once more, with it */
   D = d; setPlaying(false); showData();
   const c = bareRep(src) ? '' : await codeFor(src); if (n !== moveN) return;
   CODE = c; const was = reportText();
@@ -1504,7 +1524,8 @@ function fightView(v) { /* both views share one clock: the replay carries on whe
 }
 /* the kill card: a sheet at the bottom on a phone, a box in the corner on a PC. The replay carries on behind it. */
 let kFrom = null; /* where the keyboard was */
-function openKill(k) { if ($('ksheet').hidden) kFrom = document.activeElement; $('kcard').innerHTML = vcard(k) + fitBox(k); $('ksheet').hidden = false; $('ksheet').scrollTop = 0; $('ksX').focus({ preventScroll: true }); }
+let kOpen = null; /* the kill on the card */
+function openKill(k) { kOpen = k; if ($('ksheet').hidden) kFrom = document.activeElement; $('kcard').innerHTML = vcard(k) + fitBox(k); $('ksheet').hidden = false; $('ksheet').scrollTop = 0; $('ksX').focus({ preventScroll: true }); }
 function closeKill() { if (!$('ksheet').hidden && $('ksheet').contains(document.activeElement) && kFrom && kFrom.isConnected) kFrom.focus({ preventScroll: true }); $('ksheet').hidden = true; if (S.sel >= 0) { S.sel = -1; redrawViews(); } }
 /* the ships of the other side: every ship they lost, and the ship each pilot who lost none was seen in most */
 function theirShips() {
@@ -1682,6 +1703,7 @@ function debTiles() {
   if (D.K.length > 1) out.push([longDur(N.t1 - N.t0), 'from the first kill to the last']);
   if (ck + cl) out.push([ck + ' – ' + cl, 'capitals, killed and lost']);
   if (N.drops !== null && N.wins.length) out.push([iskS(N.drops), 'of loot dropped']);
+  if (D.loot && N.wins.length) out.push(['…', 'reading the loot from EVE']);
   return '<div class="dtiles">' + out.map((x) => '<div><b class="' + (x[2] || '') + '">' + (x[3] || E(x[0])) + '</b><span>' + E(x[1]) + '</span></div>').join('') + '</div>';
 }
 function debList(key, title, list, isk) { /* the dearest first; pods are counted, not listed; a press opens the kill card with the fit */
@@ -2052,6 +2074,13 @@ function showData() {
   if (D.meta && D.meta.until) { $('keep').hidden = false; $('keep').textContent = 'Saved report: kept until ' + new Date(D.meta.until).toISOString().slice(0, 10) + '.'; } else $('keep').hidden = true;
   voReady(); return renderHunt();
 }
+function lootShow() { /* 0.17.100: the loot is here. Only what shows loot is written again */
+  for (const k of D.K) if (k.v === 'A' && ((k.hull > 0 && k.fit - k.hull >= 1000) || (k.cls === 'Black Ops' && baitLine(k, D.K)))) SAID.delete(k); /* now a better line about this loss is possible */
+  derive(); renderTrophies(); if (!$('story').hidden) renderStory(); V.sig = ''; if (LOOK.hunt) { HL.last = undefined; huntDraw(); } else drawVt();
+  if (LOOK.hunt && $('hdeb')) { const t = document.querySelector('#hdeb .dtiles'), a = $('hawards'), on = a && a.contains(document.activeElement) ? document.activeElement.dataset.kill : ''; if (t) t.outerHTML = debTiles();
+    if (a) { a.innerHTML = '<h2>Awards</h2>' + huntAwards(); const b = on && a.querySelector('[data-kill="' + on + '"]'); if (b) b.focus({ preventScroll: true }); } }
+  if (!$('ksheet').hidden && kOpen) { const y = $('ksheet').scrollTop, x = $('kcard').contains(document.activeElement), fit = !!document.querySelector('#kcard .fitb[open]'); $('kcard').innerHTML = vcard(kOpen) + fitBox(kOpen); if (fit && document.querySelector('#kcard .fitb')) document.querySelector('#kcard .fitb').open = true; $('ksheet').scrollTop = y; if (x) $('ksX').focus({ preventScroll: true }); }
+}
 function menuFor() { let n = 0; for (const a of document.querySelectorAll('#mini a')) { a.hidden = document.querySelector(a.getAttribute('href')).hidden; if (!a.hidden) n++; } document.querySelector('nav.mini').hidden = !n; } /* the menu lists what is there */
 function showError(msg) {
   ldDone(true);
@@ -2107,6 +2136,7 @@ async function start() {
   const drawn = showData();
   if (LD.on) Promise.resolve(drawn).finally(() => ldDone()); /* The hunt draws itself a moment later: no empty page in between */
   if (!D.demo) hideLink().then(mapLink);
+  Promise.resolve(drawn).finally(lootLater);
   notBusy();
 }
 function notBusy() { try { sessionStorage.removeItem('nbo.rpt.busy'); } catch (_) { /* no storage */ } } /* left behind only when the browser itself restarted the page: the next try is then lighter. An error message is not that (0.17.78) */

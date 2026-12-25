@@ -19,6 +19,13 @@ function showData() {
   if (D.meta && D.meta.until) { $('keep').hidden = false; $('keep').textContent = 'Saved report: kept until ' + new Date(D.meta.until).toISOString().slice(0, 10) + '.'; } else $('keep').hidden = true;
   voReady(); return renderHunt();
 }
+function lootShow() { /* 0.17.100: the loot is here. Only what shows loot is written again */
+  for (const k of D.K) if (k.v === 'A' && ((k.hull > 0 && k.fit - k.hull >= 1000) || (k.cls === 'Black Ops' && baitLine(k, D.K)))) SAID.delete(k); /* now a better line about this loss is possible */
+  derive(); renderTrophies(); if (!$('story').hidden) renderStory(); V.sig = ''; if (LOOK.hunt) { HL.last = undefined; huntDraw(); } else drawVt();
+  if (LOOK.hunt && $('hdeb')) { const t = document.querySelector('#hdeb .dtiles'), a = $('hawards'), on = a && a.contains(document.activeElement) ? document.activeElement.dataset.kill : ''; if (t) t.outerHTML = debTiles();
+    if (a) { a.innerHTML = '<h2>Awards</h2>' + huntAwards(); const b = on && a.querySelector('[data-kill="' + on + '"]'); if (b) b.focus({ preventScroll: true }); } }
+  if (!$('ksheet').hidden && kOpen) { const y = $('ksheet').scrollTop, x = $('kcard').contains(document.activeElement), fit = !!document.querySelector('#kcard .fitb[open]'); $('kcard').innerHTML = vcard(kOpen) + fitBox(kOpen); if (fit && document.querySelector('#kcard .fitb')) document.querySelector('#kcard .fitb').open = true; $('ksheet').scrollTop = y; if (x) $('ksX').focus({ preventScroll: true }); }
+}
 function menuFor() { let n = 0; for (const a of document.querySelectorAll('#mini a')) { a.hidden = document.querySelector(a.getAttribute('href')).hidden; if (!a.hidden) n++; } document.querySelector('nav.mini').hidden = !n; } /* the menu lists what is there */
 function showError(msg) {
   ldDone(true);
@@ -74,6 +81,7 @@ async function start() {
   const drawn = showData();
   if (LD.on) Promise.resolve(drawn).finally(() => ldDone()); /* The hunt draws itself a moment later: no empty page in between */
   if (!D.demo) hideLink().then(mapLink);
+  Promise.resolve(drawn).finally(lootLater);
   notBusy();
 }
 function notBusy() { try { sessionStorage.removeItem('nbo.rpt.busy'); } catch (_) { /* no storage */ } } /* left behind only when the browser itself restarted the page: the next try is then lighter. An error message is not that (0.17.78) */

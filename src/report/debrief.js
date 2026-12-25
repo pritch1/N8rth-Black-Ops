@@ -10,6 +10,7 @@ function debTiles() {
   if (D.K.length > 1) out.push([longDur(N.t1 - N.t0), 'from the first kill to the last']);
   if (ck + cl) out.push([ck + ' – ' + cl, 'capitals, killed and lost']);
   if (N.drops !== null && N.wins.length) out.push([iskS(N.drops), 'of loot dropped']);
+  if (D.loot && N.wins.length) out.push(['…', 'reading the loot from EVE']);
   return '<div class="dtiles">' + out.map((x) => '<div><b class="' + (x[2] || '') + '">' + (x[3] || E(x[0])) + '</b><span>' + E(x[1]) + '</span></div>').join('') + '</div>';
 }
 function debList(key, title, list, isk) { /* the dearest first; pods are counted, not listed; a press opens the kill card with the fit */

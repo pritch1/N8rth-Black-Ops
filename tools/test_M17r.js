@@ -33,8 +33,8 @@ const handle = async (route, rq) => {
   const c = await open(browser, { mocks: [LOGO_MOCK], handle }), p = c.page, shown = () => p.evaluate(() => !!D && !D.demo && document.getElementById('banner').hidden);
   console.log('zKillboard never answers');
   const t = Date.now(); await p.goto(LINK, { waitUntil: 'load' });
-  check('it says what it waits for', await until(async () => /1 of 4/.test(await p.textContent('#load')) && await p.isVisible('#load')));
-  check('the report opens without that answer, after the time limit', await until(shown, 32000) && Date.now() - t > 15000, Math.round((Date.now() - t) / 1000) + ' s');
+  check('0.17.100 the report is there without that answer, and says that the loot is still being read', await until(shown, 6000) && await p.evaluate(() => D.loot) && Date.now() - t < 8000, Math.round((Date.now() - t) / 1000) + ' s');
+  check('it stops waiting for the loot after the time limit', await until(() => p.evaluate(() => !D.loot), 32000) && Date.now() - t > 15000, Math.round((Date.now() - t) / 1000) + ' s');
   check('...and zKillboard was asked once, not once per kill', R.zk === 1, String(R.zk));
   check('a full 12-hour window keeps the kills in its first and last minute', (await p.evaluate(() => D.K.map((k) => k.id).sort().join())) === '1001,1002,1003,1004' && R.win.every(([a, b]) => b - a <= 43200), JSON.stringify(R.win));
   console.log('An error, then Try again');
@@ -45,7 +45,7 @@ const handle = async (route, rq) => {
   check('names: a failing EVE gets one more try, not ever smaller lists', await shown() && R.names === 2, String(R.names));
   R.namesFail = 1; R.names = 0; await p.goto(LINK + '&x=3', { waitUntil: 'load' }); await until(shown, 20000);
   check('...and after one passing error the names are there', await shown() && /^N9/.test(await p.evaluate(() => D.K[0].at[0].name || D.K[0].at[0].n)), await p.evaluate(() => JSON.stringify(D.K[0].at[0]).slice(0, 120)));
-  R.evSilent = true; const e0 = R.ev, t2 = Date.now(), none = await p.evaluate(async () => (await esiKills(Array.from({ length: 40 }, (_, i) => [3000 + i, 'c']))).length);
+  await until(() => p.evaluate(() => !D.loot), 30000); /* the report's own reads are done */ R.evSilent = true; const e0 = R.ev, t2 = Date.now(), none = await p.evaluate(async () => (await esiKills(Array.from({ length: 40 }, (_, i) => [3000 + i, 'c']))).length);
   check('EVE silent on killmails: it stops asking after the first five, 40 kills cost one time limit', none === 0 && R.ev - e0 === 5 && Date.now() - t2 < 30000, (R.ev - e0) + ' asked, ' + Math.round((Date.now() - t2) / 1000) + ' s'); R.evSilent = false;
   R.evSlow = true; const slow = await p.evaluate(async () => { evLate = 0; evMiss.clear(); const l = await esiKills(Array.from({ length: 40 }, (_, i) => [3000 + i, 'c'])); return [l.length, evMiss.size]; }); R.evSlow = false;
   check('three slow kills in one group do not stop the others, and they are counted as missing', slow.join() === '37,3', slow.join());
