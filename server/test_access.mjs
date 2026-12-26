@@ -34,7 +34,7 @@ const PROBE = {
   'see.all': async (id) => names(await ask(id, '/r/n8rth/roster')).includes(11),
   'see.hidden': async (id) => names(await ask(id, '/r/n8rth/roster?force=1')).includes(10),
   'op.set': async (id) => ok(await ask(id, '/r/n8rth/op', { target: 30000142, route: [] })),
-  'fleet.run': async (id) => ok(await ask(id, '/r/n8rth/fleet')),
+  'fleet.run': async (id) => { const a = ok(await ask(id, '/r/n8rth/fleet')); return a === ok(await ask(id, '/r/n8rth/att')) ? a : 'PARTLY'; },
   'fleet.key': async (id) => ok(await ask(id, '/r/n8rth/fleetkey', { stop: true })),
   'report.save': async (id) => { const r = await ask(id, '/r/n8rth/rep', REP); return r.s === 200 || (r.j && r.j.error === 'bad_report'); },
   'alert.send': async (id) => ok(await ask(id, '/r/n8rth/alert', { kind: 'camp', key: 'x', text: 'x' })),

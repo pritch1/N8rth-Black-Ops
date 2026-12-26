@@ -164,7 +164,7 @@ function renderOpFleet() {
     const K = HU.fk || {}, auto = !!(K.mine || (K.names || []).length), row = (...b) => { const r = opMk('div', 'row'); r.append(...b.filter(Boolean)); if (OP.fleetBusy) r.querySelectorAll('button').forEach((x) => { x.disabled = true; }); return r; };
     const upB = () => opBtn('Fleet up', () => opFleet('up'), '', 'opFleetUp'), rep = F && opBtn('Fleet report', () => opFleet('read'), up ? '' : 'pri', 'opFleetRep'), give = () => opBtn('Record my fleets by itself', () => startLogin('fleetkey'), 'pri', 'opFkGive');
     if (up) B.append(row(opBtn('Stand down', () => opFleet('down'), 'warn', 'opFleetDown'), rep)); else if (rep) B.append(row(rep));
-    opAutoLines(B);
+    opAutoLines(B); B.append(row(opBtn('Attendance', () => atOpen($('opAtt')), '', 'opAtt')));
     if (up && opFleetSrvLine()) B.append(opMk('div', 'sub', opFleetSrvLine()));
     if (up && opFleetShipsLine()) B.append(opMk('div', 'sub', opFleetShipsLine()));
     if (!K.mine) B.append(row(give()), opMk('div', 'sub', 'One more EVE login, once. Then your fleets record and report themselves.'));
@@ -174,7 +174,7 @@ function renderOpFleet() {
       if (btns.length) { b.append(row(...btns)); d.append(b); B.append(d); }
     }
   }
-  if (up && !lead) B.append(opMk('div', 'sub', 'Your name and ship are recorded for the FC\'s report. HIDDEN and OFF are not.'));
+  if (up && !lead) B.append(opMk('div', 'sub', 'Your name and ship are recorded for the FC\'s report. HIDDEN and OFF are not, unless EVE\'s own fleet list is read.'));
 }
 
 /* ---------- ready check ---------- */

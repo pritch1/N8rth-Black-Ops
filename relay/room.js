@@ -1,4 +1,5 @@
 /* One room (a Cloudflare Durable Object). The special stores are the same class under a name no room can have. */
+import { Attend } from "./attend.js";
 import { CardStore } from "./cards.js";
 import { ALERT_KINDS, Discord, HOOK_RE } from "./discord.js";
 import { FeedbackStore } from "./feedback.js";
@@ -116,6 +117,7 @@ class Core {
     if (path === "op") return this.onOp(ask);
     if (path === "fleetkey") return this.onFleetKey(ask);
     if (path === "fleet") return this.onFleet(ask);
+    if (path === "att") return this.onAttend(ask); /* 0.17.30 */
     if (path === "rep") return this.onReport(ask);
     if (path === "alert") return this.onAlert(ask);
     if (path === "admin") return this.onAdmin(ask);
@@ -154,4 +156,4 @@ class Core {
     return this.out({ ok: true });
   }
 }
-export class Room extends LocatorStore(CardStore(LinkStore(ReportStore(FeedbackStore(SharedStore(Discord(Fleet(Send(Keys(Roles(Core))))))))))) {}
+export class Room extends LocatorStore(CardStore(LinkStore(ReportStore(FeedbackStore(SharedStore(Discord(Fleet(Attend(Send(Keys(Roles(Core)))))))))))) {}

@@ -50,6 +50,7 @@ export const ReportStore = (Base) => class extends Base {
     const r = await this.env.ROOMS.get(this.env.ROOMS.idFromName("__reports")).fetch(new Request("https://room/rep-save", { method: "POST", body: JSON.stringify(rep) }));
     let j = null; try { j = await r.json(); } catch (_) { j = null; }
     if (!j || !j.ok) return this.out({ error: "store_failed" }, 500);
+    { const f = this.cfg.fleet; if (rep.fleet && f && Math.abs(rep.t0 - f.t0 / 1000) < 60) await this.attReport(f.t0, j.id); } /* 0.17.30: the report of the last fleet */
     this.cfg.repDay.n++; this.audit(who, "saved a battle report (" + rep.kills.length + " kills" + (rep.fleet ? ", fleet of " + rep.fleet.pilots.length : "") + ")"); await this.save();
     return this.out({ ok: true, id: j.id, until: j.until });
 

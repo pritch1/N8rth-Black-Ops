@@ -1,10 +1,11 @@
 /* Fleet up / Stand down: the fleet record, and reading the EVE fleet with a fleet boss's key. */
+import { ATT_WAIT_MS } from "./attend.js";
 import { csv, mayEnter } from "../server/access.js";
 import { CORP_MS } from "../server/eve.js";
 import { fkSeal } from "./keys.js";
 import { charInfo } from "./login.js";
 import { REP_DAY_MAX, cleanReport } from "./reports.js";
-import { ESI, FLEET_JUMPS, FLEET_PILOTS, FLEET_SAVE_MS, FLEET_SHIPS, FLEET_SYS, SITE, STALE_MS, UA, okInt, plain } from "./site.js";
+import { ESI, FLEET_JUMPS, FLEET_PILOTS, FLEET_SAVE_MS, FLEET_SHIPS, FLEET_SYS, STALE_MS, UA, intelKills, okInt, plain } from "./site.js";
 
 export const FLEET_MAX_MS = 12 * 3600000, FLEET_KEEP_MS = 24 * 3600000; /* 0.17.3: a fleet ends by itself after 12 h; its record goes 24 h after the end */
 export const EVE_STALE_MS = 150000, EVE_DROP_MS = 600000; /* 0.17.8 */
@@ -31,7 +32,7 @@ export const Fleet = (Base) => class extends Base {
       if (own && !own.eve && own.hidden) continue; /* chose HIDDEN: never placed */
       if (own && !own.eve && now - own.at <= STALE_MS) { /* reports live: keep their own entry, only fill the ship */
         const p = f.pilots[id]; if (!p) continue;
-        matched++;
+        matched++; if (!p.e) { p.e = 1; ch = true; }
         if (!p.s.includes(ship) && p.s.length < FLEET_SHIPS) { p.s.push(ship); added++; ch = true; }
         continue;
       }
@@ -42,6 +43,7 @@ export const Fleet = (Base) => class extends Base {
       this.roster.set(id, e); placed++;
       const had = f.pilots[id] ? f.pilots[id].s.length : -1;
       if (this.fleetNote(e, now)) ch = true;
+      if (f.pilots[id] && !f.pilots[id].e) { f.pilots[id].e = 1; ch = true; } /* 0.17.30: seen in EVE's own member list */
       if (f.pilots[id] && f.pilots[id].s.length > Math.max(had, 0)) added++;
     }
     for (const [id, e] of this.roster) if (e.eve && !inFleet.has(id)) this.roster.delete(id); /* left the fleet */
@@ -82,7 +84,7 @@ export const Fleet = (Base) => class extends Base {
         if (r2.status === 403 || r2.status === 404) { why.push(k.name + ": not fleet boss"); continue; }
         if (!r2.ok) { definite = false; why.push(k.name + ": EVE " + r2.status); continue; }
         boss = { id, name: k.name, fid };
-        if (!f) { f = await this.autoStart(boss, now); if (!f) { done = true; why.push(k.name + ": the last report is still being saved"); continue; } }
+        if (!f) { f = await this.autoStart(boss, now); if (!f) { done = true; why.push(k.name + (this.cfg.doneFid === fid ? ": this fleet was stood down by hand" : ": the last report is still being saved")); continue; } }
         const raw = await r2.json(), list = Array.isArray(raw) ? raw.slice(0, FLEET_PILOTS) : [];
         const names = (this.fkNames = this.fkNames || new Map()), need = list.map((x) => +x.character_id).filter((x) => x > 0 && !names.has(x) && !this.cfg.names[x]);
         for (let i = 0; i < need.length; i += 1000) {
@@ -92,6 +94,7 @@ export const Fleet = (Base) => class extends Base {
         const members = list.map((x) => ({ id: +x.character_id, ship: +x.ship_type_id, sys: +x.solar_system_id || 0, name: names.get(+x.character_id) || "" }));
         const res = this.fleetPlace(f, members, now);
         if (res.ch && (res.added || now - (this.fleetSaved || 0) > FLEET_SAVE_MS)) { this.fleetSaved = now; await this.save(); }
+        if (!f.auto) f.fid = fid;
         k.used = k.ok = now; dirty = true; done = true;
         this.srvFleet = { at: now, n: members.length, placed: res.placed, by: k.name, err: "" };
       } catch (e) {
@@ -112,7 +115,8 @@ export const Fleet = (Base) => class extends Base {
   /* ---------- 0.17.14 (item 45): automatic fleet reports from the fleet boss's key ---------- */
   async autoStart(boss, now) { /* a key holder is boss of an EVE fleet and no fleet is up: the fleet record starts by itself */
     const old = this.cfg.fleet;
-    if (old && old.auto && !old.saved) return null; /* still saving the last automatic report */
+    if (old && old.auto && !old.saved && !old.quiet) return null; /* still saving the last automatic report */
+    if (this.cfg.doneFid === boss.fid) return null; /* 0.17.30: an FC stood this very fleet down by hand */
     this.cfg.fleet = { t0: now, t1: 0, by: boss.id, byName: boss.name, sys: [], pilots: {}, peak: 0, auto: true, fid: boss.fid, seen: now, miss: 0 };
     for (const e of this.roster.values()) if (now - e.at <= STALE_MS) this.fleetNote(e, now);
     this.audit({ id: boss.id, name: boss.name }, "fleet up (automatic: " + boss.name + " is boss of a fleet in EVE)");
@@ -123,23 +127,24 @@ export const Fleet = (Base) => class extends Base {
     g.tries = (g.tries || 0) + 1;
     const who = { id: g.by, name: g.byName }, t0 = Math.floor(g.t0 / 1000), t1 = Math.max(t0, Math.ceil(this.fleetEnd(g) / 1000));
     const from = t0 - 60, to = Math.min(t1 + 60, from + 12 * 3600);
-    let kills = null;
-    try { const r = await fetch(SITE.intel + "/api/v1/ours/full?from=" + from + "&to=" + to, { headers: { Accept: "application/json", "User-Agent": UA } }); if (r.ok) { const j = await r.json(); if (j && Array.isArray(j.kills)) kills = j.kills; } } catch (_) { /* next minute */ }
+    const kills = await intelKills(this.env, from, to); /* null: next minute */
+    if (this.cfg.fleet !== g) return; /* 0.17.30: while the kills were asked for, an FC pressed Fleet up or Forget */
     if (!kills) {
       if (g.tries >= AUTO_TRIES) { g.saved = "not_saved"; this.audit(who, "automatic report not saved: the intel server could not be read (open Fleet report to save it by hand)"); }
       await this.save(); return;
     }
     const pil = new Set(Object.keys(g.pilots).map(Number)), sys = new Set(g.sys);
     const mine = kills.filter((k) => k && okInt(k.id, 1, 1e13) && +k.t >= from && +k.t <= to && (sys.has(+k.s) || (Array.isArray(k.v) && pil.has(+k.v[0])) || (Array.isArray(k.a) && k.a.some((x) => Array.isArray(x) && pil.has(+x[0])))));
+    if (!mine.length && now - this.fleetEnd(g) < ATT_WAIT_MS) { if (!g.quiet) { g.quiet = 1; await this.save(); } return; } /* 0.17.30: killmails come late: asked again each minute; a new fleet may start meanwhile */
     if (!mine.length) { this.audit(who, "stand down (automatic): no kills or losses, so no report was kept and the fleet record was deleted"); this.cfg.fleet = null; await this.save(); return; }
-    const day = new Date(now).toISOString().slice(0, 10);
+    delete g.quiet; const day = new Date(now).toISOString().slice(0, 10);
     if (!this.cfg.repDay || this.cfg.repDay.d !== day) this.cfg.repDay = { d: day, n: 0 };
     const rep = this.cfg.repDay.n < REP_DAY_MAX ? cleanReport({ t0, t1, kills: mine.map((k) => [+k.id, String(k.h || ""), Math.round(+k.isk || 0)]), sys: [...new Set(mine.map((k) => +k.s))], fleet: this.fleetFull() }, now) : null;
     if (!rep) { g.saved = "not_saved"; this.audit(who, "automatic report not saved (" + (this.cfg.repDay.n >= REP_DAY_MAX ? "daily limit" : "the numbers did not check out") + ")"); await this.save(); return; }
     rep.byName = g.byName;
     let j = null; try { const r = await this.env.ROOMS.get(this.env.ROOMS.idFromName("__reports")).fetch(new Request("https://room/rep-save", { method: "POST", body: JSON.stringify(rep) })); j = await r.json(); } catch (_) { j = null; }
     if (!j || !j.ok) { if (g.tries >= AUTO_TRIES) g.saved = "not_saved"; await this.save(); return; }
-    g.saved = j.id; this.cfg.repDay.n++;
+    g.saved = j.id; this.cfg.repDay.n++; await this.attReport(g.t0, j.id);
     this.cfg.autoReps = [{ id: j.id, t0: g.t0, t1: t1 * 1000, byName: g.byName, kills: rep.kills.length, pilots: rep.fleet ? rep.fleet.pilots.length : 0, at: now }].concat(this.cfg.autoReps || []).slice(0, 5);
     this.audit(who, "saved the battle report automatically (" + rep.kills.length + " kills and losses" + (rep.fleet ? ", fleet of " + rep.fleet.pilots.length : "") + ")");
     await this.save();
@@ -148,7 +153,8 @@ export const Fleet = (Base) => class extends Base {
     if (await this.state.storage.get("loc")) return this.locAlarm(Date.now()); /* 0.17.20: the locator store */
     await this.load(); if (!this.cfg) return;
     if (!this.cfg.home) return this.state.storage.delete("fk"); /* 0.17.25: a private room of the past keeps no EVE key and wakes no more */
-    const now = Date.now(), f0 = this.cfg.fleet, up = !!(f0 && !this.fleetEnd(f0));
+    const now = Date.now(); if (await this.attNote(now)) await this.save(); /* 0.17.30: a fleet that ran out its 12 hours */
+    const f0 = this.cfg.fleet, up = !!(f0 && !this.fleetEnd(f0));
     const haveKeys = Object.keys((await this.state.storage.get("fk")) || {}).length > 0;
     let res = { boss: null, definite: false };
     if (up || haveKeys) { try { res = await this.fleetPull(up ? f0 : null, now); } catch (e) { this.srvFleet = { ...(this.srvFleet || {}), err: String(e && e.message || e).slice(0, 120), errAt: now }; } }
@@ -161,12 +167,14 @@ export const Fleet = (Base) => class extends Base {
         await this.save();
       }
     }
+    if (await this.attNote(now)) await this.save();
     const h = this.cfg.fleet;
     if (h && h.auto && this.fleetEnd(h) && !h.saved) await this.autoSave(h, now);
+    let att = 60000; try { att = await this.attCount(Date.now()); } catch (_) { /* once more in a minute */ }
     let so = 60000; try { so = await this.sendTick(Date.now()); } catch (_) { /* once more in a minute */ } /* 0.17.29: after the fleet, which may not wait; before what is still up is looked at, because this takes seconds and a fleet can start meanwhile */
     const k = this.cfg.fleet, stillUp = !!(k && !this.fleetEnd(k)), pending = !!(k && k.auto && this.fleetEnd(k) && !k.saved);
     const keysLeft = Object.keys((await this.state.storage.get("fk")) || {}).length > 0;
-    const next = Math.min(...[stillUp || pending ? FK_EVERY_MS : keysLeft ? FK_IDLE_MS : 0, so].filter(Boolean)); if (next < Infinity && this.state.storage.setAlarm) await this.state.storage.setAlarm(Date.now() + next);
+    const next = Math.min(...[stillUp || pending ? FK_EVERY_MS : keysLeft ? FK_IDLE_MS : 0, so, att].filter(Boolean)); if (next < Infinity && this.state.storage.setAlarm) await this.state.storage.setAlarm(Date.now() + next);
   }
   fkWake() { if (this.state.storage.setAlarm) return this.state.storage.setAlarm(Date.now() + 2000); }
   fleetNote(e, now, jump) { /* a report while the fleet is up; returns true when something worth storing changed */
@@ -209,13 +217,14 @@ export const Fleet = (Base) => class extends Base {
     if (request.method === "POST") {
       const act = String(body.action || ""), f = this.fleetNow();
       if (act === "up") {
+        if (f) { if (!this.fleetEnd(f)) f.t1 = now; await this.attNote(now); } /* 0.17.30: the fleet before it counts too */
         this.cfg.fleet = { t0: now, t1: 0, by: who.id, byName: who.name, sys: [], pilots: {}, peak: 0 };
         for (const e of this.roster.values()) if (now - e.at <= STALE_MS) this.fleetNote(e, now); /* pilots already reporting count from the start */
         this.audit(who, "fleet up" + (f && !this.fleetEnd(f) ? " (the fleet before it was ended)" : ""));
         this.srvFleet = null; await this.fkWake(); /* 0.17.9 */
       } else if (act === "down") {
         if (!f || this.fleetEnd(f)) return this.out({ error: "no_fleet" }, 400);
-        f.t1 = now; f.endByName = who.name; this.audit(who, "stand down (" + Object.keys(f.pilots).length + " pilots recorded)");
+        f.t1 = now; f.endByName = who.name; if (f.fid) this.cfg.doneFid = f.fid; await this.attNote(now); await this.fkWake(); this.audit(who, "stand down (" + Object.keys(f.pilots).length + " pilots recorded)");
       } else if (act === "ships") { /* 0.17.6 + 0.17.8: the fleet boss's EVE fleet list: fill ships, and place members who do not report */
         if (!f || this.fleetEnd(f)) return this.out({ error: "no_fleet" }, 400);
         const res = this.fleetPlace(f, Array.isArray(body.members) ? body.members : [], now);
@@ -223,7 +232,7 @@ export const Fleet = (Base) => class extends Base {
         return this.out({ ok: true, matched: res.matched, added: res.added, placed: res.placed, fleet: this.fleetFull() });
       } else if (act === "forget") {
         if (!this.cfg.fleet) return this.out({ ok: true, fleet: null });
-        this.cfg.fleet = null; this.audit(who, "forgot the fleet record");
+        await this.attForget(this.cfg.fleet.t0); this.cfg.fleet = null; this.audit(who, "forgot the fleet record");
       } else return this.out({ error: "bad_action" }, 400);
       this.fleetSaved = now; await this.save();
     } else if (this.cfg.fleet && !this.fleetNow()) { this.cfg.fleet = null; await this.save(); } /* expired: drop it from storage */

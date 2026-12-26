@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.102 | 2026-12-26 | FC and Admin: Attendance, under BLOPS › Fleet. Who flew in our fleets over 7, 30 or 90 days, in what ships, with kills and losses; all fleets or Black Ops only; the list of fleets with their reports; copy for Discord or a spreadsheet. It counts from now on. The report of a fleet that started by itself is now really saved (the server could not reach the kills before).
 0.17.101 | 2026-12-25 | On a phone or tablet, a pinch or a double tap on the buttons, panels or windows of the map page no longer zooms the whole page. The map zooms and the panels scroll as before.
 0.17.100 | 2026-12-25 | A battle report opens much sooner: the result, the score, the lists and the replay are shown as soon as our own server has sent the kills. What dropped and what was fitted is read from EVE behind it and filled in by itself; a slow answer no longer holds up the other kills.
 0.17.99 | 2026-12-25 | Map: camps and gangs also show when our relay cannot be reached at login. One camp is one alert, and it is told again when it comes to lie on your route. The page no longer asks our server in a loop when that server is in trouble, and a logged-out page asks it nothing. The Route tab names the right route after a change of plan mode.
