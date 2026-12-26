@@ -36,8 +36,9 @@ const vars = { CLIENT_IDS: 'client123' };
 const FRONT = 'export default { fetch(r, env) { const h = new Headers(r.headers), to = h.get("X-To"); h.delete("X-To"); h.set("Origin", "https://pritch1.github.io"); return env[to].fetch(new Request(r.url, { method: r.method, headers: h, body: r.body })); } };';
 const STORE = fs.mkdtempSync(path.join(os.tmpdir(), 'nbo-engine-')); /* kept between the two starts below, like Cloudflare keeps it when a server copy is replaced */
 const start = () => new Miniflare({ durableObjectsPersist: STORE, workers: [
-  { name: 'front', modules: [{ type: 'ESModule', path: 'front.js', contents: FRONT }], compatibilityDate: DATE, serviceBindings: { relay: 'relay', intel: 'intel' } },
-  { name: 'relay', modules: mods('relay'), compatibilityDate: DATE, durableObjects: { ROOMS: 'Room' }, outboundService: eve, bindings: { ...vars, MEMBER_CORPS: '98335809', CREATORS: '98335809', SHARED_ADMINS: '1', FLEETKEY_SECRET: 'test-secret-0123456789abcdef0123456789abcdef' } },
+  { name: 'front', modules: [{ type: 'ESModule', path: 'front.js', contents: FRONT }], compatibilityDate: DATE, serviceBindings: { relay: 'relay', intel: 'intel', probe: 'probe' } },
+  { name: 'probe', modules: [{ type: 'ESModule', path: 'probe.js', contents: 'import { intelKills } from "./relay/site.js"; export default { async fetch(r, env) { const t = Math.floor(Date.now() / 1000); return Response.json({ kills: await intelKills(new URL(r.url).pathname === "/link" ? env : {}, t - 7200, t) }); } };' }, ...mods('relay').slice(0)], compatibilityDate: DATE, serviceBindings: { INTEL: 'intel' }, outboundService: eve },
+  { name: 'relay', modules: mods('relay'), compatibilityDate: DATE, durableObjects: { ROOMS: 'Room' }, serviceBindings: { INTEL: 'intel' }, outboundService: eve, bindings: { ...vars, MEMBER_CORPS: '98335809', CREATORS: '98335809', SHARED_ADMINS: '1', FLEETKEY_SECRET: 'test-secret-0123456789abcdef0123456789abcdef' } },
   { name: 'intel', modules: mods('worker'), compatibilityDate: DATE, durableObjects: { ROOMS: { className: 'Room', scriptName: 'relay' } }, kvNamespaces: { VOICE: 'voice' }, d1Databases: { DB: 'test' }, outboundService: eve, bindings: vars },
 ] });
 let mf = start();
@@ -75,6 +76,8 @@ try {
   await db.exec('CREATE TABLE our_kill (id INTEGER PRIMARY KEY, t INTEGER NOT NULL, sys INTEGER NOT NULL, isk REAL NOT NULL, loss INTEGER NOT NULL, data TEXT NOT NULL)');
   for (const [id, loss, corp] of [[1, 0, 98335809], [2, 0, 5], [3, 1, 98335809]]) await db.prepare('INSERT INTO our_kill VALUES(?,?,?,?,?,?)').bind(id, Math.floor(Date.now() / 1000) - 3600, 30002537, 5e9, loss, JSON.stringify({ v: [1, loss ? corp : 77, 99, 11567, 0], a: [[2, loss ? 77 : corp, 99, 587, 1, 1]] })).run();
   r = await ask('intel', '/api/v1/ours/classes', T.pilot); check('the campaign counters: the real database adds them up and keeps them', r.s === 200 && JSON.stringify(r.j.rows) === '[[0,0,11567,0,1,5000000000],[0,0,11567,1,1,5000000000],[0,1,11567,1,1,5000000000]]' && !!(await db.prepare("SELECT value FROM collector_state WHERE key='campaign'").first()), say(r));
+  r = await ask('probe', '/link'); check('the relay gets a fleet\'s kills from the intel server over the private link', r.s === 200 && r.j.kills && r.j.kills.length === 3 && Array.isArray(r.j.kills[0].v), say(r));
+  r = await ask('probe', '/none'); check('...and without that link it hears nothing (Cloudflare refuses the public address), and says so with null', r.s === 200 && r.j.kills === null, say(r)); while (out.some((u) => /north-black-ops-intel/.test(u))) out.splice(out.findIndex((u) => /north-black-ops-intel/.test(u)), 1);
   r = await ask('intel', '/api/v1/summary', T.out); check('...another corporation may not', r.s === 403, say(r));
   r = await ask('intel', '/api/v1/summary'); check('...nor somebody without a login', r.s === 401, say(r));
   /* the four faults the reviewer found on 23 Dec 2026 (relay 0.17.27) */

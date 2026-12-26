@@ -1,5 +1,5 @@
 /* Settings and small helpers every part of the relay uses: which page it serves, answers, checks of numbers and text. */
-export const VERSION = "0.17.29";
+export const VERSION = "0.17.30";
 /* 0.17.22: the page this relay serves and the intel server beside it. The live relay uses these defaults; the test copy sets PAGE_URL and INTEL_URL. */
 export const SITE = { page: "https://pritch1.github.io/N8rth-Black-Ops/", intel: "https://north-black-ops-intel.northblackops.workers.dev" };
 export const LIVE = { ...SITE };
@@ -36,4 +36,11 @@ export async function bodyOf(request, max) { /* the text sent along ("" for GET)
   const t = request.method === "POST" ? await request.text() : ""; return t.length > max ? null : t;
 }
 export const tooBig = (request) => json(request, { error: "too_big" }, 413);
+/* our kills between two times (seconds), whole, from the intel server; null = no answer. 0.17.30: over the private link INTEL. Cloudflare refuses one
+   of our workers asking another at its public address (404, "error code: 1042"), so until then no automatic fleet report could be saved */
+export async function intelKills(env, from, to) {
+  const u = SITE.intel + "/api/v1/ours/full?from=" + from + "&to=" + to, o = { headers: { Accept: "application/json", "User-Agent": UA } };
+  try { const r = await (env && env.INTEL ? env.INTEL.fetch(u, o) : fetch(u, o)); if (r.ok) { const j = await r.json(); if (j && Array.isArray(j.kills)) return j.kills; } } catch (_) { /* asked again later */ }
+  return null;
+}
 export const passOn = (request, r) => new Response(r.body, { status: r.status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors(request) } }); /* a store's or room's answer, readable by our page */

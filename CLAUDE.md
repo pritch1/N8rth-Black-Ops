@@ -35,7 +35,7 @@ The report has two looks on one page and one set of numbers (`D`, `N`): Classic,
 
 Servers: `relay/index.js` and `worker/index.js` only say what Cloudflare may call; the other files there hold one job each (first line of each file says which). A room is one class put together from parts: `room.js` lists them. `server/` is used by both: `access.js` (who may do what), `eve.js` (checks the EVE login). `HISTORY.md` in each folder tells why things are as they are.
 
-Special stores in the relay (Durable Object names; no room can have such a name): `__shared` bridges, structures, who opened the page; `__feedback` pilot notes; `__cards` Discord cards; `__links` private report links; `__reports` saved reports; `__locator` locator data. Room `n8rth` holds the site-wide roles.
+Special stores in the relay (Durable Object names; no room can have such a name): `__shared` bridges, structures, who opened the page; `__feedback` pilot notes; `__cards` Discord cards; `__links` private report links; `__reports` saved reports; `__locator` locator data. Room `n8rth` holds the site-wide roles and the fleet attendance (`att:<start>`, 90 days, `attend.js`).
 
 ## Build and test
 ```
@@ -65,6 +65,7 @@ node tools/run_tests.js M12 M17o relay   # only these
 - `wrangler.toml` files are a record of the live settings, not what deploys them.
 
 ## Things EVE taught us
+- Cloudflare refuses one of our workers asking another at its workers.dev address (404, `error code: 1042`; seen 26 Dec 2026). Use a private link (service binding), as the relay's `INTEL`.
 - Cloudflare puts an idle Durable Object to sleep after 10 s and its memory is lost. Rooms keep themselves awake (`KEEP_MS`).
 - EVE blocks a server that makes too many failed requests. Check IDs before asking, and count limits before the request.
 - EVE's corporation list can lag up to an hour. Fleet members can be read by the fleet boss only.

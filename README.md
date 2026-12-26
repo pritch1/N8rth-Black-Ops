@@ -124,7 +124,7 @@ The full text is in the page (**Privacy** at the bottom). In short:
 - Your blue-timer end goes to the room only if you gave the Jump fatigue permission.
 - Discord alerts are seen by everyone in that Discord channel.
 - **HIDDEN** hides you from members and FCs. A room Admin can still see you; that is written to the audit trail, and you are not told on screen.
-- The relay keeps locations in memory only. It stores room settings, member names and an audit trail (no locations). While a fleet is up it also stores the fleet record (pilot names, ship types, the list of systems the fleet passed through) until 24 hours after the fleet ends, and saved reports (kills, systems and, for a fleet report, pilot names and ship types; readable by anyone with the link) for 90 days.
+- The relay keeps locations in memory only. It stores room settings, member names and an audit trail (no locations). While a fleet is up it also stores the fleet record (pilot names, ship types, the list of systems the fleet passed through) until 24 hours after the fleet ends, the fleet attendance (times, pilots, ship types, kills and losses of each fleet; FC and Admin only) for 90 days, and saved reports (kills, systems and, for a fleet report, pilot names and ship types; readable by anyone with the link) for 90 days.
 - The relay receives your short-lived EVE login pass with each request, checks it and does not store it.
 - Log out and "Leave the room on this browser" remove you and your extra characters at once. Closing the page does not.
 
