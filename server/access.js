@@ -11,7 +11,7 @@
      home            be in the room (N8RTH)                        bridges        read the shared bridges and structures
      intel           kills, camps, gangs, activity                 fights         list our recent fights
      see.all         see every pilot who shares                    see.hidden     see HIDDEN pilots too (written to the audit trail)
-     op.set          share a target and route                      fleet.run      Fleet up, Stand down, the fleet record, attendance
+     op.set          share a target and route                      fleet.run      Fleet up, Stand down, the fleet record
      fleet.key       let the server read their EVE fleet           report.save    save a battle report
      alert.send      send room alerts to Discord                   room.admin     audit trail, Discord address and alerts
      users.read      the list "Users and roles"                    roles.hunter   give Hunter and "approved"
