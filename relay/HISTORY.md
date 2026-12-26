@@ -134,4 +134,6 @@ What each part does and why. Newest rules win over older lines.
   written: times, who ran it, pilots and hulls. Two pilots at least. If EVE's own member list was read, only its members count, not everyone who had
   the tool open. The alarm counts kills and losses 10 minutes later (killmails come late; pods left out; 10 tries). No systems are kept. `GET /r/n8rth/att`,
   ability `fleet.run`; 90 days; Forget removes the last fleet here too. The kills come over the private link `INTEL`: a worker of ours cannot reach
-  another at its public address (error 1042), so the automatic reports of 0.17.14 never saved on Cloudflare.
+  another at its public address (error 1042), so the automatic reports of 0.17.14 never saved on Cloudflare. Now that they do: a fleet without kills is
+  looked at again for 10 minutes before its record goes (a new fleet may start meanwhile), a Fleet up pressed while the kills are read is left alone, and
+  a fleet stood down by hand does not start again by itself while the EVE fleet is still open. Under 3 minutes a fleet is not counted.

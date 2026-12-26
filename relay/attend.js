@@ -1,7 +1,7 @@
 /* Fleet attendance (0.17.30): one small record per fleet, kept 90 days in room N8RTH. Who was there, in what ship, kills and losses. FC and Admin only. */
 import { DAY_MS, intelKills } from "./site.js";
 
-export const ATT_KEEP_MS = 90 * DAY_MS, ATT_MIN = 2; /* one pilot alone is not a fleet */
+export const ATT_KEEP_MS = 90 * DAY_MS, ATT_MIN = 2, ATT_MIN_MS = 3 * 60000; /* one pilot alone is not a fleet, nor is a button pressed twice */
 export const ATT_WAIT_MS = 10 * 60000, ATT_TRIES = 10; /* the kills are counted 10 minutes after the end: killmails come in late */
 const POD = [670, 33328], keyOf = (t0) => "att:" + String(t0).padStart(14, "0");
 /* { t0, t1, by, p: [[id, name, [ships], kills, losses]], k, l, rep } ; k and l are null until they are counted, rep = its saved report */
@@ -12,8 +12,8 @@ export const Attend = (Base) => class extends Base {
     f.att = 1;
     const all = Object.entries(f.pilots), eve = all.some(([, p]) => p.e); /* EVE's own member list was read: only its members count, not everyone who had the tool open */
     const p = all.filter(([, x]) => !eve || x.e).map(([id, x]) => [+id, x.n, x.s.slice(), 0, 0]);
-    if (p.length < ATT_MIN) return true;
-    const t1 = this.fleetEnd(f);
+    const t1 = this.fleetEnd(f); if (p.length < ATT_MIN || t1 - f.t0 < ATT_MIN_MS || !this.fleetNow() /* an old one left lying */) return true;
+    for (const [k, r] of await this.state.storage.list({ prefix: "att:" })) if (now - r.t1 > ATT_KEEP_MS) await this.state.storage.delete(k);
     await this.state.storage.put(keyOf(f.t0), { t0: f.t0, t1, by: f.byName, p, k: null, l: null, rep: "" });
     this.cfg.attWait = [...(this.cfg.attWait || []), { t0: f.t0, at: Math.max(now, t1 + ATT_WAIT_MS), n: 0 }].slice(-20);
     return true;

@@ -9,7 +9,7 @@ const urMay = () => LG.state === 'in' && (SH.admin || !!(HU.me && (HU.me.admin |
 const urTags = (p) => p.admin ? ['Admin', ...(p.locator && !p.owner ? ['Locator'] : [])] : [p.fc ? 'FC' : '', p.locator ? 'Locator' : '', p.hunter ? 'Hunter' : p.role === 'trouble' ? 'Trouble maker' : p.last ? 'Fleet' : ''].filter(Boolean);
 const urAgo = (t) => { if (!t) return 'not seen in the last 7 days'; const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return 'seen ' + (m < 15 ? 'now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'); };
 const UR_ERR = { not_allowed: 'Your role does not allow that.', owner: 'The owner cannot be changed.', last_admin: 'That is the last Admin.', not_found: 'Only an FC or Admin can open this list.', slow_down: 'Too many requests just now. Try again in a few seconds.', eve_unreachable: 'EVE could not confirm your corporation just now. Try again in a minute.' };
-function urShow() { const w = $('urWrap'); if (w) w.hidden = !urMay(); if (!urMay() && $('users') && !$('users').hidden) urClose(); }
+function urShow() { const w = $('urWrap'); if (w) w.hidden = !urMay(); if (!urMay() && $('users') && !$('users').hidden) urClose(); if (!urMay()) atClose(); }
 async function urCall(body) {
   UR.busy = true; UR.err = '';
   try {

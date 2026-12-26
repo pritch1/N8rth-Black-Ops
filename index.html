@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VlMxcxnYdMb2RXq2u5PDPplFepibvKMmcZOEqdrjx6Q='; style-src 'unsafe-inline'; img-src 'self' data: blob: https://images.evetech.net https://north-black-ops-relay.northblackops.workers.dev; font-src data:; connect-src 'self' https://esi.evetech.net https://login.eveonline.com https://zkillboard.com https://r2z2.zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SwAK5JBJowLvtyy8pc1OT2cgL1ZbWv96SDGEaIY7mGs='; style-src 'unsafe-inline'; img-src 'self' data: blob: https://images.evetech.net https://north-black-ops-relay.northblackops.workers.dev; font-src data:; connect-src 'self' https://esi.evetech.net https://login.eveonline.com https://zkillboard.com https://r2z2.zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#05080d">
@@ -1042,7 +1042,7 @@ h3.sh{margin:8px 0 2px;font:600 11.5px var(--mono);letter-spacing:.06em;text-tra
         <li><b>FLEET role:</b> line pilots who share as FLEET are seen only by FCs and Admins (system, ship, jumps).</li>
         <li><b>Links with a role:</b> opening one asks you first. Nothing is shared by opening a link.</li>
         <li><b>Pilots using the tool:</b> when a pilot of the corporation opens the page (and every 5 minutes while it is open), the relay notes their name, corporation, alliance, whether they chose fleet or trouble maker, and when they were first and last seen. The same goes for each extra character. No location. FCs and Admins can read the list (Settings › Users and roles); a pilot not seen for 7 days is deleted, unless they hold a role: then the name and role stay.</li>
-        <li><b>Fleet up:</b> while an FC or Admin has a fleet up (at most 12 hours), our server records the name of every pilot who reports, the ship types they fly, and the list of systems the fleet passes through and when and in which system they jumped. HIDDEN and OFF pilots are not recorded. Only FC and Admin can read it, for the fleet report; members see only that a fleet is up. The full record is kept until 24 hours after the fleet ends, or until an FC or Admin presses Forget; the attendance (names, ship types, kills and losses of each fleet, no systems) for 90 days, for FCs and Admins only.</li>
+        <li><b>Fleet up:</b> while an FC or Admin has a fleet up (at most 12 hours), our server records the name of every pilot who reports, the ship types they fly, and the list of systems the fleet passes through and when and in which system they jumped. HIDDEN and OFF pilots do not report, so they are not recorded that way. But when EVE's own member list is read (by the fleet boss's page or our server), every member of the fleet is recorded, also one who is OFF here; one who chose HIDDEN is left out only as long as our server still knows that. Only FC and Admin can read it, for the fleet report; members see only that a fleet is up. The full record is kept until 24 hours after the fleet ends, or until an FC or Admin presses Forget; the attendance (names, ship types, kills and losses of each fleet, no systems) for 90 days, for FCs and Admins only.</li>
         <li>An Admin can store a Discord webhook on the relay. FC and Admin pages then post short alerts there (trouble maker in range, camp on the op route, fleet ready), with system and pilot names. <b>Anyone who can read that Discord channel sees them.</b> The webhook address is never sent back to any page.</li>
         <li>The watchlist stays in this browser. Names pasted into the Local reader are sent to EVE (ESI) to look up their corporations; a d-scan stays in this browser.</li>
         <li>Your browser keeps a copy of this page, so the map opens faster and also offline.</li>
@@ -1053,7 +1053,7 @@ h3.sh{margin:8px 0 2px;font:600 11.5px var(--mono);letter-spacing:.06em;text-tra
       <h3>What the servers keep, and for how long</h3>
       <ul>
         <li><b>Locations and blue timers:</b> HUNTERS keeps them in memory only, never on disk. They go when you switch OFF, or when nobody has been online for a few minutes.</li>
-        <li><b>Fleet up</b> (FC/Admin): while a fleet is up, the in-game fleet boss's page reads EVE's fleet member list once a minute and shows every member's system and ship to FCs and Admins only (members who choose HIDDEN are left out). Systems are kept in the server's memory only; the fleet record keeps names, ships and the fleet's systems.</li>
+        <li><b>Fleet up</b> (FC/Admin): while a fleet is up, the in-game fleet boss's page reads EVE's fleet member list once a minute and shows every member's system and ship to FCs and Admins only (members who choose HIDDEN are left out as long as our server still knows that). Systems are kept in the server's memory only; the fleet record keeps names, ships and the fleet's systems.</li>
         <li><b>HUNTERS</b>: when you log in with EVE you share your location there (switch it OFF or HIDDEN at any time). Other pilots see only their own pin; the FCs and the Admin see everyone.</li>
         <li><b>Send out</b> (hunters and trouble makers): the system an FC gave you, for 6 hours. Only you and the FCs and Admins see it. If you press "Allow with the browser closed", one more EVE login gives our server a key that can do three things: set your destination, see whether you are in the game, and see where you are. It asks EVE that when you allow it, while an FC has Send out open, and once a minute while an order waits for you to log in. The key is kept encrypted and deleted when you switch it off, when Hunter is taken from you, when you leave the corporation (checked every few hours), when EVE revokes it, or when you have not opened this page or been sent anywhere for 30 days. Sharing OFF, HIDDEN or logging out here stops the look-ups too.</li>
         <li><b>Server fleet read</b> (fleet bosses who choose it, Fleet › Let the server read my fleet): a second EVE login that asks only for the fleet permission. Its key is kept by our server, encrypted, used only to read that pilot's fleet once a minute while a fleet is up, and deleted on Stop, when EVE revokes it (you can revoke it on EVE's own site), or after 30 days unused. Your main login still stays in this browser.</li>
@@ -6259,7 +6259,7 @@ function renderOpFleet() {
       if (btns.length) { b.append(row(...btns)); d.append(b); B.append(d); }
     }
   }
-  if (up && !lead) B.append(opMk('div', 'sub', 'Your name and ship are recorded for the FC\'s report. HIDDEN and OFF are not.'));
+  if (up && !lead) B.append(opMk('div', 'sub', 'Your name and ship are recorded for the FC\'s report. HIDDEN and OFF are not, unless EVE\'s own fleet list is read.'));
 }
 
 /* ---------- ready check ---------- */
@@ -6543,7 +6543,7 @@ async function atLoad() {
   AT.busy = false; atRender();
 }
 function atOpen(from) { AT.from = from || null; $('att').hidden = false; $('attX').focus(); atLoad(); }
-function atClose() { if ($('att').hidden) return; $('att').hidden = true; AT.data = null; if (AT.from && AT.from.isConnected) AT.from.focus(); }
+function atClose() { if ($('att').hidden) return; $('att').hidden = true; AT.data = null; const b = AT.from && AT.from.isConnected ? AT.from : $('opAtt'); if (b) b.focus(); }
 async function atCopy(sheet) {
   const { fleets, rows } = atSum(), head = 'Fleet attendance, last ' + AT.days + ' days' + (AT.blops ? ', Black Ops fleets' : '') + ': ' + fleets.length + ' fleet' + (fleets.length === 1 ? '' : 's');
   let t;
@@ -7652,7 +7652,7 @@ const urMay = () => LG.state === 'in' && (SH.admin || !!(HU.me && (HU.me.admin |
 const urTags = (p) => p.admin ? ['Admin', ...(p.locator && !p.owner ? ['Locator'] : [])] : [p.fc ? 'FC' : '', p.locator ? 'Locator' : '', p.hunter ? 'Hunter' : p.role === 'trouble' ? 'Trouble maker' : p.last ? 'Fleet' : ''].filter(Boolean);
 const urAgo = (t) => { if (!t) return 'not seen in the last 7 days'; const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return 'seen ' + (m < 15 ? 'now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'); };
 const UR_ERR = { not_allowed: 'Your role does not allow that.', owner: 'The owner cannot be changed.', last_admin: 'That is the last Admin.', not_found: 'Only an FC or Admin can open this list.', slow_down: 'Too many requests just now. Try again in a few seconds.', eve_unreachable: 'EVE could not confirm your corporation just now. Try again in a minute.' };
-function urShow() { const w = $('urWrap'); if (w) w.hidden = !urMay(); if (!urMay() && $('users') && !$('users').hidden) urClose(); }
+function urShow() { const w = $('urWrap'); if (w) w.hidden = !urMay(); if (!urMay() && $('users') && !$('users').hidden) urClose(); if (!urMay()) atClose(); }
 async function urCall(body) {
   UR.busy = true; UR.err = '';
   try {

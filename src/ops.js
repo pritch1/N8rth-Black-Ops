@@ -174,7 +174,7 @@ function renderOpFleet() {
       if (btns.length) { b.append(row(...btns)); d.append(b); B.append(d); }
     }
   }
-  if (up && !lead) B.append(opMk('div', 'sub', 'Your name and ship are recorded for the FC\'s report. HIDDEN and OFF are not.'));
+  if (up && !lead) B.append(opMk('div', 'sub', 'Your name and ship are recorded for the FC\'s report. HIDDEN and OFF are not, unless EVE\'s own fleet list is read.'));
 }
 
 /* ---------- ready check ---------- */

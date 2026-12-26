@@ -26,7 +26,7 @@ async function atLoad() {
   AT.busy = false; atRender();
 }
 function atOpen(from) { AT.from = from || null; $('att').hidden = false; $('attX').focus(); atLoad(); }
-function atClose() { if ($('att').hidden) return; $('att').hidden = true; AT.data = null; if (AT.from && AT.from.isConnected) AT.from.focus(); }
+function atClose() { if ($('att').hidden) return; $('att').hidden = true; AT.data = null; const b = AT.from && AT.from.isConnected ? AT.from : $('opAtt'); if (b) b.focus(); }
 async function atCopy(sheet) {
   const { fleets, rows } = atSum(), head = 'Fleet attendance, last ' + AT.days + ' days' + (AT.blops ? ', Black Ops fleets' : '') + ': ' + fleets.length + ' fleet' + (fleets.length === 1 ? '' : 's');
   let t;

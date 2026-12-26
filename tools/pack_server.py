@@ -47,6 +47,7 @@ UPLOAD = r"""async () => {
   const read = async () => { const raw = await cloudflare.request({ method: "GET", path: base + P.to + "/content/v2" }), cut = raw.slice(0, raw.indexOf("\r\n")), F = {};
     for (const part of raw.split(cut).slice(1, -1)) { const i = part.indexOf("\r\n\r\n"), n = /name="([^"]+)"/.exec(part.slice(0, i)); if (n) F[n[1]] = await sha(part.slice(i + 4, -2)); } return F; };
   const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+  const tag = (b) => b.name + (b.service ? "=" + b.service : "");
   const got = (await cloudflare.request({ method: "POST", path: `/accounts/${accountId}/d1/database/${P.db}/query`, body: { sql: "SELECT path, text FROM deploy_file WHERE ref=?", params: [P.ref] } })).result[0].results.filter((x) => P.files[x.path]);
   const have = {}; for (const x of got) have[x.path] = await sha(x.text); if (!same(have, P.files)) return { stop: "the courier has not brought every file yet, or one is different", have: Object.keys(have).length, want: Object.keys(P.files).length };
   const was = await read(); if (!same(was, P.expect)) return { stop: "the code on Cloudflare now is not the expected one: someone else deployed?", was };
@@ -55,7 +56,7 @@ UPLOAD = r"""async () => {
   for (const x of got) f.append(x.path, new Blob([x.text], { type: "application/javascript+module" }), x.path);
   await cloudflare.request({ method: "PUT", path: base + P.to, body: f });
   await cloudflare.request({ method: "PUT", path: base + "north-black-ops-courier/schedules", body: [] });
-  const now = (await cloudflare.request({ method: "GET", path: base + P.to + "/settings" })).result.bindings.map((b) => b.name).sort(), before = [...new Set([...S.bindings.map((b) => b.name), ...(P.service.name ? [P.service.name] : [])])].sort();
+  const now = (await cloudflare.request({ method: "GET", path: base + P.to + "/settings" })).result.bindings.map(tag).sort(), before = [...S.bindings.filter((b) => b.name !== P.service.name).map(tag), ...(P.service.name ? [tag(P.service)] : [])].sort();
   return { to: P.to, ref: P.ref, filesOk: same(await read(), P.files), bindingsOk: same(now, before), bindings: now };
 }"""
 

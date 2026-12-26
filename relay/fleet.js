@@ -1,4 +1,5 @@
 /* Fleet up / Stand down: the fleet record, and reading the EVE fleet with a fleet boss's key. */
+import { ATT_WAIT_MS } from "./attend.js";
 import { csv, mayEnter } from "../server/access.js";
 import { CORP_MS } from "../server/eve.js";
 import { fkSeal } from "./keys.js";
@@ -83,7 +84,7 @@ export const Fleet = (Base) => class extends Base {
         if (r2.status === 403 || r2.status === 404) { why.push(k.name + ": not fleet boss"); continue; }
         if (!r2.ok) { definite = false; why.push(k.name + ": EVE " + r2.status); continue; }
         boss = { id, name: k.name, fid };
-        if (!f) { f = await this.autoStart(boss, now); if (!f) { done = true; why.push(k.name + ": the last report is still being saved"); continue; } }
+        if (!f) { f = await this.autoStart(boss, now); if (!f) { done = true; why.push(k.name + (this.cfg.doneFid === fid ? ": this fleet was stood down by hand" : ": the last report is still being saved")); continue; } }
         const raw = await r2.json(), list = Array.isArray(raw) ? raw.slice(0, FLEET_PILOTS) : [];
         const names = (this.fkNames = this.fkNames || new Map()), need = list.map((x) => +x.character_id).filter((x) => x > 0 && !names.has(x) && !this.cfg.names[x]);
         for (let i = 0; i < need.length; i += 1000) {
@@ -93,6 +94,7 @@ export const Fleet = (Base) => class extends Base {
         const members = list.map((x) => ({ id: +x.character_id, ship: +x.ship_type_id, sys: +x.solar_system_id || 0, name: names.get(+x.character_id) || "" }));
         const res = this.fleetPlace(f, members, now);
         if (res.ch && (res.added || now - (this.fleetSaved || 0) > FLEET_SAVE_MS)) { this.fleetSaved = now; await this.save(); }
+        if (!f.auto) f.fid = fid;
         k.used = k.ok = now; dirty = true; done = true;
         this.srvFleet = { at: now, n: members.length, placed: res.placed, by: k.name, err: "" };
       } catch (e) {
@@ -113,7 +115,8 @@ export const Fleet = (Base) => class extends Base {
   /* ---------- 0.17.14 (item 45): automatic fleet reports from the fleet boss's key ---------- */
   async autoStart(boss, now) { /* a key holder is boss of an EVE fleet and no fleet is up: the fleet record starts by itself */
     const old = this.cfg.fleet;
-    if (old && old.auto && !old.saved) return null; /* still saving the last automatic report */
+    if (old && old.auto && !old.saved && !old.quiet) return null; /* still saving the last automatic report */
+    if (this.cfg.doneFid === boss.fid) return null; /* 0.17.30: an FC stood this very fleet down by hand */
     this.cfg.fleet = { t0: now, t1: 0, by: boss.id, byName: boss.name, sys: [], pilots: {}, peak: 0, auto: true, fid: boss.fid, seen: now, miss: 0 };
     for (const e of this.roster.values()) if (now - e.at <= STALE_MS) this.fleetNote(e, now);
     this.audit({ id: boss.id, name: boss.name }, "fleet up (automatic: " + boss.name + " is boss of a fleet in EVE)");
@@ -125,14 +128,16 @@ export const Fleet = (Base) => class extends Base {
     const who = { id: g.by, name: g.byName }, t0 = Math.floor(g.t0 / 1000), t1 = Math.max(t0, Math.ceil(this.fleetEnd(g) / 1000));
     const from = t0 - 60, to = Math.min(t1 + 60, from + 12 * 3600);
     const kills = await intelKills(this.env, from, to); /* null: next minute */
+    if (this.cfg.fleet !== g) return; /* 0.17.30: while the kills were asked for, an FC pressed Fleet up or Forget */
     if (!kills) {
       if (g.tries >= AUTO_TRIES) { g.saved = "not_saved"; this.audit(who, "automatic report not saved: the intel server could not be read (open Fleet report to save it by hand)"); }
       await this.save(); return;
     }
     const pil = new Set(Object.keys(g.pilots).map(Number)), sys = new Set(g.sys);
     const mine = kills.filter((k) => k && okInt(k.id, 1, 1e13) && +k.t >= from && +k.t <= to && (sys.has(+k.s) || (Array.isArray(k.v) && pil.has(+k.v[0])) || (Array.isArray(k.a) && k.a.some((x) => Array.isArray(x) && pil.has(+x[0])))));
+    if (!mine.length && now - this.fleetEnd(g) < ATT_WAIT_MS) { if (!g.quiet) { g.quiet = 1; await this.save(); } return; } /* 0.17.30: killmails come late: asked again each minute; a new fleet may start meanwhile */
     if (!mine.length) { this.audit(who, "stand down (automatic): no kills or losses, so no report was kept and the fleet record was deleted"); this.cfg.fleet = null; await this.save(); return; }
-    const day = new Date(now).toISOString().slice(0, 10);
+    delete g.quiet; const day = new Date(now).toISOString().slice(0, 10);
     if (!this.cfg.repDay || this.cfg.repDay.d !== day) this.cfg.repDay = { d: day, n: 0 };
     const rep = this.cfg.repDay.n < REP_DAY_MAX ? cleanReport({ t0, t1, kills: mine.map((k) => [+k.id, String(k.h || ""), Math.round(+k.isk || 0)]), sys: [...new Set(mine.map((k) => +k.s))], fleet: this.fleetFull() }, now) : null;
     if (!rep) { g.saved = "not_saved"; this.audit(who, "automatic report not saved (" + (this.cfg.repDay.n >= REP_DAY_MAX ? "daily limit" : "the numbers did not check out") + ")"); await this.save(); return; }
@@ -219,7 +224,7 @@ export const Fleet = (Base) => class extends Base {
         this.srvFleet = null; await this.fkWake(); /* 0.17.9 */
       } else if (act === "down") {
         if (!f || this.fleetEnd(f)) return this.out({ error: "no_fleet" }, 400);
-        f.t1 = now; f.endByName = who.name; await this.attNote(now); this.audit(who, "stand down (" + Object.keys(f.pilots).length + " pilots recorded)");
+        f.t1 = now; f.endByName = who.name; if (f.fid) this.cfg.doneFid = f.fid; await this.attNote(now); await this.fkWake(); this.audit(who, "stand down (" + Object.keys(f.pilots).length + " pilots recorded)");
       } else if (act === "ships") { /* 0.17.6 + 0.17.8: the fleet boss's EVE fleet list: fill ships, and place members who do not report */
         if (!f || this.fleetEnd(f)) return this.out({ error: "no_fleet" }, 400);
         const res = this.fleetPlace(f, Array.isArray(body.members) ? body.members : [], now);

@@ -35,9 +35,11 @@ const OWN = 1086224349, P = { [OWN]: 'pritch1', 205: 'Lina Line', 206: 'Leo Line
   await p.keyboard.press('Escape'); check('Esc closes it', !(await p.isVisible('#att')));
   /* a real one: Fleet up, two pilots, Stand down */
   await p.evaluate(() => __nbo.hunters.poll()); await p.click('#opHand summary'); await p.click('#opFleetUp'); await until(() => p.$('#opFleetDown')); await own.poll(); await lina.poll(); await until(() => Object.keys(rooms.get('n8rth').cfg.fleet.pilots).length >= 2, 20000);
+  rooms.get('n8rth').cfg.fleet.t0 -= 600000; /* ten minutes long: a shorter one than three does not count */
   await p.click('#opFleetDown'); await until(async () => !(await p.$('#opFleetDown'))); await p.waitForSelector('#win-br:not([hidden])').catch(() => 0); await p.click('#win-br .wx'); if (!(await p.isVisible('#opAtt'))) await p.click('#rpHead'); await p.click('#opAtt'); await until(async () => /fleets?,/.test(await p.textContent('#attState')));
   check('Fleet up and Stand down on the page: the fleet is in the list at once', /2 fleets/.test(await p.textContent('#attState')) && /1 of 2/.test(await row(205)) && /Ship not known/.test(await row(205)), await row(205));
   rooms.get('n8rth').onAttend = async function () { return this.out({ error: 'not_found' }, 404); }; await p.click('#attX'); await p.click('#opAtt'); await until(async () => /does not give/.test(await p.textContent('#attState'))); check('refused by the server: it says so and shows nothing', !(await p.$('#attRows > *')) && !(await p.isVisible('#attCopy')));
+  await p.evaluate(() => { const H = __nbo.hunters.HU; H.me = { ...H.me, fc: false, admin: false }; __nbo.shared.SH.admin = false; }); rooms.get('n8rth').isOwner = () => false; rooms.get('n8rth').cfg.admins = [7]; await own.poll(); check('no longer FC or Admin: the window closes', await until(async () => !(await p.isVisible('#att')), 6000));
   const bad = [...own.log.errors, ...lina.log.errors].filter((e) => !/Failed to load resource/.test(e)); check('no page errors', !bad.length, bad.join(' | '));
-  await browser.close(); srv.close(); summary();
-})();
+  await browser.close(); srv.close(); process.exit(summary() ? 0 : 1);
+})().catch((e) => { console.error(e); process.exit(1); });
