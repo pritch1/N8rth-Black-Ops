@@ -130,3 +130,8 @@ What each part does and why. Newest rules win over older lines.
   rights: every pilot reads, the Admin writes. They are changed one step at a time (`blue: { add | del | eve }`, `foe: { add | del }`) and the
   server works the step into its list; a page never sends the whole list. `blues: null` means nobody ever set one. The five-minute check-in answers
   with the time of the last change, so open pages fetch a new list by themselves. Going back to 0.17.27 drops both at the Admin's next bridge save.
+- 0.17.30 (26 Dec 2026): fleet attendance (`attend.js`). When a fleet ends (Stand down, by itself, 12 hours over, or a new Fleet up) one small record is
+  written: times, who ran it, pilots and hulls. Two pilots at least. If EVE's own member list was read, only its members count, not everyone who had
+  the tool open. The alarm counts kills and losses 10 minutes later (killmails come late; pods left out; 10 tries). No systems are kept. `GET /r/n8rth/att`,
+  ability `fleet.run`; 90 days; Forget removes the last fleet here too. The kills come over the private link `INTEL`: a worker of ours cannot reach
+  another at its public address (error 1042), so the automatic reports of 0.17.14 never saved on Cloudflare.

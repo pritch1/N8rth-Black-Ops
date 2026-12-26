@@ -583,8 +583,48 @@ console.log('0.17.9: the server reads the EVE fleet itself (fleet key)');
     check('a fleet started BY HAND is never stood down by itself', !stores.get('n8rth').get('cfg').fleet.t1 && !stores.get('n8rth').get('cfg').fleet.auto);
     await a('fleet', { tok: T.admin, body: { action: 'down' } }); await ar().alarm();
     check('...and is not saved by itself either (the FC saves it from Fleet report)', !stores.get('n8rth').get('cfg').fleet.saved);
-    await a('fleetkey', { tok: T.fc, body: { stop: true } }); alarms.delete('n8rth'); await ar().alarm();
+    await a('fleetkey', { tok: T.fc, body: { stop: true } }); alarms.delete('n8rth'); ar().cfg.attWait = []; /* 0.17.30: no kills left to count either */ await ar().alarm();
     check('with no fleet key and no fleet up, the room stops waking', !alarms.has('n8rth'));
+    console.log('0.17.30: fleet attendance');
+    {
+      const S0 = () => stores.get('n8rth'), CF = () => S0().get('cfg'), T0 = Date.now(), realNow = Date.now, go = (ms) => { Date.now = () => T0 + ms; }, MIN = 60000;
+      const ID = new Map([[T.admin, [1, 'Admin Pilot']], [T.hunt, [2, 'Hunter Pilot']], [T.fc, [5, 'Fc Pilot']]]), a = async (p, o) => { ar().rate.clear(); return call('/r/n8rth/' + p, { ...o, tok: await token(...ID.get(o.tok)) }); }; /* the clock runs ahead here: a new login each time */
+      const att = async (tok = T.fc) => (await a('att', { tok })), due = async () => { const n = (CF().attWait || [])[0]; if (n) { go(n.at - T0 + 1000); await ar().alarm(); } };
+      for (const k of [...S0().keys()]) if (k.startsWith('att:')) S0().delete(k); { const c = ar().cfg; c.attWait = []; c.fleet = null; } ar().roster.clear(); F.kills = []; F.inFleet = false;
+      check('only FC and Admin read it; nobody can write to it', (await att(T.hunt)).s === 404 && (await att()).s === 200 && (await a('att', { tok: T.fc, body: { x: 1 } })).s === 404 && !(await att()).j.fleets.length);
+      /* by hand, nobody's key: everyone who reports counts */
+      await a('fleet', { tok: T.admin, body: { action: 'up' } }); await a('sync', { tok: T.hunt, body: { report: { role: 'fleet', system: 30000142, ship: 22428 } } }); await a('sync', { tok: T.fc, body: { report: { role: 'fleet', system: 30000142, ship: 12038 } } });
+      await a('sync', { tok: T.admin, body: { report: { role: 'fleet', system: 30000142, ship: 12038, hidden: true } } }); go(20 * MIN);
+      check('...a fleet that is still up is not in the list', !(await att()).j.fleets.length);
+      await a('fleet', { tok: T.admin, body: { action: 'down' } }); let L = (await att()).j.fleets; const ids = L[0] && L[0].p.map((p) => p[0]).sort((x, y) => x - y), hunt = ids && ids.find((i) => i !== 5);
+      check('Stand down writes the fleet down: who, in what ship; HIDDEN is left out; kills not counted yet', L.length === 1 && ids.length === 2 && ids.includes(5) && L[0].p.find((p) => p[0] === 5)[2].join() === '12038' && L[0].k === null && L[0].by && !('sys' in L[0]), JSON.stringify(L));
+      const at = Math.floor(T0 / 1000) + 300; F.kills = [{ id: 1, t: at, s: 1, v: [900, 1, 1, 587, 1], a: [[5, 1, 1, 1, 1, 1], [hunt, 1, 1, 1, 1, 0], [5, 1, 1, 1, 1, 0]] }, { id: 2, t: at, s: 1, v: [900, 1, 1, 670, 1], a: [[5, 1, 1, 1, 1, 1]] }, { id: 3, t: at, s: 1, v: [hunt, 1, 1, 22428, 1], a: [[901, 1, 1, 1, 1, 1]] }, { id: 4, t: at, s: 1, v: [900, 1, 1, 587, 1], a: [[902, 1, 1, 1, 1, 1]] }];
+      F.intelDown = true; await ar().alarm(); check('...the kills are not asked for before 10 minutes have passed', (await att()).j.fleets[0].k === null && alarms.get('n8rth') > Date.now() && CF().attWait.length === 1);
+      await due(); check('...the intel server does not answer: it waits and tries again', (await att()).j.fleets[0].k === null && CF().attWait[0].n === 1);
+      F.intelDown = false; await due(); L = (await att()).j.fleets; const row = (i) => L[0].p.find((p) => p[0] === i);
+      check('...then: one kill and one loss, pods and other people\'s kills left out, nobody counted twice', L[0].k === 1 && L[0].l === 1 && row(5)[3] === 1 && row(5)[4] === 0 && row(hunt)[3] === 1 && row(hunt)[4] === 1 && !CF().attWait.length, JSON.stringify(L[0]));
+      const t1 = Math.floor(L[0].t0 / 1000); const sv = await a('rep', { tok: T.fc, body: { t0: t1, t1: t1 + 600, kills: [[1, 'aa', 5]], sys: [30000142], fleet: { byName: 'x', pilots: [] } } });
+      check('...a report the FC saves of that fleet is linked to it', sv.s === 200 && (await att()).j.fleets[0].rep === sv.j.id, JSON.stringify(sv.j));
+      await a('fleet', { tok: T.admin, body: { action: 'forget' } }); check('Forget takes the fleet out of the attendance too', !(await att()).j.fleets.length);
+      /* EVE's own list was read: a pilot who only had the tool open does not count */
+      const rt = Object.keys(F.rts).find((k) => F.rts[k] === 5) || 'rt-att-1'; F.rts[rt] = 5; ar().fkTok = new Map(); await a('fleetkey', { tok: T.fc, body: { rt, cid: 'client123' } });
+      F.inFleet = true; F.bossId = 5; F.fid = 9100; go(200 * MIN); await a('sync', { tok: T.hunt, body: { report: { role: 'fleet', system: 30000142, ship: 22428 } } }); ar().fkTok.clear(); await ar().alarm();
+      check('(the fleet started by itself, and the record has the pilot who is not in it)', CF().fleet && CF().fleet.auto && !!ar().cfg.fleet.pilots[hunt], JSON.stringify(ar().srvFleet));
+      F.inFleet = false; F.kills = []; go(230 * MIN); for (let i = 0; i < 3; i++) await ar().alarm(); L = (await att()).j.fleets;
+      check('a fleet EVE listed: only its members count; kept although nobody died and no report was kept', L.length === 1 && L[0].p.map((p) => p[0]).sort((x, y) => x - y).join() === '5,88' && !CF().fleet, JSON.stringify(L));
+      await due(); check('...no kills: 0, not unknown', (await att()).j.fleets[0].k === 0);
+      const keep = F.members; F.members = [keep[0]]; F.inFleet = true; F.fid = 9101; await ar().alarm(); F.inFleet = false; for (let i = 0; i < 3; i++) await ar().alarm(); check('a boss alone in a fleet is not a fleet', (await att()).j.fleets.length === 1); F.members = keep;
+      F.kills = [{ id: 9, t: Math.floor(Date.now() / 1000), s: 30000144, isk: 9, h: 'ab', v: [900, 1, 1, 587, 1], a: [[88, 1, 1, 1, 1, 1]] }]; F.inFleet = true; F.fid = 9102; go(400 * MIN); F.kills[0].t = Math.floor(Date.now() / 1000); await ar().alarm(); F.inFleet = false; for (let i = 0; i < 3; i++) await ar().alarm();
+      check('an automatic report is linked to its fleet', /^[A-Za-z0-9_-]{16}$/.test(CF().fleet.saved || '') && (await att()).j.fleets[0].rep === CF().fleet.saved, JSON.stringify(CF().fleet).slice(0, 200)); await due();
+      check('...and stays linked after the kills are counted', (await att()).j.fleets[0].rep === CF().fleet.saved && (await att()).j.fleets[0].k === 1);
+      await a('fleetkey', { tok: T.fc, body: { stop: true } });
+      go(800 * MIN); await a('fleet', { tok: T.admin, body: { action: 'up' } }); for (const t of [T.hunt, T.fc]) await a('sync', { tok: t, body: { report: { role: 'fleet', system: 30000142, ship: 12038 } } });
+      go(801 * MIN); await a('fleet', { tok: T.admin, body: { action: 'up' } }); check('Fleet up while one is up: the fleet before it counts', (await att()).j.fleets.length === 3);
+      for (const t of [T.hunt, T.fc]) await a('sync', { tok: t, body: { report: { role: 'fleet', system: 30000142, ship: 12038 } } });
+      go(801 * MIN + 13 * 3600000); await ar().alarm(); check('a fleet nobody stood down counts when its 12 hours are over', (await att()).j.fleets.length === 4 && (await att()).j.fleets[0].t1 - (await att()).j.fleets[0].t0 === 12 * 3600000);
+      go(91 * 86400000 + 900 * MIN); { const j = (await att()).j; check('after 90 days it is deleted', !j.fleets.length && ![...S0().keys()].some((k) => k.startsWith('att:')), JSON.stringify(j)); }
+      Date.now = realNow; { const c = ar().cfg; c.attWait = []; c.fleet = null; await ar().save(); } F.kills = []; F.fid = 0;
+    }
     rooms.delete('n8rth'); F.rts['rt-auto-9'] = 5; stores.get('n8rth').set('fk', { 5: { name: 'Fc Pilot', c: 'x', iv: 'y', set: Date.now(), used: Date.now() } }); alarms.delete('n8rth');
     await a('roster', { tok: T.fc });
     check('after a server update, the first request to a room with a fleet key starts the watching again', alarms.get('n8rth') > Date.now() - 1000);
