@@ -84,7 +84,7 @@ export const Fleet = (Base) => class extends Base {
         if (r2.status === 403 || r2.status === 404) { why.push(k.name + ": not fleet boss"); continue; }
         if (!r2.ok) { definite = false; why.push(k.name + ": EVE " + r2.status); continue; }
         boss = { id, name: k.name, fid };
-        if (!f) { f = await this.autoStart(boss, now); if (!f) { done = true; why.push(k.name + (this.cfg.doneFid === fid ? ": this fleet was stood down by hand" : ": the last report is still being saved")); continue; } }
+        if (!f) { f = await this.autoStart(boss, now); if (!f) { done = this.cfg.doneFid !== fid; /* another boss may have a fleet of their own */ why.push(k.name + (this.cfg.doneFid === fid ? ": this fleet was stood down by hand" : ": the last report is still being saved")); continue; } }
         const raw = await r2.json(), list = Array.isArray(raw) ? raw.slice(0, FLEET_PILOTS) : [];
         const names = (this.fkNames = this.fkNames || new Map()), need = list.map((x) => +x.character_id).filter((x) => x > 0 && !names.has(x) && !this.cfg.names[x]);
         for (let i = 0; i < need.length; i += 1000) {
