@@ -18,7 +18,7 @@ const OWN = 1086224349, P = { [OWN]: 'pritch1', 205: 'Lina Line', 206: 'Leo Line
   put(2 * DAY, { p: [[1, 'Alpha', [R, 670], 3, 0], [2, 'Bravo', [M], 1, 1]], k: 3, l: 1, rep: 'ABCDEFGHIJKLMNOP' }); put(10 * DAY, { p: [[1, 'Alpha', [R], 2, 0], [2, 'Bravo', [M], 0, 0], [3, L, [], 0, 0]], k: 2 });
   put(20 * DAY, { p: [[1, 'Alpha old name', [S], 0, 0], [3, L, [M], 0, 0]], k: null, l: null }); put(25 * DAY, { p: [[2, 'Bravo', [M], 5, 0], [3, L, [M], 0, 0]], k: 5 }); put(60 * DAY, { p: [[2, 'Bravo', [R], 0, 0], [4, 'Delta', [M], 0, 0]] }); put(95 * DAY, { p: [[2, 'Bravo', [M], 0, 0], [5, 'Gone', [M], 0, 0]] });
   await p.click('#opAtt'); await until(async () => /4 fleets/.test(await p.textContent('#attState')));
-  const row = (id) => p.locator('#attRows [data-pilot="' + id + '"]').innerText().then((t) => t.replace(/\s+/g, ' ')).catch(() => ''), order = () => p.$$eval('#attRows [data-pilot]', (l) => l.map((x) => x.dataset.pilot).join());
+  const row = (id) => p.evaluate((i) => { const e = document.querySelector('#attRows [data-pilot="' + i + '"]'); return e ? e.innerText.replace(/\s+/g, ' ') : ''; }, id), order = () => p.$$eval('#attRows [data-pilot]', (l) => l.map((x) => x.dataset.pilot).join());
   check('30 days: 4 fleets, most fleets first, then most kills', (await order()) === '2,1,3', await order());
   check('...a pilot: fleets, hulls without the pod, kills and losses, the newest name', /^Alpha 3 of 4 Redeemer 2 · Sin 1 Kills 5 · Losses 0$/.test(await row(1)), await row(1));
   check('...names are shown as text', (await row(3)).includes(L) && !(await p.$('#attRows b b')), await row(3));
