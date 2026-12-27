@@ -29,12 +29,15 @@ export function busy(request) { /* true = refuse; else this try is counted */
 }
 /* 0.17.17: the kill lists of the hunts page have an allowance of their own, so that looking through them never keeps anybody from a battle report */
 export const lists = { ip: new Map(), all: [] };
-export const LIST_IP_10 = 60, LIST_ROWS_HOUR = 200000, LIST_ROWS_DAY = 1500000; /* a day for all copies of the server together: D1 gives 5,000,000 rows a day, and the collector comes first */
-export function busyList(request) {
+export const LIST_IP_10 = 60, LIST_ROWS_HOUR = 500000, LIST_GUESS = 30000, LIST_ROWS_DAY = 1500000; /* a day for all copies of the server together: D1 gives 5,000,000 rows a day, and the collector comes first */
+export function busyList(request) { /* null = refuse; else the booking: a list counts as LIST_GUESS rows until it is known how many it was, so that many at the same moment cannot slip past */
   const t = Date.now(), ip = request.headers.get("CF-Connecting-IP") || "none"; if (lists.ip.size > 2000) lists.ip.clear();
   lists.all = lists.all.filter((x) => t - x[0] < 3600000); const mine = (lists.ip.get(ip) || []).filter((x) => t - x < 600000);
-  if (mine.length >= LIST_IP_10 || lists.all.reduce((n, x) => n + x[1], 0) >= LIST_ROWS_HOUR) return true;
-  mine.push(t); lists.ip.set(ip, mine); return false;
+  if (mine.length >= LIST_IP_10 || lists.all.reduce((n, x) => n + x[1], 0) >= LIST_ROWS_HOUR) return null;
+  mine.push(t); lists.ip.set(ip, mine); const b = [t, LIST_GUESS]; lists.all.push(b); return b;
 }
-export const spentList = (r) => { lists.all.push([Date.now(), +(r.meta && r.meta.rows_read) || (r.results || []).length]); return r.results || []; };
+export async function listRows(db, add) { /* adds to today's count, in one step in the database, and says what it is now */
+  const day = String(Math.floor(Date.now() / 86400000)), r = await db.prepare("INSERT INTO collector_state(key,value,updated_at) VALUES('list-rows',?,?) ON CONFLICT(key) DO UPDATE SET value=CASE WHEN substr(value,1,?)=? THEN ?||(CAST(substr(value,?) AS INTEGER)+CAST(? AS INTEGER)) ELSE excluded.value END,updated_at=excluded.updated_at RETURNING value")
+    .bind(day + ":" + Math.max(0, add), Date.now(), day.length + 1, day + ":", day + ":", day.length + 2, add).first(); return r ? Number(String(r.value).split(":")[1]) : 0;
+}
 export const spent = (r) => { const m = r && r.meta; win.rows.push([Date.now(), (m && +m.rows_read) || ((r && r.results) || []).length]); return (r && r.results) || []; };
