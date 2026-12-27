@@ -8,6 +8,7 @@ async function start() {
     for (const [a, b] of U.gates) { adj[a].push(b); adj[b].push(a); }
   } catch (e) { const x = $('s1err'); x.hidden = false; $('s1sub').textContent = ''; x.textContent = 'The page could not start (' + (e && e.message || e) + ').'; return; }
   unfold($('wTimeGo'), $('wTime')); unfold($('wZkGo'), $('wZk'));
+  { const g = $('logo'), own = () => { g.srcset = ''; g.src = 'art/phoenix.webp'; }; g.addEventListener('error', own, { once: true }); if (g.complete && g.naturalWidth === 0) own(); } /* EVE's picture server does not answer: our own drawing */
   $('toHunts').addEventListener('click', () => { const far = $('home').hidden, go = () => $('hunts').scrollIntoView({ block: 'start' }); if (far) { home(); setTimeout(go, 150); } /* after the browser has gone back */ else go(); });
   for (const id of ['fD', 'fA', 'fB']) $(id).addEventListener('input', () => { clearTimeout(FOUND.tmr); FOUND.tmr = setTimeout(onRange, 250); });
   $('fX').addEventListener('click', () => { for (const id of ['fD', 'fA', 'fB']) $(id).value = ''; onRange(); });
