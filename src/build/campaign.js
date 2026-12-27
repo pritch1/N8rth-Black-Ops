@@ -32,7 +32,7 @@ function campRender() {
   const s = campSum(CP.per, CP.who), sum = s.k.isk + s.l.isk, set = (k) => (v) => { CP[k] = v; campKeep(); campRender(); };
   press($('campWho'), [['corp', 'Our corp'], ['alli', 'Alliance']], CP.who, set('who')); press($('campDays'), [...(CP.camp ? [['c', CP.camp.name]] : []), [7, '7 days'], [30, '30 days'], [90, '90 days']], CP.per, set('per')); $('campDays').classList.toggle('named', !!CP.camp);
   $('campWhen').textContent = CP.per === 'c' ? campDates() : 'The last ' + CP.per + ' days'; const e = $('campEdit'); e.hidden = !CP.edit || !!(CP.camp && CP.per !== 'c'); e.textContent = CP.camp ? 'Edit' : 'Name a campaign';
-  $('campN').textContent = count(s.k.n); $('campNL').textContent = count(s.l.n); $('campScore').classList.toggle('xl', s.k.n + s.l.n > 999);
+  $('campN').textContent = count(s.k.n); $('campNL').textContent = count(s.l.n); $('campScore').classList.toggle('xl', [7, 30, 90, 'c'].some((x) => ['corp', 'alli'].some((w) => { const t = campSum(x, w); return t.k.n > 999 || t.l.n > 999; }))); /* one size for every tab, so that it does not jump */
   $('campK').textContent = iskBig(s.k.isk); $('campKs').textContent = 'destroyed, ' + many(s.k.pods, 'pod'); $('campL').textContent = iskBig(s.l.isk); $('campLs').textContent = 'lost, ' + many(s.l.pods, 'pod');
   $('campBar').style.width = (sum ? 100 * s.k.isk / sum : 50) + '%'; goalRender();
   const ul = $('campCls'); ul.textContent = ''; let some = false;

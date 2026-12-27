@@ -13,7 +13,7 @@
 #hunt .chh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 10px}#hunt .chh h2{font-size:50px;color:var(--us)}#hunt .chh .row2{margin:0}
 #hunt .ptabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:14px}#hunt .ptabs.named{grid-template-columns:minmax(0,1.7fr) repeat(3,minmax(0,1fr))}#hunt .ptabs button{min-height:52px;padding:2px 6px;border:0;background:#1f272b;color:#a9b6bd;font:700 21px/1.05 var(--cond);overflow:hidden;overflow-wrap:anywhere}
 #hunt .cwhen{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:46px;margin-top:8px;color:#a9b6bd}
-#hunt .camp .hscore{margin-top:2px}#hunt .camp .hscore.xl{font-size:92px}
+#hunt .camp .hscore{margin-top:2px}
 #hunt .isk2{display:flex;justify-content:space-between;gap:14px;margin-top:8px}#hunt .isk2 b{display:block;font:800 40px/1 var(--cond);color:var(--us)}#hunt .isk2>div+div{text-align:right}#hunt .isk2>div+div b{color:var(--them)}
 #hunt .ibar{height:7px;margin-top:12px;background:var(--them2)}#hunt .ibar i{display:block;height:100%;background:var(--us2)}
 #hunt .goal{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 18px;align-items:center;margin-top:18px;padding:13px 16px 16px;background:#5fb4d6;color:#0d0d0d}#hunt .goal b{font:800 70px/.85 var(--cond);font-variant-numeric:tabular-nums}#hunt .goal strong{display:block;font:700 30px/1.05 var(--cond)}#hunt .goal>i{grid-column:1/-1;display:block;height:8px;margin-top:10px;background:rgba(13,13,13,.25)}#hunt .goal>i>i{display:block;height:8px;background:#0d0d0d}
@@ -34,8 +34,9 @@
 #hunt .dl button.hb.hb{display:inline-flex;grid-template-columns:none;width:auto;min-height:50px;padding:0 17px;border:1px solid #6b7a82;font:700 20px var(--cond);text-align:center;color:#e8eef1}#hunt .dl .day+ul>li:first-child,#hunt .row2+.dl>ul{margin-top:0}#hunt .pg .dl>ul:first-child{margin-top:16px}
 /* the kills behind a counter */
 #hunt .pg{padding:12px 40px 46px;background:#131718}#hunt .ph{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}#hunt .ph h2{font-size:46px;color:var(--us)}#hunt .ph b{font:800 40px/1 var(--cond);color:var(--hi)}#hunt .loss .ph h2,#hunt.land .loss.pg .ph h2{color:var(--them)}
-#hunt .pg .card{width:100%;margin-top:14px;min-height:240px}#hunt .card .hd,#hunt .card .v{display:block}#hunt .card .pc{display:block}
-#hunt .kc{margin:0 0 14px;background:#0d0d0d}#hunt .kc .kp{position:relative;height:240px;overflow:hidden}#hunt .kc .crest0{position:absolute;right:10px;top:10px;width:76px;height:76px}#hunt .kc .in{padding:14px 16px 18px}#hunt .kc .kt{display:flex;justify-content:space-between;gap:12px;overflow-wrap:anywhere}#hunt .kc .kt>div:last-child{flex:none;text-align:right}#hunt .kc .vn{font:800 34px/1 var(--cond);color:var(--hi)}#hunt .kc .vi{font:800 44px/.95 var(--cond);color:var(--us)}#hunt .loss .kc .vi{color:var(--them)}#hunt .kc h3{margin-top:18px;font-size:28px;color:var(--us)}#hunt .loss .kc h3{color:var(--them)}
+#hunt .pg .card{width:100%;margin-top:14px;min-height:320px}#hunt .pg .fac img:not(.fb){object-fit:contain}#hunt .pg .card .fac img:not(.fb),#hunt .kc .kp .fac img:not(.fb){inset:4%;width:92%;height:92%} /* the whole ship, always */
+#hunt .card .hd,#hunt .card .v{display:block}#hunt .card .pc{display:block}
+#hunt .kc{margin:0 0 14px;background:#0d0d0d}#hunt .kc .kp{position:relative;height:400px;overflow:hidden}#hunt .kc .crest0{position:absolute;right:10px;top:10px;width:76px;height:76px}#hunt .kc .in{padding:14px 16px 18px}#hunt .kc .kt{display:flex;justify-content:space-between;gap:12px;overflow-wrap:anywhere}#hunt .kc .kt>div:last-child{flex:none;text-align:right}#hunt .kc .vn{font:800 34px/1 var(--cond);color:var(--hi)}#hunt .kc .vi{font:800 44px/.95 var(--cond);color:var(--us)}#hunt .loss .kc .vi{color:var(--them)}#hunt .kc h3{margin-top:18px;font-size:28px;color:var(--us)}#hunt .loss .kc h3{color:var(--them)}
 #hunt .kc .w{margin:8px 0 12px}#hunt .kc .w li{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;padding:6px 0}#hunt .kc .w .dp{width:48px;height:48px}#hunt .kc .w .di{color:var(--hi)}#hunt .fbt{margin-left:8px;padding:1px 7px;background:var(--gold);color:#0d0d0d;font:700 15px var(--cond);white-space:nowrap}
 /* the forms */
 #hunt section.f{padding:14px 40px 46px;background:#131718}#hunt .f h2{color:var(--us)}#hunt #cf{padding-top:26px}
@@ -47,7 +48,7 @@
 #hunt .sides{padding:12px 14px;background:#1a2124}#hunt .sw{display:flex;gap:12px;margin-top:16px;padding:12px 14px;background:#1a2124;cursor:pointer}#hunt .sw input{flex:none;width:24px;height:24px;margin:0;accent-color:#5fb4d6}#hunt .sw small{display:block;color:#b4c0c6;font-size:15px}
 #hunt .found{margin-top:12px}#hunt .found b{color:var(--us)}#hunt .found i{font-style:normal;color:var(--them)}
 @media (max-width:760px){
-.bar0{gap:8px;padding:5px 10px 5px 14px}.bar0 h1{font-size:14.5px;letter-spacing:.03em}.bar0 nav>*{padding:0 11px;font-size:16px}
+#hunt .kc .kp{height:300px}.bar0{gap:8px;padding:5px 10px 5px 14px}.bar0 h1{font-size:14.5px;letter-spacing:.03em}.bar0 nav>*{padding:0 11px;font-size:16px}
 #hunt .camp{padding:14px 14px 26px}#hunt .chh h2{font-size:40px}#hunt .chh .row2 button{padding:0 11px;font-size:18px}#hunt .ptabs button{font-size:18px}#hunt .camp .hscore{font-size:84px}#hunt .camp .hscore.xl{font-size:66px}
 #hunt .cl{grid-template-columns:repeat(3,minmax(0,1fr))}#hunt .cl button{min-height:104px;padding:9px 9px 8px}#hunt .cl .n{font-size:38px}#hunt .cl .c{font-size:16.5px;overflow-wrap:anywhere}#hunt .cl .ic{width:60px;height:60px}#hunt .goal b{font-size:62px}#hunt .goal strong{font-size:24px}
 #hunt .hero{padding:16px 14px 20px;min-height:430px}#hunt .hero h2{font-size:42px}#hunt .hero .hscore{font-size:84px}#hunt .hero .r{margin-bottom:12px}
