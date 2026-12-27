@@ -135,7 +135,7 @@ function drawHunt(no, again) {
 }
 function setLook(hunt, to) {
   if (S.playing) setPlaying(false); LOOK.hunt = hunt; try { localStorage.setItem('nbo.look', hunt ? 'hunt' : 'classic'); } catch (_) { /* no storage */ }
-  showLook(); if (D && D.canCorp && corpWant() !== !!D.corpView) { V.playing = false; huntSpeed(false); showAgain().then(() => { const el = to && $(to); if (el) el.scrollIntoView(); }); return; } /* Classic always shows the whole side */
+  showLook(); if (D && D.canCorp && corpWant() !== corpAsked) { V.playing = false; huntSpeed(false); showAgain().then(() => { const el = to && $(to); if (el) el.scrollIntoView(); }); return; } /* Classic always shows the whole side */
   if (D) { S.P = hunt ? S.P : S.a; if (hunt) { V.playing = false; renderHunt(); } else { huntSpeed(false); fitView(); syncSlider(); showFight(); } }
   if (to) { const el = $(to); if (el) el.scrollIntoView(); }
 }

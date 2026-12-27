@@ -6,7 +6,7 @@ async function build(got) {
   const sOv = new URLSearchParams(Q).get('s'); /* 0.17.45: &s=<group id>:<A|B|C>,... moves a group to Us / Them / Third */
   if (sOv) for (const p of sOv.split(',').slice(0, 60)) { const m = /^(\d{5,12}):([ABC])$/.exec(p); if (m && side.has(+m[1])) side.set(+m[1], m[2]); }
   /* 0.17.104: our corporation alone (The hunt) */
-  const cut = kind === 'roam' || neutral ? { can: false } : corpCut(all, sideAll), corp = cut.can && corpWant(), raw = corp ? cut.kills : all, fleet = corp && fleetAll ? await corpPilots(fleetAll, all) : fleetAll;
+  const cut = kind === 'roam' || neutral ? { can: false } : corpCut(all, sideAll), corp = cut.can && corpWant(), /* taken now, before anything is waited for */ raw = corp ? cut.kills : all, fleet = corp && fleetAll ? await corpPilots(fleetAll, all) : fleetAll;
   const sideOf = corp ? (c, a) => { const s = sideAll(c, a); return +c === OURCORP ? 'A' : s === 'A' ? 'C' : s; } : sideAll, gK = (c, a) => (corp && +c === OURCORP ? OURCORP : gOf(c, a)), sideG = (g, m) => (!corp ? m.get(g) : g === OURCORP ? 'A' : m.get(g) === 'A' ? 'C' : m.get(g)) || 'C';
   /* systems in the order they first saw a kill, then the fleet's other systems */
   const sysOrder = []; for (const k of raw) if (!sysOrder.includes(+k.s)) sysOrder.push(+k.s); for (const s of (fleet ? fleet.sys || [] : corp ? [] : sysIds)) if (!sysOrder.includes(+s)) sysOrder.push(+s);

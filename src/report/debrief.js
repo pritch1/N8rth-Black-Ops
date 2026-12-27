@@ -41,7 +41,7 @@ function drawSides(focus) { const b = $('hsides'); if (!b) return; b.innerHTML =
 function sidesClick(d) {
   if (d.put) { const id = +d.put.slice(0, -1), to = d.put.slice(-1); for (const [k] of SIDE3) { const b = $('hs' + id + k); if (b) b.setAttribute('aria-pressed', String(k === to)); } putGroup(id, to); return; } /* shown at once; the numbers follow */
   if (d.who) { setCorp(d.who === 'corp'); return; } if (D.corpView) { HS.open = true; setCorp(false, true).then(() => { drawSides('hsGo'); if ($('hsides')) $('hsides').scrollIntoView({ block: 'start' }); }); sidesMay(); return; } /* sides are set on the whole fight */
-  if (d.hs === 'auto') { showSides([]); return; } if (d.hs === 'all') { HS.all = !HS.all; drawSides('hsAll'); return; }
+  if (d.hs === 'auto') { sidesSave(0); showSides([]); return; } if (d.hs === 'all') { HS.all = !HS.all; drawSides('hsAll'); return; }
   HS.open = d.hs === 'open' || (d.hs === 'go' && !HS.open); if (!HS.open) HS.all = false; if (HS.open) sidesMay(); drawSides('hsGo'); if (HS.open || d.hs === 'done') $(HS.open ? 'hsides' : 'hunt').scrollIntoView({ block: 'start' });
 }
 function debToggle(key) { DEB[key] = !DEB[key]; const y = scrollY; $('hdeb').innerHTML = debrief(); const b = document.querySelector('[data-deb="' + key + '"]'); if (DEB[key]) scrollTo(0, y); if (b) b.focus({ preventScroll: DEB[key] }); }

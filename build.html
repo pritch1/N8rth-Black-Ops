@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="nbo-build-version" content="0.17.104">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4LE5ODSA58yAVGcoiLfcnnmcm4VSE6kSZ4TcLcpzUj0='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qPT1866SqdqfVCKEwZzHlCe3csLKQTSJQK/e+JqWleM='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS · Our hunts</title>
 <!-- 0.17.45: link preview for Discord and others (the picture is a fixed drawing, build-card.jpg) -->
 <meta name="description" content="Pick a fight, check the systems and times, and get a battle report link: both sides, a minute-by-minute timeline and a replay.">
@@ -319,13 +319,14 @@ body.look-hunt main.wrap{max-width:1440px;padding-left:0;padding-right:0}body.lo
 <script>
 'use strict';
 /* 0.17.67: it is renewed here for a short pass, kept in memory only; a new key goes back where the map keeps it. */
-const PASS = { t: '', exp: 0 };
+const PASS = { t: '', exp: 0, id: 0 };
 function intelHead() { PASS.ask = PASS.ask || eveHead().finally(() => { PASS.ask = null; }); return PASS.ask.then((h) => ({ ...h })); } /* one renewal at a time: a login key works once */
 async function eveHead() {
   const h = { Accept: 'application/json' };
-  if (!PASS.t || Date.now() > PASS.exp) {
-    PASS.t = ''; let o = null; try { o = JSON.parse(localStorage.getItem('nbo.auth') || 'null'); } catch (_) { o = null; }
-    if (!o || !o.rt || !o.cid) return h;
+  let o = null; try { o = JSON.parse(localStorage.getItem('nbo.auth') || 'null'); } catch (_) { o = null; }
+  if (!o || !o.rt || !o.cid) { PASS.t = ''; return h; } /* logged out on the map meanwhile, or another pilot */
+  if (!PASS.t || Date.now() > PASS.exp || PASS.id !== +o.id) {
+    PASS.t = ''; PASS.id = +o.id;
     try {
       const r = await fetch('https://login.eveonline.com/v2/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: o.rt, client_id: o.cid }).toString() }), j = r.ok ? await r.json() : null;
       if (!j || !j.access_token) return h;

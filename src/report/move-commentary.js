@@ -3,14 +3,14 @@ let moveN = 0;
 function movedNow() { return new Map((new URLSearchParams(Q).get('s') || '').split(',').map((p) => /^(\d{5,12}):([ABC])$/.exec(p)).filter(Boolean).map((m) => [+m[1], m[2]])); /* from the link, so a second tap is not lost while the first is still working */ }
 function moveGroup(id) { const g = D && D.G && D.G.find((x) => x.id === id); if (g) return putGroup(id, { A: 'B', B: 'C', C: 'A' }[movedNow().get(id) || g.auto] || 'A'); } /* Classic: a tap goes on to the next side */
 function putGroup(id, to) {
-  if (!GOT || !D || D.demo) return;
+  if (!GOT || !D || D.demo || D.corpView) return; /* the corp view is on its way out: sides are set on the whole fight */
   const moved = movedNow(); moved.set(id, to);
-  const parts = D.G.filter((x) => moved.has(x.id) && moved.get(x.id) !== x.auto).map((x) => x.id + ':' + moved.get(x.id));
-  return showSides(parts);
+  const parts = D.G.filter((x) => moved.has(x.id) && (moved.get(x.id) !== x.auto || (SV.saved && x.id in SV.saved))).map((x) => x.id + ':' + moved.get(x.id));
+  sidesSave(id, to); return showSides(parts);
 }
-function showSides(parts) { Q = '?' + cardSrcNow().replace(/&(s|corp)=[^&]*/g, '') + (parts.length ? '&s=' + parts.slice(0, 60).join(',') : ''); sidesSave(parts); return showAgain(); }
+function showSides(parts) { Q = '?' + cardSrcNow().replace(/&(s|corp)=[^&]*/g, '') + (parts.length ? '&s=' + parts.slice(0, 60).join(',') : ''); return showAgain(); }
 async function showAgain() { /* 0.17.71: no reload. The kills already read are added up again and the address is swapped in place. */
-  const n = ++moveN; CODE = ''; hideP = null;
+  const n = ++moveN; CODE = ''; hideP = null; corpAsked = corpWant();
   let d; do { d = await build(GOT); if (n !== moveN) return; } while (d.loot && !GOT.loot); /* the loot came in while the names were read: once more, with it */
   D = d; setPlaying(false); showData(); const src = cardSrcNow();
   const c = bareRep(src) ? '' : await codeFor(src); if (n !== moveN) return;

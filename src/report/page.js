@@ -80,7 +80,7 @@ async function start() {
     } catch (e) { D = mkDemo(); derive(); showError(e && e.message ? e.message : String(e)); notBusy(); return; }
   } else { D = mkDemo(); }
   if (CODE && !D.demo && !!D.corpView !== /[?&]corp=1\b/.test(Q)) CODE = ''; /* this pilot looks at our corporation alone, the link did not: copying gives a link to what is on the screen */
-  const drawn = showData();
+  corpAsked = corpWant(); const drawn = showData();
   if (LD.on) Promise.resolve(drawn).finally(() => ldDone()); /* The hunt draws itself a moment later: no empty page in between */
   if (!D.demo) hideLink().then(mapLink);
   Promise.resolve(drawn).finally(lootLater);
