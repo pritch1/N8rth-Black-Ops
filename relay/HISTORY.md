@@ -137,3 +137,5 @@ What each part does and why. Newest rules win over older lines.
   another at its public address (error 1042), so the automatic reports of 0.17.14 never saved on Cloudflare. Now that they do: a fleet without kills is
   looked at again for 10 minutes before its record goes (a new fleet may start meanwhile), a Fleet up pressed while the kills are read is left alone, and
   a fleet stood down by hand does not start again by itself while the EVE fleet is still open. Under 3 minutes a fleet is not counted.
+- 0.17.31: /camp, the named campaign: one at a time, a name, a first day, and a last day or a target (so many of a ship class, or billions of ISK). FC and
+  Admin set it, every pilot of the corporation reads it. relay/campaign.js.

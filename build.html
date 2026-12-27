@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-build-version" content="0.17.102">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VpWMhzJfr64NDdE364PNrALtKf6RDGBORz9VA+KSnCc='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
-<title>NØRTH-BLACK-OPS · Build a report</title>
+<meta name="nbo-build-version" content="0.17.103">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DYjbAQ5JdnJGzNtlqM/y8QZc7wQ9+WVi0sgIS0wv36Q='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>NØRTH-BLACK-OPS · Our hunts</title>
 <!-- 0.17.45: link preview for Discord and others (the picture is a fixed drawing, build-card.jpg) -->
 <meta name="description" content="Pick a fight, check the systems and times, and get a battle report link: both sides, a minute-by-minute timeline and a replay.">
 <meta property="og:site_name" content="NØRTH-BLACK-OPS"><meta property="og:type" content="website"><meta property="og:url" content="https://pritch1.github.io/N8rth-Black-Ops/build.html">
@@ -17,154 +17,319 @@
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
 @font-face{font-family:"NBO Nord";src:url(data:font/woff2;base64,d09GMgABAAAAABVwAA8AAAAAKGwAABUXAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhYbgQIcGgZgAEQRCArCLLFuATYCJAODCAuBRgAEIAWDagcgDAcbXh6zItg4ACiItxP8zwSeDL0hvGzVsCYMEmGEBqypNjQe9u98fD3BCeIOAoEwQpJZnn+4l537mtMCKQ5kTOGvTR2LogzCiVnASyR+QzRnDaIRCB7FNOBJCBbZqGEaZJFg1hIIwULN6NG7q+jDWe2RmlFTakpVqM7bT1XyL0pxR4kxXEA3BYYP3f7e8wBBam/SNWQ70LLNJbTLICjDabctuvm0kHoQtZfJ38+V9qe4WwXIylX4M+bvSy7N22wWOCkdULJHmwMAVSRJCkh1cpwrAQlZV0fCdCpsWQhbYVV1SLNx5gzSNsfsRY/95lszFsV4esJBewYuvt4MAphlzFjMmCmA3lNPIwljdlLQoAO2LIGEoclxcV3tAFwbI5qzaKtFJwEcvUfETwgaaEYfgcji5Lh+a1RWP2Qg+ZaxWKH3PqgNICuDczTaHGfJMDce/F10pT+LWDm5P8oEeKpOkm8jfAVqxgaYl8iKI0rTi8u6esDg5cvIwrYGDIj5RLq6VpMAAwi9C1eNaNYMsBSJkwog+jvX/N8txnHK/7rX/Q0zcyeHGScanjgwzGfZR2B6HZg7Ajda9I19iMmMFbPG5iyULgsx9pGtRQtO7VCgrmXJo1bBrgKpPYpgoebHApCyJ4ujC8NfGjNJTXKmLppyQZK5gpeIvugoRf0/NUHIXo08YqL2jQ4Gl3idNcU+1k+hVsjTbY+5C65HmG9ClYcmtEOdpgwiqNmUIKrIUX4VYjItjSlIEdQcMg7GgZZEMEV19DqpMvP2Oy47C6nGXAIhcBvnQuwMgQqz9QFUJzPlc3Ibh7h7upofoGmlttOCnggxkJbpO4rYXpKSMkeyYhxAcLca6lTkngmm0hDShOYyBpByxRP+hHgza2xt/r9TleJuxqKfsYuhL/mFTwFq3NtKUhf4JX+Crh/qpOowQIAE2/lg66BAzNZno4bGqb/gFPO0oLkcaDbvZ9GNYoew0+/SBbVGa8cSYrW0zLPqlVwthGlrvUbZzhkZHcXGUD34jKXgFt6XmHpuTFbtRGw3kpHW86PythiyWQ0qORBDDCyJR9AhQ+dpSJ0i1Vy60AtibvLrb0yF/uTyAVPVcVhZdmh7xNmErYofaLDjRdlc52Dj8jAbpqvwYFAWhUeTrBjQCPiA4NaZ0AUWmai0N2gteUMLDR2dA89NbIG0F7wUglF9ebLPoRzZGpRC9Y4XQWTrgwPLp6hdQ5hfAmRKq4kcHqqsk1iq3pdWtvtMIoDNPqpDdb7LrpcS9KgdaCOxfVHoleBdpnzRB/EuFs5MTA+KUz99ZsEmEkgO2DcwRgJZxUu5wjTUXGQHy1sJgRqTTpgSm5AqVR2lNZ2nhaoQisNJF9nauXmwlRyxWqgvnr8VQukGW02QpZu95MM22UP6iEtAxokhueDjexrd4o4fkPtMQTpRN+TVIzE+rnFJAA3TF65dS0B6laktfktzmSPB9oG0eJSacOusG94u+cTFMcHtabs2G7eJrrLxMlO+CBbvoGHLpkWW9FVL8Yz/nqrxoBBExQwaLlgAQ+IWH2yLHsNbJ13hVFKeFajJpqY4qbdBHVXKQLrAdiDecWxUu+uzpOktc71CbNgcKVaxDXNdY4lTUEVnkiuA1+omi42LgcK81AkVJ7gYoKXj6eo4S8ZhQ3I4Yl5tLAeztuQ5eFxA2g/xUjhRgyD2IFtMbHPQhGSvgTwWF5YAYAN3wV218GXMSkQ3I5ymWFNFipcK0AV4Px8NMRGBtmUyEpMAUeXbjnB6bJc/BGX3ELwwfzyN2KQYUJAQ1NzSHZ8Do6io3H42pAmMRqsaEuHPyXm294G1K4QLwZCU9xDuDwJIu4v5pU66/iIb1w7Q/JGmyDV25UCyChzCu8iRlZ3Rmf6ZcAtqYtBM5ymMAw/lyd4RdDCU91UOawLleB71kU9jZEgSUee0S37Av7UgTfobMtF1d6il2yTp2zRffglQF9QVwS89L8dTwMWbm6D4TmhEZed1kusNQyD+Gyr45bnPDAG1OOOfDTCXgeAzvpya0eYh2R4Vv8outwnPXHfqqftVtZrgpKSUA7ccw25stIW3Q4gByR3hwnKexVYxzuMtgy6CXrAKR/l4czPqxvtbexFTvu4t+v0/Ehr/3iosNsHZhLuzPvaBHSehW6NwNqJdr9MWBGJX1aCkuGxdmGh/SZIlvvS0jzebiyHT2eWX2+ot9rNk+aY6zoGEQ3FXun2QIwG4tr95A617fclavY9nEjSeTiqqk6cNiSH3cDN+FLEhGEqpxtrL0m9pvhwiKV1QvT5dKE7Dcv/K9cZSNB3BgfRTgEiVqLg9Ube0TaXZ4Vq83oVzMawhkvclWysFGc+sHdRIKhTqeBInvO/wkB+ENdJ2tHpj5Iet1rYNNBXcs3HSd8xxpXtJSnbpqvfJyyMZ0UCQ1LBKiERfYJCIAdIylZoCMzqcR+z8gCjuglvSiwxaZAM8CMe7L7j8VjFQW5E8oAnMwJqLDBEmYTGzg0tpOpIlU6FIh4M5MiTqfbwBBm/XZCnYCik6gy5xUsO1KpJEQ5DUDRmX475iQjehBDUBRnmrzBW0eNKHJK0IMqNdgnS/mhdArF39UhB5HBcQOd88q6CB4Nz1ZwVgEEstx6camGIqCvwU0MHOZH4tcbMAfyyI/UrgQf1zvOAyOO1DOsWRGEGqHaWAi1ZCkUDWTMkcUB85FD/KDreBY0w8yVjg5ViVBNCUb6q7Zai1W2lHhq6TtH1vAFXzE+CBgoU3LB48ZWRKqzvu5kJatG8CBzU3HuzNWvgpwdIJr6O+odJ9jefZxa+YC6houcQvgEeC2SZLw8LIYj4tsslUSxHz0LbkKIiGKeh9q2K2Gy8mfxB0H0ZtQToz7YvTHW1iKkdu/oZoBcfXfH1ZG4VM0tnq6VBAWAXX/fgtwiohcbhNWOOjXNYjqznIUtD00F5l5Rq6wxqjC7H1ZEh1//JPASi1TZ0+E/ZCwjP80twX2bhNWWhZeUF5790oHv45dmFObufkQuUo5IxPATyewtAdlmvDNXFL6fGZCpYsU5keGMSpkbTtdkXQMd2FUemU4YwjfCpGmamqVCZGL+aXgWuPMj5UFo+gJsW9UsSHHPEm+AJFTVboKa8konzYdkROTPJCmgZvCFtdr4pNhXq31yNnzz99R4CI36ujDiUcSQqM8i/QrRz4z7lacuPVYHVnnnvtQ8KZQoivSHH3l6cWpkYFrmpr+rPqbzkzbsJUtWuwIE4rPJMHtVe543aHne5FR+6MgAGxOgq3g1XMCy7lSxOChjcG/bZS7wDmJrIAzQ1yBycJWuppkhs/JIpB806LmBZPR3urmfEp/+CF/jdjrVwsReSnj8/gdrtlqOPt6mWRQ4hgzJsmfbuhXc+8APCUiR3+3daCbeVIzTqMk7JcJSxAsZBj5GD1IgnTXcJ2k7DdpUwQ+y/WYgSlCtl/MAQ9EVBP/fsNujZ4tI2CuuudN1WO/xbbUR7ka4Vtqs0SrGRvdlvBNEir6vu7aH1pwoUePbEeEj7O0WnBk/XeHTWNa/WrDrR0tJH8vugM/Qm7c8TVfEXkcQoxRbimIuWOoRWs2sdVBabr5fsflrGLQp6FOtfhaIJ5FUl32ttivPvKTIW1owF3HmoXLukv8aIYGm9XCcGKzgX6WqZLuvq+YCXCcSizIzlIF6SvIoRXxvwFhlfqpi0L5oblpP9cG9hZ7EkxNNyuky1lpWFc0/WaiV8dDLYDxgv0fVqRuWDyfz31jv7/bpx0r2HnpEHyqDJBtvdViwHv26Ypphtbs+m7A/ALh+udWAGzdK/U98d9W2CDYOgLa9YvXGez4q3ln+15Zwxadm/ZeO6cPy3frrBZt3B9zag9oQ+fEk/BdRO6cZT4FHzId483PQPsyCSSB4lEtgvwBMXxBq3U9P6BoY7dU/d+46hzibeQy+XFPoH5VcHJUlSF+Y+mH0ykfmfrordg4zGqVrSjvFwN+DDBK0lbBxb+rwsp53nZPw4/npW3jIuyFBu0799v6QIUVVNnk/5IHwcol1GE6D10nJech2wC9oQ3zznct69au9aYARfSXX2N5LAGv+J34eEzpDjF8jrpHYMeHP+UlUwpUbvOj4qemlYFVPhCzVnyjpz9mKyANNc/9TkQtE0em7XT8IXbENDmn+E48rq7W/inpN9dGjsqYBDRJeXXNhzdNQHmugY5bjy0YDtPibpAAbeOCed32Y2UDJlWqL/dUMmIXdXIoGlQ+aGMUPYBbF/EplBbyq4Xnmt8sGRt0V9uAy1BZ0cUbkxxd1Z9cPduDiodHelNTN3Ji0FY7wlp8EkMAIHw3LmBHEOzF3V+h5NIJ/7IyURj3xysya0/+wbbiyP9pZM4QfPrqF6G5kAO+G8pMwZaYLDdCjfBW9XcJ1ltB3GdX2gVB132Qdmp/FAGJrZub93+/9etrWUDeXfaxgWAu7BdYVxYF+dbE93sg3LUitxZ1Qusn1cePB5pulMOONXH8goQbEjG0uYst7GXvkdWHMhkmNTZjGjcWLJm1Qfyd3K6ydI0CWiTY6LlhGm+6BMR1GtO6CTg4d5+P7xjURY4+5ZejYG8nIe9TYGuGw13j3ETBctcLsSaIpyOL3wSEsAw7VLEWNw00N7cUjW0DgHKD8zJW3YuNkGEx2otbGn2T3d4lESlWJ2dD7al7LovxvTDWaCwf1oiMeCio305URNZ5OB8KYM2sLPBH3bP7uE7AALBj59g61Tqcu9HEMo+KJuIBPY44PsKF2e/G8JzvhGtXj7IppCkWb2YpqBz26s1o5s2aqa9+gaBgOUymbdEFkuX7kd6DGYz0uQJ7n4LczncGnb4YdK1b3qNmtaXibJKefEJYMciGYVu5mVAI7LxE68aMJeiV5Ad9gWeyfALx1d+XhKInjjjM1Vri58XADLYtRXqxK4ST+r8OidIJ/rJkRDNB85CnyN/oBYwRosgRPzRpUSMkEn/MX+xDAxNtBggE2RoAQ8mhgy3L14+oG/pb+pDVhoNgbAJUw/tOJnlcow7TmtUkwNlzZrsG6XEonmr+UKvDaRgfKKdNhUodJDwdVoFOzOL0az6SP7VWNs75OMqFDnF8IWuPojiHNJ2UzvzvMgdmaK1A8mEyRe9Ur5WKGTFi46j94aZ/FC7kvvm4uZeQe4IMIWtwvH83WOxQ/gMdHprs+qct9hWTJKvN2dtRy0Aox7V/PQlsq2mrTG2W53GP8aBK5UvFqTneYAtC7Qf7zxrMWg/3fkMtr3Ut4bkTHOR3OmhUKseoY2nFdK6dsDJWawxsl8Vgsq3ANyZhRuwDUgexd7x8Zfwo5Ej4lJQVuMqJZPZvvPjgDIrb5QDyog9g+JcqkfdRC/MBEO41UpThvh4zjGl3NujHMYyb2CZ5bCHr4Q3ETG4zW2AfuDkgXiT27YjAC4HTJ+YxuVVYh6tLGtHXGV5y5bZLS2V5R6+Yv4IedSdnDg9bnLdBtecBdFVjO/MmcZ8pk78Twn32AmEy9CJIyfmDOPWHCrhrdUJWSVhEDlxj2Wxj6Jk55aUjPO5fh7yV5h2lntFOWYs/3KwFO33LvGhaBXhj39L+Gt1AqgTHn86foWJ471d7P4U7xJb5wd6mUT4GkUXnJRF0xYwJ13sh24oFsALBo2DwGzhkNsAXb+lw6srvDLate5rZ/4AzCmFhku4w1Ki4FRlADsyCoZVZ9RVQZo0ZTs4YnS7lZwrtDYd5UBM87LXncG3MbGeQyAQZ8zsSkg1Ioa7mOnKdAimuwEo7JjZ2gWz9GTgn55QKEatKP5ZVdH2aOokotjuWk/35KpT/Axn8dw0N3lU+RnfRxw1d6cLIsQc+Lw0kjW3BdYZGzCx2N1LjBl/vTfEd0Y81oEdulcqTLI5j/sM1gocge9B4ibgJDnVwdkSp5cVR04drXjJGkCL6G0FV6FP7KsNdLfA/gRdBRcGtxHVRw8czYRdx69euMUthylH0iSGt+ZhbfKuGglvRnUNdgb4CfmTha5Gn0Oxi2Zl7coZA+ZZ+o2WpEAzkotCUFEutpHYYoaAYW1z6QtEOsHaEm4Uxx2DcbD8CgWxoyME4r56wd/XiQxx45NTI/lScPjfWxEpkqYq8YSikGobLcI70sZzhVQDE/bQGjAfCHu7jPiScSE3sUlHARuMqS1Dvf2Mvv7BphfGF/BDfzf/h3CoUx7we1n2AX0/yU9eo3R+pM6BufXg/Jd3OG14wHPkaBWhqa1F4852izEmH8cRiNgSPFvmanSlfseX4b9TxUi2NS+F9yoWIubHsCcVNWhLHNJmRCAMZ/zaPN2xTPqNJOenNFLn6CijYX0SUxg1IR0Q/4XzeZcL+XHH2PIlaX7kB5qpbPDTqY1HQ8E6qTwlIVtaHzM2TBsei6mXujRBk7QgGzq+VluQpI4OMGZ2JnMGDP82zuQ5daAAW0x98H6N409bDFrqaFtyODlY3bTAIFHIgmVWtZYuXULyB6l1kUoWKDO3qrEJVfsr+87ovBdhlZWmiYDss1vspO637eol9uO7D+pzuuAUYXKuuWWUteyVeMussgtmCZiBTHPLSOtA9pT17LYAN+ypxuR9yv5QIZWO9nkYVO5GgTvRrLs0lnitd0aeQ+IQ/4CwmAH42jw8wJ6iW7vbCGVkIWCSuXDs/zK4TxEIl6p32uAr0E2XDdRc8lSZVc+J1AxinqJXNaAOkKlEHhuRV30UO/QQX1WKyX1zTw86p871gNe0bz4Ajxqm5ZkFPMhnKAtAK2Nb5iC63NjnjiArHMaz5ZY5ue/xNa4cgHgzpJdD3WZsI+cE85OFAvJIeTZBlt2/Eqn7IvnOIg/1zv6INGA7sEw5eWBNyILXVOeS17IQt9c4KZiNmV3CZynhtoogf7WWM8/oXfs4ePIfJ92Ao95OWMklqcZnDchR9TXMJ8dj1szgnwzFFl841g6glhf4sXgLEkETBnxWIhp7JGSLsqITMlkwG7UT5o/jTTHj4e4Uc2hfplgQpltjS+gUK7jIr9ZaQMoBW7UarerASpVp4CVIkWAbHS1SlKgeC8kJXoSqGZ2aqkBdbECBepWlWOUdsA6LOhypXGDhcE1NC2tkVFjVy7DKCouCapVgYfWEZrAG2YtSBtQrxiaD2gxyeVFnLUrvgVXZiBcfPCigoq7Ggk6W0UktAaBBK9Wo0k7ewyp1dTXSpVaYjekxE1Ohcj1YoJajhBPQVIvC1c2RLfJZuIupd4qmf8mvnmcyHwAAAA==) format("woff2");font-display:swap}
-:root{--bg:#05080d;--panel:#0a1019;--panel2:#0d1724;--line:#1c2b3c;--line2:#2a4058;--text:#d6e2ee;--muted:#7f93a8;--accent:#4fd1e8;--amber:#ffb454;--red:#ff5d5d;--green:#5bd68a;
-  --font:"NBO Nord",system-ui,sans-serif;--nord:"NBO Nord",Bahnschrift,"Segoe UI",system-ui,sans-serif;--mono:"NBO Nord",system-ui,sans-serif}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:15.5px/1.45 var(--font);-webkit-text-size-adjust:100%}
-button,input{font:inherit;color:inherit}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{max-width:760px;margin:0 auto;padding:0 12px 40px}
-header.top{background:linear-gradient(#0b121c,#080d15);border-bottom:1px solid var(--line)}
-header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;padding-top:10px;padding-bottom:10px}
-h1{margin:0;font:400 19px/1 var(--nord);letter-spacing:.09em;white-space:nowrap}h1 i{font-style:normal;color:var(--accent);opacity:.75}
-.sub{color:var(--muted);font-size:13.5px}
-.chip{display:inline-block;font:600 12.5px var(--mono);letter-spacing:.04em;padding:3px 8px;border-radius:999px;border:1px solid var(--line2);background:#0d1624;color:var(--accent)}
-a.chip.back{text-decoration:none;border-color:var(--accent);padding:5px 12px}
-.brand{display:flex;align-items:center;gap:10px}.brand img{display:block;width:36px;height:36px;border-radius:7px}
-section{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
-h2{margin:0 0 2px;font:400 17px/1.2 var(--nord);letter-spacing:.08em;text-transform:uppercase}
-.step{font:600 12.5px var(--mono);letter-spacing:.07em;color:var(--accent);text-transform:uppercase}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line2);background:#0f1b2b;cursor:pointer;text-decoration:none;color:var(--text)}
-.btn:hover{border-color:var(--accent)}
-.btn.pri{background:#0f3a46;border-color:var(--accent);color:#fff;font:400 18px var(--nord);letter-spacing:.08em;text-transform:uppercase}
-.btn.pri[aria-disabled=true]{opacity:.45;pointer-events:none}
-.btn.sm{min-height:36px;padding:4px 11px;font-size:14px;border-radius:8px}
-.fights{display:grid;gap:8px;margin-top:10px}
-.fight{display:block;width:100%;text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}
-.fight:hover,.fight:focus-visible{border-color:var(--accent)}
-.fight b{display:block;font:400 18px/1.2 var(--nord);letter-spacing:.04em}
-.fight .when{color:var(--muted);font-size:13.5px}
-.fight .nums{margin-top:2px;font-size:14.5px}.won{color:var(--green)}.lost{color:var(--red)}.isk{color:var(--amber)}
-.days{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
-.days .chip{cursor:pointer;background:#0a111b;color:var(--text)}.days .chip[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
-.paste{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-.paste input,.add input{flex:1;min-width:0;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--line2);background:#08111b}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
-.sc{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:4px 6px 4px 12px;border-radius:999px;border:1px solid var(--accent);background:#0d1d2a}
-.sc small{color:var(--muted);font-size:13px}
-.sc button{min-width:30px;min-height:30px;border-radius:50%;border:1px solid var(--line2);background:#0a111b;cursor:pointer;line-height:1}
-.nx{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:4px 12px;border-radius:999px;border:1px dashed var(--line2);background:#0a111b;cursor:pointer}
-.nx:hover{border-color:var(--accent)}.nx small{color:var(--muted);font-size:13px}
-.rng{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}.rng input{min-height:42px;background:#0a111b;color:var(--text);border:1px solid var(--line2);border-radius:10px;padding:4px 8px;font:inherit;color-scheme:dark}.rng input[type=date]{flex:1 1 150px}.rng input[type=time]{flex:0 1 104px}.rng span{color:var(--muted)}
-.fm{display:block;width:100%;margin-top:12px;text-align:left;border:1px solid #2d7f90;border-radius:12px;background:#0b1a24;color:var(--text);padding:10px 12px;font:inherit;cursor:pointer}.fm b{font:400 18px var(--nord);letter-spacing:.04em;color:var(--accent)}.fm span{display:block;color:var(--muted);font-size:13.5px}
-.pl{display:inline-flex;align-items:center;gap:6px;min-height:38px;border-radius:999px;border:1px solid var(--accent);color:var(--accent);padding:2px 6px 2px 12px;font-size:14px}.pl button{border:0;background:transparent;color:var(--muted);font-size:18px;min-width:30px;min-height:30px;cursor:pointer}
-.pl.me{border-style:dashed;color:var(--text);cursor:pointer;background:transparent;font:inherit;font-size:14px;padding:2px 12px}
-textarea#fmNames{width:100%;min-height:84px;margin-top:8px;background:#0a111b;color:var(--text);border:1px solid var(--line2);border-radius:10px;padding:8px;font:inherit}
-.found{margin-top:10px;font-size:15px}.found b{color:var(--green)}.found i{font-style:normal;color:var(--red)}
-.lab{margin:12px 0 0;font:600 12.5px var(--mono);letter-spacing:.07em;color:var(--amber);text-transform:uppercase}
-.trow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
-.trow .t{min-width:130px;font:400 20px var(--nord);letter-spacing:.04em}.trow .t small{display:block;font:13px var(--font);color:var(--muted);letter-spacing:0}
-.sug{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:4px}
-.sug button{width:100%;text-align:left;min-height:40px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:#0a111b;cursor:pointer}
-.sw{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);cursor:pointer}
-.sw input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--accent);flex:none}
-.sw small{display:block;color:var(--muted);font-size:13.5px}
-.sides{margin:8px 0 0;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2)}
-.err{margin:12px 0 0;padding:8px 10px;border:1px solid #6b4a1c;background:#1a1409;border-radius:8px;color:#f3d9ad;font-size:14px}
-.note{color:var(--muted);font-size:13.5px;margin:8px 0 0}
-.go{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
-/* the campaign: ISK killed and lost, and a counter per ship class with EVE's own class symbols */
-.ct{display:flex;justify-content:space-between;align-items:center;gap:6px 12px;flex-wrap:wrap}.ct .days{margin:0}
-.cs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0 0}.cs b{display:block;font:400 34px/1.05 var(--nord);letter-spacing:.02em;color:var(--accent);font-variant-numeric:tabular-nums}.cs div+div b{color:var(--red)}.cs span{color:var(--muted);font-size:13.5px}
-.cbar{height:5px;margin-top:8px;background:var(--red);border-radius:3px;overflow:hidden}.cbar i{display:block;height:100%;background:var(--accent)}
-.cls{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 0;padding:0;list-style:none}
-.cls li{display:flex;align-items:center;gap:10px;min-width:0;padding:9px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:10px}
-.cls i{flex:none;width:46px;height:46px;margin:-4px -2px -4px -4px;background:var(--text);-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
-.cls b{font:400 25px/1 var(--nord);font-variant-numeric:tabular-nums}.cls em{margin-left:7px;font-style:normal;font-size:13.5px;color:var(--red);white-space:nowrap}.cls span{display:block;margin-top:2px;color:var(--muted);font-size:13px;line-height:1.2}
-.cls li.none{opacity:.42}#camp.away{display:none}#camp.wait{pointer-events:none}#camp.wait .cs,#camp.wait .cls,#camp.wait .cbar{visibility:hidden}
-@media (max-width:640px){.cls{display:flex;overflow-x:auto;margin-right:-12px;padding:0 12px 6px 0;scroll-snap-type:x proximity}.cls li{flex:0 0 146px;scroll-snap-align:start}.cs b{font-size:30px}}
+@font-face{font-family:"NBO Saira";font-weight:700;src:url(art/saira700.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"NBO Saira";font-weight:800;src:url(art/saira800.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"NBO Barlow";font-weight:500;src:url(art/barlow500.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"NBO Barlow";font-weight:700;src:url(art/barlow700.woff2) format("woff2");font-display:swap}
+.lookseg{vertical-align:middle}.lookseg button{min-height:38px;font-size:14px}
+@media (max-width:760px){header.top .wrap{flex-wrap:wrap;justify-content:flex-start}header.top .wrap>div:last-child{display:contents}header.top .lookseg{order:2;margin-left:auto}header.top .chip{order:3}.lookseg button{min-height:44px;padding:0 13px}}
+body.look-hunt{background:#0d0d0d}
+body.look-hunt nav.mini,body.look-hunt #hero,body.look-hunt #sides,body.look-hunt #trophies,body.look-hunt #roam,body.look-hunt #fight,body.look-hunt #ships,body.look-hunt #bridge,body.look-hunt #camp,body.look-hunt #share{display:none}
+body.look-hunt header.top{background:#0d0d0d;border-color:#23292d}
+body.look-hunt main.wrap{max-width:1440px;padding-left:0;padding-right:0}body.look-hunt main.wrap>:not(#hunt){margin-left:12px;margin-right:12px}
+#hunt{--us:#7cc6e4;--us2:#5fb4d6;--them:#ff8a80;--them2:#ff5146;--hi:#f1f5f7;--gold:#f0c14b;--cond:"NBO Saira","Arial Narrow",sans-serif;margin:12px 0 0;color:#d5dde2;font:500 17px/1.4 "NBO Barlow",system-ui,sans-serif}
+#hunt *{letter-spacing:0}
+#hunt h2,#hunt h3{margin:0;font:700 44px/1 var(--cond);color:var(--hi);text-wrap:balance}
+#hunt img{display:block}
+#hunt section{border:0;border-radius:0}
+#hunt .hs{padding:44px 40px 0}
+#hunt button{cursor:pointer}
+#hunt :focus-visible{outline:3px solid #fff;outline-offset:2px}
+#hunt .hb{min-height:56px;padding:0 24px;border:1px solid #6b7a82;background:none;color:#e8eef1;font:700 22px var(--cond)}
+#hunt .hb.pri{border-color:#e8eef1;background:#e8eef1;color:#0d0d0d}
+#hunt .hrow{display:flex;flex-wrap:wrap;gap:10px}
+/* the result, like the corporation window in the game */
+#hunt .htop{position:relative;overflow:hidden;padding:26px 40px 34px;background:radial-gradient(#1d2427 1px,transparent 1.4px) 0 0/26px 26px,#0d0d0d}
+#hunt .stripe{position:absolute;right:-92px;bottom:-8px;width:260px;height:26px;background:var(--win,#5fb4d6);transform:rotate(-45deg);pointer-events:none}
+#hunt .htop h2{font:800 54px/1 var(--cond);text-align:center}
+#hunt .hwhen{margin-top:6px;text-align:center;color:#a9b6bd}
+#hunt .hvs{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:30px;margin-top:10px}
+#hunt .hside{display:flex;align-items:center;gap:20px;min-width:0}#hunt .hside.b{flex-direction:row-reverse;text-align:right}
+#hunt .hside>div:last-child{min-width:0}
+#hunt .crest{flex:none;display:grid;place-items:center;width:150px;height:150px;font:800 56px/1 var(--cond);color:var(--them)}#hunt .crest img{width:100%;height:100%;object-fit:contain}
+#hunt .crest.no{background:#2a1514;clip-path:polygon(50% 0,100% 22%,100% 74%,50% 100%,0 74%,0 22%)}
+#hunt .hname{font:700 30px/1.05 var(--cond);color:var(--us);overflow-wrap:break-word}#hunt .hname small{display:block;font-size:.72em;line-height:1.15;color:#a9b6bd}#hunt .b .hname{color:var(--them)}
+#hunt .hsl{margin-top:8px;text-align:center;font-size:18px;color:#a9b6bd}#hunt .hnone{position:relative;margin:14px 0 8px;text-align:center;font-size:20px}#hunt.none .hvs,#hunt.none .hdeb,#hunt.none .hs,#hunt.none .hsteps,#hunt.none .lane .lab{display:none}
+#hunt .hline{display:none}
+#hunt .hisk{font:800 54px/1 var(--cond);color:var(--hi)}
+#hunt .hscore{display:flex;align-items:center;justify-content:center;gap:22px;font:800 170px/.86 var(--cond);font-variant-numeric:tabular-nums;color:var(--us)}
+#hunt .hscore i{width:26px;height:8px;background:#d5dde2}#hunt .hscore b{font-weight:800;color:var(--them2)}
+#hunt .hscore.long{font-size:120px}
+/* the hunt, step by step */
+#hunt .hsteps{list-style:none;margin:0;padding:0 40px;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+#hunt .hsteps button{display:block;width:100%;height:100%;padding:14px 18px 16px;border:0;text-align:left;background:#16191b;color:#96a2a8;font:inherit}
+#hunt .hsteps .t,#hunt .hsteps .n{display:block;font:700 25px/1.15 var(--cond);font-variant-numeric:tabular-nums}
+#hunt .hsteps .s{display:block;line-height:1.3}
+#hunt .hsteps .done button{background:#21343c;color:#e3edf1}#hunt .hsteps .now button{background:#5fb4d6;color:#0d0d0d}
+/* the replay */
+#hunt .hplay{margin-top:4px;padding:26px 40px 30px;background:#131718;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:32px}
+#hunt .hplay>div{min-width:0}
+#hunt .lane{position:relative;overflow:hidden}
+#hunt .lab{position:absolute;left:0;font-weight:700}#hunt .lab.k{top:0;color:var(--us)}#hunt .lab.l{bottom:0;color:var(--them)}
+#hunt .axis,#hunt .gone{position:absolute;left:0;height:5px;background:#333c41}#hunt .axis{right:0}#hunt .gone{background:#e8eef1}
+#hunt .head{position:absolute;top:28px;bottom:28px;width:2px;background:#e8eef1}
+#hunt .glow{position:absolute;width:420px;height:420px;margin:-210px 0 0 -210px;pointer-events:none;opacity:0;transition:opacity .5s;background:radial-gradient(closest-side,rgba(190,234,250,.95) 0%,rgba(95,180,214,.55) 16%,rgba(95,180,214,.16) 48%,rgba(95,180,214,0) 100%)}
+#hunt .tk{position:absolute;padding:0;border:0;overflow:hidden;background:#0d0d0d;box-shadow:0 0 0 3px var(--us2);opacity:.16;color:#d5dde2;font:700 14px var(--cond)}#hunt .tk.l{box-shadow:0 0 0 3px var(--them2)}
+#hunt .tk img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#hunt .tk.on,#hunt .em.on,#hunt .dt.on{opacity:1}#hunt .tk.pop{animation:hpop .5s}
+#hunt .em{position:absolute;width:32px;height:32px;margin-left:-16px;opacity:.16}
+#hunt .dt{position:absolute;width:8px;height:8px;margin-left:-4px;background:var(--us2);opacity:.2}#hunt .dt.l{background:var(--them2)}#hunt .dt.c{background:#ffb454}
+@keyframes hpop{0%{transform:scale(1.35)}100%{transform:none}}
+#hunt .corner{position:absolute!important;left:0;top:0;right:auto!important;bottom:auto!important;width:24px!important;height:24px!important}
+#hunt .hclock{display:flex;justify-content:space-between;align-items:baseline;margin-top:12px;font-weight:700;font-variant-numeric:tabular-nums}#hunt .hclock b{font:700 30px/1 var(--cond);color:var(--hi)}
+#hunt input[type=range]{width:100%;height:36px;margin:0 0 6px;accent-color:#e8eef1}
+#hunt .hb.big{min-width:230px;font-size:26px}
+#hunt .nowpic{position:relative;height:290px;overflow:hidden;background:#0d0d0d}#hunt .nowpic>img:first-child{width:100%;height:100%;object-fit:cover}
+#hunt .nowtx{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding-top:12px}#hunt .nowtx img{width:100px;height:100px}
+#hunt .who{font:700 21px/1.2 var(--cond);color:var(--us)}#hunt .who.l{color:var(--them)}
+#hunt .nship{font:800 44px/1 var(--cond);color:var(--hi);overflow-wrap:anywhere}#hunt .nisk{font:700 28px/1.1 var(--cond)}
+#hunt .say{margin:8px 0 10px;font-size:20px;line-height:1.35}
+#hunt .hlink{min-height:44px;padding:9px 0;border:0;background:none;color:#8fd0ea;font:700 17px "NBO Barlow",system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px}
+/* awards */
+#hunt .aw2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-top:16px}
+#hunt .card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:330px;padding:0;border:0;text-align:left;background:var(--gold);color:#0d0d0d;font:inherit;font-weight:700}#hunt .card.l{background:#c3ccd1}
+#hunt .card .tx{display:flex;flex-direction:column;justify-content:space-between;gap:12px;min-width:0;padding:20px 20px 20px 22px}
+#hunt .card .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:6px;font:700 26px/1.1 var(--cond)}#hunt .card .hd img{flex:none;width:124px;height:124px;margin:-14px -14px 0 0}
+#hunt .card .v{font:800 78px/.9 var(--cond)}#hunt .card .w{margin-top:6px;font:700 28px/1.1 var(--cond);overflow-wrap:anywhere}
+#hunt .card .pc{position:relative;overflow:hidden;min-height:240px;background:#0d0d0d}#hunt .card .pc>img:first-child{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#hunt .aw5{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:4px;margin-top:4px}
+#hunt .sm{background:#1a1f21}#hunt .sm .pc{position:relative;height:170px;overflow:hidden;background:#0d0d0d}#hunt .sm .pc>img:first-child{width:100%;height:100%;object-fit:cover}#hunt .sm .pc.item>img:first-child{object-fit:contain;padding:18px}
+#hunt .sm .tx{padding:12px 12px 16px 14px}#hunt .sm .ah{display:flex;justify-content:space-between;align-items:flex-start;gap:6px;min-height:58px}#hunt .sm .tx img{flex:none;width:58px;height:58px;margin:-4px -4px 0 0}#hunt .sm .w.s{font-size:25px}#hunt .sm .w.xs{font-size:19px}
+#hunt .sm .a{font:700 21px/1.15 var(--cond);color:var(--gold)}#hunt .sm .w{font:700 31px/1.05 var(--cond);color:var(--hi);overflow-wrap:anywhere}#hunt .sm .y{line-height:1.3}
+/* what we killed, what we flew */
+#hunt .tabs{display:flex;flex-wrap:wrap;gap:6px 34px}#hunt .tabs button{padding:0 0 8px;border:0;border-bottom:5px solid transparent;background:none;color:#93a1a8;font:700 44px/1 var(--cond)}#hunt .tabs button[aria-pressed=true]{border-color:#e8eef1;color:var(--hi)}
+#hunt .plates{display:flex;flex-wrap:wrap;gap:4px;margin-top:18px}
+#hunt .plate{position:relative;overflow:hidden;box-sizing:border-box;display:flex;flex-direction:column;gap:20px;min-width:0;min-height:500px;padding:18px 20px 20px;background:#23292c;color:var(--hi)}
+#hunt .plate>*{position:relative}#hunt .plate .bk{position:absolute;right:-90px;top:10px;width:520px;max-width:none;opacity:.17}
+#hunt .plate .hd{display:flex;align-items:center;gap:10px;min-height:92px}#hunt .plate .hd img{flex:none;width:104px;height:104px;margin:-6px 0 -6px -10px}
+#hunt .plate .nm{font:700 32px/1 var(--cond);overflow-wrap:anywhere}#hunt .plate .nm.s{font-size:25px}#hunt .plate .nm small{display:block;margin-top:4px;font:700 17px/1.3 "NBO Barlow",system-ui,sans-serif}
+#hunt .plate .ct{font:800 150px/.8 var(--cond)}
+#hunt .hulls2{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 6px;margin-top:auto}
+#hunt .hu{max-width:100%}#hunt .hu .pc{position:relative;max-width:100%;aspect-ratio:1;overflow:hidden;background:#0d0d0d}#hunt .hu .pc>img:first-child{width:100%;height:100%;object-fit:cover}
+#hunt .hu b{display:block;margin-top:6px;font:700 20px/1.1 var(--cond);overflow-wrap:anywhere}#hunt .hu span{display:block;line-height:1.25}
+#hunt .rest{font-weight:700}
+#hunt .hend{position:relative;overflow:hidden;padding:40px 40px 52px}#hunt .hnote{margin:14px 0 0;color:#a9b6bd;font-size:16px}
+@media (max-width:1100px){#hunt .hplay{grid-template-columns:minmax(0,1fr) 300px;gap:22px}#hunt .hscore{font-size:120px}#hunt .hscore.long{font-size:92px}#hunt .crest{width:104px;height:104px}#hunt .hisk{font-size:44px}#hunt .card .hd img{width:92px;height:92px}#hunt .card .v{font-size:60px}}
+@media (min-width:761px) and (max-width:1000px){#hunt .hvs{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 24px}#hunt .hsc{grid-column:1/-1;grid-row:1}}
+@media (max-width:760px){
+#hunt .hline{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin-top:8px;padding:4px 12px;border:0;border-left:4px solid var(--us2);background:#1b2226;color:#d5dde2;font:500 17px "NBO Barlow",system-ui,sans-serif;text-align:left}#hunt .hline[hidden]{display:none}#hunt .hline.l{border-color:var(--them2)}#hunt .hline b{flex:1;min-width:0;font:700 20px/1.1 var(--cond);color:var(--hi);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hunt .hplay .hrow .hb:not(.big){flex:1 1 auto;min-height:50px;padding:0 8px;font-size:18px;white-space:nowrap}
+#hunt h2,#hunt .tabs button{font-size:32px}#hunt .hs,#hunt .hend{padding-left:14px;padding-right:14px}#hunt .hs{padding-top:36px}
+#hunt .htop{padding:20px 14px 56px}#hunt .htop h2{font-size:38px}#hunt .stripe{right:-100px}
+#hunt .hvs{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}#hunt .hsc{grid-column:1/-1;grid-row:1}#hunt .hsl{margin-top:2px;font-size:17px}#hunt .hscore{font-size:112px}#hunt .hscore.long{font-size:84px}
+#hunt .hside,#hunt .hside.b{flex-direction:column;align-items:flex-start;gap:6px}#hunt .hside.b{align-items:flex-end}#hunt .hside{align-self:start}#hunt .crest{width:64px;height:64px;font-size:30px}#hunt .hname{font-size:23px}#hunt .hisk{font-size:38px}
+#hunt .hsteps{grid-auto-flow:row;padding:0 14px}#hunt .hsteps button{display:grid;grid-template-columns:104px 1fr;align-items:baseline;min-height:44px;padding:7px 14px}#hunt .hsteps .s{display:none}#hunt .hsteps .t,#hunt .hsteps .n{font-size:23px}
+#hunt .hplay{grid-template-columns:minmax(0,1fr);padding:20px 14px 24px}#hunt .hb.big{width:100%}#hunt .nowpic{height:250px}
+#hunt .aw2{grid-template-columns:minmax(0,1fr)}#hunt .card{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:290px}#hunt .card .hd img{width:72px;height:72px;margin:-6px -14px 0 -6px}#hunt .card .v{font-size:56px}#hunt .card .w{font-size:25px}
+#hunt .aw5{grid-template-columns:repeat(2,minmax(0,1fr))}#hunt .sm:first-child:nth-last-child(odd){grid-column:1/-1}#hunt .sm .tx img{width:46px;height:46px}#hunt .sm .w{font-size:26px}#hunt .sm .w.s{font-size:22px}#hunt .sm .w.xs{font-size:17px}#hunt .sm .ah{min-height:46px}#hunt .sm .pc{height:140px}
+#hunt .plate{flex-basis:100%!important;min-height:0}#hunt .plate .ct{font-size:104px}
+}
+@media (prefers-reduced-motion:reduce){#hunt .tk.pop{animation:none}#hunt .glow{transition:none}}
+#hunt .hdeb{padding:26px 40px 34px;background:#131718}
+#hunt .dtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px}
+#hunt .dtiles>div{padding:14px 16px 13px;background:#1a2124}#hunt .dtiles b{display:block;font:800 42px/1 var(--cond);color:var(--hi);white-space:nowrap;font-variant-numeric:tabular-nums}#hunt .dtiles b.good{color:var(--us)}#hunt .dtiles b.bad{color:var(--them)}#hunt .dtiles span{display:block;margin-top:5px;line-height:1.2;color:#b4c0c6;font-size:16px}
+#hunt .d2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 40px;margin-top:28px}
+#hunt .d2 h3{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font:700 32px/1.1 var(--cond)}#hunt .dl.k h3{color:var(--us)}#hunt .dl.l h3{color:var(--them)}
+#hunt .dsub{margin-top:2px;color:#b4c0c6;overflow-wrap:anywhere}
+#hunt .d2 ul{list-style:none;margin:10px 0 0;padding:0}#hunt .d2 li+li{border-top:1px solid #263035}
+#hunt .dl button:not(.hlink){display:grid;grid-template-columns:58px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:66px;padding:4px 0;border:0;background:none;color:inherit;font:inherit;text-align:left}
+#hunt .dp{position:relative;display:block;width:58px;height:58px;overflow:hidden;background:#0d0d0d;font-size:11px}#hunt .dp>img{width:100%;height:100%;object-fit:cover}
+#hunt .dn{min-width:0}#hunt .dn b{display:block;font:700 23px/1.1 var(--cond);color:var(--hi);overflow-wrap:anywhere}#hunt .dn small{display:block;font-size:16px;line-height:1.25;color:#b4c0c6;overflow-wrap:anywhere}#hunt .di{font:700 25px/1 var(--cond);color:var(--hi);font-variant-numeric:tabular-nums}
+#hunt .df li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;padding:9px 0}#hunt .df li>b{font:800 30px/1 var(--cond);color:var(--hi);text-align:right;font-variant-numeric:tabular-nums}#hunt .df strong{font:700 21px/1.15 var(--cond);color:var(--hi)}#hunt .df em{margin-left:10px;font-style:normal;color:var(--them)}#hunt .df small{display:block;font-size:16px;line-height:1.3;color:#b4c0c6}
+#hunt .df summary{padding:12px 0;min-height:44px;box-sizing:border-box;cursor:pointer;color:#8fd0ea;font-weight:700}
+#hunt .hfun{padding:40px 40px 18px}
+/* who is on which side */
+#hunt .hsgo{margin-top:8px;text-align:center}#hunt .hsides{padding:22px 40px 28px;background:#131718}#hunt .hsides[hidden]{display:none}#hunt .hsides h3{font:700 32px/1.1 var(--cond)}#hunt .hsides ul{list-style:none;margin:14px 0 20px;padding:0;display:grid;gap:4px}
+#hunt .hsides li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 12px 10px 14px;border:0!important;box-shadow:inset 5px 0 #8b9aa2;background:#1a2124}#hunt .hsides li.A{box-shadow:inset 5px 0 var(--us2)}#hunt .hsides li.B{box-shadow:inset 5px 0 var(--them2)}#hunt .hsides .dn{flex:1 1 180px}
+#hunt .s3{display:grid;grid-template-columns:repeat(3,minmax(84px,1fr));gap:4px}#hunt .hsides .s3 button{display:block;width:auto;min-height:46px;padding:0 10px;border:0;background:#2b363b;color:#c0ccd2;font:700 19px var(--cond);text-align:center}#hunt .hsides .s3 [aria-pressed=true]{background:#e8eef1;color:#0d0d0d}#hunt .hsides .A .s3 [aria-pressed=true]{background:var(--us2)}#hunt .hsides .B .s3 [aria-pressed=true]{background:var(--them2)}
+#hunt .hsides button.hb.hb{display:inline-flex;align-items:center;width:auto;min-height:50px;padding:0 18px;border:1px solid #6b7a82;font:700 20px var(--cond);color:#e8eef1}#hunt .hsides button.hb.pri{background:#e8eef1;color:#0d0d0d}
+/* the winner's logo behind the result: in colour, large, with a soft edge */
+#hunt .htop>*{position:relative}#hunt .htop>.stripe{position:absolute}
+#hunt .htop>.wlogo{position:absolute;left:50%;top:50%;width:640px;height:640px;margin:-320px 0 0 -320px;object-fit:contain;opacity:.22;pointer-events:none;-webkit-mask-image:radial-gradient(circle,#000 42%,transparent 71%);mask-image:radial-gradient(circle,#000 42%,transparent 71%)}
+/* every ship stands before its faction's emblem, on its colour (art/s<ship>.webp, art/b<faction>.png) */
+#hunt .fac{position:absolute;inset:0;overflow:hidden;background:radial-gradient(circle at 50% 42%,rgba(255,255,255,.16),rgba(0,0,0,.34) 80%),var(--g,#2b3033)}
+#hunt .fac img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#hunt .fac img.fb{object-fit:contain;opacity:.36}#hunt .fac img.fb.f500012{transform:translate(-28%,3%) scale(1.12)}
+#hunt .hulls2 .fac{background:none}#hunt .hulls2 .fac img.fb{display:none}#hunt .hu .pc.cut{background:none}
+#hunt .fac.come{animation:hcome .5s ease-out both}
+@keyframes hcome{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){#hunt .fac.come{animation:none}}
+/* the fit, on the kill card */
+.fitb{margin-top:14px;border-top:1px solid var(--line2);padding-top:6px}.fitb summary{display:flex;align-items:center;min-height:44px;cursor:pointer;color:var(--accent)}.fitb h4{margin:12px 0 4px;font-size:14px;font-weight:400;color:var(--muted)}.fitb ul{list-style:none;margin:0;padding:0}.fitb li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;line-height:1.3}.fitb li small{display:block;color:var(--muted);font-size:14px}.fitb li span:last-child{flex:none;color:var(--muted)}.fitb li.dr span:first-child{color:#8fe0b0}
+#hunt .dtiles b i{font-style:normal;color:var(--us)}#hunt .dtiles b i.them{color:var(--them)}
+@media (max-width:760px){
+#hunt .htop{padding:16px 14px 22px}#hunt .htop h2{font-size:34px}#hunt .hvs{gap:4px 12px;margin-top:4px}#hunt .hscore{font-size:96px}#hunt .hscore.long{font-size:78px}#hunt .hside,#hunt .hside.b{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:center}#hunt .hside.b{grid-template-columns:minmax(0,1fr) auto}#hunt .hside.b .crest{order:2}#hunt .crest{width:46px;height:46px;font-size:22px}#hunt .hname{font-size:19px}#hunt .hisk{font-size:32px}#hunt .stripe{display:none}#hunt .htop>.wlogo{width:470px;height:470px;margin:-235px 0 0 -235px}
+#hunt .hdeb{padding:4px 14px 26px}#hunt .dtiles{grid-template-columns:repeat(2,minmax(0,1fr))}#hunt .dtiles>div{padding:11px 12px}#hunt .dtiles b{font-size:34px}#hunt .dtiles>div:last-child:nth-child(odd){grid-column:1/-1}
+#hunt .hsides{padding:18px 14px 24px}#hunt .s3{flex:1 1 100%}
+#hunt .d2{grid-template-columns:minmax(0,1fr);gap:26px;margin-top:24px}#hunt .hfun{padding:34px 14px 14px}
+}
+*{box-sizing:border-box}body{margin:0;background:#0d0d0d;color:#d5dde2;font:500 17px/1.4 "NBO Barlow",system-ui,sans-serif;-webkit-text-size-adjust:100%}button,input,select,textarea{font:inherit;color:inherit}
+.bar0{display:flex;align-items:center;gap:10px;max-width:1100px;margin:0 auto;padding:7px 14px}.bar0 a:first-child{display:block;padding:6px 0}.bar0 img{display:block}.bar0 h1{flex:1;min-width:0;margin:0;font:400 17px/1.1 "NBO Nord",sans-serif;letter-spacing:.06em;color:#d6e2ee}.bar0 nav{display:flex;gap:4px}.bar0 nav>*{display:flex;align-items:center;min-height:44px;padding:0 13px;border:0;background:#1a2124;color:#d5dde2;font:700 17px "NBO Saira",sans-serif;text-decoration:none;white-space:nowrap;cursor:pointer}.bar0 :focus-visible{outline:3px solid #fff;outline-offset:2px}
+#hunt.land{margin:0 auto;max-width:1100px}
+#hunt ul{list-style:none;margin:0;padding:0}
+#hunt a.hb,#hunt .kc .hb,#hunt .fx .hb,#hunt .f .hb{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 17px;font-size:20px;text-decoration:none}#hunt .hb[aria-disabled=true],#hunt .hb:disabled{opacity:.45}#hunt .hb.wide{width:100%;margin-top:18px}#hunt .hb.red{border-color:var(--them);color:var(--them)}
+#hunt .err{margin:14px 0 0;padding:12px 14px;border-left:5px solid var(--gold);background:#2a2412;color:#f3e3b8}
+#hunt .row2{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0 0}#hunt .row2>div{display:flex;gap:4px}#hunt .row2 button{min-height:44px;padding:0 13px;border:0;background:#1f272b;color:#a9b6bd;font:700 19px var(--cond)}#hunt .row2>span{flex:1}
+#hunt .row2 [aria-pressed=true],#hunt .ptabs [aria-pressed=true]{background:#e8eef1;color:#0d0d0d}
+/* the campaign */
+#hunt .camp{position:relative;overflow:hidden;padding:26px 40px 34px;background:radial-gradient(#1d2427 1px,transparent 1.4px) 0 0/26px 26px,#0d0d0d}#hunt .camp>*{position:relative}#hunt .camp>.wlogo{position:absolute;left:50%;top:40px;width:560px;margin-left:-280px;opacity:.13;pointer-events:none}
+#hunt .camp.wait .nums{visibility:hidden}#hunt .camp.wait .nums{min-height:560px}
+#hunt .chh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 10px}#hunt .chh h2{font-size:50px;color:var(--us)}#hunt .chh .row2{margin:0}
+#hunt .ptabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:14px}#hunt .ptabs.named{grid-template-columns:minmax(0,1.7fr) repeat(3,minmax(0,1fr))}#hunt .ptabs button{min-height:52px;padding:2px 6px;border:0;background:#1f272b;color:#a9b6bd;font:700 21px/1.05 var(--cond);overflow:hidden;overflow-wrap:anywhere}
+#hunt .cwhen{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:46px;margin-top:8px;color:#a9b6bd}
+#hunt .camp .hscore{margin-top:2px}
+#hunt .isk2{display:flex;justify-content:space-between;gap:14px;margin-top:8px}#hunt .isk2 b{display:block;font:800 40px/1 var(--cond);color:var(--us)}#hunt .isk2>div+div{text-align:right}#hunt .isk2>div+div b{color:var(--them)}
+#hunt .ibar{height:7px;margin-top:12px;background:var(--them2)}#hunt .ibar i{display:block;height:100%;background:var(--us2)}
+#hunt .goal{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 18px;align-items:center;margin-top:18px;padding:13px 16px 16px;background:#5fb4d6;color:#0d0d0d}#hunt .goal b{font:800 70px/.85 var(--cond);font-variant-numeric:tabular-nums}#hunt .goal strong{display:block;font:700 30px/1.05 var(--cond)}#hunt .goal>i{grid-column:1/-1;display:block;height:8px;margin-top:10px;background:rgba(13,13,13,.25)}#hunt .goal>i>i{display:block;height:8px;background:#0d0d0d}
+#hunt .camp h3{margin-top:28px;font-size:34px}
+#hunt .cl{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:12px}#hunt .cl li{display:grid}#hunt .cl button{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-start;min-height:112px;padding:10px 12px;border:0;background:#1a2124;text-align:left;color:#b4c0c6}#hunt .cl button:hover{background:#21343c}
+#hunt .cl .n{font:800 44px/.95 var(--cond);color:var(--us);font-variant-numeric:tabular-nums}#hunt .cl .c{margin-top:4px;font:700 18px/1.1 var(--cond);color:var(--hi)}#hunt .cl .x{color:var(--them);font-size:16px;line-height:1.25}
+#hunt .cl .ic{position:absolute;right:-8px;top:-6px;width:74px;height:74px;background:#fff;opacity:.2;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
+/* the biggest hunt */
+#hunt .hero{position:relative;overflow:hidden;min-height:400px;display:flex;flex-direction:column;justify-content:flex-end;padding:20px 40px 24px}#hunt .hero[hidden]{display:none}#hunt .hero .fac img:not(.fb){object-fit:contain;object-position:70% 20%}#hunt .hero .sh{position:absolute;inset:0;background:linear-gradient(rgba(13,13,13,.1) 18%,rgba(13,13,13,.55) 42%,rgba(13,13,13,.94) 74%)}#hunt .hero>div:not(.sh){position:relative}#hunt .hero .k{font:700 23px var(--cond);color:var(--gold)}#hunt .hero h2{font-size:52px}#hunt .hero .hwhen{text-align:left}#hunt .hero .hscore{justify-content:flex-start;font-size:92px;gap:16px}#hunt .hero .r{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;margin:8px 0 16px}#hunt .hero .r>div:last-child{text-align:right}#hunt .hero .vi{font:800 40px/1 var(--cond);color:var(--hi)}
+/* the lists */
+#hunt .hunts{padding:26px 40px 30px;background:#131718;scroll-margin-top:0}
+#hunt .day{display:flex;justify-content:space-between;align-items:baseline;margin-top:24px;padding-bottom:6px;border-bottom:3px solid #333c41}#hunt .day b{font:700 26px/1 var(--cond);color:var(--hi)}#hunt .day span{color:#b4c0c6}
+#hunt .dl li+li{border-top:1px solid #263035}#hunt .di{text-align:right}#hunt .di small{display:block;font:500 15px/1.2 "NBO Barlow",sans-serif;color:#b4c0c6}#hunt .loss .row .di{color:var(--them)}
+#hunt .dl button.fight{grid-template-columns:72px minmax(0,1fr) auto;gap:13px;min-height:84px}#hunt .fight .dp{width:72px;height:72px}#hunt .dl button[aria-expanded=true]{border-left:5px solid #5fb4d6;padding-left:9px}
+#hunt .fight .sc{font:800 36px/1 var(--cond);color:var(--us);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}#hunt .fight .sc u{text-decoration:none;color:#8b9aa2;margin:0 3px}#hunt .fight .sc em{font-style:normal;color:var(--them)}#hunt .fight .sc small{display:block;margin-top:3px;font:500 15px/1.2 "NBO Barlow",sans-serif;color:#b4c0c6}
+#hunt .fx{padding:14px 16px 18px;margin-bottom:12px;background:#0d0d0d}#hunt .fx .dtiles{grid-template-columns:repeat(2,minmax(0,1fr))}#hunt .fx p{margin:12px 0 14px}
+#hunt .ways{padding:30px 40px 46px}#hunt .ways h2{margin-bottom:16px}#hunt .way{display:block;width:100%;margin-top:4px;padding:15px 18px;border:0;background:#1a2124;text-align:left;color:#b4c0c6}#hunt .way b{display:block;font:700 27px/1.1 var(--cond);color:var(--hi)}#hunt .way[aria-expanded=true]{background:#21343c}#hunt .wx{padding:4px 18px 20px;background:#1a2124}
+#hunt .dl button.hb.hb{display:inline-flex;grid-template-columns:none;width:auto;min-height:50px;padding:0 17px;border:1px solid #6b7a82;font:700 20px var(--cond);text-align:center;color:#e8eef1}#hunt .dl .day+ul>li:first-child,#hunt .row2+.dl>ul{margin-top:0}#hunt .pg .dl>ul:first-child{margin-top:16px}
+/* the kills behind a counter */
+#hunt .pg{padding:12px 40px 46px;background:#131718}#hunt .ph{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}#hunt .ph h2{font-size:46px;color:var(--us)}#hunt .ph b{font:800 40px/1 var(--cond);color:var(--hi)}#hunt .loss .ph h2,#hunt.land .loss.pg .ph h2{color:var(--them)}
+#hunt .pg .card{width:100%;margin-top:14px;min-height:320px}#hunt .pg .fac img:not(.fb){object-fit:contain}#hunt .pg .card .fac img:not(.fb),#hunt .kc .kp .fac img:not(.fb){inset:4%;width:92%;height:92%} /* the whole ship, always */
+#hunt .card .hd,#hunt .card .v{display:block}#hunt .card .pc{display:block}
+#hunt .kc{margin:0 0 14px;background:#0d0d0d}#hunt .kc .kp{position:relative;height:400px;overflow:hidden}#hunt .kc .crest0{position:absolute;right:10px;top:10px;width:76px;height:76px}#hunt .kc .in{padding:14px 16px 18px}#hunt .kc .kt{display:flex;justify-content:space-between;gap:12px;overflow-wrap:anywhere}#hunt .kc .kt>div:last-child{flex:none;text-align:right}#hunt .kc .vn{font:800 34px/1 var(--cond);color:var(--hi)}#hunt .kc .vi{font:800 44px/.95 var(--cond);color:var(--us)}#hunt .loss .kc .vi{color:var(--them)}#hunt .kc h3{margin-top:18px;font-size:28px;color:var(--us)}#hunt .loss .kc h3{color:var(--them)}
+#hunt .kc .w{margin:8px 0 12px}#hunt .kc .w li{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;padding:6px 0}#hunt .kc .w .dp{width:48px;height:48px}#hunt .kc .w .di{color:var(--hi)}#hunt .fbt{margin-left:8px;padding:1px 7px;background:var(--gold);color:#0d0d0d;font:700 15px var(--cond);white-space:nowrap}
+/* the forms */
+#hunt section.f{padding:14px 40px 46px;background:#131718}#hunt .f h2{color:var(--us)}#hunt #cf{padding-top:26px}
+#hunt .f label:not(.sw),#hunt .f .l{display:block;margin:18px 0 6px;font:700 21px var(--cond);color:var(--hi)}#hunt .f input:not([type=checkbox]),#hunt .f select,#hunt .f textarea{width:100%;min-width:0;min-height:54px;padding:6px 14px;border:0;border-radius:0;background:#232c30;color:var(--hi);font:500 18px "NBO Barlow",sans-serif;color-scheme:dark}#hunt .wx.f input:not([type=checkbox]){background:#2b363b}#hunt .f textarea{min-height:96px;padding:12px 14px}#hunt .f ::placeholder{color:#93a1a8;opacity:1}
+#hunt .two,#hunt .seg2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}#hunt .seg2 button{min-height:54px;border:0;background:#232c30;color:#a9b6bd;font:700 22px var(--cond)}#hunt .seg2 [aria-pressed=true]{background:#5fb4d6;color:#0d0d0d}#hunt .f .hrow{margin-top:20px}
+#hunt .chips{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}#hunt .chips:empty{display:none}#hunt .chips .sc,#hunt .chips .nx,#hunt .chips .pl{display:inline-flex;align-items:center;gap:9px;min-height:48px;padding:0 14px;border:0;background:#21343c;color:var(--hi);font:700 19px var(--cond)}#hunt .chips .sc,#hunt .chips span.pl{padding-right:0}#hunt .chips .nx,#hunt .chips .me{background:#1f272b;color:#c9d4d9}#hunt .chips small{font:500 15px "NBO Barlow",sans-serif;color:#b4c0c6}#hunt .chips span>button{width:46px;height:48px;border:0;background:none;color:#e8eef1;font-size:24px;line-height:1}#hunt .chips button:disabled{opacity:.35;cursor:default}
+#hunt .sug{display:grid;gap:4px;margin-top:4px}#hunt .sug button{width:100%;min-height:48px;padding:0 14px;border:0;background:#21343c;color:var(--hi);text-align:left;font:700 19px var(--cond)}
+#hunt .trow{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:4px;padding:8px 8px 8px 14px;background:#1a2124}#hunt .trow .t{flex:1;min-width:112px;font:800 32px/1 var(--cond);color:var(--hi)}#hunt .trow small{display:block;margin-bottom:3px;font:500 16px "NBO Barlow",sans-serif;color:#b4c0c6}#hunt .trow .hb{padding:0 11px;font-size:18px}
+#hunt .sides{padding:12px 14px;background:#1a2124}#hunt .sw{display:flex;gap:12px;margin-top:16px;padding:12px 14px;background:#1a2124;cursor:pointer}#hunt .sw input{flex:none;width:24px;height:24px;margin:0;accent-color:#5fb4d6}#hunt .sw small{display:block;color:#b4c0c6;font-size:15px}
+#hunt .found{margin-top:12px}#hunt .found b{color:var(--us)}#hunt .found i{font-style:normal;color:var(--them)}
+@media (max-width:760px){
+#hunt .kc .kp{height:300px}.bar0{gap:8px;padding:5px 10px 5px 14px}.bar0 h1{font-size:14.5px;letter-spacing:.03em}.bar0 nav>*{padding:0 11px;font-size:16px}
+#hunt .camp{padding:14px 14px 26px}#hunt .chh h2{font-size:40px}#hunt .chh .row2 button{padding:0 11px;font-size:18px}#hunt .ptabs button{font-size:18px}#hunt .camp .hscore{font-size:84px}#hunt .camp .hscore.xl{font-size:66px}
+#hunt .cl{grid-template-columns:repeat(3,minmax(0,1fr))}#hunt .cl button{min-height:104px;padding:9px 9px 8px}#hunt .cl .n{font-size:38px}#hunt .cl .c{font-size:16.5px;overflow-wrap:anywhere}#hunt .cl .ic{width:60px;height:60px}#hunt .goal b{font-size:62px}#hunt .goal strong{font-size:24px}
+#hunt .hero{padding:16px 14px 20px;min-height:430px}#hunt .hero h2{font-size:42px}#hunt .hero .hscore{font-size:84px}#hunt .hero .r{margin-bottom:12px}
+#hunt .hunts,#hunt .ways,#hunt .pg,#hunt section.f{padding-left:14px;padding-right:14px}#hunt .ph h2{font-size:38px}#hunt .ph b{font-size:32px}#hunt .pg .card{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);min-height:230px}#hunt .card .v{font-size:50px}
+#hunt .camp.wait .nums{min-height:640px}
+}
+@media (max-width:374px){.bar0 h1{display:none}.bar0 nav{margin-left:auto}#hunt .hscore,#hunt .camp .hscore{font-size:70px}#hunt .isk2 b{font-size:34px}#hunt .camp .hscore.xl{gap:10px;font-size:54px}}
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap">
-  <div class="brand"><a href="index.html" title="Back to the map" aria-label="Back to the map"><img alt="" width="36" height="36" decoding="async" referrerpolicy="no-referrer" src="https://images.evetech.net/corporations/98335809/logo?size=64"></a><div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub">Build a report</div></div></div>
-  <div><a class="chip back" href="index.html">← Back to map</a> <span class="chip" id="chipVer">build page v0.17.102</span></div>
-</div></header>
-<main class="wrap">
-  <section id="camp" aria-labelledby="campH" hidden>
-    <div class="ct"><h2 id="campH">Campaign</h2><div class="days" id="campWho" role="group" aria-label="Whose campaign"></div><div class="days" id="campDays" role="group" aria-label="How long"></div></div>
-    <div class="cs"><div><b id="campK"></b><span id="campKs"></span></div><div><b id="campL"></b><span id="campLs"></span></div></div>
-    <div class="cbar" aria-hidden="true"><i id="campBar"></i></div>
-    <ul class="cls" id="campCls" tabindex="0" aria-label="Ships killed, by class"></ul>
-    <div class="note" id="campNote" hidden></div>
+<header class="bar0"><a href="index.html" title="Back to the map" aria-label="Back to the map"><img alt="" width="32" height="32" src="art/phoenix.webp"></a><h1>NØRTH-BLACK-OPS</h1><nav><button id="toHunts" type="button">Our hunts</button><a href="index.html">Map</a></nav></header>
+<main id="hunt" class="land">
+<div id="home">
+  <section id="camp" class="camp" aria-labelledby="campH" hidden>
+    <img class="wlogo" alt="" src="art/phoenix.webp">
+    <div class="chh"><h2 id="campH">Campaign</h2><div class="row2" id="campWho" role="group" aria-label="Whose campaign"></div></div>
+    <div class="ptabs" id="campDays" role="group" aria-label="Which time"></div>
+    <div class="cwhen"><span id="campWhen"></span><button class="hlink" id="campEdit" type="button" hidden></button></div>
+    <div class="nums">
+      <div class="hscore long" id="campScore"><span id="campN"></span><i></i><b id="campNL"></b></div><div class="hsl">ships killed and lost</div>
+      <div class="isk2"><div><b id="campK"></b><span id="campKs"></span></div><div><b id="campL"></b><span id="campLs"></span></div></div>
+      <div class="ibar" aria-hidden="true"><i id="campBar"></i></div>
+      <div class="goal" id="campGoal" hidden><b id="goalN"></b><div><strong id="goalT"></strong><span id="goalS"></span></div><i aria-hidden="true"><i id="goalB"></i></i></div>
+      <h3 id="campClsH">What we killed</h3>
+      <ul class="cl" id="campCls" aria-labelledby="campClsH"></ul>
+      <div class="hnote" id="campNote" hidden></div>
+    </div>
   </section>
-  <section id="s1" aria-label="Pick the fight">
-    <div class="step">Step 1 of 2</div><h2>Pick the fight</h2>
-    <div class="sub" id="s1sub">Our recent fights, newest first. Tap one.</div>
-    <div class="days" id="who" role="group" aria-label="Whose fights" hidden></div>
-    <div class="days" id="days" role="group" aria-label="How far back"></div>
-    <button class="fm" id="fmGo" type="button"><b>FOLLOW ME · ROAM REPORT →</b><span>Pick who roamed and when: every kill and loss on the way, on a map, with the timeline under it.</span></button>
-    <div class="lab">Search by date and time (EVE time)</div>
-    <div class="rng"><input type="date" id="fD" aria-label="Date, EVE time"><input type="time" id="fA" aria-label="From, EVE time"><span>to</span><input type="time" id="fB" aria-label="To, EVE time"><button class="btn sm" id="fX" type="button" hidden>Clear</button></div>
-    <div class="go" style="margin-top:8px"><button class="btn" id="custom" type="button">Build from this date and time →</button></div>
-    <div class="note" id="customNote">Not in the list? This opens the check screen with the time above and no systems: add the systems yourself.</div>
-
-    <div class="err" id="s1err" hidden></div>
-    <div class="fights" id="fights"></div>
-    <div class="go"><button class="btn sm" id="more" type="button" hidden></button></div>
-    <div class="lab">Or paste a zKillboard link</div>
-    <div class="paste"><input id="zkin" type="text" inputmode="url" autocomplete="off" placeholder="zkillboard.com/related/… or zkillboard.com/kill/…" aria-label="zKillboard link"><button class="btn" id="zkgo" type="button">Open</button></div>
-    <div class="note">Links from br.evetools.org cannot be read by a tool (their site does not allow it). Pick the fight from the list above, or paste its zKillboard related link.</div>
+  <section id="s1" aria-label="Our hunts">
+    <div class="hero" id="big" hidden></div>
+    <div class="hunts" id="hunts">
+      <h2>Our hunts</h2>
+      <div class="row2"><div id="who" role="group" aria-label="Whose fights" hidden></div><span></span><div id="days" role="group" aria-label="How far back"></div></div>
+      <div class="dsub" id="s1sub" role="status">Loading…</div>
+      <div class="err" id="s1err" hidden></div>
+      <div class="dl" id="fights"></div>
+      <button class="hb wide" id="more" type="button" hidden></button>
+    </div>
+    <div class="ways">
+      <h2>Not in the list?</h2>
+      <button class="way" id="fmGo" type="button"><b>Follow a roam</b>Pick the pilots and the time. The report follows them on a map.</button>
+      <button class="way" type="button" aria-expanded="false" aria-controls="wTime" id="wTimeGo"><b>Pick a date and time</b>EVE time. You add the systems next.</button>
+      <div class="wx f" id="wTime" hidden>
+        <label for="fD">Date</label><input type="date" id="fD">
+        <div class="two"><div><label for="fA">From</label><input type="time" id="fA"></div><div><label for="fB">To</label><input type="time" id="fB"></div></div>
+        <div class="hnote" id="foundSay" role="status"></div><div class="dl"><ul id="found"></ul></div>
+        <div class="hrow"><button class="hb pri" id="custom" type="button">Next: systems</button><button class="hb" id="fX" type="button" hidden>Clear</button></div>
+      </div>
+      <button class="way" type="button" aria-expanded="false" aria-controls="wZk" id="wZkGo"><b>Paste a zKillboard link</b>A related link or a single kill, also for fights without us.</button>
+      <div class="wx f" id="wZk" hidden>
+        <label for="zkin">Link</label><input id="zkin" type="text" inputmode="url" autocomplete="off" placeholder="zkillboard.com/related/…">
+        <div class="err" id="zkErr" role="alert" hidden></div>
+        <div class="hrow"><button class="hb pri" id="zkgo" type="button">Open</button></div>
+        <div class="hnote">Links from br.evetools.org cannot be read: their site does not allow it.</div>
+      </div>
+      <div class="hnote">v0.17.103</div>
+    </div>
   </section>
-  <section id="s3" aria-label="Follow me" hidden>
-    <div class="step">Roam report</div><h2>Follow me</h2>
-    <div class="sub">Who roamed, and when. The report follows them through every system where they killed or died.</div>
-    <div class="lab">Who</div>
-    <div class="chips" id="fmPil"></div>
-    <div class="chips" id="fmMine"></div>
-    <textarea id="fmNames" placeholder="Paste pilot names, one per line (copy them from the fleet window or a chat channel's member list)" aria-label="Pilot names"></textarea>
-    <div class="go" style="margin-top:6px"><button class="btn sm" id="fmAdd" type="button">Add these pilots</button></div>
-    <div class="err" id="fmNErr" hidden></div>
-    <div class="lab">When (EVE time)</div>
-    <div class="rng"><input type="date" id="fmD" aria-label="Date, EVE time"><input type="time" id="fmA" aria-label="From, EVE time"><span>to</span><input type="time" id="fmB" aria-label="To, EVE time"></div>
-    <div class="days" id="fmQuick" role="group" aria-label="Quick times"></div>
-    <div class="found" id="fmFound"></div>
-    <div class="err" id="fmErr" hidden></div>
-    <div class="go"><a class="btn pri" id="fmBuild" href="#" role="button" aria-disabled="true">Build roam report</a><button class="btn" id="fmBack" type="button">← Back</button></div>
-    <div class="note">Only killmails with our alliance on them are known (from zKillboard's live feed, last 90 days). A roam can cover up to 12 hours.</div>
-  </section>
-  <section id="s2" aria-label="Check it" hidden>
-    <div class="step">Step 2 of 2 · optional</div><h2>Check it</h2>
-    <div class="sub" id="s2sub"></div>
-    <div class="lab">Systems</div>
-    <div class="chips" id="sysChips"></div>
-    <div class="add" style="display:flex;gap:8px"><input id="addIn" type="text" autocomplete="off" placeholder="+ Add a system by name" aria-label="Add a system"></div>
-    <ul class="sug" id="sug"></ul>
-    <div class="lab" id="nxLab">Next door</div>
-    <div class="chips" id="nxChips"></div>
-    <div class="lab">Time (EVE time)</div>
-    <div class="trow"><div class="t" id="t0t"></div><button class="btn sm" data-t="0,-900" type="button">−15 min</button><button class="btn sm" data-t="0,900" type="button">+15 min</button></div>
-    <div class="trow"><div class="t" id="t1t"></div><button class="btn sm" data-t="1,-900" type="button">−15 min</button><button class="btn sm" data-t="1,900" type="button">+15 min</button></div>
-    <div class="lab">Sides</div>
-    <div class="sides" id="sides">Working out the sides…</div>
-    <label class="sw"><input type="checkbox" id="allK"><span>Also kills without us in these systems<small>Asks zKillboard system by system, so it is a little slower.</small></span></label>
-    <div class="err" id="s2err" hidden></div>
-    <div class="go"><a class="btn pri" id="build" href="#" role="button">Build report</a><button class="btn" id="back" type="button">← Pick another</button></div>
-  </section>
+</div>
+<section id="kl" class="pg" aria-labelledby="klH" hidden>
+  <button class="hlink" id="klBack" type="button">Back</button>
+  <div class="ph"><h2 id="klH"></h2><b id="klSum"></b></div><div class="dsub" id="klSub"></div>
+  <button class="card" id="klTop" type="button" hidden></button>
+  <div class="row2"><div id="klSide" role="group" aria-label="Killed or lost"></div><span></span><div id="klSort" role="group" aria-label="Order"></div></div>
+  <div class="hnote" id="klSay" role="status" hidden></div>
+  <div class="dl" id="klList"></div>
+</section>
+<section id="cf" class="f" aria-labelledby="cfH" hidden>
+  <h2 id="cfH">The campaign</h2><div class="dsub">FC and Admin set it. The whole corp sees it.</div>
+  <label for="cfN">Name</label><input id="cfN" type="text" maxlength="40" autocomplete="off">
+  <label for="cfA">Starts</label><input id="cfA" type="date">
+  <div class="l" id="cfEl">Ends</div><div class="seg2" id="cfMode" role="group" aria-labelledby="cfEl"></div>
+  <div id="cfDate"><label for="cfZ">Last day</label><input id="cfZ" type="date"><div class="hnote">Shows the days left.</div></div>
+  <div id="cfGoal"><div class="two"><div><label for="cfG">How many</label><input id="cfG" type="number" min="1" max="1000000" step="1" inputmode="numeric"></div><div><label for="cfW">Of what</label><select id="cfW"></select></div></div><div class="hnote">Counts down with every kill of our corp.</div></div>
+  <div class="err" id="cfErr" role="alert" hidden></div>
+  <div class="hrow"><button class="hb pri" id="cfOk" type="button">Save</button><button class="hb" id="cfNo" type="button">Cancel</button><button class="hb red" id="cfEnd" type="button" hidden>End this campaign</button></div>
+</section>
+<section id="s3" class="f" aria-labelledby="s3H" hidden>
+  <button class="hlink" id="fmBack" type="button">Back</button>
+  <h2 id="s3H">Follow a roam</h2><div class="dsub">Who roamed, and when. The report follows them through every system where they killed or died.</div>
+  <label for="fmNames">Pilots</label><div class="chips" id="fmPil"></div><div class="chips" id="fmMine"></div>
+  <textarea id="fmNames" placeholder="Paste names, one per line, from the fleet window"></textarea>
+  <div class="hrow"><button class="hb" id="fmAdd" type="button">Add these pilots</button></div><div class="err" id="fmNErr" hidden></div>
+  <label for="fmD">Date, EVE time</label><input type="date" id="fmD">
+  <div class="two"><div><label for="fmA">From</label><input type="time" id="fmA"></div><div><label for="fmB">To</label><input type="time" id="fmB"></div></div>
+  <div class="row2" id="fmQuick" role="group" aria-label="Quick times"></div>
+  <div class="found" id="fmFound" role="status"></div><div class="err" id="fmErr" hidden></div>
+  <div class="hrow"><a class="hb pri" id="fmBuild" href="#" role="button" aria-disabled="true">Build the roam</a></div>
+  <div class="hnote">Only kills and losses with our alliance on them, of the last 90 days. At most 12 hours.</div>
+</section>
+<section id="s2" class="f" aria-labelledby="s2H" hidden>
+  <button class="hlink" id="back" type="button">Back</button>
+  <h2 id="s2H">Systems and time</h2><div class="dsub" id="s2sub" role="status"></div>
+  <div class="l">Systems</div><div class="chips" id="sysChips"></div>
+  <input id="addIn" type="text" autocomplete="off" placeholder="Add a system by name" aria-label="Add a system"><ul class="sug" id="sug"></ul>
+  <div class="l" id="nxLab">Next door</div><div class="chips" id="nxChips"></div>
+  <div class="l">Time, EVE</div>
+  <div class="trow"><div class="t" id="t0t"></div><button class="hb" data-t="0,-900" type="button" aria-label="Start 15 minutes earlier">−15 min</button><button class="hb" data-t="0,900" type="button" aria-label="Start 15 minutes later">+15 min</button></div>
+  <div class="trow"><div class="t" id="t1t"></div><button class="hb" data-t="1,-900" type="button" aria-label="End 15 minutes earlier">−15 min</button><button class="hb" data-t="1,900" type="button" aria-label="End 15 minutes later">+15 min</button></div>
+  <div class="l">Sides</div><div class="sides" id="sides">Working out the sides…</div>
+  <label class="sw"><input type="checkbox" id="allK"><span>Also kills without us in these systems<small>Asks zKillboard system by system, so it is a little slower.</small></span></label>
+  <div class="err" id="s2err" hidden></div>
+  <div class="hrow"><a class="hb pri" id="build" href="#" role="button">Open the report</a></div>
+</section>
 </main>
 <script>
 'use strict';
 const $ = (id) => document.getElementById(id), ESI = 'https://esi.evetech.net/latest';
 const GAP = 15 * 60, HOPS = 2, MAXWIN = 12 * 3600;
-let U = null, CFG = null, ALLI = 0, ALLROWS = [], ROWS = [], FIGHTS = [], DAYS = 3, SHOWALL = false, WHO = 'alli', CORP = 98335809, HASCORP = false;
-try { if (localStorage.getItem('nbo.build.who') === 'corp') WHO = 'corp'; } catch (_) { /* storage blocked */ }
+let U = null, CFG = null, ALLI = 0, ALLROWS = [], ROWS = [], FIGHTS = [], DAYS = 3, SHOWALL = false, WHO = 'corp', CORP = 98335809, HASCORP = false;
+try { if (localStorage.getItem('nbo.build.who') === 'alli') WHO = 'alli'; } catch (_) { /* storage blocked */ }
 const byId = new Map(), nameOf = [], idOf = [], adj = [];
 const C = { f: null, sys: [], t0: 0, t1: 0, all: false, full: null, fullFrom: 0, fullTo: 0, fullBusy: false, names: new Map(), side: 0 };
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const jget = async (url, opts) => { const r = await fetch(url, Object.assign({ headers: { Accept: 'application/json' }, cache: 'no-store' }, opts || {})); if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return r.json(); };
 /* 0.17.67: the fight list is for pilots of the corporation. The login made on the map (this browser) is renewed here for a short pass, kept in memory only; a new key goes back where the map keeps it. */
 const PASS = { t: '', exp: 0 };
-async function intelHead() {
+function intelHead() { PASS.ask = PASS.ask || eveHead().finally(() => { PASS.ask = null; }); return PASS.ask.then((h) => ({ ...h })); } /* one renewal at a time: a login key works once */
+async function eveHead() {
   const h = { Accept: 'application/json' };
   if (!PASS.t || Date.now() > PASS.exp) {
     PASS.t = ''; let o = null; try { o = JSON.parse(localStorage.getItem('nbo.auth') || 'null'); } catch (_) { o = null; }
@@ -180,17 +345,48 @@ async function intelHead() {
 }
 const hh = (s) => new Date(s * 1000).toISOString().slice(11, 16), dd = (s) => new Date(s * 1000).toUTCString().slice(0, 11).replace(',', '');
 const iskText = (v) => (v >= 1e9 ? (v / 1e9).toFixed(1) + 'b' : v >= 1e6 ? Math.round(v / 1e6) + 'm' : Math.round(v / 1e3) + 'k');
+/* 0.17.103: one screen at a time; the phone's own Back goes to the landing page, not off the site */
+const SCREENS = ['home', 's2', 's3', 'kl', 'cf'];
+function show(id) { /* the reader goes along: to the heading of the new screen, and back to the button that was pressed */
+  const gone = $('home').hidden, el = document.activeElement; if (!gone) { show.y = window.scrollY; show.el = el; show.c = el && el.dataset && el.dataset.c; } if (id !== 'home') history[history.state && history.state.v ? 'replaceState' : 'pushState']({ v: id }, ''); /* before anything moves: the browser notes the place with it */
+  for (const s of SCREENS) $(s).hidden = s !== id; window.scrollTo(0, id === 'home' ? show.y || 0 : 0);
+  let to = $(id).querySelector('h2'); if (id === 'home') { if (!gone) return; to = show.c ? document.querySelector('[data-c="' + show.c + '"]') : show.el; if (!to || !to.isConnected || to === document.body || !to.offsetParent) to = $('campH').offsetParent ? $('campH') : $('hunts').querySelector('h2'); }
+  if (/^H/.test(to.tagName)) to.tabIndex = -1; to.focus({ preventScroll: true });
+}
+function home() { show('home'); if (history.state && history.state.v) history.back(); }
+window.addEventListener('popstate', () => { if ($('home').hidden) show('home'); });
+const NAMES = new Map(), NONAME = new Set(); let badAsks = []; const bad = () => (badAsks = badAsks.filter((t) => Date.now() - t < 60000)).length; /* EVE counts wrong questions per address, the map's too, and stops it at 100 a minute: 40 at most from here */
+async function namesFor(ids) { /* names at EVE, 900 at a time; without an answer the numbers stay */
+  const want = [...new Set(ids.map(Number))].filter((x) => x > 0 && !NAMES.has(x) && !NONAME.has(x));
+  const ask = async (l) => { try { const r = await fetch(ESI + '/universe/names/', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(l) }); if (r.ok) for (const x of await r.json()) NAMES.set(+x.id, String(x.name));
+    else if (r.status === 404 && badAsks.push(Date.now()) && bad() < 40) { if (l.length === 1) { NONAME.add(l[0]); return; } const h = l.length >> 1; await ask(l.slice(0, h)); await ask(l.slice(h)); } /* one that EVE does not know spoils the whole answer */ } catch (_) { /* names are a nicety */ } };
+  for (let i = 0; i < want.length; i += 900) if (bad() < 45) await ask(want.slice(i, i + 900));
+}
+const FACT = { 500001: ['Caldari', '#26323b'], 500002: ['Minmatar', '#3a2020'], 500003: ['Amarr', '#3f3216'], 500004: ['Gallente', '#1c3330'], 500006: ['CONCORD', '#33301a'], 500010: ['Guristas', '#3d2a10'], 500011: ['Angel Cartel', '#2b2f38'], 500012: ['Blood Raiders', '#3d1414'], 500014: ['ORE', '#38301a'],
+  500016: ['Sisters of EVE', '#2b3033'], 500017: ['Society of Conscious Thought', '#36331a'], 500018: ["Mordu's Legion", '#2a3230'], 500019: ["Sansha's Nation", '#28332a'], 500020: ['Serpentis', '#343120'], 500026: ['Triglavian Collective', '#3a1a1a'], 500027: ['EDENCOM', '#1f2a3c'], 500029: ['Deathless Circle', '#3b2414'] }, facLight = (f) => '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(1.75 * parseInt(FACT[f][1].slice(i, i + 2), 16))).toString(16).padStart(2, '0')).join('');
+/* the ships: name, class, and the picture on its faction's colour (the same as in The hunt) */
+const SHIPS = new Map(); let HULL = new Map(), CUT = new Set();
+async function shipsRead() { const [t, h] = await Promise.all([jget('data/ships.json'), jget('data/hulls.json')]); for (const x of t.ships) SHIPS.set(x[0], [x[1], t.groups[x[3]]]); HULL = new Map(h.hulls.map((x) => [x[0], x[1]])); CUT = new Set(h.cut || []); }
+const shipName = (id) => (SHIPS.get(+id) || ['Ship ' + id])[0], isPod = (id) => (SHIPS.get(+id) || [])[1] === 'Capsule';
+function pic(cls, id) { const f = HULL.get(+id), e = mk('span', cls), img = (src, c) => { const i = mk('img', c); i.alt = ''; i.loading = 'lazy'; i.src = src; return i; }; if (!id) return e;
+  const b = mk('span', 'fac'); if (FACT[f]) { b.style.setProperty('--g', facLight(f)); b.append(img('art/b' + f + '.png', 'fb f' + f)); } b.append(img(CUT.has(+id) ? 'art/s' + (+id) + '.webp' : 'https://images.evetech.net/types/' + (+id) + '/render?size=512')); e.append(b); return e; }
+const longDay = (t) => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const iskBig = (v) => (v >= 999.5e9 ? (v / 1e12).toFixed(2) + 't' : v >= 99.95e9 ? Math.round(v / 1e9) + 'b' : iskText(v));
+const count = (n) => n.toLocaleString('en-GB'), many = (n, w) => count(n) + ' ' + w + (n === 1 ? '' : 's');
+function press(box, list, cur, set) { box.textContent = ''; for (const [v, label] of list) { const b = mk('button', '', label); b.type = 'button'; b.setAttribute('aria-pressed', String(v === cur)); b.addEventListener('click', () => { set(v); const f = [...box.children].find((x) => x.getAttribute('aria-pressed') === 'true'); if (f) f.focus({ preventScroll: true }); }); box.append(b); } }
+const reportHref = (t0, t1, sys) => 'report.html?br=' + t0 + '-' + t1 + '-' + sys.join('.');
 const hopsMemo = new Map();
 function hops(i) { let h = hopsMemo.get(i); if (h) return h; h = new Map([[i, 0]]); let q = [i]; for (let d = 1; d <= HOPS; d++) { const nq = []; for (const u of q) for (const v of adj[u]) if (!h.has(v)) { h.set(v, d); nq.push(v); } q = nq; } hopsMemo.set(i, h); return h; }
 function group(rows) { /* [id, t, system, isk, loss] by time -> fights, newest first (the map's rule: gaps up to 15 min, up to 2 gate jumps) */
   const fights = [];
-  for (const [id, t, sid, isk, loss] of rows) {
+  for (const [id, t, sid, isk, loss, , ship] of rows) {
     const s = byId.get(+sid); if (s === undefined) continue;
     const h = hops(s); let f = null;
     for (let k = fights.length - 1; k >= 0 && !f; k--) { const g = fights[k]; if (t - g.t1 > GAP) continue; for (const x of g.sys.keys()) if (h.has(x)) { f = g; break; } }
-    if (!f) fights.push(f = { t0: t, t1: t, sys: new Map(), n: 0, lost: 0, won: 0, iskLost: 0, iskWon: 0 });
+    if (!f) fights.push(f = { t0: t, t1: t, sys: new Map(), n: 0, lost: 0, won: 0, iskLost: 0, iskWon: 0, top: 0, ship: 0 });
+    if (+isk > f.top && SHIPS.has(+ship) && !isPod(ship)) { f.top = +isk; f.ship = +ship; } /* its dearest ship, for the picture */
     f.t1 = Math.max(f.t1, t); f.sys.set(s, (f.sys.get(s) || 0) + 1); f.n++;
-    if (loss) { f.lost++; f.iskLost += +isk; } else { f.won++; f.iskWon += +isk; }
+    if (loss) { f.iskLost += +isk; if (!isPod(ship)) f.lost++; } else { f.iskWon += +isk; if (!isPod(ship)) f.won++; } /* pods are not ships */
   }
   return fights.reverse();
 }
@@ -199,14 +395,196 @@ function win() {
   const d = $('fD').value, a = $('fA').value, b = $('fB').value; if (!d && !a && !b) return null;
   const day = d || new Date().toISOString().slice(0, 10), t0 = Date.parse(day + 'T' + (a || '00:00') + ':00Z') / 1000; let t1 = Date.parse(day + 'T' + (b || '23:59') + ':59Z') / 1000; if (!(t0 > 0) || !(t1 > 0)) return null; if (t1 < t0) t1 += 86400; return [t0, t1];
 }
-function onRange() { /* a date further back than the list loads makes the list reach back by itself (3, 7 or 14 days) */
-  const w = win(); if (w) { const need = Math.ceil((Date.now() / 1000 - w[0]) / 86400); const d = need <= 3 ? 3 : need <= 7 ? 7 : 14; if (d > DAYS && ALLROWS.length >= 0 && need <= 14) { DAYS = d; SHOWALL = false; loadFights(); return; } }
-  renderFights();
+const fightSys = (f) => [...f.sys].sort((a, b) => b[1] - a[1]).map((x) => x[0]), fightHref = (f) => reportHref(f.t0, f.t1, fightSys(f).map((i) => idOf[i]));
+const fightName = (f) => { const n = fightSys(f).map((i) => nameOf[i]); return n.slice(0, 2).join(' + ') + (n.length > 2 ? ' +' + (n.length - 2) : ''); };
+const lasted = (f) => { const m = Math.max(1, Math.round((f.t1 - f.t0) / 60)); return m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm' : m + ' min'; };
+const link = (cls, text, href) => { const a = mk('a', cls, text); a.href = href; return a; };
+function fightRow(f) { /* a press unfolds it */
+  const li = mk('li'), b = mk('button', 'fight'), n = mk('span', 'dn'), sc = mk('span', 'sc'), w = mk('span', '', String(f.won)), l = mk('em', '', String(f.lost)); b.type = 'button'; b.setAttribute('aria-expanded', 'false');
+  n.append(mk('b', '', fightName(f)), mk('small', '', hh(f.t0) + ', ' + lasted(f))); w.setAttribute('aria-label', f.won + ' killed, '); l.setAttribute('aria-label', f.lost + ' lost'); w.setAttribute('role', 'img'); l.setAttribute('role', 'img'); sc.append(w, mk('u', '', '–'), l, mk('small', '', iskText(f.iskWon + f.iskLost))); b.append(pic('dp', f.ship), n, sc);
+  b.addEventListener('click', () => {
+    const was = b.getAttribute('aria-expanded') === 'true'; for (const o of document.querySelectorAll('.fx')) { o.previousSibling.setAttribute('aria-expanded', 'false'); o.remove(); } if (was) return;
+    b.setAttribute('aria-expanded', 'true'); const x = mk('div', 'fx'), t = mk('div', 'dtiles'), names = fightSys(f).map((i) => nameOf[i]);
+    for (const [v, c, s] of [[f.iskWon, 'good', 'destroyed'], [f.iskLost, 'bad', 'lost']]) { const d = mk('div'); d.append(mk('b', c, v ? iskText(v) : '0'), mk('span', '', s)); t.append(d); }
+    const go = mk('div', 'hrow'), ch = mk('button', 'hb', 'Change systems or time'); ch.type = 'button'; ch.addEventListener('click', () => pick(f)); go.append(link('hb pri', 'Open the report', fightHref(f)), ch);
+    x.append(t, mk('p', '', (f.ship ? 'Biggest ship: ' + shipName(f.ship) + '. ' : '') + hh(f.t0) + '–' + hh(f.t1) + ' EVE in ' + names.join(', ') + '.'), go); b.after(x);
+  });
+  li.append(b); return li;
 }
-function customGo() { /* no fight picked: the check screen with this window and no systems */
-  let w = win(); if (!w) { const n = Math.floor(Date.now() / 1000); w = [n - 2 * 3600, n]; } else if (!$('fB').value && !$('fA').value) w = [w[0], w[0] + 2 * 3600]; else if (!$('fB').value) w[1] = w[0] + 2 * 3600; else if (!$('fA').value) w[0] = Math.max(w[0], w[1] - 2 * 3600);
-  C.f = { sys: new Map(), custom: true }; C.sys = []; C.t0 = Math.floor(w[0]); C.t1 = Math.floor(w[1]); C.all = false; C.full = null; C.fullFail = false; C.side = 0; $('allK').checked = false; $('addIn').value = ''; $('sug').textContent = '';
-  $('s1').hidden = true; $('camp').classList.add('away'); $('s2').hidden = false; window.scrollTo(0, 0); render2(); loadFull();
+function renderBig() { /* the biggest one of the days chosen */
+  const box = $('big'), f = FIGHTS.filter((x) => x.n >= 3 && x.ship).sort((a, b) => b.iskWon + b.iskLost - a.iskWon - a.iskLost)[0]; box.textContent = ''; box.hidden = !f; if (!f) return;
+  const p = pic('', f.ship).firstChild, d = mk('div'), sc = mk('div', 'hscore'), r = mk('div', 'r'), a = mk('div'), v = mk('div'); sc.append(document.createTextNode(String(f.won)), mk('i'), mk('b', '', String(f.lost)));
+  a.append(sc, document.createTextNode('ships killed and lost')); v.append(mk('div', 'vi', iskBig(f.iskWon)), document.createTextNode('destroyed')); r.append(a, v);
+  d.append(mk('div', 'k', 'Biggest hunt of the last ' + DAYS + ' days'), mk('h2', '', fightName(f)), mk('div', 'hwhen', longDay(f.t0) + ', ' + hh(f.t0) + ' to ' + hh(f.t1) + ' EVE'), r, link('hb pri', 'Open the report', fightHref(f))); box.append(p, mk('div', 'sh'), d);
+}
+function renderDays() {
+  $('who').hidden = !HASCORP; press($('who'), [['corp', 'Our corp'], ['alli', 'Alliance']], WHO, (k) => { if (k === WHO) return; WHO = k; try { localStorage.setItem('nbo.build.who', k); } catch (_) { /* storage blocked */ } SHOWALL = false; applyWho(); });
+  press($('days'), [[3, '3 days'], [7, '7'], [14, '14']], DAYS, (d) => { if (d !== DAYS) { DAYS = d; SHOWALL = false; loadFights(); } }); [...$('days').children].forEach((b) => b.setAttribute('aria-label', 'The last ' + parseInt(b.textContent, 10) + ' days'));
+}
+function renderFights() {
+  const box = $('fights'), big = FIGHTS.filter((f) => f.n >= 3), shown = SHOWALL || !big.length ? FIGHTS : big, corp = WHO === 'corp' && HASCORP; box.textContent = ''; let day = '', ul = null;
+  for (const f of shown.slice(0, 120)) { const d = longDay(f.t0); if (d !== day) { day = d; const h = mk('div', 'day'); h.append(mk('b', '', d)); ul = mk('ul'); box.append(h, ul); } ul.append(fightRow(f)); }
+  const hidden = FIGHTS.length - big.length; $('more').hidden = SHOWALL || !big.length || hidden <= 0; $('more').textContent = 'Show ' + many(hidden, 'smaller one');
+  $('s1sub').textContent = FIGHTS.length ? '' : 'No fights ' + (corp ? 'with our corp in them' : 'of our alliance') + ' in the last ' + DAYS + ' days.'; renderBig();
+}
+function applyWho() { /* corp: keep only kills with our corporation on them (as victim, or among our attackers) */
+  ROWS = WHO === 'corp' && HASCORP ? ALLROWS.filter((r) => Array.isArray(r[5]) && r[5].includes(CORP)) : ALLROWS;
+  FIGHTS = group(ROWS); renderDays(); renderFights();
+}
+const askFights = async (days) => { const u = (CFG.intelUrl || '').replace(/\/$/, ''); if (!u) throw new Error('no intel server is set on this copy of the page'); const j = await jget(u + '/api/v1/ours?days=' + days, { headers: await intelHead() }); if (!Array.isArray(j.kills)) throw new Error('bad answer'); return j; };
+let asked = 0, ALLDAYS = 0; /* how many days ALLROWS holds */
+async function loadFights() {
+  const my = ++asked, d = DAYS; renderDays(); $('s1err').hidden = true; $('s1sub').textContent = 'Loading…';
+  try {
+    const j = await askFights(d); if (my !== asked) return; /* other days were pressed meanwhile */
+    ALLI = +j.alliance || 0; ALLROWS = j.kills; ALLDAYS = d; HASCORP = j.kills.some((r) => Array.isArray(r[5])); applyWho();
+  } catch (e) { if (my !== asked) return; $('fights').textContent = ''; $('s1sub').textContent = ''; $('big').hidden = $('more').hidden = true; const x = $('s1err'); x.hidden = false; if (e && (e.status === 401 || e.status === 403)) { x.textContent = (e.status === 401 ? 'The list of our fights needs your EVE login. Press "Map", log in there, then open this page again.' : 'The list of our fights is for pilots of The Northerners only.') + ' You can still paste a zKillboard link below.'; return; }
+    x.textContent = 'Our fights could not be read from the intel server (' + (e && e.message || e) + '). You can still paste a zKillboard link below.'; }
+}
+/* by date and time: the fights of that time, right under the boxes. The list above stays as it is */
+const FOUND = { days: 0, rows: null, seq: 0, tmr: 0 };
+async function onRange() {
+  const w = win(), box = $('found'), say = $('foundSay'), my = ++FOUND.seq; box.textContent = ''; $('fX').hidden = !w; if (!w) { say.textContent = ''; return; }
+  const need = Math.ceil((Date.now() / 1000 - w[0]) / 86400), d = need <= 3 ? 3 : need <= 7 ? 7 : 14; if (need > 14) { say.textContent = 'That is older than the 14 days we list. You can still go on and add the systems yourself.'; return; }
+  let rows = ALLDAYS >= d ? ALLROWS : FOUND.days >= d ? FOUND.rows : null;
+  if (!rows) { say.textContent = 'Looking…'; try { rows = (await askFights(d)).kills; if (d > FOUND.days) { FOUND.rows = rows; FOUND.days = d; } } catch (e) { if (my === FOUND.seq) say.textContent = (e && (e.status === 401 || e.status === 403) ? 'This needs the EVE login of a pilot of The Northerners' : 'Our fights could not be read just now') + '. You can still go on and add the systems yourself.'; return; } if (my !== FOUND.seq) return; }
+  const l = group(rows).filter((f) => f.t1 >= w[0] && f.t0 <= w[1]); say.textContent = l.length ? many(l.length, 'fight') + ' of ours in that time.' : 'No fights of ours in that time. You can still go on and add the systems yourself.'; for (const f of l.slice(0, 40)) box.append(fightRow(f));
+}
+const zkParse = (str) => { str = String(str || ''); const k = /zkillboard\.com\/kill\/(\d{3,12})/.exec(str) || /^k(\d{3,12})$/.exec(str); if (k) return 'k' + k[1]; const m = /(\d{8})\D+(\d{12})\b/.exec(str); return m ? m[1] + '-' + m[2] : null; };
+function pasteGo() { const z = zkParse($('zkin').value), x = $('zkErr'); x.hidden = true; if (!z) { x.hidden = false; x.textContent = 'That is not a zKillboard link. Use a related link (zkillboard.com/related/30003978/202612132000/) or a single kill link (zkillboard.com/kill/140467806/).'; return; } location.href = 'report.html?zk=' + z; }
+const CLASSES = [ /* key, name, one, EVE's class symbol, EVE's own ship groups */
+  ['blops', 'Black Ops', 'Black Ops', 'battleship', 'Black Ops'], ['bomber', 'Bombers', 'bomber', 'frigate', 'Stealth Bomber'], ['recon', 'Recons', 'recon', 'cruiser', 'Force Recon Ship', 'Combat Recon Ship'],
+  ['dread', 'Dreadnoughts', 'dreadnought', 'capital', 'Dreadnought', 'Lancer Dreadnought'], ['carrier', 'Carriers', 'carrier', 'supercapital', 'Carrier'], ['fax', 'Force Auxiliaries', 'Force Auxiliary', 'fax', 'Force Auxiliary'],
+  ['super', 'Supercarriers', 'supercarrier', 'supercarrier', 'Supercarrier'], ['titan', 'Titans', 'Titan', 'titan', 'Titan'], ['rorqual', 'Rorquals', 'Rorqual', 'industrialcommand', 'Capital Industrial Ship'],
+  ['freighter', 'Freighters', 'freighter', 'freighter', 'Freighter'], ['jf', 'Jump Freighters', 'Jump Freighter', 'freighter', 'Jump Freighter'], ['hauler', 'Haulers', 'hauler', 'industrial', 'Hauler', 'Blockade Runner', 'Deep Space Transport']];
+const lower = (c, n) => (n === 1 ? c[2] : /^(Black|Force|Titan|Rorq|Jump)/.test(c[1]) ? c[1] : c[1].toLowerCase()), whatName = (w, n) => (w === 'isk' ? 'billion ISK' : lower(CLASSES.find((c) => c[0] === w) || CLASSES[0], n));
+const ALLI_FROM = 1797292800; /* 15 December 2026: before it only our corporation's kills were collected */
+const DAY = 86400, dayNo = (s) => Date.parse(s + 'T00:00:00Z') / 1000 / DAY, today = () => Math.floor(Date.now() / 1000 / DAY), isoDay = (n) => new Date(n * DAY * 1000).toISOString().slice(0, 10), dayText = (s) => longDay(dayNo(s) * DAY);
+/* camp: the named campaign or null; edit: may this pilot set it; own: its counters; data: the counters of 7, 30 and 90 days; per: 'c' (the campaign), 7, 30 or 90 */
+const CP = { data: null, own: null, camp: null, edit: false, who: 'corp', per: 30, busy: true };
+const campKey = () => (CP.camp ? CP.camp.name + CP.camp.from : '');
+function campChoice() { /* what was looked at last; a campaign that is new here comes first */
+  let o = {}; try { o = JSON.parse(localStorage.getItem('nbo.camp') || '{}') || {}; } catch (_) { /* storage blocked */ }
+  CP.who = o.who === 'alli' ? 'alli' : 'corp'; CP.per = [7, 30, 90].includes(o.per) ? o.per : [7, 90].includes(o.days) ? o.days : 30; if (CP.camp && (o.per === 'c' || o.c !== campKey())) CP.per = 'c';
+}
+function campKeep() { try { localStorage.setItem('nbo.camp', JSON.stringify({ who: CP.who, per: CP.per, c: campKey() })); } catch (_) { /* storage blocked */ } }
+function campSum(per, who) { /* {k, l} ships, pods and ISK, and per class [killed, lost, ISK killed, ISK lost] */
+  const age = { 7: 0, 30: 1, 90: 2 }[per], z = () => ({ n: 0, pods: 0, isk: 0 }), s = { k: z(), l: z(), cls: CLASSES.map(() => [0, 0, 0, 0]) }, rows = (per === 'c' ? CP.own && CP.own.rows : CP.data && CP.data.rows) || [];
+  for (const [a, loss, ship, mine, n, isk] of rows) { if (a > age || (who === 'corp' && !mine)) continue; const g = (SHIPS.get(+ship) || [])[1], t = loss ? s.l : s.k; t.isk += isk; if (g === 'Capsule') t.pods += n; else if (g) t.n += n; /* structures and the like: their ISK only */ const i = CLASSES.findIndex((c) => c.indexOf(g, 4) > 0); if (i >= 0) { s.cls[i][loss ? 1 : 0] += n; s.cls[i][loss ? 3 : 2] += isk; } }
+  return s;
+}
+const campDates = () => { const c = CP.camp, now = today(); return dayNo(c.from) > now ? 'Starts on ' + dayText(c.from) : c.to ? dayText(c.from) + ' to ' + dayText(c.to) : 'Since ' + dayText(c.from); };
+const perText = () => (CP.per === 'c' ? CP.camp.name + ', ' + campDates().replace(/^S/, 's') : 'The last ' + CP.per + ' days');
+function goalRender() { /* the countdown: days left, or what is still to go. Always our corporation's own kills */
+  const box = $('campGoal'), c = CP.camp; box.hidden = CP.per !== 'c'; if (box.hidden) return; let n, t, s, p;
+  if (c.to) { const a = dayNo(c.from), z = dayNo(c.to), now = today(), left = z - now; n = Math.max(0, now < a ? a - now : left); t = now < a ? (n === 1 ? 'day to the start' : 'days to the start') : left < 0 ? 'It is over' : left === 0 ? 'Last day' : left === 1 ? 'day left' : 'days left'; s = dayText(c.from) + ' to ' + dayText(c.to); p = (now - a + 1) / (z - a + 1); }
+  else { const isk = c.what === 'isk', sum = campSum('c', 'corp'), done = isk ? Math.floor(sum.k.isk / 1e9) : sum.cls[Math.max(0, CLASSES.findIndex((x) => x[0] === c.what))][0]; n = Math.max(0, c.goal - done); t = n ? whatName(c.what, n) + ' to go' : 'Target reached'; s = count(done) + ' of ' + count(c.goal) + (n ? '' : ' ' + whatName(c.what, c.goal)) + ' down' + (CP.who === 'alli' ? ' by our corp' : ''); p = done / c.goal; }
+  $('goalN').textContent = count(n); $('goalT').textContent = t; $('goalS').textContent = s; $('goalB').style.width = 100 * Math.max(0, Math.min(1, p)) + '%';
+}
+function campRender() {
+  const s = campSum(CP.per, CP.who), sum = s.k.isk + s.l.isk, set = (k) => (v) => { CP[k] = v; campKeep(); campRender(); };
+  press($('campWho'), [['corp', 'Our corp'], ['alli', 'Alliance']], CP.who, set('who')); press($('campDays'), [...(CP.camp ? [['c', CP.camp.name]] : []), [7, '7 days'], [30, '30 days'], [90, '90 days']], CP.per, set('per')); $('campDays').classList.toggle('named', !!CP.camp);
+  $('campWhen').textContent = CP.per === 'c' ? campDates() : 'The last ' + CP.per + ' days'; const e = $('campEdit'); e.hidden = !CP.edit || !!(CP.camp && CP.per !== 'c'); e.textContent = CP.camp ? 'Edit' : 'Name a campaign';
+  $('campN').textContent = count(s.k.n); $('campNL').textContent = count(s.l.n); $('campScore').classList.toggle('xl', [7, 30, 90, 'c'].some((x) => ['corp', 'alli'].some((w) => { const t = campSum(x, w); return t.k.n > 999 || t.l.n > 999; }))); /* one size for every tab, so that it does not jump */
+  $('campK').textContent = iskBig(s.k.isk); $('campKs').textContent = 'destroyed, ' + many(s.k.pods, 'pod'); $('campL').textContent = iskBig(s.l.isk); $('campLs').textContent = 'lost, ' + many(s.l.pods, 'pod');
+  $('campBar').style.width = (sum ? 100 * s.k.isk / sum : 50) + '%'; goalRender();
+  const ul = $('campCls'); ul.textContent = ''; let some = false;
+  CLASSES.forEach((c, i) => { const [k, l] = s.cls[i]; if (!k && !l) return; some = true; const li = mk('li'), b = mk('button'), ic = mk('span', 'ic'); b.type = 'button'; b.dataset.c = c[0]; ic.style.setProperty('--m', 'url("art/c' + c[3] + '.png")'); ic.setAttribute('aria-hidden', 'true'); b.append(ic, mk('span', 'n', count(k)), mk('span', 'c', c[1])); if (l) b.append(mk('span', 'x', count(l) + ' lost')); b.addEventListener('click', () => klOpen(i, !k)); li.append(b); ul.append(li); });
+  $('campClsH').hidden = !some; const now = CP.data ? CP.data.at / 1000 : Date.now() / 1000, from = CP.per === 'c' ? dayNo(CP.camp.from) * DAY : now - CP.per * DAY, first = CP.per === 'c' && CP.own && CP.own.first ? CP.own.first * DAY : 0, late = CP.who === 'alli' && from < ALLI_FROM;
+  const t = CP.busy ? '' : CP.per === 'c' && !CP.own ? 'The numbers of this campaign could not be read. Open the page again in a minute.' : late ? 'The alliance is counted from 15 December.' : first > from + 7 * DAY ? 'Counted from ' + longDay(first) + '.' : ''; $('campNote').hidden = !t; $('campNote').textContent = t;
+  $('camp').hidden = false;
+}
+function campWait(on) { CP.busy = on; $('camp').classList.toggle('wait', on); $('camp').setAttribute('aria-busy', String(on)); }
+function campRoom() { /* somebody is logged in: its place is kept from the start, so the list does not move under a finger when the numbers come */
+  try { if (!JSON.parse(localStorage.getItem('nbo.auth') || 'null').rt) return; } catch (_) { return; }
+  campChoice(); campWait(true); CP.data = { at: Date.now(), rows: [] }; campRender();
+}
+async function relayCamp(body) { /* the named campaign: read, or set by FC and Admin */
+  const u = (CFG.relayUrl || '').replace(/\/$/, ''), h = await intelHead(); if (!u || !h.Authorization) throw new Error('no login'); if (body) h['Content-Type'] = 'application/json';
+  const r = await fetch(u + '/r/n8rth/camp', { method: body ? 'POST' : 'GET', cache: 'no-store', headers: h, body: body ? JSON.stringify(body) : undefined }); let j = null; try { j = await r.json(); } catch (_) { /* no answer in words */ }
+  if (!r.ok) { const e = new Error(j && j.error || 'HTTP ' + r.status); e.status = r.status; throw e; } CP.camp = j.camp && j.camp.name && dayNo(j.camp.from) > 0 ? j.camp : null; CP.edit = !!j.edit;
+}
+async function ownLoad() { /* the counters of the campaign's own days */
+  CP.own = null; if (!CP.camp) return; const a = dayNo(CP.camp.from), z = Math.max(a, CP.camp.to ? dayNo(CP.camp.to) : today()), u = (CFG.intelUrl || '').replace(/\/$/, '');
+  try { const d = await jget(u + '/api/v1/ours/classes?from=' + a + '&to=' + z, { headers: await intelHead() }); if (Array.isArray(d.rows) && 'first' in d) CP.own = d; } catch (_) { /* campRender says it */ }
+}
+async function campLoad() { /* no login, an older server or no answer: the section goes away; the fight list below says what is wrong */
+  let ok = false;
+  try {
+    const u = (CFG.intelUrl || '').replace(/\/$/, ''), h = await intelHead(); if (!u || !h.Authorization) return;
+    const [d] = await Promise.all([jget(u + '/api/v1/ours/classes', { headers: h }), relayCamp().catch(() => { CP.camp = null; CP.edit = false; })]); if (!Array.isArray(d.rows) || (!d.rows.length && !CP.camp && !CP.edit)) return;
+    CP.data = d; campChoice(); await ownLoad(); campWait(false); campRender(); ok = true;
+  } catch (_) { /* see above */ } finally { if (!ok) $('camp').hidden = true; }
+}
+/* ---------- the form ---------- */
+const CF = { mode: 'goal', end: 0 };
+function cfMode(m) { CF.mode = m; press($('cfMode'), [['date', 'On a date'], ['goal', 'At a target']], m, cfMode); $('cfDate').hidden = m !== 'date'; $('cfGoal').hidden = m === 'date'; }
+function cfOpen() {
+  const c = CP.camp || { name: '', from: isoDay(today()), to: '', goal: 100, what: 'dread' }, w = $('cfW'); w.textContent = ''; for (const [k, n] of [...CLASSES.map((x) => [x[0], x[1]]), ['isk', 'Billion ISK']]) { const o = mk('option', '', n); o.value = k; w.append(o); }
+  $('cfN').value = c.name; $('cfA').value = c.from; $('cfA').min = CP.camp && dayNo(c.from) < today() - 89 ? c.from : isoDay(today() - 89); $('cfZ').value = c.to || isoDay(Math.max(today(), dayNo(c.from)) + 30); $('cfG').value = c.goal || 100; w.value = c.what || 'dread'; cfMode(c.to ? 'date' : 'goal');
+  $('cfErr').hidden = true; $('cfEnd').hidden = !CP.camp; $('cfEnd').textContent = 'End this campaign'; CF.end = 0; show('cf');
+}
+const CF_WHY = { bad_name: 'Give it a name of at least two letters.', bad_start: 'It can start at most 89 days back, or 90 days from now.', bad_end: 'The last day has to come after the start, at most 400 days later.', bad_goal: 'The target has to be a whole number, 1 or more.', not_found: 'Only FC and Admin can set the campaign.' };
+async function cfSend(body) {
+  const e = $('cfErr'), ok = $('cfOk'), end = $('cfEnd'); e.hidden = true; ok.disabled = end.disabled = true;
+  try { await relayCamp(body); CP.per = CP.camp ? 'c' : 30; campKeep(); campWait(true); campRender(); if (!$('cf').hidden) home(); await ownLoad(); campWait(false); campRender(); }
+  catch (x) { e.hidden = false; e.textContent = CF_WHY[x.message] || 'It was not saved (' + (x.message || x) + '). Try again.'; } finally { ok.disabled = end.disabled = false; }
+}
+function cfSave() {
+  const b = { name: $('cfN').value.trim(), from: $('cfA').value }, date = CF.mode === 'date'; if (date) b.to = $('cfZ').value; else { b.to = ''; b.goal = Number($('cfG').value); b.what = $('cfW').value; }
+  const bad = b.name.length < 2 ? 'bad_name' : !(dayNo(b.from) > 0) ? 'bad_start' : date && !(dayNo(b.to) >= dayNo(b.from)) ? 'bad_end' : !date && !(Number.isInteger(b.goal) && b.goal > 0) ? 'bad_goal' : ''; if (bad) { $('cfErr').hidden = false; $('cfErr').textContent = CF_WHY[bad]; return; }
+  cfSend(b);
+}
+function cfEnd() { if (Date.now() - CF.end > 6000) { CF.end = Date.now(); $('cfEnd').textContent = 'Press again to end it'; return; } cfSend({ clear: true }); }
+const KL = { i: 0, loss: false, sort: 'new', kills: [], cap: false, seq: 0 };
+const KILL_CAP = 400, mineOf = (k) => k[7] || [k[6].length, k[6].reduce((s, p) => s + p[2], 0)], /* how many of ours, and their damage */ share = (d, all) => (all > 0 ? (100 * d / all).toFixed(1) : '0') + '%', nameOr = (id, no) => NAMES.get(+id) || (id ? no : '');
+const sysOf = (id) => (byId.has(+id) ? nameOf[byId.get(+id)] : 'System ' + id), victim = (k) => nameOr(k[5][0], 'Pilot ' + k[5][0]) || nameOr(k[5][1], 'Corporation ' + k[5][1]) || 'Nobody';
+function klRange() { const now = Math.floor(Date.now() / 1000); if (CP.per !== 'c') return [Math.floor(CP.data.at / 1000) - CP.per * DAY, now]; const c = CP.camp; return [dayNo(c.from) * DAY, c.to ? Math.min(now, (dayNo(c.to) + 1) * DAY - 1) : now]; }
+function klOpen(i, loss) { KL.i = i; KL.loss = !!loss; KL.sort = 'new'; show('kl'); klLoad(); }
+function klHead() {
+  const c = CLASSES[KL.i], s = campSum(CP.per, CP.who).cls[KL.i], l = KL.loss, whole = KL.kills.length && !KL.cap && klRange()[0] >= Date.now() / 1000 - 89 * DAY, n = whole ? KL.kills.length : s[l ? 1 : 0], isk = whole ? KL.kills.reduce((t, k) => t + k[3], 0) : s[l ? 3 : 2], other = s[l ? 0 : 1];
+  $('klH').textContent = count(n) + ' ' + lower(c, n) + (l ? ' lost' : ''); $('klSum').textContent = n ? iskBig(isk) : ''; $('kl').classList.toggle('loss', l); $('klSub').textContent = perText() + (CP.who === 'alli' ? ', the whole alliance' : '');
+  press($('klSide'), [[false, 'Killed ' + count(l ? other : n)], [true, 'Lost ' + count(l ? n : other)]], l, (v) => { if (v !== KL.loss) { KL.loss = v; klLoad(); } }); press($('klSort'), [['new', 'Newest'], ['isk', 'Biggest']], KL.sort, (v) => { KL.sort = v; klDraw(); });
+}
+async function klLoad() {
+  const my = ++KL.seq, c = CLASSES[KL.i], [from, to] = klRange(), ids = [...SHIPS].filter(([, x]) => c.indexOf(x[1], 4) > 0).map(([id]) => id), say = $('klSay'), u = (CFG.intelUrl || '').replace(/\/$/, '');
+  KL.kills = []; KL.cap = false; klHead(); $('klList').textContent = ''; $('klTop').hidden = true; say.hidden = false; say.textContent = 'Loading…';
+  try {
+    const j = await jget(u + '/api/v1/ours/kills?ships=' + ids.join() + '&from=' + from + '&to=' + to + '&who=' + CP.who + '&loss=' + (KL.loss ? 1 : 0), { headers: await intelHead() }); if (my !== KL.seq) return; if (!Array.isArray(j.kills)) throw new Error('bad answer');
+    KL.kills = j.kills.filter((k) => k[1] >= from && k[1] <= to); KL.cap = j.kills.length >= KILL_CAP;
+  } catch (e) { if (my !== KL.seq) return; say.textContent = e && e.status === 429 ? 'Too many lists were asked for just now. Try again later.' : 'The kills could not be read from the intel server (' + (e && e.message || e) + ').'; return; }
+  const old = CP.per === 'c' && from < Date.now() / 1000 - 90 * DAY; say.textContent = !KL.kills.length ? 'Nothing here in this time.' : KL.cap ? 'The newest ' + KILL_CAP + ' are listed.' : old ? 'Kills older than 90 days are counted, but no longer listed.' : ''; say.hidden = !say.textContent;
+  klHead(); klDraw(); await namesFor(KL.kills.flatMap((k) => [k[5][0] || k[5][1]])); if (my === KL.seq) klNames();
+}
+function klNames() { for (const e of $('kl').querySelectorAll('[data-who]')) { const n = NAMES.get(+e.dataset.who); if (n) e.textContent = n; } } /* the list stands before the names come */
+const whoEl = (tag, cls, id, no) => { const e = mk(tag, cls, nameOr(id, no) || no); if (id) e.dataset.who = id; return e; };
+function klDraw() {
+  const box = $('klList'), ks = [...KL.kills].sort((a, b) => (KL.sort === 'new' ? b[1] - a[1] : b[3] - a[3])), top = [...KL.kills].sort((a, b) => b[3] - a[3])[0], sums = new Map(); box.textContent = '';
+  for (const k of ks) { const d = longDay(k[1]), e = sums.get(d) || [0, 0]; e[0]++; e[1] += k[3]; sums.set(d, e); }
+  let day = '', ul = null; for (const k of ks) { const d = longDay(k[1]); if (!ul || (KL.sort === 'new' && d !== day)) { day = d; if (KL.sort === 'new') { const h = mk('div', 'day'); h.append(mk('b', '', d), mk('span', '', sums.get(d)[0] + ' for ' + iskBig(sums.get(d)[1]))); box.append(h); } ul = mk('ul'); box.append(ul); } ul.append(klRow(k)); }
+  const t = $('klTop'); t.hidden = !top || KL.kills.length < 2; if (t.hidden) return; t.textContent = ''; t.className = 'card' + (KL.loss ? ' l' : '');
+  const tx = mk('span', 'tx'), w = mk('span'), at = mk('span'); at.append(document.createTextNode(sysOf(top[2]) + ', ' + longDay(top[1]))); const nm = mk('span', 'w', shipName(top[5][3]) + ', '); nm.append(whoEl('span', '', top[5][0] || top[5][1], victim(top)));
+  w.append(mk('span', 'v', iskBig(top[3])), mk('br'), nm, mk('br'), at); tx.append(mk('span', 'hd', KL.loss ? 'The costliest' : 'The big one'), w); t.append(tx, pic('pc', top[5][3]));
+  t.onclick = () => { const r = box.querySelector('[data-k="' + top[0] + '"]'); if (r.getAttribute('aria-expanded') !== 'true') r.click(); r.scrollIntoView({ block: 'start' }); r.focus({ preventScroll: true }); };
+}
+function klRow(k) {
+  const li = mk('li'), b = mk('button', 'row'), n = mk('span', 'dn'), s = mk('small'), d = mk('span', 'di', iskBig(k[3])); b.type = 'button'; b.dataset.k = k[0]; b.setAttribute('aria-expanded', 'false');
+  s.append(whoEl('span', '', k[5][0] || k[5][1], victim(k)), document.createTextNode(', ' + sysOf(k[2]) + ', ' + (KL.sort === 'new' ? hh(k[1]) : longDay(k[1])))); n.append(mk('b', '', shipName(k[5][3])), s); d.append(mk('small', '', KL.loss ? many(k[4], 'pilot') : mineOf(k)[0] + ' of ours')); b.append(pic('dp', k[5][3]), n, d);
+  b.addEventListener('click', () => { const was = b.getAttribute('aria-expanded') === 'true'; for (const o of $('klList').querySelectorAll('.kc')) { o.previousSibling.setAttribute('aria-expanded', 'false'); o.remove(); } if (was) return; b.setAttribute('aria-expanded', 'true'); b.after(killCard(k)); });
+  li.append(b); return li;
+}
+function killCard(k) {
+  const [id, t, sid, isk, n, v, ps] = k, f = HULL.get(+v[3]), x = mk('div', 'kc'), kp = mk('div', 'kp'), box = mk('div', 'in'), kt = mk('div', 'kt'), a = mk('div'), b = mk('div'), org = mk('div'), [ours, mine] = mineOf(k);
+  kp.append(pic('', v[3]).firstChild); if (FACT[f]) { const c = mk('img', 'crest0'); c.alt = FACT[f][0]; c.src = 'art/f' + f + '.png'; kp.append(c); }
+  org.append(whoEl('span', '', v[1], 'Corporation ' + v[1])); if (v[2]) org.append(document.createTextNode(', '), whoEl('span', '', v[2], 'Alliance ' + v[2]));
+  a.append(whoEl('div', 'vn', v[0] || v[1], victim(k)), org, mk('div', '', sysOf(sid) + ', ' + longDay(t) + ', ' + hh(t) + ' EVE')); b.append(mk('div', 'vi', iskBig(isk)), document.createTextNode('ISK')); kt.append(a, b);
+  const ul = mk('ul', 'w'), row = (p) => { const li = mk('li'), dn = mk('span', 'dn'), nm = mk('b'), d = mk('span', 'di', count(p[2])); nm.append(whoEl('span', '', p[0], p[0] ? 'Pilot ' + p[0] : 'No pilot')); if (p[3]) nm.append(mk('span', 'fbt', 'Final blow')); dn.append(nm, mk('small', '', p[1] ? shipName(p[1]) : 'Ship not known')); d.append(mk('small', '', share(p[2], v[4]))); li.append(pic('dp', SHIPS.has(+p[1]) ? p[1] : 0), dn, d); return li; };
+  for (const p of ps.slice(0, 5)) ul.append(row(p));
+  const go = mk('div', 'hrow'), out = (cls, text, href) => { const l = link(cls, text, href); l.target = '_blank'; l.rel = 'noopener'; return l; };
+  if (ps.length > 5) { const all = mk('button', 'hb', ours > ps.length ? 'Show the top ' + ps.length : 'Show all ' + ps.length); all.type = 'button'; all.addEventListener('click', () => { for (const p of ps.slice(5)) ul.append(row(p)); const first = ul.children[5]; first.tabIndex = -1; first.focus({ preventScroll: true }); all.remove(); }); go.append(all); }
+  go.append(link('hb pri', 'The battle report', reportHref(t - 1800, t + 1800, [sid])), out('hb', 'zKillboard', 'https://zkillboard.com/kill/' + id + '/'));
+  box.append(kt, mk('h3', '', KL.loss ? 'Who did it' : 'Who of ours was on it'), mk('div', 'dsub', KL.loss ? (n > ps.length ? 'The ' + ps.length + ' with the most damage, of ' + n + ' pilots' : many(n, 'pilot')) : ours + ' of ' + many(n, 'pilot') + ', ' + count(mine) + ' damage, ' + share(mine, v[4]) + ' of the kill'), ul, go); x.append(kp, box);
+  namesFor([...v.slice(0, 3), ...ps.map((p) => p[0])]).then(klNames); return x;
 }
 /* ---------- 0.17.48: Follow me (roam report) ---------- */
 const FM = { pil: new Map(), full: null, key: '', busy: false, tmr: 0 };
@@ -247,91 +625,21 @@ async function fmAddNames() { /* names -> character IDs at EVE */
 function fmOpen() {
   if (!FM.pil.size) for (const [id, name] of myChars()) { FM.pil.set(id, name); break; } /* "follow me": start with the character logged in on the map */
   const w = win(); if (w && $('fA').value && $('fB').value) fmSetWin(w[0], w[1]); else if (!fmWin()) { const n = Math.floor(Date.now() / 1000); fmSetWin(n - 3 * 3600, n); }
-  $('s1').hidden = true; $('camp').classList.add('away'); $('s3').hidden = false; window.scrollTo(0, 0); fmRender();
+  show('s3'); fmRender();
 }
-/* ---------- step 1 ---------- */
-function renderDays() {
-  const box = $('days'); box.textContent = '';
-  const who = $('who'); who.textContent = ''; who.hidden = !HASCORP; /* 0.17.43: whole alliance, or only fights our corporation was in */
-  for (const [k, label] of [['alli', 'Alliance'], ['corp', 'Our corp']]) { const b = mk('button', 'chip', label); b.type = 'button'; b.setAttribute('aria-pressed', String(k === WHO)); b.addEventListener('click', () => { if (k === WHO) return; WHO = k; try { localStorage.setItem('nbo.build.who', k); } catch (_) { /* storage blocked */ } SHOWALL = false; applyWho(); }); who.append(b); }
-  for (const d of [3, 7, 14]) { const b = mk('button', 'chip', 'Last ' + d + ' days'); b.type = 'button'; b.setAttribute('aria-pressed', String(d === DAYS)); b.addEventListener('click', () => { if (d !== DAYS) { DAYS = d; SHOWALL = false; loadFights(); } }); box.append(b); }
-}
-function renderFights() {
-  const box = $('fights'); box.textContent = '';
-  const w = win(), LIST = w ? FIGHTS.filter((f) => f.t1 >= w[0] && f.t0 <= w[1]) : FIGHTS, big = LIST.filter((f) => f.n >= 3), shown = SHOWALL || !big.length || w ? LIST : big;
-  for (const f of shown.slice(0, 40)) {
-    const names = [...f.sys].sort((a, b) => b[1] - a[1]).map((x) => nameOf[x[0]]), b = mk('button', 'fight'); b.type = 'button';
-    b.append(mk('b', '', names.slice(0, 2).join(' + ') + (names.length > 2 ? ' +' + (names.length - 2) : '')));
-    b.append(mk('span', 'when', dd(f.t0) + ' · ' + hh(f.t0) + '–' + hh(f.t1) + ' EVE'));
-    const n = mk('div', 'nums'); n.append(mk('span', 'won', f.won + ' killed'), document.createTextNode(' · '), mk('span', 'lost', f.lost + ' lost'), document.createTextNode(' · '), mk('span', 'isk', iskText(f.iskWon + f.iskLost)));
-    b.append(n); b.addEventListener('click', () => pick(f)); box.append(b);
-  }
-  const m = $('more'), hidden = LIST.length - big.length;
-  m.hidden = SHOWALL || !big.length || hidden <= 0 || !!w; m.textContent = 'Show ' + hidden + ' smaller fights';
-  const corp = WHO === 'corp' && HASCORP;
-  $('fX').hidden = !w; const oldW = w && w[0] < Date.now() / 1000 - 14 * 86400;
-  $('s1sub').textContent = w ? (LIST.length ? LIST.length + ' fight' + (LIST.length === 1 ? '' : 's') + ' between ' + dd(w[0]) + ' ' + hh(w[0]) + ' and ' + hh(w[1]) + ' EVE. Tap one.' : (oldW ? 'That is older than the 14 days the list covers.' : 'No fights in that time.') + ' Use "Build from this date and time" below, or paste a zKillboard link.') : FIGHTS.length ? (corp ? 'Fights our corp was in' : 'Our alliance\'s fights') + ', newest first. Tap one.' : 'No fights ' + (corp ? 'with our corp in them' : 'of our alliance') + ' in the last ' + DAYS + ' days.';
-}
-function applyWho() { /* corp: keep only kills with our corporation on them (as victim, or among our attackers) */
-  ROWS = WHO === 'corp' && HASCORP ? ALLROWS.filter((r) => Array.isArray(r[5]) && r[5].includes(CORP)) : ALLROWS;
-  FIGHTS = group(ROWS); renderDays(); renderFights();
-}
-async function loadFights() {
-  renderDays(); $('s1err').hidden = true; $('fights').textContent = '';
-  try {
-    const u = (CFG.intelUrl || '').replace(/\/$/, ''); if (!u) throw new Error('no intel server is set on this copy of the page');
-    const j = await jget(u + '/api/v1/ours?days=' + DAYS, { headers: await intelHead() }); if (!Array.isArray(j.kills)) throw new Error('bad answer');
-    ALLI = +j.alliance || 0; ALLROWS = j.kills; HASCORP = j.kills.some((r) => Array.isArray(r[5])); applyWho();
-  } catch (e) { const x = $('s1err'); x.hidden = false; if (e && (e.status === 401 || e.status === 403)) { x.textContent = (e.status === 401 ? 'The list of our fights needs your EVE login. Press "Back to map", log in there, then open this page again.' : 'The list of our fights is for pilots of The Northerners only.') + ' You can still paste a zKillboard link below.'; return; }
-    x.textContent = 'Our fights could not be read from the intel server (' + (e && e.message || e) + '). You can still paste a zKillboard link below.'; }
-}
-const zkParse = (str) => { str = String(str || ''); const k = /zkillboard\.com\/kill\/(\d{3,12})/.exec(str) || /^k(\d{3,12})$/.exec(str); if (k) return 'k' + k[1]; const m = /(\d{8})\D+(\d{12})\b/.exec(str); return m ? m[1] + '-' + m[2] : null; };
-function pasteGo() { const z = zkParse($('zkin').value), x = $('s1err'); if (!z) { x.hidden = false; x.textContent = 'That is not a zKillboard link. Use a related link (zkillboard.com/related/30003978/202612132000/) or a single kill link (zkillboard.com/kill/140467806/).'; return; } location.href = 'report.html?zk=' + z; }
-/* ---------- the campaign: our server adds up kills and losses per ship type, this page sorts the types into classes ---------- */
-const CLASSES = [['Black Ops', 'battleship', 'Black Ops'], ['Bombers', 'frigate', 'Stealth Bomber'], ['Recons', 'cruiser', 'Force Recon Ship', 'Combat Recon Ship'], ['Dreadnoughts', 'capital', 'Dreadnought', 'Lancer Dreadnought'],
-  ['Carriers', 'supercapital', 'Carrier'], ['Force Auxiliaries', 'fax', 'Force Auxiliary'], ['Supercarriers', 'supercarrier', 'Supercarrier'], ['Titans', 'titan', 'Titan'],
-  ['Rorquals', 'industrialcommand', 'Capital Industrial Ship'], ['Freighters', 'freighter', 'Freighter'], ['Jump Freighters', 'freighter', 'Jump Freighter'], ['Haulers', 'industrial', 'Hauler', 'Blockade Runner', 'Deep Space Transport']];
-const ALLI_FROM = 1797292800; /* 15 December 2026: before it only our corporation's kills were collected */
-const CP = { data: null, cls: null, who: 'corp', days: 30 };
-try { const o = JSON.parse(localStorage.getItem('nbo.camp') || '{}'); if (o.who === 'alli') CP.who = 'alli'; if ([7, 90].includes(o.days)) CP.days = o.days; } catch (_) { /* storage blocked */ }
-const iskBig = (v) => (v >= 999.5e9 ? (v / 1e12).toFixed(2) + 't' : iskText(v));
-function campSum() { /* {k, l} ships, pods and ISK, and per class [killed, lost] */
-  const age = { 7: 0, 30: 1, 90: 2 }[CP.days], z = () => ({ n: 0, pods: 0, isk: 0 }), s = { k: z(), l: z(), cls: CLASSES.map(() => [0, 0]) };
-  for (const [a, loss, ship, mine, n, isk] of CP.data.rows) { if (a > age || (CP.who === 'corp' && !mine)) continue; const g = CP.cls.get(+ship), t = loss ? s.l : s.k; t.isk += isk; if (g === 'Capsule') t.pods += n; else if (g) t.n += n; /* structures and the like: their ISK only */ const i = CLASSES.findIndex((c) => c.indexOf(g, 2) > 0); if (i >= 0) s.cls[i][loss ? 1 : 0] += n; }
-  return s;
-}
-function campRender() {
-  const s = campSum(), many = (n, w) => n.toLocaleString('en-GB') + ' ' + w + (n === 1 ? '' : 's'), sum = s.k.isk + s.l.isk;
-  const chips = (box, list, cur, set) => { box.textContent = ''; for (const [v, label] of list) { const b = mk('button', 'chip', label); b.type = 'button'; b.setAttribute('aria-pressed', String(v === cur)); b.addEventListener('click', () => { set(v); try { localStorage.setItem('nbo.camp', JSON.stringify({ who: CP.who, days: CP.days })); } catch (_) { /* storage blocked */ } campRender(); [...box.children].find((x) => x.getAttribute('aria-pressed') === 'true').focus(); }); box.append(b); } };
-  chips($('campWho'), [['corp', 'Our corp'], ['alli', 'Alliance']], CP.who, (v) => { CP.who = v; }); chips($('campDays'), [[7, '7 days'], [30, '30 days'], [90, '90 days']], CP.days, (v) => { CP.days = v; });
-  $('campK').textContent = iskBig(s.k.isk); $('campKs').textContent = 'ISK killed · ' + many(s.k.n, 'ship') + ', ' + many(s.k.pods, 'pod');
-  $('campL').textContent = iskBig(s.l.isk); $('campLs').textContent = 'ISK lost · ' + many(s.l.n, 'ship') + ', ' + many(s.l.pods, 'pod');
-  $('campBar').style.width = (sum ? 100 * s.k.isk / sum : 50) + '%';
-  const ul = $('campCls'); ul.textContent = '';
-  CLASSES.forEach((c, i) => { const [k, l] = s.cls[i], li = mk('li', k || l ? '' : 'none'), ic = mk('i'), d = mk('div'); ic.style.setProperty('--m', 'url("art/c' + c[1] + '.png")'); ic.setAttribute('aria-hidden', 'true'); d.append(mk('b', '', k.toLocaleString('en-GB'))); if (l) d.append(mk('em', '', l.toLocaleString('en-GB') + ' lost')); d.append(mk('span', '', c[0])); li.append(ic, d); ul.append(li); });
-  const late = CP.who === 'alli' && CP.data.at / 1000 - CP.days * 86400 < ALLI_FROM; $('campNote').hidden = !late; $('campNote').textContent = 'The alliance is counted from 15 December.';
-  $('camp').hidden = false;
-}
-function campWait(on) { $('camp').classList.toggle('wait', on); }
-function campRoom() { /* somebody is logged in: its place is kept from the start, so the fight list does not move under a finger when the numbers come */
-  try { if (!JSON.parse(localStorage.getItem('nbo.auth') || 'null').rt) return; } catch (_) { return; }
-  CP.cls = new Map(); CP.data = { at: Date.now(), rows: [] }; campRender(); campWait(true);
-}
-async function campLoad() { /* no login, an older server or no answer: the section goes away; the fight list below says what is wrong */
-  let ok = false;
-  try {
-    const u = (CFG.intelUrl || '').replace(/\/$/, ''), h = await intelHead(); if (!u || !h.Authorization) return;
-    const [d, t] = await Promise.all([jget(u + '/api/v1/ours/classes', { headers: h }), jget('data/ships.json')]); if (!Array.isArray(d.rows) || !d.rows.length) return;
-    CP.cls = new Map(t.ships.map((x) => [x[0], t.groups[x[3]]])); CP.data = d; campWait(false); campRender(); ok = true;
-  } catch (_) { /* see above */ } finally { if (!ok) $('camp').hidden = true; }
+function customGo() { /* no fight picked: the check screen with this window and no systems */
+  let w = win(); if (!w) { const n = Math.floor(Date.now() / 1000); w = [n - 2 * 3600, n]; } else if (!$('fB').value && !$('fA').value) w = [w[0], w[0] + 2 * 3600]; else if (!$('fB').value) w[1] = w[0] + 2 * 3600; else if (!$('fA').value) w[0] = Math.max(w[0], w[1] - 2 * 3600);
+  C.f = { sys: new Map(), custom: true }; C.sys = []; C.t0 = Math.floor(w[0]); C.t1 = Math.floor(w[1]); C.all = false; C.full = null; C.fullFail = false; C.side = 0; $('allK').checked = false; $('addIn').value = ''; $('sug').textContent = '';
+  show('s2'); render2(); loadFull();
 }
 /* ---------- step 2 ---------- */
 function pick(f) {
   C.f = f; C.sys = [...f.sys].sort((a, b) => b[1] - a[1]).map((x) => x[0]); C.t0 = f.t0; C.t1 = f.t1; C.all = false; C.full = null; C.fullFail = false; C.side = 0; $('allK').checked = false; $('addIn').value = ''; $('sug').textContent = '';
-  $('s1').hidden = true; $('camp').classList.add('away'); $('s2').hidden = false; window.scrollTo(0, 0); render2(); loadFull();
+  show('s2'); render2(); loadFull();
 }
+C.rows = () => (FOUND.rows && FOUND.rows.length > ALLROWS.length ? FOUND.rows : ALLROWS); /* the longest list we have */
 const inWin = (t) => t >= C.t0 - 60 && t <= C.t1 + 60;
-const sysCount = (i) => { let n = 0; for (const r of ROWS) if (byId.get(+r[2]) === i && inWin(r[1])) n++; return n; };
+const sysCount = (i) => { let n = 0; for (const r of C.rows()) if (byId.get(+r[2]) === i && inWin(r[1])) n++; return n; };
 function render2() {
   const sc = $('sysChips'); sc.textContent = '';
   for (const i of C.sys) {
@@ -371,9 +679,9 @@ async function loadFull() {
   try {
     if (need1 - need0 > MAXWIN) throw new Error('window too long');
     const u = (CFG.intelUrl || '').replace(/\/$/, ''), j = await jget(u + '/api/v1/ours/full?from=' + from + '&to=' + Math.min(to, from + MAXWIN));
-    if (C.f !== f) return; C.full = Array.isArray(j.kills) ? j.kills : []; C.fullFrom = from; C.fullTo = Math.min(to, from + MAXWIN); ALLI = +j.alliance || ALLI;
+    if (C.f === f) { C.full = Array.isArray(j.kills) ? j.kills : []; C.fullFrom = from; C.fullTo = Math.min(to, from + MAXWIN); ALLI = +j.alliance || ALLI; }
   } catch (_) { if (C.f === f) { C.full = null; C.fullFrom = C.fullTo = 0; C.fullFail = true; } }
-  C.fullBusy = false; if (C.f === f) sides();
+  C.fullBusy = false; if (C.f) sides(); /* another fight was opened meanwhile: this asks for that one */
 }
 async function sides() {
   const box = $('sides'); if (!C.full) { box.textContent = C.fullFail ? 'The sides could not be worked out (the intel server did not answer). The report will still work them out.' : 'Working out the sides…'; if (!C.fullBusy && !C.fullFail) loadFull(); return; }
@@ -386,30 +694,35 @@ async function sides() {
 }
 let tmr = 0;
 function shift(which, d) { const t = which ? C.t1 : C.t0; if (which) C.t1 = t + d; else C.t0 = t + d; render2(); clearTimeout(tmr); tmr = setTimeout(loadFull, 700); }
+function unfold(btn, box) { btn.addEventListener('click', () => { const open = box.hidden; box.hidden = !open; btn.setAttribute('aria-expanded', String(open)); }); }
 async function start() {
+  if (history.state && history.state.v) history.replaceState(null, '');
   try {
-    CFG = await jget('data/config.json'); U = await jget('data/universe.json'); if (+CFG.corpId > 0) CORP = +CFG.corpId;
+    [CFG, U] = await Promise.all([jget('data/config.json'), jget('data/universe.json'), shipsRead().catch(() => { /* without the ships: numbers instead of names, no pictures */ })]); if (+CFG.corpId > 0) CORP = +CFG.corpId;
     U.systems.forEach((s, i) => { byId.set(s[0], i); idOf.push(s[0]); nameOf.push(s[1]); adj.push([]); });
     for (const [a, b] of U.gates) { adj[a].push(b); adj[b].push(a); }
-  } catch (e) { const x = $('s1err'); x.hidden = false; x.textContent = 'The page could not start (' + (e && e.message || e) + ').'; return; }
-  for (const id of ['fD', 'fA', 'fB']) $(id).addEventListener('input', onRange);
-  $('fX').addEventListener('click', () => { for (const id of ['fD', 'fA', 'fB']) $(id).value = ''; renderFights(); });
+  } catch (e) { const x = $('s1err'); x.hidden = false; $('s1sub').textContent = ''; x.textContent = 'The page could not start (' + (e && e.message || e) + ').'; return; }
+  unfold($('wTimeGo'), $('wTime')); unfold($('wZkGo'), $('wZk'));
+  $('toHunts').addEventListener('click', () => { const far = $('home').hidden, go = () => $('hunts').scrollIntoView({ block: 'start' }); if (far) { home(); setTimeout(go, 150); } /* after the browser has gone back */ else go(); });
+  for (const id of ['fD', 'fA', 'fB']) $(id).addEventListener('input', () => { clearTimeout(FOUND.tmr); FOUND.tmr = setTimeout(onRange, 250); });
+  $('fX').addEventListener('click', () => { for (const id of ['fD', 'fA', 'fB']) $(id).value = ''; onRange(); });
   $('custom').addEventListener('click', customGo);
-  $('fmGo').addEventListener('click', fmOpen); $('fmAdd').addEventListener('click', fmAddNames); $('fmBack').addEventListener('click', () => { $('s3').hidden = true; $('camp').classList.remove('away'); $('s1').hidden = false; window.scrollTo(0, 0); });
+  $('fmGo').addEventListener('click', fmOpen); $('fmAdd').addEventListener('click', fmAddNames);
   for (const id of ['fmD', 'fmA', 'fmB']) $(id).addEventListener('input', fmRender);
-  $('fmBuild').addEventListener('click', (e) => { if ($('fmBuild').getAttribute('aria-disabled') === 'true') e.preventDefault(); });
-  for (const [lab, h] of [['Last 2 hours', 2], ['Last 4 hours', 4], ['Last 8 hours', 8]]) { const b = mk('button', 'chip', lab); b.type = 'button'; b.addEventListener('click', () => { const n = Math.floor(Date.now() / 1000); fmSetWin(n - h * 3600, n); fmRender(); }); $('fmQuick').append(b); }
+  for (const [lab, h] of [['Last 2 hours', 2], ['Last 4 hours', 4], ['Last 8 hours', 8]]) { const b = mk('button', '', lab); b.type = 'button'; b.addEventListener('click', () => { const n = Math.floor(Date.now() / 1000); fmSetWin(n - h * 3600, n); fmRender(); }); $('fmQuick').append(b); }
+  for (const id of ['fmBuild', 'build']) $(id).addEventListener('click', (e) => { if ($(id).getAttribute('aria-disabled') === 'true') e.preventDefault(); });
+  for (const id of ['fmBack', 'back', 'klBack', 'cfNo']) $(id).addEventListener('click', home);
+  $('campEdit').addEventListener('click', cfOpen); $('cfOk').addEventListener('click', cfSave); $('cfEnd').addEventListener('click', cfEnd);
   if (new URLSearchParams(location.search).has('follow')) fmOpen();
   $('more').addEventListener('click', () => { SHOWALL = true; renderFights(); });
   $('zkgo').addEventListener('click', pasteGo); $('zkin').addEventListener('keydown', (e) => { if (e.key === 'Enter') pasteGo(); });
-  $('back').addEventListener('click', () => { C.f = null; $('s2').hidden = true; $('camp').classList.remove('away'); $('s1').hidden = false; window.scrollTo(0, 0); });
   $('addIn').addEventListener('input', addSug);
   $('allK').addEventListener('change', () => { C.all = $('allK').checked; render2(); });
   for (const b of document.querySelectorAll('[data-t]')) b.addEventListener('click', () => { const [w, d] = b.dataset.t.split(',').map(Number); shift(w, d); });
-  $('build').addEventListener('click', (e) => { if ($('build').getAttribute('aria-disabled') === 'true') e.preventDefault(); });
-  campRoom(); loadFights().then(campLoad);
+  campRoom(); loadFights(); campLoad();
 }
 start();
+
 </script>
 </body>
 </html>

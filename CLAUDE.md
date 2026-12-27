@@ -21,7 +21,7 @@ An intel map and battle report tool for EVE Online, Black Ops first. Corporation
 |---|---|---|
 | Map page | `src/*.js`, `src/core.css`, `src/template.html` | GitHub Pages, `index.html` |
 | Report page | `src/report/`: `page.html`, `*.css`, `*.js` | GitHub Pages, `report.html` |
-| Build-a-report page | `src/build.html` | GitHub Pages, `build.html` |
+| Hunts page (campaign, kill lists, our hunts, the way to a report) | `src/build.html`, `src/build/`: `style.css`, `*.js`; it takes the looks from `src/report/hunt.css` and `debrief.css` | GitHub Pages, `build.html` |
 | Relay (rooms, roles, fleet, cards, links, locator) | `relay/` | Cloudflare Worker `north-black-ops-relay`, one Durable Object class `Room` |
 | Intel server (kills, collector) | `worker/` | Cloudflare Worker `north-black-ops-intel`, D1 `nbo-intelligence` |
 | Who may do what (both servers) | `server/access.js` | the one role table; `server/test_access.mjs` tries every role against both servers |

@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 CSS = ["core.css"]
 JS = ["core.js", "map.js", "range.js", "fuel.js","target.js", "login.js", "land.js", "me.js", "shell.js", "sysbox.js", "fleet.js", "timers.js", "intel.js", "chat.js", "plan.js", "gates.js", "kills.js", "hunters.js", "send.js", "ops.js", "attend.js", "br.js", "status.js", "pulse.js", "foe.js", "shared.js", "roles.js", "locator.js", "feedback.js", "ui.js", "main.js"]
+BUILD_JS = ["base.js", "fights.js", "campaign.js", "kills.js", "roam.js", "check.js", "start.js"]  # the hunts page (build.html), in this order
 REPORT_CSS = ["top-cards.css", "sections.css", "roam-sides.css", "phone.css", "hunt.css", "voice.css", "load-screen.css", "debrief.css"]  # src/report/
 REPORT_JS = ["banter.js", "ship-marks.js", "basics.js", "load-screen.js", "demo.js", "links.js", "kill-data.js", "zkill.js", "load.js", "build-fight.js", "numbers-hero.js", "kill-card.js", "trophies.js", "timeline.js", "bridge-ships-route.js", "share.js", "sides.js", "roam-map.js", "move-commentary.js", "story.js", "minute-timeline.js", "views.js", "hunt.js", "debrief.js", "hunt-play.js", "voice-lines.js", "voice.js", "page.js"]
 
@@ -100,10 +101,22 @@ def report_page():
     return html
 
 
+def build_page():
+    """src/build.html (Our hunts: the campaign, the fights, the way to a report): the looks of "The hunt", then its own, and the scripts of src/build/."""
+    found = sorted(f for f in os.listdir(os.path.join(ROOT, "src", "build")) if f.endswith(".js"))
+    assert found == sorted(BUILD_JS), "src/build/*.js and the list in build.py differ"
+    part = lambda n: read("src", *n.split("/")).partition("\n")[2]
+    fact = re.search(r"^const FACT = (\{.*?\});", read("src", "report", "hunt.js"), re.M | re.S)
+    assert fact, "src/report/hunt.js: the factions (const FACT) are not where the hunts page looks for them"
+    css = "".join(part(n) for n in ("report/hunt.css", "report/debrief.css", "build/style.css"))
+    return (read("src", "build.html").replace("__BUILD_CSS__", css).replace("__BUILD_JS__", "".join(part("build/" + n) for n in BUILD_JS)).replace("__FACT__", fact.group(1))
+            .replace("__PHOENIX__", "art/phoenix.webp"))
+
+
 def build_report(version):
     font = base64.b64encode(open(os.path.join(ROOT, "src", "fonts", "GermaniaOne-subset.woff2"), "rb").read()).decode()
     for page in ("report.html", "build.html"):  # 0.17.42: build.html, the page that builds a report, is made the same way
-        html = (report_page() if page == "report.html" else read("src", page)).replace("__FONT__", font).replace("__VERSION__", version)
+        html = (report_page() if page == "report.html" else build_page()).replace("__FONT__", font).replace("__VERSION__", version)
         html = html.replace("__CSP__", report_csp(html, page == "build.html"), 1)
         for d in (os.path.join(ROOT, "dist"), ROOT):
             os.makedirs(d, exist_ok=True)

@@ -587,6 +587,18 @@ console.log('0.17.9: the server reads the EVE fleet itself (fleet key)');
     check('...and is not saved by itself either (the FC saves it from Fleet report)', !stores.get('n8rth').get('cfg').fleet.saved);
     await a('fleetkey', { tok: T.fc, body: { stop: true } }); alarms.delete('n8rth'); ar().cfg.attWait = []; /* 0.17.30: no kills left to count either */ await ar().alarm();
     check('with no fleet key and no fleet up, the room stops waking', !alarms.has('n8rth'));
+    console.log('0.17.31: the named campaign');
+    {
+      const dy = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10), get = (t) => a('camp', { tok: t }), set = (t, body) => a('camp', { tok: t, body });
+      let r = await get(T.hunt); check('no campaign yet; every pilot may ask, only FC and Admin may set it', r.s === 200 && r.j.camp === null && r.j.edit === false && (await get(T.fc)).j.edit === true && (await set(T.hunt, { name: 'Mine', from: dy(0), to: dy(3) })).s === 404);
+      r = await set(T.fc, { name: '  Dread\nWinter  ', from: dy(-30), goal: 100, what: 'dread', to: '', by: 'x', extra: 1 }); check('at a target', r.s === 200 && r.j.camp.name === 'Dread Winter' && r.j.camp.goal === 100 && r.j.camp.what === 'dread' && r.j.camp.to === '' && r.j.camp.by === 'Fc Pilot' && !('extra' in r.j.camp), JSON.stringify(r.j));
+      check('...every pilot sees it', (await get(T.hunt)).j.camp.name === 'Dread Winter');
+      r = await set(T.fc, { name: 'New year', from: dy(-1), to: dy(20), goal: 5, what: 'titan' }); check('on a date: no target beside it, and it replaces the one before', r.j.camp.to === dy(20) && r.j.camp.goal === 0 && r.j.camp.what === '' && (await get(T.hunt)).j.camp.name === 'New year');
+      const bad = async (o, why) => { const q = await set(T.fc, { name: 'Good name', from: dy(-1), to: dy(2), ...o }); return q.s === 400 && q.j.error === why; };
+      check('what makes no sense is refused', (await bad({ name: ' ' }, 'bad_name')) && (await bad({ from: '2026-02-30' }, 'bad_start')) && (await bad({ from: dy(-95) }, 'bad_start')) && (await bad({ from: 'x' }, 'bad_start')) && (await bad({ to: dy(-2) }, 'bad_end')) && (await bad({ to: dy(500) }, 'bad_end')) && (await bad({ to: '' }, 'bad_goal')) && (await bad({ to: '', goal: 1.5, what: 'dread' }, 'bad_goal')) && (await bad({ to: '', goal: 5, what: 'ponies' }, 'bad_goal')));
+      { const c = ar().cfg; c.camp = { ...c.camp, from: dy(-200) }; r = await set(T.fc, { name: 'Long one', from: dy(-200), to: dy(20) }); check('one that has run for long can still be edited', r.s === 200 && r.j.camp.name === 'Long one'); }
+      r = await set(T.fc, { clear: true }); check('ended: gone for everybody', r.s === 200 && r.j.camp === null && (await get(T.hunt)).j.camp === null);
+    }
     console.log('0.17.30: fleet attendance');
     {
       const S0 = () => stores.get('n8rth'), CF = () => S0().get('cfg'), T0 = Date.now(), realNow = Date.now, go = (ms) => { Date.now = () => T0 + ms; }, MIN = 60000;

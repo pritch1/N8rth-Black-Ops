@@ -1,11 +1,10 @@
 /* Moving a group to another side, and the commentary bars. */
 let moveN = 0;
-function moveGroup(id) {
+function movedNow() { return new Map((new URLSearchParams(Q).get('s') || '').split(',').map((p) => /^(\d{5,12}):([ABC])$/.exec(p)).filter(Boolean).map((m) => [+m[1], m[2]])); /* from the link, so a second tap is not lost while the first is still working */ }
+function moveGroup(id) { const g = D && D.G && D.G.find((x) => x.id === id); if (g) return putGroup(id, { A: 'B', B: 'C', C: 'A' }[movedNow().get(id) || g.auto] || 'A'); } /* Classic: a tap goes on to the next side */
+function putGroup(id, to) {
   if (!GOT || !D || D.demo) return;
-  const next = { A: 'B', B: 'C', C: 'A' };
-  const moved = new Map((new URLSearchParams(Q).get('s') || '').split(',').map((p) => /^(\d{5,12}):([ABC])$/.exec(p)).filter(Boolean).map((m) => [+m[1], m[2]])); /* from the link, so a second tap is not lost while the first is still working */
-  const g = D.G.find((x) => x.id === id); if (!g) return;
-  moved.set(id, next[moved.get(id) || g.auto] || 'A');
+  const moved = movedNow(); moved.set(id, to);
   const parts = D.G.filter((x) => moved.has(x.id) && moved.get(x.id) !== x.auto).map((x) => x.id + ':' + moved.get(x.id));
   return showSides(parts);
 }

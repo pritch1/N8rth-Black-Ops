@@ -77,7 +77,7 @@ const st = (page) => page.evaluate(() => ({ s: window.__nbo.me().state, gate: wi
   await p2.evaluate(() => window.__nbo.renew()); await sleep(300);
   check('...and an open map uses that newest key', R.tok.length === 1 && R.tok[0] === newest, R.tok.join());
   await c.ctx.close(); c = await start({ out: true }); p = c.page; await p.goto(url + 'build.html', { waitUntil: 'load' }); await until(async () => p.isVisible('#s1err'));
-  check('without a login: a plain message, and the zKillboard box still works', /needs your EVE login/.test(await p.textContent('#s1err')) && await p.isVisible('#zkin'));
+  check('without a login: a plain message, and the zKillboard box still works', /needs your EVE login/.test(await p.textContent('#s1err')) && await p.isVisible('#wZkGo'));
   R.member = false; await c.ctx.close(); c = await start(); p = c.page; await p.goto(url + 'build.html', { waitUntil: 'load' }); await until(async () => p.isVisible('#s1err'));
   check('another corporation: says who it is for', /for pilots of The Northerners only/.test(await p.textContent('#s1err')));
   check('no page errors', realErrors(c.log).length === 0, realErrors(c.log).join(' | '));

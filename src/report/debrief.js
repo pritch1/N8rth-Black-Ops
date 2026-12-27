@@ -29,4 +29,18 @@ function debrief() {
   const gs = (D.G || []).filter((g) => g.side === 'B').sort((a, b) => b.seen - a.seen), who = gs.slice(0, 3).map((g) => E(bare(g.name)) + ' ' + g.seen).join(', ') + (gs.length > 3 ? ' and ' + (gs.length - 3) + ' more group' + (gs.length === 4 ? '' : 's') : ''), many = D.cut ? '<p class="hnote">Ships: of a kill with more than 40 attackers, only the 40 who did the most damage.</p>' : '', theirs = D.demo ? N.wins.filter((k) => !isPod(k.sid)).map((k) => ({ ship: k.ship, cls: k.cls, sid: k.sid, d: k.t })) : theirShips();
   return debTiles() + '<div class="d2">' + debList('k', 'We killed', N.wins, N.iskK) + debList('l', 'We lost', N.losses, N.iskL) + '</div><div class="d2">' + debFlown('We brought', oursFlown(), '', 'No ships of ours were seen.') + debFlown('They brought', theirs, who, 'No ships of theirs were seen.') + '</div>' + many;
 }
+/* ---------- 0.17.103: who is on which side, set right here ---------- */
+const HS = { open: false, all: false }, SIDE3 = [['A', 'Us'], ['B', 'Them'], ['C', 'Neither']];
+const canSides = () => !!(!D.demo && GOT && D.G && D.G.length && D.K.length);
+function huntSides() {
+  if (!HS.open) return ''; const gs = D.G, few = gs.filter((g, i) => i < 8 || g.side !== g.auto), show = HS.all ? gs.slice(0, 60) : few, moved = D.G.filter((g) => g.side !== g.auto).length;
+  return '<h3 id="hsH">Who is on which side?</h3><div class="dsub">The whole report is counted again, and the link keeps it. "Neither" stays out of both totals.</div><ul>' + show.map((g) => '<li class="' + g.side + '"><span class="dn"><b>' + E(g.name) + '</b><small>' + g.seen + (g.seen === 1 ? ' pilot' : ' pilots') + (g.lost ? ', lost ' + g.lost : '') + (g.first > 1.5 && g.first < 1e8 ? ', joined ' + clk(g.first) : '') + '</small></span><span class="s3" role="group" aria-label="' + E(g.name) + '">' + SIDE3.map(([k, t]) => '<button type="button" id="hs' + g.id + k + '" data-put="' + g.id + k + '" aria-pressed="' + (g.side === k) + '">' + t + '</button>').join('') + '</span></li>').join('') + '</ul>' +
+    '<div class="hrow">' + (gs.length > show.length || HS.all && gs.length > few.length ? '<button type="button" class="hb" id="hsAll" data-hs="all">' + (HS.all ? 'Show fewer' : 'Show all ' + Math.min(60, gs.length) + ' groups') + '</button>' : '') + (moved ? '<button type="button" class="hb" id="hsAuto" data-hs="auto">Back to automatic</button>' : '') + '<button type="button" class="hb pri" id="hsDone" data-hs="done">Done</button></div>';
+}
+function drawSides(focus) { const b = $('hsides'); if (!b) return; b.innerHTML = huntSides(); b.hidden = !HS.open; $('hsGo').setAttribute('aria-expanded', String(HS.open)); if (focus && $(focus)) $(focus).focus({ preventScroll: true }); }
+function sidesClick(d) {
+  if (d.put) { const id = +d.put.slice(0, -1), to = d.put.slice(-1); for (const [k] of SIDE3) { const b = $('hs' + id + k); if (b) b.setAttribute('aria-pressed', String(k === to)); } putGroup(id, to); return; } /* shown at once; the numbers follow */
+  if (d.hs === 'auto') { showSides([]); return; } if (d.hs === 'all') { HS.all = !HS.all; drawSides('hsAll'); return; }
+  HS.open = d.hs === 'open' || (d.hs === 'go' && !HS.open); if (!HS.open) HS.all = false; drawSides('hsGo'); if (HS.open || d.hs === 'done') $(HS.open ? 'hsides' : 'hunt').scrollIntoView({ block: 'start' });
+}
 function debToggle(key) { DEB[key] = !DEB[key]; const y = scrollY; $('hdeb').innerHTML = debrief(); const b = document.querySelector('[data-deb="' + key + '"]'); if (DEB[key]) scrollTo(0, y); if (b) b.focus({ preventScroll: DEB[key] }); }
