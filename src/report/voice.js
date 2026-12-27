@@ -126,7 +126,7 @@ function voClose() { VO.open = false; VO.on = false; voSeek(0); VO.n = -1; voPau
 function voDraw() {
   const has = voHas(), now = voNow(), key = has.join(); $('vo').hidden = !VO.open; document.body.classList.toggle('voice-on', VO.open); $('voPlay').textContent = VO.on ? 'Pause' : VO.n > 0 ? 'Carry on' : 'Listen'; $('voBack').hidden = !(VO.n > 0); $('voSpeed').textContent = 'Speed ' + VO.cfg.speed + 'x';
   if ($('voWho').dataset.has !== key) { $('voWho').dataset.has = key; $('voWho').innerHTML = has.map((k) => '<button type="button" data-who="' + k + '">' + E(PRESENTERS[k].name) + '</button>').join(''); } /* only who has read this report */
-  $('voWho').hidden = has.length < 2; for (const b of document.querySelectorAll('[data-who]')) b.setAttribute('aria-pressed', String(b.dataset.who === now)); document.body.style.setProperty('--vo', $('vo').offsetHeight + 'px');
+  $('voWho').hidden = has.length < 2; for (const b of $('voWho').querySelectorAll('[data-who]')) b.setAttribute('aria-pressed', String(b.dataset.who === now)); document.body.style.setProperty('--vo', $('vo').offsetHeight + 'px');
 }
 function bindVoice() {
   document.body.classList.add('no-voice'); /* until there is a recording */ VO.a = new Audio(); VO.a.preload = 'none'; const a = VO.a;
