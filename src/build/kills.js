@@ -1,6 +1,6 @@
 /* The kills behind one counter: a long list by day, and a kill card that unfolds: who lost what, who of ours was on it, and how much. */
 const KL = { i: 0, loss: false, sort: 'new', kills: [], cap: false, seq: 0 };
-const KILL_CAP = 400, share = (d, all) => (all > 0 ? (100 * d / all).toFixed(1) : '0') + '%', nameOr = (id, no) => NAMES.get(+id) || (id ? no : '');
+const KILL_CAP = 400, mineOf = (k) => k[7] || [k[6].length, k[6].reduce((s, p) => s + p[2], 0)], /* how many of ours, and their damage */ share = (d, all) => (all > 0 ? (100 * d / all).toFixed(1) : '0') + '%', nameOr = (id, no) => NAMES.get(+id) || (id ? no : '');
 const sysOf = (id) => (byId.has(+id) ? nameOf[byId.get(+id)] : 'System ' + id), victim = (k) => nameOr(k[5][0], 'Pilot ' + k[5][0]) || nameOr(k[5][1], 'Corporation ' + k[5][1]) || 'Nobody';
 function klRange() { const now = Math.floor(Date.now() / 1000); if (CP.per !== 'c') return [Math.floor(CP.data.at / 1000) - CP.per * DAY, now]; const c = CP.camp; return [dayNo(c.from) * DAY, c.to ? Math.min(now, (dayNo(c.to) + 1) * DAY - 1) : now]; }
 function klOpen(i, loss) { KL.i = i; KL.loss = !!loss; KL.sort = 'new'; show('kl'); klLoad(); }
@@ -32,20 +32,20 @@ function klDraw() {
 }
 function klRow(k) {
   const li = mk('li'), b = mk('button', 'row'), n = mk('span', 'dn'), s = mk('small'), d = mk('span', 'di', iskBig(k[3])); b.type = 'button'; b.dataset.k = k[0]; b.setAttribute('aria-expanded', 'false');
-  s.append(whoEl('span', '', k[5][0] || k[5][1], victim(k)), document.createTextNode(', ' + sysOf(k[2]) + ', ' + (KL.sort === 'new' ? hh(k[1]) : longDay(k[1])))); n.append(mk('b', '', shipName(k[5][3])), s); d.append(mk('small', '', KL.loss ? many(k[4], 'pilot') : k[6].length + ' of ours')); b.append(pic('dp', k[5][3]), n, d);
+  s.append(whoEl('span', '', k[5][0] || k[5][1], victim(k)), document.createTextNode(', ' + sysOf(k[2]) + ', ' + (KL.sort === 'new' ? hh(k[1]) : longDay(k[1])))); n.append(mk('b', '', shipName(k[5][3])), s); d.append(mk('small', '', KL.loss ? many(k[4], 'pilot') : mineOf(k)[0] + ' of ours')); b.append(pic('dp', k[5][3]), n, d);
   b.addEventListener('click', () => { const was = b.getAttribute('aria-expanded') === 'true'; for (const o of $('klList').querySelectorAll('.kc')) { o.previousSibling.setAttribute('aria-expanded', 'false'); o.remove(); } if (was) return; b.setAttribute('aria-expanded', 'true'); b.after(killCard(k)); });
   li.append(b); return li;
 }
 function killCard(k) {
-  const [id, t, sid, isk, n, v, ps] = k, f = HULL.get(+v[3]), x = mk('div', 'kc'), kp = mk('div', 'kp'), box = mk('div', 'in'), kt = mk('div', 'kt'), a = mk('div'), b = mk('div'), org = mk('div'), mine = ps.reduce((s, p) => s + p[2], 0);
+  const [id, t, sid, isk, n, v, ps] = k, f = HULL.get(+v[3]), x = mk('div', 'kc'), kp = mk('div', 'kp'), box = mk('div', 'in'), kt = mk('div', 'kt'), a = mk('div'), b = mk('div'), org = mk('div'), [ours, mine] = mineOf(k);
   kp.append(pic('', v[3]).firstChild); if (FACT[f]) { const c = mk('img', 'crest0'); c.alt = FACT[f][0]; c.src = 'art/f' + f + '.png'; kp.append(c); }
   org.append(whoEl('span', '', v[1], 'Corporation ' + v[1])); if (v[2]) org.append(document.createTextNode(', '), whoEl('span', '', v[2], 'Alliance ' + v[2]));
   a.append(whoEl('div', 'vn', v[0] || v[1], victim(k)), org, mk('div', '', sysOf(sid) + ', ' + longDay(t) + ', ' + hh(t) + ' EVE')); b.append(mk('div', 'vi', iskBig(isk)), document.createTextNode('ISK')); kt.append(a, b);
   const ul = mk('ul', 'w'), row = (p) => { const li = mk('li'), dn = mk('span', 'dn'), nm = mk('b'), d = mk('span', 'di', count(p[2])); nm.append(whoEl('span', '', p[0], p[0] ? 'Pilot ' + p[0] : 'No pilot')); if (p[3]) nm.append(mk('span', 'fbt', 'Final blow')); dn.append(nm, mk('small', '', p[1] ? shipName(p[1]) : 'Ship not known')); d.append(mk('small', '', share(p[2], v[4]))); li.append(pic('dp', SHIPS.has(+p[1]) ? p[1] : 0), dn, d); return li; };
   for (const p of ps.slice(0, 5)) ul.append(row(p));
   const go = mk('div', 'hrow'), out = (cls, text, href) => { const l = link(cls, text, href); l.target = '_blank'; l.rel = 'noopener'; return l; };
-  if (ps.length > 5) { const all = mk('button', 'hb', 'Show all ' + ps.length); all.type = 'button'; all.addEventListener('click', () => { for (const p of ps.slice(5)) ul.append(row(p)); const first = ul.children[5]; first.tabIndex = -1; first.focus({ preventScroll: true }); all.remove(); }); go.append(all); }
+  if (ps.length > 5) { const all = mk('button', 'hb', ours > ps.length ? 'Show the top ' + ps.length : 'Show all ' + ps.length); all.type = 'button'; all.addEventListener('click', () => { for (const p of ps.slice(5)) ul.append(row(p)); const first = ul.children[5]; first.tabIndex = -1; first.focus({ preventScroll: true }); all.remove(); }); go.append(all); }
   go.append(link('hb pri', 'The battle report', reportHref(t - 1800, t + 1800, [sid])), out('hb', 'zKillboard', 'https://zkillboard.com/kill/' + id + '/'));
-  box.append(kt, mk('h3', '', KL.loss ? 'Who did it' : 'Who of ours was on it'), mk('div', 'dsub', KL.loss ? (n > ps.length ? 'The ' + ps.length + ' with the most damage, of ' + n + ' pilots' : many(n, 'pilot')) : ps.length + ' of ' + many(n, 'pilot') + ', ' + count(mine) + ' damage, ' + share(mine, v[4]) + ' of the kill'), ul, go); x.append(kp, box);
+  box.append(kt, mk('h3', '', KL.loss ? 'Who did it' : 'Who of ours was on it'), mk('div', 'dsub', KL.loss ? (n > ps.length ? 'The ' + ps.length + ' with the most damage, of ' + n + ' pilots' : many(n, 'pilot')) : ours + ' of ' + many(n, 'pilot') + ', ' + count(mine) + ' damage, ' + share(mine, v[4]) + ' of the kill'), ul, go); x.append(kp, box);
   namesFor([...v.slice(0, 3), ...ps.map((p) => p[0])]).then(klNames); return x;
 }

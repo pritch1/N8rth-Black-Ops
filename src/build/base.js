@@ -28,18 +28,20 @@ const hh = (s) => new Date(s * 1000).toISOString().slice(11, 16), dd = (s) => ne
 const iskText = (v) => (v >= 1e9 ? (v / 1e9).toFixed(1) + 'b' : v >= 1e6 ? Math.round(v / 1e6) + 'm' : Math.round(v / 1e3) + 'k');
 /* 0.17.103: one screen at a time; the phone's own Back goes to the landing page, not off the site */
 const SCREENS = ['home', 's2', 's3', 'kl', 'cf'];
-function show(id) {
-  if (!$('home').hidden) show.y = window.scrollY; if (id !== 'home') history[history.state && history.state.v ? 'replaceState' : 'pushState']({ v: id }, ''); /* before anything moves: the browser notes the place with it */
+function show(id) { /* the reader goes along: to the heading of the new screen, and back to the button that was pressed */
+  const gone = $('home').hidden, el = document.activeElement; if (!gone) { show.y = window.scrollY; show.el = el; show.c = el && el.dataset && el.dataset.c; } if (id !== 'home') history[history.state && history.state.v ? 'replaceState' : 'pushState']({ v: id }, ''); /* before anything moves: the browser notes the place with it */
   for (const s of SCREENS) $(s).hidden = s !== id; window.scrollTo(0, id === 'home' ? show.y || 0 : 0);
+  let to = $(id).querySelector('h2'); if (id === 'home') { if (!gone) return; to = show.c ? document.querySelector('[data-c="' + show.c + '"]') : show.el; if (!to || !to.isConnected || to === document.body || !to.offsetParent) to = $('campH').offsetParent ? $('campH') : $('hunts').querySelector('h2'); }
+  if (/^H/.test(to.tagName)) to.tabIndex = -1; to.focus({ preventScroll: true });
 }
 function home() { show('home'); if (history.state && history.state.v) history.back(); }
 window.addEventListener('popstate', () => { if ($('home').hidden) show('home'); });
-const NAMES = new Map();
+const NAMES = new Map(), NONAME = new Set(); let badAsks = 0; /* EVE counts wrong questions per address, the map's too: 20 per visit at most */
 async function namesFor(ids) { /* names at EVE, 900 at a time; without an answer the numbers stay */
-  const want = [...new Set(ids.map(Number))].filter((x) => x > 0 && !NAMES.has(x));
+  const want = [...new Set(ids.map(Number))].filter((x) => x > 0 && !NAMES.has(x) && !NONAME.has(x));
   const ask = async (l) => { try { const r = await fetch(ESI + '/universe/names/', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(l) }); if (r.ok) for (const x of await r.json()) NAMES.set(+x.id, String(x.name));
-    else if (r.status === 404 && l.length > 1) { const h = l.length >> 1; await ask(l.slice(0, h)); await ask(l.slice(h)); } /* one that EVE does not know spoils the whole answer */ } catch (_) { /* names are a nicety */ } };
-  for (let i = 0; i < want.length; i += 900) await ask(want.slice(i, i + 900));
+    else if (r.status === 404 && ++badAsks < 20) { if (l.length === 1) { NONAME.add(l[0]); return; } const h = l.length >> 1; await ask(l.slice(0, h)); await ask(l.slice(h)); } /* one that EVE does not know spoils the whole answer */ } catch (_) { /* names are a nicety */ } };
+  for (let i = 0; i < want.length; i += 900) if (badAsks < 20) await ask(want.slice(i, i + 900));
 }
 const FACT = __FACT__, facLight = (f) => '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(1.75 * parseInt(FACT[f][1].slice(i, i + 2), 16))).toString(16).padStart(2, '0')).join('');
 /* the ships: name, class, and the picture on its faction's colour (the same as in The hunt) */

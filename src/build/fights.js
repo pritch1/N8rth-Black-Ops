@@ -56,12 +56,12 @@ function applyWho() { /* corp: keep only kills with our corporation on them (as 
   FIGHTS = group(ROWS); renderDays(); renderFights();
 }
 const askFights = async (days) => { const u = (CFG.intelUrl || '').replace(/\/$/, ''); if (!u) throw new Error('no intel server is set on this copy of the page'); const j = await jget(u + '/api/v1/ours?days=' + days, { headers: await intelHead() }); if (!Array.isArray(j.kills)) throw new Error('bad answer'); return j; };
-let asked = 0;
+let asked = 0, ALLDAYS = 0; /* how many days ALLROWS holds */
 async function loadFights() {
-  const my = ++asked; renderDays(); $('s1err').hidden = true; $('s1sub').textContent = 'Loading…';
+  const my = ++asked, d = DAYS; renderDays(); $('s1err').hidden = true; $('s1sub').textContent = 'Loading…';
   try {
-    const j = await askFights(DAYS); if (my !== asked) return; /* other days were pressed meanwhile */
-    ALLI = +j.alliance || 0; ALLROWS = j.kills; HASCORP = j.kills.some((r) => Array.isArray(r[5])); applyWho();
+    const j = await askFights(d); if (my !== asked) return; /* other days were pressed meanwhile */
+    ALLI = +j.alliance || 0; ALLROWS = j.kills; ALLDAYS = d; HASCORP = j.kills.some((r) => Array.isArray(r[5])); applyWho();
   } catch (e) { if (my !== asked) return; $('fights').textContent = ''; $('s1sub').textContent = ''; $('big').hidden = $('more').hidden = true; const x = $('s1err'); x.hidden = false; if (e && (e.status === 401 || e.status === 403)) { x.textContent = (e.status === 401 ? 'The list of our fights needs your EVE login. Press "Map", log in there, then open this page again.' : 'The list of our fights is for pilots of The Northerners only.') + ' You can still paste a zKillboard link below.'; return; }
     x.textContent = 'Our fights could not be read from the intel server (' + (e && e.message || e) + '). You can still paste a zKillboard link below.'; }
 }
@@ -69,8 +69,9 @@ async function loadFights() {
 const FOUND = { days: 0, rows: null, seq: 0, tmr: 0 };
 async function onRange() {
   const w = win(), box = $('found'), say = $('foundSay'), my = ++FOUND.seq; box.textContent = ''; $('fX').hidden = !w; if (!w) { say.textContent = ''; return; }
-  const need = Math.ceil((Date.now() / 1000 - w[0]) / 86400), d = need <= DAYS ? DAYS : 14; if (need > 14) { say.textContent = 'That is older than the 14 days we list. You can still go on and add the systems yourself.'; return; }
-  let rows = d === DAYS ? ALLROWS : FOUND.days === d ? FOUND.rows : null; if (!rows) { say.textContent = 'Looking…'; try { rows = (await askFights(d)).kills; FOUND.rows = rows; FOUND.days = d; } catch (_) { rows = []; } if (my !== FOUND.seq) return; }
+  const need = Math.ceil((Date.now() / 1000 - w[0]) / 86400), d = need <= 3 ? 3 : need <= 7 ? 7 : 14; if (need > 14) { say.textContent = 'That is older than the 14 days we list. You can still go on and add the systems yourself.'; return; }
+  let rows = ALLDAYS >= d ? ALLROWS : FOUND.days >= d ? FOUND.rows : null;
+  if (!rows) { say.textContent = 'Looking…'; try { rows = (await askFights(d)).kills; if (d > FOUND.days) { FOUND.rows = rows; FOUND.days = d; } } catch (e) { if (my === FOUND.seq) say.textContent = (e && (e.status === 401 || e.status === 403) ? 'This needs the EVE login of a pilot of The Northerners' : 'Our fights could not be read just now') + '. You can still go on and add the systems yourself.'; return; } if (my !== FOUND.seq) return; }
   const l = group(rows).filter((f) => f.t1 >= w[0] && f.t0 <= w[1]); say.textContent = l.length ? many(l.length, 'fight') + ' of ours in that time.' : 'No fights of ours in that time. You can still go on and add the systems yourself.'; for (const f of l.slice(0, 40)) box.append(fightRow(f));
 }
 const zkParse = (str) => { str = String(str || ''); const k = /zkillboard\.com\/kill\/(\d{3,12})/.exec(str) || /^k(\d{3,12})$/.exec(str); if (k) return 'k' + k[1]; const m = /(\d{8})\D+(\d{12})\b/.exec(str); return m ? m[1] + '-' + m[2] : null; };

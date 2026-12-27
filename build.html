@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="nbo-build-version" content="0.17.103">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9bTGA7ZxqmBSxuf5cecuGPgUGfHrvf/+GkNo7s7I20A='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-GtK8Myih/mwWEIByNXzV6uRUmSCNWEaOO82TYmFb3fg='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS · Our hunts</title>
 <!-- 0.17.45: link preview for Discord and others (the picture is a fixed drawing, build-card.jpg) -->
 <meta name="description" content="Pick a fight, check the systems and times, and get a battle report link: both sides, a minute-by-minute timeline and a replay.">
@@ -210,7 +210,7 @@ body.look-hunt main.wrap{max-width:1440px;padding-left:0;padding-right:0}body.lo
 #hunt .hunts,#hunt .ways,#hunt .pg,#hunt section.f{padding-left:14px;padding-right:14px}#hunt .ph h2{font-size:38px}#hunt .ph b{font-size:32px}#hunt .pg .card{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);min-height:230px}#hunt .card .v{font-size:50px}
 #hunt .camp.wait .nums{min-height:640px}
 }
-@media (max-width:374px){.bar0 h1{display:none}.bar0 nav{margin-left:auto}#hunt .hscore,#hunt .camp .hscore{font-size:70px}#hunt .isk2 b{font-size:34px}}
+@media (max-width:374px){.bar0 h1{display:none}.bar0 nav{margin-left:auto}#hunt .hscore,#hunt .camp .hscore{font-size:70px}#hunt .isk2 b{font-size:34px}#hunt .camp .hscore.xl{gap:10px;font-size:54px}}
 </style>
 </head>
 <body>
@@ -340,18 +340,20 @@ const hh = (s) => new Date(s * 1000).toISOString().slice(11, 16), dd = (s) => ne
 const iskText = (v) => (v >= 1e9 ? (v / 1e9).toFixed(1) + 'b' : v >= 1e6 ? Math.round(v / 1e6) + 'm' : Math.round(v / 1e3) + 'k');
 /* 0.17.103: one screen at a time; the phone's own Back goes to the landing page, not off the site */
 const SCREENS = ['home', 's2', 's3', 'kl', 'cf'];
-function show(id) {
-  if (!$('home').hidden) show.y = window.scrollY; if (id !== 'home') history[history.state && history.state.v ? 'replaceState' : 'pushState']({ v: id }, ''); /* before anything moves: the browser notes the place with it */
+function show(id) { /* the reader goes along: to the heading of the new screen, and back to the button that was pressed */
+  const gone = $('home').hidden, el = document.activeElement; if (!gone) { show.y = window.scrollY; show.el = el; show.c = el && el.dataset && el.dataset.c; } if (id !== 'home') history[history.state && history.state.v ? 'replaceState' : 'pushState']({ v: id }, ''); /* before anything moves: the browser notes the place with it */
   for (const s of SCREENS) $(s).hidden = s !== id; window.scrollTo(0, id === 'home' ? show.y || 0 : 0);
+  let to = $(id).querySelector('h2'); if (id === 'home') { if (!gone) return; to = show.c ? document.querySelector('[data-c="' + show.c + '"]') : show.el; if (!to || !to.isConnected || to === document.body || !to.offsetParent) to = $('campH').offsetParent ? $('campH') : $('hunts').querySelector('h2'); }
+  if (/^H/.test(to.tagName)) to.tabIndex = -1; to.focus({ preventScroll: true });
 }
 function home() { show('home'); if (history.state && history.state.v) history.back(); }
 window.addEventListener('popstate', () => { if ($('home').hidden) show('home'); });
-const NAMES = new Map();
+const NAMES = new Map(), NONAME = new Set(); let badAsks = 0; /* EVE counts wrong questions per address, the map's too: 20 per visit at most */
 async function namesFor(ids) { /* names at EVE, 900 at a time; without an answer the numbers stay */
-  const want = [...new Set(ids.map(Number))].filter((x) => x > 0 && !NAMES.has(x));
+  const want = [...new Set(ids.map(Number))].filter((x) => x > 0 && !NAMES.has(x) && !NONAME.has(x));
   const ask = async (l) => { try { const r = await fetch(ESI + '/universe/names/', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(l) }); if (r.ok) for (const x of await r.json()) NAMES.set(+x.id, String(x.name));
-    else if (r.status === 404 && l.length > 1) { const h = l.length >> 1; await ask(l.slice(0, h)); await ask(l.slice(h)); } /* one that EVE does not know spoils the whole answer */ } catch (_) { /* names are a nicety */ } };
-  for (let i = 0; i < want.length; i += 900) await ask(want.slice(i, i + 900));
+    else if (r.status === 404 && ++badAsks < 20) { if (l.length === 1) { NONAME.add(l[0]); return; } const h = l.length >> 1; await ask(l.slice(0, h)); await ask(l.slice(h)); } /* one that EVE does not know spoils the whole answer */ } catch (_) { /* names are a nicety */ } };
+  for (let i = 0; i < want.length; i += 900) if (badAsks < 20) await ask(want.slice(i, i + 900));
 }
 const FACT = { 500001: ['Caldari', '#26323b'], 500002: ['Minmatar', '#3a2020'], 500003: ['Amarr', '#3f3216'], 500004: ['Gallente', '#1c3330'], 500006: ['CONCORD', '#33301a'], 500010: ['Guristas', '#3d2a10'], 500011: ['Angel Cartel', '#2b2f38'], 500012: ['Blood Raiders', '#3d1414'], 500014: ['ORE', '#38301a'],
   500016: ['Sisters of EVE', '#2b3033'], 500017: ['Society of Conscious Thought', '#36331a'], 500018: ["Mordu's Legion", '#2a3230'], 500019: ["Sansha's Nation", '#28332a'], 500020: ['Serpentis', '#343120'], 500026: ['Triglavian Collective', '#3a1a1a'], 500027: ['EDENCOM', '#1f2a3c'], 500029: ['Deathless Circle', '#3b2414'] }, facLight = (f) => '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(1.75 * parseInt(FACT[f][1].slice(i, i + 2), 16))).toString(16).padStart(2, '0')).join('');
@@ -423,12 +425,12 @@ function applyWho() { /* corp: keep only kills with our corporation on them (as 
   FIGHTS = group(ROWS); renderDays(); renderFights();
 }
 const askFights = async (days) => { const u = (CFG.intelUrl || '').replace(/\/$/, ''); if (!u) throw new Error('no intel server is set on this copy of the page'); const j = await jget(u + '/api/v1/ours?days=' + days, { headers: await intelHead() }); if (!Array.isArray(j.kills)) throw new Error('bad answer'); return j; };
-let asked = 0;
+let asked = 0, ALLDAYS = 0; /* how many days ALLROWS holds */
 async function loadFights() {
-  const my = ++asked; renderDays(); $('s1err').hidden = true; $('s1sub').textContent = 'Loading…';
+  const my = ++asked, d = DAYS; renderDays(); $('s1err').hidden = true; $('s1sub').textContent = 'Loading…';
   try {
-    const j = await askFights(DAYS); if (my !== asked) return; /* other days were pressed meanwhile */
-    ALLI = +j.alliance || 0; ALLROWS = j.kills; HASCORP = j.kills.some((r) => Array.isArray(r[5])); applyWho();
+    const j = await askFights(d); if (my !== asked) return; /* other days were pressed meanwhile */
+    ALLI = +j.alliance || 0; ALLROWS = j.kills; ALLDAYS = d; HASCORP = j.kills.some((r) => Array.isArray(r[5])); applyWho();
   } catch (e) { if (my !== asked) return; $('fights').textContent = ''; $('s1sub').textContent = ''; $('big').hidden = $('more').hidden = true; const x = $('s1err'); x.hidden = false; if (e && (e.status === 401 || e.status === 403)) { x.textContent = (e.status === 401 ? 'The list of our fights needs your EVE login. Press "Map", log in there, then open this page again.' : 'The list of our fights is for pilots of The Northerners only.') + ' You can still paste a zKillboard link below.'; return; }
     x.textContent = 'Our fights could not be read from the intel server (' + (e && e.message || e) + '). You can still paste a zKillboard link below.'; }
 }
@@ -436,8 +438,9 @@ async function loadFights() {
 const FOUND = { days: 0, rows: null, seq: 0, tmr: 0 };
 async function onRange() {
   const w = win(), box = $('found'), say = $('foundSay'), my = ++FOUND.seq; box.textContent = ''; $('fX').hidden = !w; if (!w) { say.textContent = ''; return; }
-  const need = Math.ceil((Date.now() / 1000 - w[0]) / 86400), d = need <= DAYS ? DAYS : 14; if (need > 14) { say.textContent = 'That is older than the 14 days we list. You can still go on and add the systems yourself.'; return; }
-  let rows = d === DAYS ? ALLROWS : FOUND.days === d ? FOUND.rows : null; if (!rows) { say.textContent = 'Looking…'; try { rows = (await askFights(d)).kills; FOUND.rows = rows; FOUND.days = d; } catch (_) { rows = []; } if (my !== FOUND.seq) return; }
+  const need = Math.ceil((Date.now() / 1000 - w[0]) / 86400), d = need <= 3 ? 3 : need <= 7 ? 7 : 14; if (need > 14) { say.textContent = 'That is older than the 14 days we list. You can still go on and add the systems yourself.'; return; }
+  let rows = ALLDAYS >= d ? ALLROWS : FOUND.days >= d ? FOUND.rows : null;
+  if (!rows) { say.textContent = 'Looking…'; try { rows = (await askFights(d)).kills; if (d > FOUND.days) { FOUND.rows = rows; FOUND.days = d; } } catch (e) { if (my === FOUND.seq) say.textContent = (e && (e.status === 401 || e.status === 403) ? 'This needs the EVE login of a pilot of The Northerners' : 'Our fights could not be read just now') + '. You can still go on and add the systems yourself.'; return; } if (my !== FOUND.seq) return; }
   const l = group(rows).filter((f) => f.t1 >= w[0] && f.t0 <= w[1]); say.textContent = l.length ? many(l.length, 'fight') + ' of ours in that time.' : 'No fights of ours in that time. You can still go on and add the systems yourself.'; for (const f of l.slice(0, 40)) box.append(fightRow(f));
 }
 const zkParse = (str) => { str = String(str || ''); const k = /zkillboard\.com\/kill\/(\d{3,12})/.exec(str) || /^k(\d{3,12})$/.exec(str); if (k) return 'k' + k[1]; const m = /(\d{8})\D+(\d{12})\b/.exec(str); return m ? m[1] + '-' + m[2] : null; };
@@ -512,12 +515,12 @@ function cfMode(m) { CF.mode = m; press($('cfMode'), [['date', 'On a date'], ['g
 function cfOpen() {
   const c = CP.camp || { name: '', from: isoDay(today()), to: '', goal: 100, what: 'dread' }, w = $('cfW'); w.textContent = ''; for (const [k, n] of [...CLASSES.map((x) => [x[0], x[1]]), ['isk', 'Billion ISK']]) { const o = mk('option', '', n); o.value = k; w.append(o); }
   $('cfN').value = c.name; $('cfA').value = c.from; $('cfA').min = CP.camp && dayNo(c.from) < today() - 89 ? c.from : isoDay(today() - 89); $('cfZ').value = c.to || isoDay(Math.max(today(), dayNo(c.from)) + 30); $('cfG').value = c.goal || 100; w.value = c.what || 'dread'; cfMode(c.to ? 'date' : 'goal');
-  $('cfErr').hidden = true; $('cfEnd').hidden = !CP.camp; $('cfEnd').textContent = 'End this campaign'; CF.end = 0; show('cf'); $('cfN').focus();
+  $('cfErr').hidden = true; $('cfEnd').hidden = !CP.camp; $('cfEnd').textContent = 'End this campaign'; CF.end = 0; show('cf');
 }
 const CF_WHY = { bad_name: 'Give it a name of at least two letters.', bad_start: 'It can start at most 89 days back, or 90 days from now.', bad_end: 'The last day has to come after the start, at most 400 days later.', bad_goal: 'The target has to be a whole number, 1 or more.', not_found: 'Only FC and Admin can set the campaign.' };
 async function cfSend(body) {
   const e = $('cfErr'), ok = $('cfOk'), end = $('cfEnd'); e.hidden = true; ok.disabled = end.disabled = true;
-  try { await relayCamp(body); CP.per = CP.camp ? 'c' : 30; campKeep(); campWait(true); campRender(); home(); await ownLoad(); campWait(false); campRender(); }
+  try { await relayCamp(body); CP.per = CP.camp ? 'c' : 30; campKeep(); campWait(true); campRender(); if (!$('cf').hidden) home(); await ownLoad(); campWait(false); campRender(); }
   catch (x) { e.hidden = false; e.textContent = CF_WHY[x.message] || 'It was not saved (' + (x.message || x) + '). Try again.'; } finally { ok.disabled = end.disabled = false; }
 }
 function cfSave() {
@@ -527,7 +530,7 @@ function cfSave() {
 }
 function cfEnd() { if (Date.now() - CF.end > 6000) { CF.end = Date.now(); $('cfEnd').textContent = 'Press again to end it'; return; } cfSend({ clear: true }); }
 const KL = { i: 0, loss: false, sort: 'new', kills: [], cap: false, seq: 0 };
-const KILL_CAP = 400, share = (d, all) => (all > 0 ? (100 * d / all).toFixed(1) : '0') + '%', nameOr = (id, no) => NAMES.get(+id) || (id ? no : '');
+const KILL_CAP = 400, mineOf = (k) => k[7] || [k[6].length, k[6].reduce((s, p) => s + p[2], 0)], /* how many of ours, and their damage */ share = (d, all) => (all > 0 ? (100 * d / all).toFixed(1) : '0') + '%', nameOr = (id, no) => NAMES.get(+id) || (id ? no : '');
 const sysOf = (id) => (byId.has(+id) ? nameOf[byId.get(+id)] : 'System ' + id), victim = (k) => nameOr(k[5][0], 'Pilot ' + k[5][0]) || nameOr(k[5][1], 'Corporation ' + k[5][1]) || 'Nobody';
 function klRange() { const now = Math.floor(Date.now() / 1000); if (CP.per !== 'c') return [Math.floor(CP.data.at / 1000) - CP.per * DAY, now]; const c = CP.camp; return [dayNo(c.from) * DAY, c.to ? Math.min(now, (dayNo(c.to) + 1) * DAY - 1) : now]; }
 function klOpen(i, loss) { KL.i = i; KL.loss = !!loss; KL.sort = 'new'; show('kl'); klLoad(); }
@@ -559,21 +562,21 @@ function klDraw() {
 }
 function klRow(k) {
   const li = mk('li'), b = mk('button', 'row'), n = mk('span', 'dn'), s = mk('small'), d = mk('span', 'di', iskBig(k[3])); b.type = 'button'; b.dataset.k = k[0]; b.setAttribute('aria-expanded', 'false');
-  s.append(whoEl('span', '', k[5][0] || k[5][1], victim(k)), document.createTextNode(', ' + sysOf(k[2]) + ', ' + (KL.sort === 'new' ? hh(k[1]) : longDay(k[1])))); n.append(mk('b', '', shipName(k[5][3])), s); d.append(mk('small', '', KL.loss ? many(k[4], 'pilot') : k[6].length + ' of ours')); b.append(pic('dp', k[5][3]), n, d);
+  s.append(whoEl('span', '', k[5][0] || k[5][1], victim(k)), document.createTextNode(', ' + sysOf(k[2]) + ', ' + (KL.sort === 'new' ? hh(k[1]) : longDay(k[1])))); n.append(mk('b', '', shipName(k[5][3])), s); d.append(mk('small', '', KL.loss ? many(k[4], 'pilot') : mineOf(k)[0] + ' of ours')); b.append(pic('dp', k[5][3]), n, d);
   b.addEventListener('click', () => { const was = b.getAttribute('aria-expanded') === 'true'; for (const o of $('klList').querySelectorAll('.kc')) { o.previousSibling.setAttribute('aria-expanded', 'false'); o.remove(); } if (was) return; b.setAttribute('aria-expanded', 'true'); b.after(killCard(k)); });
   li.append(b); return li;
 }
 function killCard(k) {
-  const [id, t, sid, isk, n, v, ps] = k, f = HULL.get(+v[3]), x = mk('div', 'kc'), kp = mk('div', 'kp'), box = mk('div', 'in'), kt = mk('div', 'kt'), a = mk('div'), b = mk('div'), org = mk('div'), mine = ps.reduce((s, p) => s + p[2], 0);
+  const [id, t, sid, isk, n, v, ps] = k, f = HULL.get(+v[3]), x = mk('div', 'kc'), kp = mk('div', 'kp'), box = mk('div', 'in'), kt = mk('div', 'kt'), a = mk('div'), b = mk('div'), org = mk('div'), [ours, mine] = mineOf(k);
   kp.append(pic('', v[3]).firstChild); if (FACT[f]) { const c = mk('img', 'crest0'); c.alt = FACT[f][0]; c.src = 'art/f' + f + '.png'; kp.append(c); }
   org.append(whoEl('span', '', v[1], 'Corporation ' + v[1])); if (v[2]) org.append(document.createTextNode(', '), whoEl('span', '', v[2], 'Alliance ' + v[2]));
   a.append(whoEl('div', 'vn', v[0] || v[1], victim(k)), org, mk('div', '', sysOf(sid) + ', ' + longDay(t) + ', ' + hh(t) + ' EVE')); b.append(mk('div', 'vi', iskBig(isk)), document.createTextNode('ISK')); kt.append(a, b);
   const ul = mk('ul', 'w'), row = (p) => { const li = mk('li'), dn = mk('span', 'dn'), nm = mk('b'), d = mk('span', 'di', count(p[2])); nm.append(whoEl('span', '', p[0], p[0] ? 'Pilot ' + p[0] : 'No pilot')); if (p[3]) nm.append(mk('span', 'fbt', 'Final blow')); dn.append(nm, mk('small', '', p[1] ? shipName(p[1]) : 'Ship not known')); d.append(mk('small', '', share(p[2], v[4]))); li.append(pic('dp', SHIPS.has(+p[1]) ? p[1] : 0), dn, d); return li; };
   for (const p of ps.slice(0, 5)) ul.append(row(p));
   const go = mk('div', 'hrow'), out = (cls, text, href) => { const l = link(cls, text, href); l.target = '_blank'; l.rel = 'noopener'; return l; };
-  if (ps.length > 5) { const all = mk('button', 'hb', 'Show all ' + ps.length); all.type = 'button'; all.addEventListener('click', () => { for (const p of ps.slice(5)) ul.append(row(p)); const first = ul.children[5]; first.tabIndex = -1; first.focus({ preventScroll: true }); all.remove(); }); go.append(all); }
+  if (ps.length > 5) { const all = mk('button', 'hb', ours > ps.length ? 'Show the top ' + ps.length : 'Show all ' + ps.length); all.type = 'button'; all.addEventListener('click', () => { for (const p of ps.slice(5)) ul.append(row(p)); const first = ul.children[5]; first.tabIndex = -1; first.focus({ preventScroll: true }); all.remove(); }); go.append(all); }
   go.append(link('hb pri', 'The battle report', reportHref(t - 1800, t + 1800, [sid])), out('hb', 'zKillboard', 'https://zkillboard.com/kill/' + id + '/'));
-  box.append(kt, mk('h3', '', KL.loss ? 'Who did it' : 'Who of ours was on it'), mk('div', 'dsub', KL.loss ? (n > ps.length ? 'The ' + ps.length + ' with the most damage, of ' + n + ' pilots' : many(n, 'pilot')) : ps.length + ' of ' + many(n, 'pilot') + ', ' + count(mine) + ' damage, ' + share(mine, v[4]) + ' of the kill'), ul, go); x.append(kp, box);
+  box.append(kt, mk('h3', '', KL.loss ? 'Who did it' : 'Who of ours was on it'), mk('div', 'dsub', KL.loss ? (n > ps.length ? 'The ' + ps.length + ' with the most damage, of ' + n + ' pilots' : many(n, 'pilot')) : ours + ' of ' + many(n, 'pilot') + ', ' + count(mine) + ' damage, ' + share(mine, v[4]) + ' of the kill'), ul, go); x.append(kp, box);
   namesFor([...v.slice(0, 3), ...ps.map((p) => p[0])]).then(klNames); return x;
 }
 /* ---------- 0.17.48: Follow me (roam report) ---------- */
@@ -669,9 +672,9 @@ async function loadFull() {
   try {
     if (need1 - need0 > MAXWIN) throw new Error('window too long');
     const u = (CFG.intelUrl || '').replace(/\/$/, ''), j = await jget(u + '/api/v1/ours/full?from=' + from + '&to=' + Math.min(to, from + MAXWIN));
-    if (C.f !== f) return; C.full = Array.isArray(j.kills) ? j.kills : []; C.fullFrom = from; C.fullTo = Math.min(to, from + MAXWIN); ALLI = +j.alliance || ALLI;
+    if (C.f === f) { C.full = Array.isArray(j.kills) ? j.kills : []; C.fullFrom = from; C.fullTo = Math.min(to, from + MAXWIN); ALLI = +j.alliance || ALLI; }
   } catch (_) { if (C.f === f) { C.full = null; C.fullFrom = C.fullTo = 0; C.fullFail = true; } }
-  C.fullBusy = false; if (C.f === f) sides();
+  C.fullBusy = false; if (C.f) sides(); /* another fight was opened meanwhile: this asks for that one */
 }
 async function sides() {
   const box = $('sides'); if (!C.full) { box.textContent = C.fullFail ? 'The sides could not be worked out (the intel server did not answer). The report will still work them out.' : 'Working out the sides…'; if (!C.fullBusy && !C.fullFail) loadFull(); return; }

@@ -69,12 +69,12 @@ function cfMode(m) { CF.mode = m; press($('cfMode'), [['date', 'On a date'], ['g
 function cfOpen() {
   const c = CP.camp || { name: '', from: isoDay(today()), to: '', goal: 100, what: 'dread' }, w = $('cfW'); w.textContent = ''; for (const [k, n] of [...CLASSES.map((x) => [x[0], x[1]]), ['isk', 'Billion ISK']]) { const o = mk('option', '', n); o.value = k; w.append(o); }
   $('cfN').value = c.name; $('cfA').value = c.from; $('cfA').min = CP.camp && dayNo(c.from) < today() - 89 ? c.from : isoDay(today() - 89); $('cfZ').value = c.to || isoDay(Math.max(today(), dayNo(c.from)) + 30); $('cfG').value = c.goal || 100; w.value = c.what || 'dread'; cfMode(c.to ? 'date' : 'goal');
-  $('cfErr').hidden = true; $('cfEnd').hidden = !CP.camp; $('cfEnd').textContent = 'End this campaign'; CF.end = 0; show('cf'); $('cfN').focus();
+  $('cfErr').hidden = true; $('cfEnd').hidden = !CP.camp; $('cfEnd').textContent = 'End this campaign'; CF.end = 0; show('cf');
 }
 const CF_WHY = { bad_name: 'Give it a name of at least two letters.', bad_start: 'It can start at most 89 days back, or 90 days from now.', bad_end: 'The last day has to come after the start, at most 400 days later.', bad_goal: 'The target has to be a whole number, 1 or more.', not_found: 'Only FC and Admin can set the campaign.' };
 async function cfSend(body) {
   const e = $('cfErr'), ok = $('cfOk'), end = $('cfEnd'); e.hidden = true; ok.disabled = end.disabled = true;
-  try { await relayCamp(body); CP.per = CP.camp ? 'c' : 30; campKeep(); campWait(true); campRender(); home(); await ownLoad(); campWait(false); campRender(); }
+  try { await relayCamp(body); CP.per = CP.camp ? 'c' : 30; campKeep(); campWait(true); campRender(); if (!$('cf').hidden) home(); await ownLoad(); campWait(false); campRender(); }
   catch (x) { e.hidden = false; e.textContent = CF_WHY[x.message] || 'It was not saved (' + (x.message || x) + '). Try again.'; } finally { ok.disabled = end.disabled = false; }
 }
 function cfSave() {

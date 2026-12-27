@@ -1,6 +1,6 @@
 /* What the page can ask for. */
 import { TRACK_CORP, trackAlliance } from "./feed.js";
-import { busy, priv, refused, spent } from "./lock.js";
+import { busy, busyList, priv, refused, spent, spentList } from "./lock.js";
 import { VERSION, cors, fault, reply, safeInt, useSite } from "./site.js";
 import { OURS_DAYS, stateGet, stateSet } from "./store.js";
 import { voice } from "./voice.js";
@@ -38,30 +38,34 @@ async function campaignCount(env) {
     "CASE WHEN loss=1 THEN json_extract(data,'$.v[1]')=? ELSE instr(data,?)>0 END AS mine,t/86400 AS day,COUNT(*) AS n,SUM(isk) AS isk,MIN(t) AS t0 FROM our_kill GROUP BY 1,2,3,4,5")
     .bind(sec - 7 * 86400, sec - 30 * 86400, corp, "," + corp + ",").all(), rows = r.results || [];
   const v = { at: now, corp, read: +(r.meta && r.meta.rows_read) || 0, from: rows.length ? Math.min(...rows.map((x) => x.t0)) : 0, rows: addUp(rows, (x) => [x.age, x.loss, x.ship || 0, x.mine ? 1 : 0]) };
-  /* 0.17.17: the same by day, for a named campaign. A day whose kills are being thrown away (90 days) keeps the numbers it had when it was whole, for 400 days */
-  const cut = Math.floor((sec - OURS_DAYS * 86400) / 86400), old = kept && kept.corp === corp && Array.isArray(kept.days) ? kept.days.filter((x) => x[0] <= cut && x[0] > cut - 400) : [], had = new Set(old.map((x) => x[0]));
-  v.days = [...old, ...addUp(rows, (x) => [x.day, x.loss, x.ship || 0, x.mine ? 1 : 0]).filter((x) => !had.has(x[0]))];
+  /* 0.17.17: the same by day, for a named campaign. A day whose kills are about to be thrown away (90 days) moves with its numbers to a row of its own, "campaign-old", for 400 days */
+  const cut = Math.floor((sec - OURS_DAYS * 86400) / 86400), all = addUp(rows, (x) => [x.day, x.loss, x.ship || 0, x.mine ? 1 : 0]), gone = (kept && kept.corp === corp && Array.isArray(kept.days) ? kept.days : all).filter((x) => x[0] <= cut);
+  v.days = all.filter((x) => x[0] > cut);
+  if (gone.length) try { const old = await oldDays(db, corp), had = new Set(old.map((x) => x[0])); await stateSet(db, "campaign-old", JSON.stringify({ corp, days: [...old.filter((x) => x[0] > cut - 400), ...gone.filter((x) => !had.has(x[0]))] })); memo.delete("campaign-old"); } catch (e) { fault("campaign", e); v.days = [...gone, ...v.days]; } /* they move next time */
   try { await stateSet(db, "campaign", JSON.stringify(v)); } catch (e) { fault("campaign", e); } return v; /* no writes left today: it is still kept in memory */
 }
+async function oldDays(db, corp) { const o = JSON.parse(await stateGet(db, "campaign-old") || "null"); return o && o.corp === corp ? o.days : []; }
 function addUp(rows, key) { /* [...key, how many, ISK] */
   const m = new Map(); for (const x of rows) { const k = key(x), id = k.join(), e = m.get(id); if (e) { e[4] += x.n; e[5] += x.isk; } else m.set(id, [...k, x.n, x.isk]); }
   for (const e of m.values()) e[5] = Math.round(e[5]); return [...m.values()];
 }
 /* 0.17.17: the kills behind one counter of the campaign: of these ship types, killed (loss=0) or lost (loss=1), by our corporation or the whole alliance; the newest 400.
-   Each: [id, time, system, ISK, attackers, victim [pilot, corporation, alliance, ship, damage taken], pilots]. Pilots, [id, ship, damage, final blow]: ours on a kill, on a loss the six who did it.
+   Each: [id, time, system, ISK, attackers, victim [pilot, corporation, alliance, ship, damage taken], pilots]. Pilots, [id, ship, damage, final blow]: ours on a kill (the 40 with the most damage), on a loss the six who did it.
+   Last: [how many of ours, their damage together].
    Put together by D1 as text, so no Worker CPU goes into reading kills with 500 attackers. */
 async function killList(env, db, q) {
   const now = Math.floor(Date.now() / 1000), day = 86400, ids = [...new Set(String(q.get("ships") || "").split(",").map((x) => safeInt(x, 1, 9999999)))];
   const from = safeInt(q.get("from"), 0, now + day), to = safeInt(q.get("to"), 0, now + 500 * day), loss = q.get("loss") === "1" ? 1 : 0, corp = q.get("who") !== "alli";
   if (ids.includes(null) || !ids.length || ids.length > 80 || from === null || to === null || !(to > from)) return null;
-  const a = Math.max(from - from % 600, now - now % 600 - OURS_DAYS * day), b = Math.min(to + (600 - to % 600) % 600, now - now % 600 + 600); ids.sort((x, y) => x - y);
+  const a = Math.max(from - from % 3600, now - now % 3600 - OURS_DAYS * day), b = Math.min(to + (3600 - to % 3600) % 3600, now - now % 3600 + 3600); ids.sort((x, y) => x - y);
   return { key: ["ourskills", loss, corp ? 1 : 0, a, b, ids.join()].join(":"), make: async () => {
-    const own = Number(env.TRACK_CORP || TRACK_CORP), side = corp ? own : (await trackAlliance(db)) || 0, col = corp ? 1 : 2;
+    const own = Number(env.TRACK_CORP || TRACK_CORP), side = corp ? own : (await trackAlliance(db)) || 0, ours = "json_extract(value,'$[" + (corp ? 1 : 2) + "]')=" + side;
     const pil = "json_array(json_extract(value,'$[0]'),json_extract(value,'$[3]'),json_extract(value,'$[4]'),json_extract(value,'$[5]')) AS p FROM json_each(our_kill.data,'$.a')";
-    const rows = spent(await db.prepare("SELECT id,t,sys,isk,json_extract(data,'$.n') AS n,json_extract(data,'$.v') AS v,(SELECT json_group_array(json(p)) FROM (SELECT " + pil +
-      (loss ? " ORDER BY json_extract(value,'$[5]') DESC,json_extract(value,'$[4]') DESC LIMIT 6" : " WHERE json_extract(value,'$[" + col + "]')=" + side + " ORDER BY json_extract(value,'$[4]') DESC LIMIT " + (corp ? 80 : 40)) + ")) AS a" +
+    const rows = spentList(await db.prepare("SELECT id,t,sys,isk,json_extract(data,'$.n') AS n,json_extract(data,'$.v') AS v,(SELECT json_group_array(json(p)) FROM (SELECT " + pil +
+      (loss ? " ORDER BY json_extract(value,'$[5]') DESC,json_extract(value,'$[4]') DESC LIMIT 6" : " WHERE " + ours + " ORDER BY json_extract(value,'$[4]') DESC LIMIT 40") + ")) AS a," +
+      (loss ? "json_array(0,0)" : "(SELECT json_array(COUNT(*),COALESCE(SUM(json_extract(value,'$[4]')),0)) FROM json_each(our_kill.data,'$.a') WHERE " + ours + ")") + " AS o" +
       " FROM our_kill WHERE t>=? AND t<? AND loss=? AND json_extract(data,'$.v[3]') IN (" + ids.join() + ")" + (corp ? loss ? " AND json_extract(data,'$.v[1]')=" + own : " AND instr(data,'," + own + ",')>0" : "") + " ORDER BY t DESC LIMIT 400").bind(a, b, loss).all());
-    return '{"from":' + a + ',"to":' + b + ',"kills":[' + rows.map((r) => "[" + [r.id, r.t, r.sys, Math.round(r.isk), r.n || 0, r.v, r.a].join() + "]").join() + "]}";
+    return '{"from":' + a + ',"to":' + b + ',"kills":[' + rows.map((r) => "[" + [r.id, r.t, r.sys, Math.round(r.isk), r.n || 0, r.v, r.a, r.o].join() + "]").join() + "]}";
   } };
 }
 export async function route(request, env) { /* 0.17.6: the corporation lock in front of everything but the open paths */
@@ -106,11 +110,12 @@ export async function route0(request, env) {
     const { read, days, ...v } = await cached("campaign", 60000, () => campaign(env)), q = new URL(request.url).searchParams;
     if (!q.has("from")) return reply(request, v, 200, 60);
     const from = safeInt(q.get("from"), 1, 99999), to = safeInt(q.get("to"), 1, 99999); if (from === null || to === null || to < from) return reply(request, { error: "bad_days" }, 400); /* 0.17.17: whole days (EVE time), counted from 1970 */
-    const l = days || []; return reply(request, { at: v.at, corp: v.corp, first: l.length ? Math.min(...l.map((x) => x[0])) : 0, rows: addUp(l.filter((x) => x[0] >= from && x[0] <= to).map((x) => ({ loss: x[1], ship: x[2], mine: x[3], n: x[4], isk: x[5] })), (x) => [0, x.loss, x.ship, x.mine]) }, 200, 60);
+    const old = from <= Math.floor(Date.now() / 86400000) - OURS_DAYS ? await cached("campaign-old", 600000, () => oldDays(db, v.corp)) : [], l = [...old, ...(days || [])]; return reply(request, { at: v.at, corp: v.corp, first: l.length ? Math.min(...l.map((x) => x[0])) : 0, rows: addUp(l.filter((x) => x[0] >= from && x[0] <= to).map((x) => ({ loss: x[1], ship: x[2], mine: x[3], n: x[4], isk: x[5] })), (x) => [0, x.loss, x.ship, x.mine]) }, 200, 60);
   }
   if (path === "/api/v1/ours/kills") {
     const l = await killList(env, db, new URL(request.url).searchParams); if (!l) return reply(request, { error: "bad_list" }, 400);
-    if (!fresh(l.key, 300000) && busy(request)) return reply(request, { error: "busy", retry: 60 }, 429);
+    if (!fresh(l.key, 300000) && busyList(request)) return reply(request, { error: "busy", retry: 60 }, 429);
+    const kl = [...memo.keys()].filter((k) => k.startsWith("ourskills:")); if (kl.length > 15 && !fresh(l.key, 300000)) memo.delete(kl[0]); /* they are large */
     return new Response(await cached(l.key, 300000, l.make), { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=300", ...cors(request) } });
   }
   if (path === "/api/v1/ours/full") { /* 0.17.1: full kills (all attackers) between from and to (seconds; at most 12 h, last 90 days) */

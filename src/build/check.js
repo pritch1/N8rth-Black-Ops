@@ -51,9 +51,9 @@ async function loadFull() {
   try {
     if (need1 - need0 > MAXWIN) throw new Error('window too long');
     const u = (CFG.intelUrl || '').replace(/\/$/, ''), j = await jget(u + '/api/v1/ours/full?from=' + from + '&to=' + Math.min(to, from + MAXWIN));
-    if (C.f !== f) return; C.full = Array.isArray(j.kills) ? j.kills : []; C.fullFrom = from; C.fullTo = Math.min(to, from + MAXWIN); ALLI = +j.alliance || ALLI;
+    if (C.f === f) { C.full = Array.isArray(j.kills) ? j.kills : []; C.fullFrom = from; C.fullTo = Math.min(to, from + MAXWIN); ALLI = +j.alliance || ALLI; }
   } catch (_) { if (C.f === f) { C.full = null; C.fullFrom = C.fullTo = 0; C.fullFail = true; } }
-  C.fullBusy = false; if (C.f === f) sides();
+  C.fullBusy = false; if (C.f) sides(); /* another fight was opened meanwhile: this asks for that one */
 }
 async function sides() {
   const box = $('sides'); if (!C.full) { box.textContent = C.fullFail ? 'The sides could not be worked out (the intel server did not answer). The report will still work them out.' : 'Working out the sides…'; if (!C.fullBusy && !C.fullFail) loadFull(); return; }
