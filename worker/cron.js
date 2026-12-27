@@ -1,4 +1,5 @@
 /* The runs Cloudflare starts by itself: every minute (live kill feed, camps) and every hour (EVE's numbers, clean-up). */
+import { campaign } from "./api.js";
 import { collect, refreshTrack, trackAlliance } from "./feed.js";
 import { collectEsi } from "./hourly.js";
 import { refreshIntel } from "./intel.js";
@@ -12,7 +13,7 @@ export async function cron(env, cronText) {
 async function cron0(db, cronText, minute, env) {
   try {
     await migrate(db);
-    if (cronText === "0 * * * *") { await collectEsi(db); await prune(db, minute); try { await refreshTrack(db, env); } catch (_) { /* EVE down: keep the last one */ } return; }
+    if (cronText === "0 * * * *") { await collectEsi(db); if (new Date().getUTCHours() === 4) { try { await campaign({ DB: db, TRACK_CORP: env && env.TRACK_CORP }); } catch (_) { /* tomorrow again */ } } /* 0.17.17: once a day at least, before the oldest kills go */ await prune(db, minute); try { await refreshTrack(db, env); } catch (_) { /* EVE down: keep the last one */ } return; }
     if (!(await trackAlliance(db)) && minute % 10 === 0) { try { await refreshTrack(db, env); } catch (_) { /* later */ } } /* 0.17.1: first start */
     const slow = Number(await stateGet(db, "r2z2_pause_until") || 0);
     if (Date.now() >= slow) {

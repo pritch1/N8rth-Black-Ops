@@ -80,7 +80,24 @@ await W.refreshIntel(DB, minute);
       old({ at: 0 }); await Promise.all(Array.from({ length: 30 }, () => W.campaign(e2))); check('...30 readers at the moment it runs out: counted once', counts === 1, String(counts));
       old({ at: 0 }); counts = 0; const full = { prepare: (s) => { if (/^INSERT INTO collector_state/.test(s)) throw new Error('D1 daily limit'); return slow.prepare(s); }, batch: DB.batch }; let ok = 0; for (let i = 0; i < 10; i++) if ((await W.campaign({ ...env, DB: full })).rows.length) ok++;
       check('...no writes left today: everybody still gets the answer, and it is counted once', ok === 10 && counts === 1, ok + ' ' + counts); W.campaignForget(); }
-    sq.prepare('DELETE FROM our_kill WHERE id>900').run(); sq.prepare("DELETE FROM collector_state WHERE key='campaign'").run();
+    { /* 0.17.17: by day, for a named campaign, and the kills behind a counter */
+      old({ at: 0 }); const D = Math.floor(now / 86400), day = (n) => Math.floor((now - n * 86400) / 86400), cl = (f, t) => rq('/api/v1/ours/classes?from=' + f + '&to=' + t), sum = (r, loss, ship) => r.j.rows.filter((q) => q[1] === loss && q[2] === ship && q[3]).reduce((n, q) => n + q[4], 0);
+      W.memo.clear(); let c2 = await cl(day(20), D); check('a campaign: whole days, first and last included', c2.s === 200 && sum(c2, 0, 11567) === 3 && c2.j.rows.every((q) => q[0] === 0) && c2.j.first === day(60) && !('days' in c2.j), JSON.stringify(c2.j));
+      c2 = await cl(day(20), day(20)); check('...one day', sum(c2, 0, 11567) === 1 && c2.j.rows.length === 1); check('...days that make no sense are refused', (await cl(D, D - 1)).s === 400 && (await cl('x', D)).s === 400);
+      const cutDay = Math.floor((now - 90 * 86400) / 86400); v = await W.campaign(env); check('...the page of before gets the same as before, without the days', !('days' in (await rq('/api/v1/ours/classes')).j) && Array.isArray(v.days));
+      old({ at: 0, days: [[cutDay - 5, 0, 11567, 1, 7, 7e9], [cutDay, 0, 11567, 1, 3, 3e9], [cutDay + 1, 0, 11567, 1, 50, 5e9], [cutDay - 500, 0, 11567, 1, 9, 9e9]] }); put(907, 90, 0, 98335809, 11567, 1e9); v = await W.campaign(env);
+      const d = (n) => v.days.filter((q) => q[0] === n && q[2] === 11567).map((q) => q[4]).join(); check('...a day whose kills are being thrown away keeps its numbers; a later day is counted anew; after 400 days it goes', d(cutDay - 5) === '7' && d(cutDay) === '3' && d(cutDay + 1) === '' && d(cutDay - 500) === '', JSON.stringify(v.days));
+      W.campaignForget(); sq.prepare("UPDATE collector_state SET value=? WHERE key='campaign'").run(JSON.stringify({ ...v, at: Date.now(), days: undefined })); check('...an answer kept by the version before is made again at once', Array.isArray((await W.campaign(env)).days));
+      sq.prepare('INSERT INTO our_kill VALUES(?,?,?,?,?,?)').run(950, now - 100, 30002537, 5e9, 0, JSON.stringify({ id: 950, n: 700, v: [77, 78, 79, 11567, 1000], a: [[1, 98335809, 99, 587, 10, 0], [2, 98335809, 99, 588, 90, 1], [3, 5, 99, 589, 500, 0], [4, 6, 7, 590, 400, 0]] }));
+      const kl = (q) => rq('/api/v1/ours/kills?' + q), all = 'from=' + (now - 80 * 86400) + '&to=' + now; let k = await kl('ships=11567&' + all);
+      check('the kills behind a counter: newest first, ours on it by damage, final blow, everybody counted', k.s === 200 && JSON.stringify(k.j.kills[0]) === JSON.stringify([950, now - 100, 30002537, 5e9, 700, [77, 78, 79, 11567, 1000], [[2, 588, 90, 1], [1, 587, 10, 0]]]) && k.j.kills.every((q) => q[5][3] === 11567) && !k.j.kills.some((q) => q[0] === 903), JSON.stringify(k.j));
+      k = await kl('ships=11567&who=alli&' + all); check('...the whole alliance', k.j.kills.length === 5 && k.j.kills[0][6].map((q) => q[0]).join() === '3,2,1', JSON.stringify(k.j.kills.map((q) => q[0])));
+      k = await kl('ships=22430,11567&loss=1&' + all); check('...our losses, with who did it', k.j.kills.length === 1 && k.j.kills[0][0] === 904 && k.j.kills[0][6].length === 1);
+      check('...only the time asked for', (await kl('ships=11567&from=' + (now - 25 * 86400) + '&to=' + (now - 15 * 86400))).j.kills.map((q) => q[0]).join() === '902');
+      for (const bad of ['', 'ships=', 'ships=1;DROP&' + all, 'ships=11567', 'ships=11567&from=5&to=4', 'ships=' + Array.from({ length: 81 }, (_, i) => i + 1).join() + '&' + all]) if ((await kl(bad)).s !== 400) check('...refused: ' + bad.slice(0, 40), false);
+      check('...bad questions are refused', (await kl('ships=1 OR 1=1&' + all)).s === 400);
+    }
+    sq.prepare('DELETE FROM our_kill WHERE id>900').run(); sq.prepare("DELETE FROM collector_state WHERE key='campaign'").run(); W.campaignForget();
   }
   x = await rq('/api/v1/ours/full?from=' + (now - 3600) + '&to=' + now);
   const f = x.j.kills && x.j.kills.find((k) => k.id === 13), big = x.j.kills && x.j.kills.find((k) => k.id === 15);
