@@ -14,10 +14,10 @@ function discordText(link) {
 }
 /* 0.17.35: a short link that Discord shows as a card. The relay builds the card from these numbers (no text) and EVE's names. */
 const zkArg = (z) => (z.kill ? 'k' + z.kill : z.sys + '-' + new Date(z.t * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 12));
-function cardSrcNow() { /* 0.17.46: the card keeps &all=1 (kill-window links) and the sides moved by hand (&s=), as relay 0.17.15 allows */
+function cardSrcNow() { /* 0.17.46: the card keeps &all=1 (kill-window links) and the sides moved by hand (&s=), as relay 0.17.15 allows; 0.17.104: &corp=1, our corporation alone (relay 0.17.32) */
   const q = new URLSearchParams(Q), z = parseZk(q.get('zk')), base = q.get('rep') ? 'rep=' + q.get('rep') : q.get('br') ? 'br=' + q.get('br') : q.get('roam') ? 'roam=' + q.get('roam') : z ? 'zk=' + zkArg(z) : ''; if (!base) return '';
   const sv = (q.get('s') || '').split(',').filter((x) => /^\d{5,12}:[ABC]$/.test(x)).slice(0, 60);
-  return base + (q.get('br') && q.get('all') === '1' ? '&all=1' : '') + (sv.length ? '&s=' + sv.join(',') : '');
+  return base + (q.get('br') && q.get('all') === '1' ? '&all=1' : '') + (sv.length ? '&s=' + sv.join(',') : '') + (D && D.corpView ? '&corp=1' : '');
 }
 function cardBody(src) {
   const c = new Map(); for (const k of D.K) c.set(k.s, (c.get(k.s) || 0) + 1); const top = [...c.entries()].sort((a, b) => b[1] - a[1])[0], mi = top ? top[0] : 0;

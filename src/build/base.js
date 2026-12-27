@@ -7,23 +7,6 @@ const byId = new Map(), nameOf = [], idOf = [], adj = [];
 const C = { f: null, sys: [], t0: 0, t1: 0, all: false, full: null, fullFrom: 0, fullTo: 0, fullBusy: false, names: new Map(), side: 0 };
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const jget = async (url, opts) => { const r = await fetch(url, Object.assign({ headers: { Accept: 'application/json' }, cache: 'no-store' }, opts || {})); if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return r.json(); };
-/* 0.17.67: the fight list is for pilots of the corporation. The login made on the map (this browser) is renewed here for a short pass, kept in memory only; a new key goes back where the map keeps it. */
-const PASS = { t: '', exp: 0 };
-function intelHead() { PASS.ask = PASS.ask || eveHead().finally(() => { PASS.ask = null; }); return PASS.ask.then((h) => ({ ...h })); } /* one renewal at a time: a login key works once */
-async function eveHead() {
-  const h = { Accept: 'application/json' };
-  if (!PASS.t || Date.now() > PASS.exp) {
-    PASS.t = ''; let o = null; try { o = JSON.parse(localStorage.getItem('nbo.auth') || 'null'); } catch (_) { o = null; }
-    if (!o || !o.rt || !o.cid) return h;
-    try {
-      const r = await fetch('https://login.eveonline.com/v2/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: o.rt, client_id: o.cid }).toString() }), j = r.ok ? await r.json() : null;
-      if (!j || !j.access_token) return h;
-      PASS.t = String(j.access_token); PASS.exp = Date.now() + Math.max(60, (+j.expires_in || 1200) - 60) * 1000;
-      if (j.refresh_token && j.refresh_token !== o.rt) { const n = JSON.parse(localStorage.getItem('nbo.auth') || 'null'); if (n && +n.id === +o.id && n.rt === o.rt) localStorage.setItem('nbo.auth', JSON.stringify({ ...n, rt: j.refresh_token })); }
-    } catch (_) { return h; }
-  }
-  h.Authorization = 'Bearer ' + PASS.t; return h;
-}
 const hh = (s) => new Date(s * 1000).toISOString().slice(11, 16), dd = (s) => new Date(s * 1000).toUTCString().slice(0, 11).replace(',', '');
 const iskText = (v) => (v >= 1e9 ? (v / 1e9).toFixed(1) + 'b' : v >= 1e6 ? Math.round(v / 1e6) + 'm' : Math.round(v / 1e3) + 'k');
 /* 0.17.103: one screen at a time; the phone's own Back goes to the landing page, not off the site */

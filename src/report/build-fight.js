@@ -1,17 +1,20 @@
 /* Turning the kills read into the fight the page shows (again when a group changes side). */
 /* 0.17.71: everything that depends on which side a group is on. Nothing is read again except names not yet known. */
 async function build(got) {
-  const { kind, arg, roamIds, neutral, brArg, raw, t0, t1, fleet, sysIds, ours, meta, notes, price, calc, loot } = got; /* all taken now: the loot can come in while the names are read */
-  const side = sidesOf(raw, ours), autoSide = new Map(side), sideOf = (c, a) => side.get(gOf(c, a)) || 'C';
+  const { kind, arg, roamIds, neutral, brArg, raw: all, t0, t1, fleet: fleetAll, sysIds, ours, meta, notes, price, calc, loot } = got; /* all taken now: the loot can come in while the names are read */
+  const side = sidesOf(all, ours), autoSide = new Map(side), sideAll = (c, a) => side.get(gOf(c, a)) || 'C';
   const sOv = new URLSearchParams(Q).get('s'); /* 0.17.45: &s=<group id>:<A|B|C>,... moves a group to Us / Them / Third */
   if (sOv) for (const p of sOv.split(',').slice(0, 60)) { const m = /^(\d{5,12}):([ABC])$/.exec(p); if (m && side.has(+m[1])) side.set(+m[1], m[2]); }
+  /* 0.17.104: our corporation alone (The hunt) */
+  const cut = kind === 'roam' || neutral ? { can: false } : corpCut(all, sideAll), corp = cut.can && corpWant(), /* taken now, before anything is waited for */ raw = corp ? cut.kills : all, fleet = corp && fleetAll ? await corpPilots(fleetAll, all) : fleetAll;
+  const sideOf = corp ? (c, a) => { const s = sideAll(c, a); return +c === OURCORP ? 'A' : s === 'A' ? 'C' : s; } : sideAll, gK = (c, a) => (corp && +c === OURCORP ? OURCORP : gOf(c, a)), sideG = (g, m) => (!corp ? m.get(g) : g === OURCORP ? 'A' : m.get(g) === 'A' ? 'C' : m.get(g)) || 'C';
   /* systems in the order they first saw a kill, then the fleet's other systems */
-  const sysOrder = []; for (const k of raw) if (!sysOrder.includes(+k.s)) sysOrder.push(+k.s); for (const s of (fleet ? fleet.sys || [] : sysIds)) if (!sysOrder.includes(+s)) sysOrder.push(+s);
+  const sysOrder = []; for (const k of raw) if (!sysOrder.includes(+k.s)) sysOrder.push(+k.s); for (const s of (fleet ? fleet.sys || [] : corp ? [] : sysIds)) if (!sysOrder.includes(+s)) sysOrder.push(+s);
   /* who needs a name */
   const need = new Set(sysOrder), grab = (id) => { if (id) need.add(+id); }; if (roamIds) for (const id of roamIds) grab(id);
   for (const k of raw) { grab(k.v[0]); grab(k.v[1]); grab(k.v[2]); grab(k.v[3]); let top = null, fb = null; for (const x of k.a) { grab(x[3]); const ours_ = sideOf(x[1], x[2]) === 'A'; if (ours_ || !top || x[4] > top[4]) { if (ours_) grab(x[0]); else top = x; } if (x[5]) fb = x; } if (top) grab(top[0]); if (fb) grab(fb[0]); }
   for (const k of raw) { let b = null; for (const x of k.a) if (!b || x[4] > b[4]) b = x; if (b) grab(b[0]); }
-  for (const k of raw) for (const x of [k.v, ...k.a]) { const g = gOf(x[1], x[2]); if (g) grab(g); } /* 0.17.45: names for the groups (alliance, else corporation) */
+  for (const k of raw) for (const x of [k.v, ...k.a]) { const g = gK(x[1], x[2]); if (g) grab(g); } /* 0.17.45: names for the groups (alliance, else corporation) */
   for (const k of raw) if (k.best) grab(k.best.id);
   const names = await namesFor([...need]);
   const nm = (id, pre) => names.get(+id) || (id ? pre + ' ' + id : '?');
@@ -25,10 +28,10 @@ async function build(got) {
     return { i, id: k.id, t: (k.t - T0) / 60, s: sIdx.get(+k.s), v: vs, ship: shipName(k.v[3], names), sid: k.v[3], cls: shipCls(k.v[3]), isk: (+k.isk || 0) / 1e6, cyno: (k.fi || []).some((x) => CYNO_MODS.includes(x[0])), covert: !!((SH.byId.get(+k.v[3]) || {}).flags & 6) || (k.fi || []).some((x) => x[0] === COVERT_CLOAK), us: (k.all || k.a).some((x) => sideOf(x[1], x[2]) === 'A'), imp: (k.imp || []).reduce((t, [id, q]) => t + (price.get(id) || 0) * q, 0) / 1e6, drop: typeof k.drop === 'number' ? k.drop / 1e6 : null, fit: (k.fit || 0) / 1e6, fi: k.fi || [], bi: k.best ? { id: k.best.id, qty: k.best.qty, name: nm(k.best.id, 'Item'), isk: k.best.p / 1e6 } : null, hull: (price.get(k.v[3]) || 0) / 1e6, cid: k.v[1], aid: k.v[2], cn: k.v[1] ? nm(k.v[1], 'Corp') : '', an: k.v[2] ? nm(k.v[2], 'Alliance') : '', vid: k.v[0], vn: k.v[0] ? nm(k.v[0], 'Pilot') : 'Unmanned', corp: [k.v[1] ? nm(k.v[1], 'Corp') : '', k.v[2] ? nm(k.v[2], 'Alliance') : ''].filter(Boolean).join(' · '), at: humans, top, fbx, tdmg: at.reduce((t, x) => t + x.dmg, 0), n: k.n };
   });
   /* 0.17.45: the groups (alliance, else corporation): side, pilots seen with their ship, ships lost, first seen */
-  const GM = new Map(), gget = (g) => { let e = GM.get(g); if (!e) GM.set(g, e = { id: g, name: nm(g, 'Group'), side: side.get(g) || 'C', auto: autoSide.get(g) || 'C', pil: new Map(), lost: 0, n: 0, first: 1e9 }); return e; };
-  for (const k of K) { const vg = gOf(k.cid, k.aid); if (vg) { const e = gget(vg); e.lost++; e.n++; e.first = Math.min(e.first, k.t); if (k.vid) e.pil.set(k.vid, k.sid); } for (const x of k.at) { const g = gOf(x.corp, x.alli); if (!g) continue; const e = gget(g); e.n++; e.first = Math.min(e.first, k.t); if (x.id && (x.sid || !e.pil.has(x.id))) e.pil.set(x.id, x.sid || 0); } }
+  const GM = new Map(), gget = (g) => { let e = GM.get(g); if (!e) GM.set(g, e = { id: g, name: nm(g, 'Group'), side: sideG(g, side), auto: sideG(g, autoSide), pil: new Map(), lost: 0, n: 0, first: 1e9 }); return e; };
+  for (const k of K) { const vg = gK(k.cid, k.aid); if (vg) { const e = gget(vg); e.lost++; e.n++; e.first = Math.min(e.first, k.t); if (k.vid) e.pil.set(k.vid, k.sid); } for (const x of k.at) { const g = gK(x.corp, x.alli); if (!g) continue; const e = gget(g); e.n++; e.first = Math.min(e.first, k.t); if (x.id && (x.sid || !e.pil.has(x.id))) e.pil.set(x.id, x.sid || 0); } }
   const GL = [...GM.values()].sort((a, b) => b.n - a.n);
-  const head = new Map(); for (const k of raw) for (const x of [k.v, ...(k.all || k.a)]) { const g = gOf(x[1], x[2]); if (g && x[0]) { if (!head.has(g)) head.set(g, new Set()); head.get(g).add(x[0]); } } /* everybody on the killmails, also of kills cut to 40 names */
+  const head = new Map(); for (const k of raw) for (const x of [k.v, ...(k.all || k.a)]) { const g = gK(x[1], x[2]); if (g && x[0]) { if (!head.has(g)) head.set(g, new Set()); head.get(g).add(x[0]); } } /* everybody on the killmails, also of kills cut to 40 names */
   for (const g of GL) g.seen = (head.get(g.id) || g.pil).size;
   /* our pilots: damage, final blows, kills (on kills where the victim is not ours) */
   const st = new Map();
@@ -62,6 +65,6 @@ async function build(got) {
   }
   const route = sysOrder.map((s, i) => { const f = K.find((k) => k.s === i); return [f ? f.t : null, i, f ? 'first kill' : 'fleet only']; });
   const link = kind === 'rep' ? 'index.html?map=1&rep=' + encodeURIComponent(arg) : 'index.html?map=1&br=' + encodeURIComponent(brArg || arg);
-  return { demo: false, lite: LITE, loot: !!loot, G: GL, cut: raw.some((k) => k.all), seenA: new Set([...P.map((p) => p.id), ...GL.filter((g) => g.side === 'A').flatMap((g) => [...(head.get(g.id) || [])])]).size, seenB: new Set(GL.filter((g) => g.side === 'B').flatMap((g) => [...(head.get(g.id) || [])])).size, T0, sys: sysOrder.map(sysName), sysIds: sysOrder, route, P, K, end, fleet: !!fleet, fleetRec: fleet, arrive, arriveReal, arriveBy, arriveThere, fuelIsk: null, fuelUnits: null, nights: null, dropsKnown: K.length > 0 && K.every((k) => k.drop !== null), ours, calc, repId: kind === 'rep' ? arg : '', meta, notes: notes.filter(Boolean), link, kind, neutral, win: [t0, t1], oursName: names.get(ours) || '', roam: roamIds ? roamIds.map((id) => ({ id, name: names.get(id) || '' })).filter((p) => raw.some((k) => +k.v[0] === p.id || k.a.some((x) => +x[0] === p.id))) : null };
+  return { demo: false, canCorp: cut.can, corpView: corp, lite: LITE, loot: !!loot, G: GL, cut: raw.some((k) => k.all), seenA: new Set([...P.map((p) => p.id), ...GL.filter((g) => g.side === 'A').flatMap((g) => [...(head.get(g.id) || [])])]).size, seenB: new Set(GL.filter((g) => g.side === 'B').flatMap((g) => [...(head.get(g.id) || [])])).size, T0, sys: sysOrder.map(sysName), sysIds: sysOrder, route, P, K, end, fleet: !!fleet, fleetRec: fleet, arrive, arriveReal, arriveBy, arriveThere, fuelIsk: null, fuelUnits: null, nights: null, dropsKnown: K.length > 0 && K.every((k) => k.drop !== null), ours, calc, repId: kind === 'rep' ? arg : '', meta, notes: notes.filter(Boolean), link, kind, neutral, win: [t0, t1], oursName: names.get(ours) || '', roam: roamIds ? roamIds.map((id) => ({ id, name: names.get(id) || '' })).filter((p) => raw.some((k) => +k.v[0] === p.id || k.a.some((x) => +x[0] === p.id))) : null };
 }
 

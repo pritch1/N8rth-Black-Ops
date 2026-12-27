@@ -12,7 +12,7 @@ CSS = ["core.css"]
 JS = ["core.js", "map.js", "range.js", "fuel.js","target.js", "login.js", "land.js", "me.js", "shell.js", "sysbox.js", "fleet.js", "timers.js", "intel.js", "chat.js", "plan.js", "gates.js", "kills.js", "hunters.js", "send.js", "ops.js", "attend.js", "br.js", "status.js", "pulse.js", "foe.js", "shared.js", "roles.js", "locator.js", "feedback.js", "ui.js", "main.js"]
 BUILD_JS = ["base.js", "fights.js", "campaign.js", "kills.js", "roam.js", "check.js", "start.js"]  # the hunts page (build.html), in this order
 REPORT_CSS = ["top-cards.css", "sections.css", "roam-sides.css", "phone.css", "hunt.css", "voice.css", "load-screen.css", "debrief.css"]  # src/report/
-REPORT_JS = ["banter.js", "ship-marks.js", "basics.js", "load-screen.js", "demo.js", "links.js", "kill-data.js", "zkill.js", "load.js", "build-fight.js", "numbers-hero.js", "kill-card.js", "trophies.js", "timeline.js", "bridge-ships-route.js", "share.js", "sides.js", "roam-map.js", "move-commentary.js", "story.js", "minute-timeline.js", "views.js", "hunt.js", "debrief.js", "hunt-play.js", "voice-lines.js", "voice.js", "page.js"]
+REPORT_JS = ["banter.js", "ship-marks.js", "basics.js", "load-screen.js", "demo.js", "links.js", "pass.js", "kill-data.js", "zkill.js", "load.js", "build-fight.js", "numbers-hero.js", "kill-card.js", "trophies.js", "timeline.js", "bridge-ships-route.js", "share.js", "sides.js", "roam-map.js", "move-commentary.js", "sides-saved.js", "story.js", "minute-timeline.js", "views.js", "hunt.js", "debrief.js", "hunt-play.js", "voice-lines.js", "voice.js", "page.js"]
 
 
 def read(*p):
@@ -59,16 +59,16 @@ def csp(html):
     ])
 
 
-def report_csp(html, login=False):
+def report_csp(html, audio=False):
     """0.17.5: the separate report page. Its one script is pinned by SHA-256; it may read our two servers, EVE (names, killmails) and EVE's image server."""
     runs = [m.group(1) for m in re.finditer(r"<script>(.*?)</script>", html, re.S)]
     assert len(runs) == 1, "report.html: expected exactly one executable <script>"
     digest = base64.b64encode(hashlib.sha256(runs[0].encode("utf-8")).digest()).decode()
     cfg = json.load(open(os.path.join(ROOT, "data", "config.json"), encoding="utf-8"))
     own = sorted({"%s://%s" % (urlparse(cfg[k]).scheme, urlparse(cfg[k]).netloc) for k in ("relayUrl", "intelUrl") if cfg.get(k)})
-    connect = ["'self'", "https://esi.evetech.net", "https://zkillboard.com"] + (["https://login.eveonline.com"] if login else []) + own  # 0.17.67: build.html renews the map's login
+    connect = ["'self'", "https://esi.evetech.net", "https://zkillboard.com"] + ["https://login.eveonline.com"] + own  # 0.17.67: they renew the map's login
     return "; ".join(["default-src 'none'", "script-src 'sha256-%s'" % digest, "style-src 'unsafe-inline'", "img-src 'self' data: https://images.evetech.net", "font-src 'self' data:",
-                      "connect-src " + " ".join(dict.fromkeys(connect)), *([] if login else ["media-src " + " ".join(o for o in own if "intel" in o)]),  # the report read aloud: recordings from our own server only
+                      "connect-src " + " ".join(dict.fromkeys(connect)), *([] if not audio else ["media-src " + " ".join(o for o in own if "intel" in o)]),  # the report read aloud: recordings from our own server only
                       "base-uri 'none'", "form-action 'none'", "object-src 'none'"])
 
 
@@ -109,7 +109,7 @@ def build_page():
     fact = re.search(r"^const FACT = (\{.*?\});", read("src", "report", "hunt.js"), re.M | re.S)
     assert fact, "src/report/hunt.js: the factions (const FACT) are not where the hunts page looks for them"
     css = "".join(part(n) for n in ("report/hunt.css", "report/debrief.css", "build/style.css"))
-    return (read("src", "build.html").replace("__BUILD_CSS__", css).replace("__BUILD_JS__", "".join(part("build/" + n) for n in BUILD_JS)).replace("__FACT__", fact.group(1))
+    return (read("src", "build.html").replace("__BUILD_CSS__", css).replace("__BUILD_JS__", part("report/pass.js") + "".join(part("build/" + n) for n in BUILD_JS)).replace("__FACT__", fact.group(1))
             .replace("__PHOENIX__", "art/phoenix.webp"))
 
 
@@ -117,7 +117,7 @@ def build_report(version):
     font = base64.b64encode(open(os.path.join(ROOT, "src", "fonts", "GermaniaOne-subset.woff2"), "rb").read()).decode()
     for page in ("report.html", "build.html"):  # 0.17.42: build.html, the page that builds a report, is made the same way
         html = (report_page() if page == "report.html" else build_page()).replace("__FONT__", font).replace("__VERSION__", version)
-        html = html.replace("__CSP__", report_csp(html, page == "build.html"), 1)
+        html = html.replace("__CSP__", report_csp(html, page == "report.html"), 1)
         for d in (os.path.join(ROOT, "dist"), ROOT):
             os.makedirs(d, exist_ok=True)
             with open(os.path.join(d, page), "w", encoding="utf-8") as f:
