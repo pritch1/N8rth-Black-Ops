@@ -137,6 +137,11 @@ body.look-hunt main.wrap{max-width:1440px;padding-left:0;padding-right:0}body.lo
 #hunt .df li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;padding:9px 0}#hunt .df li>b{font:800 30px/1 var(--cond);color:var(--hi);text-align:right;font-variant-numeric:tabular-nums}#hunt .df strong{font:700 21px/1.15 var(--cond);color:var(--hi)}#hunt .df em{margin-left:10px;font-style:normal;color:var(--them)}#hunt .df small{display:block;font-size:16px;line-height:1.3;color:#b4c0c6}
 #hunt .df summary{padding:12px 0;min-height:44px;box-sizing:border-box;cursor:pointer;color:#8fd0ea;font-weight:700}
 #hunt .hfun{padding:40px 40px 18px}
+/* who is on which side */
+#hunt .hsgo{margin-top:8px;text-align:center}#hunt .hsides{padding:22px 40px 28px;background:#131718}#hunt .hsides[hidden]{display:none}#hunt .hsides h3{font:700 32px/1.1 var(--cond)}#hunt .hsides ul{list-style:none;margin:14px 0 20px;padding:0;display:grid;gap:4px}
+#hunt .hsides li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 12px 10px 14px;border:0!important;box-shadow:inset 5px 0 #8b9aa2;background:#1a2124}#hunt .hsides li.A{box-shadow:inset 5px 0 var(--us2)}#hunt .hsides li.B{box-shadow:inset 5px 0 var(--them2)}#hunt .hsides .dn{flex:1 1 180px}
+#hunt .s3{display:grid;grid-template-columns:repeat(3,minmax(84px,1fr));gap:4px}#hunt .hsides .s3 button{display:block;width:auto;min-height:46px;padding:0 10px;border:0;background:#2b363b;color:#c0ccd2;font:700 19px var(--cond);text-align:center}#hunt .hsides .s3 [aria-pressed=true]{background:#e8eef1;color:#0d0d0d}#hunt .hsides .A .s3 [aria-pressed=true]{background:var(--us2)}#hunt .hsides .B .s3 [aria-pressed=true]{background:var(--them2)}
+#hunt .hsides button.hb.hb{display:inline-flex;align-items:center;width:auto;min-height:50px;padding:0 18px;border:1px solid #6b7a82;font:700 20px var(--cond);color:#e8eef1}#hunt .hsides button.hb.pri{background:#e8eef1;color:#0d0d0d}
 /* the winner's logo behind the result: in colour, large, with a soft edge */
 #hunt .htop>*{position:relative}#hunt .htop>.stripe{position:absolute}
 #hunt .htop>.wlogo{position:absolute;left:50%;top:50%;width:640px;height:640px;margin:-320px 0 0 -320px;object-fit:contain;opacity:.22;pointer-events:none;-webkit-mask-image:radial-gradient(circle,#000 42%,transparent 71%);mask-image:radial-gradient(circle,#000 42%,transparent 71%)}
@@ -153,6 +158,7 @@ body.look-hunt main.wrap{max-width:1440px;padding-left:0;padding-right:0}body.lo
 @media (max-width:760px){
 #hunt .htop{padding:16px 14px 22px}#hunt .htop h2{font-size:34px}#hunt .hvs{gap:4px 12px;margin-top:4px}#hunt .hscore{font-size:96px}#hunt .hscore.long{font-size:78px}#hunt .hside,#hunt .hside.b{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:center}#hunt .hside.b{grid-template-columns:minmax(0,1fr) auto}#hunt .hside.b .crest{order:2}#hunt .crest{width:46px;height:46px;font-size:22px}#hunt .hname{font-size:19px}#hunt .hisk{font-size:32px}#hunt .stripe{display:none}#hunt .htop>.wlogo{width:470px;height:470px;margin:-235px 0 0 -235px}
 #hunt .hdeb{padding:4px 14px 26px}#hunt .dtiles{grid-template-columns:repeat(2,minmax(0,1fr))}#hunt .dtiles>div{padding:11px 12px}#hunt .dtiles b{font-size:34px}#hunt .dtiles>div:last-child:nth-child(odd){grid-column:1/-1}
+#hunt .hsides{padding:18px 14px 24px}#hunt .s3{flex:1 1 100%}
 #hunt .d2{grid-template-columns:minmax(0,1fr);gap:26px;margin-top:24px}#hunt .hfun{padding:34px 14px 14px}
 }
 *{box-sizing:border-box}body{margin:0;background:#0d0d0d;color:#d5dde2;font:500 17px/1.4 "NBO Barlow",system-ui,sans-serif;-webkit-text-size-adjust:100%}button,input,select,textarea{font:inherit;color:inherit}

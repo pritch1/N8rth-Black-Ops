@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="nbo-report-version" content="0.17.103">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HkBeuIu4W39ykZtNUme0vg25OE4GkKOxOv6vxwteCew='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; media-src https://north-black-ops-intel.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/sjwpDt5KxiUefIQ4N3RsSFrRua7gK57/Tb5zKEGO3A='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; media-src https://north-black-ops-intel.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -420,6 +420,11 @@ body.look-hunt .vo,body.look-hunt .ksheet{font-family:"NBO Barlow",system-ui,san
 #hunt .df li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;padding:9px 0}#hunt .df li>b{font:800 30px/1 var(--cond);color:var(--hi);text-align:right;font-variant-numeric:tabular-nums}#hunt .df strong{font:700 21px/1.15 var(--cond);color:var(--hi)}#hunt .df em{margin-left:10px;font-style:normal;color:var(--them)}#hunt .df small{display:block;font-size:16px;line-height:1.3;color:#b4c0c6}
 #hunt .df summary{padding:12px 0;min-height:44px;box-sizing:border-box;cursor:pointer;color:#8fd0ea;font-weight:700}
 #hunt .hfun{padding:40px 40px 18px}
+/* who is on which side */
+#hunt .hsgo{margin-top:8px;text-align:center}#hunt .hsides{padding:22px 40px 28px;background:#131718}#hunt .hsides[hidden]{display:none}#hunt .hsides h3{font:700 32px/1.1 var(--cond)}#hunt .hsides ul{list-style:none;margin:14px 0 20px;padding:0;display:grid;gap:4px}
+#hunt .hsides li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 12px 10px 14px;border:0!important;box-shadow:inset 5px 0 #8b9aa2;background:#1a2124}#hunt .hsides li.A{box-shadow:inset 5px 0 var(--us2)}#hunt .hsides li.B{box-shadow:inset 5px 0 var(--them2)}#hunt .hsides .dn{flex:1 1 180px}
+#hunt .s3{display:grid;grid-template-columns:repeat(3,minmax(84px,1fr));gap:4px}#hunt .hsides .s3 button{display:block;width:auto;min-height:46px;padding:0 10px;border:0;background:#2b363b;color:#c0ccd2;font:700 19px var(--cond);text-align:center}#hunt .hsides .s3 [aria-pressed=true]{background:#e8eef1;color:#0d0d0d}#hunt .hsides .A .s3 [aria-pressed=true]{background:var(--us2)}#hunt .hsides .B .s3 [aria-pressed=true]{background:var(--them2)}
+#hunt .hsides button.hb.hb{display:inline-flex;align-items:center;width:auto;min-height:50px;padding:0 18px;border:1px solid #6b7a82;font:700 20px var(--cond);color:#e8eef1}#hunt .hsides button.hb.pri{background:#e8eef1;color:#0d0d0d}
 /* the winner's logo behind the result: in colour, large, with a soft edge */
 #hunt .htop>*{position:relative}#hunt .htop>.stripe{position:absolute}
 #hunt .htop>.wlogo{position:absolute;left:50%;top:50%;width:640px;height:640px;margin:-320px 0 0 -320px;object-fit:contain;opacity:.22;pointer-events:none;-webkit-mask-image:radial-gradient(circle,#000 42%,transparent 71%);mask-image:radial-gradient(circle,#000 42%,transparent 71%)}
@@ -436,6 +441,7 @@ body.look-hunt .vo,body.look-hunt .ksheet{font-family:"NBO Barlow",system-ui,san
 @media (max-width:760px){
 #hunt .htop{padding:16px 14px 22px}#hunt .htop h2{font-size:34px}#hunt .hvs{gap:4px 12px;margin-top:4px}#hunt .hscore{font-size:96px}#hunt .hscore.long{font-size:78px}#hunt .hside,#hunt .hside.b{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:center}#hunt .hside.b{grid-template-columns:minmax(0,1fr) auto}#hunt .hside.b .crest{order:2}#hunt .crest{width:46px;height:46px;font-size:22px}#hunt .hname{font-size:19px}#hunt .hisk{font-size:32px}#hunt .stripe{display:none}#hunt .htop>.wlogo{width:470px;height:470px;margin:-235px 0 0 -235px}
 #hunt .hdeb{padding:4px 14px 26px}#hunt .dtiles{grid-template-columns:repeat(2,minmax(0,1fr))}#hunt .dtiles>div{padding:11px 12px}#hunt .dtiles b{font-size:34px}#hunt .dtiles>div:last-child:nth-child(odd){grid-column:1/-1}
+#hunt .hsides{padding:18px 14px 24px}#hunt .s3{flex:1 1 100%}
 #hunt .d2{grid-template-columns:minmax(0,1fr);gap:26px;margin-top:24px}#hunt .hfun{padding:34px 14px 14px}
 }
 </style>
@@ -1387,12 +1393,11 @@ function drawRoam(T) {
   $('rmMap').innerHTML = s + '</svg>';
 }
 let moveN = 0;
-function moveGroup(id) {
+function movedNow() { return new Map((new URLSearchParams(Q).get('s') || '').split(',').map((p) => /^(\d{5,12}):([ABC])$/.exec(p)).filter(Boolean).map((m) => [+m[1], m[2]])); /* from the link, so a second tap is not lost while the first is still working */ }
+function moveGroup(id) { const g = D && D.G && D.G.find((x) => x.id === id); if (g) return putGroup(id, { A: 'B', B: 'C', C: 'A' }[movedNow().get(id) || g.auto] || 'A'); } /* Classic: a tap goes on to the next side */
+function putGroup(id, to) {
   if (!GOT || !D || D.demo) return;
-  const next = { A: 'B', B: 'C', C: 'A' };
-  const moved = new Map((new URLSearchParams(Q).get('s') || '').split(',').map((p) => /^(\d{5,12}):([ABC])$/.exec(p)).filter(Boolean).map((m) => [+m[1], m[2]])); /* from the link, so a second tap is not lost while the first is still working */
-  const g = D.G.find((x) => x.id === id); if (!g) return;
-  moved.set(id, next[moved.get(id) || g.auto] || 'A');
+  const moved = movedNow(); moved.set(id, to);
   const parts = D.G.filter((x) => moved.has(x.id) && moved.get(x.id) !== x.auto).map((x) => x.id + ':' + moved.get(x.id));
   return showSides(parts);
 }
@@ -1666,18 +1671,18 @@ async function renderHunt() { /* it waits a moment for the emblems and names; wh
   await Promise.race([reads, new Promise((r) => { setTimeout(r, 1200); })]); if (here()) { drawn = true; drawHunt(no); }
 }
 function drawHunt(no, again) {
-  const box = $('hunt'), at = S.P, foc = again && box.contains(document.activeElement) ? document.activeElement.id : '';
+  const box = $('hunt'), at = S.P, foc = box.contains(document.activeElement) ? document.activeElement.id : '';
   const us = huntSide('A'), them = huntSide('B'), a = shipsOnly(N.wins), b = shipsOnly(N.losses), won = N.eff >= 45;
   const side = (s, c, isk, did) => '<div class="hside ' + c + '">' + crest(s) + '<div><div class="hname">' + E(s.name) + (s.more > 0 ? '<small>+' + s.more + (s.more === 1 ? ' group' : ' groups') + '</small>' : '') + '</div><div class="hisk" id="hisk' + c + '">' + iskZ(isk) + '</div><div>' + did + '</div></div></div>';
   const head = huntHead(us, them), win = / won the night$/.test(head) ? (N.eff >= 55 ? us : them) : null; /* the winner's own logo, faded behind the result */
   const none = !N.wins.length && !N.losses.length && D.K.length > 0; box.classList.toggle('none', none); /* a fight without us has no score */
-  box.innerHTML = '<div class="htop">' + (win && win.id && !D.lite ? '<img class="wlogo" alt="" src="' + IMG + '/' + win.dir + '/' + (+win.id) + '/logo?size=512">' : '') + '<div class="stripe"></div><h2>' + E(head) + '</h2><div class="hwhen">' + E(D.sys.slice(0, 3).join(', ') + (D.sys.length > 3 ? ' and ' + (D.sys.length - 3) + ' more' : '') + ', ' + new Date(D.T0 * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ', ' + spanTxt(' to ') + ' EVE') + '</div><div class="hvs">' + side(us, 'a', N.iskK, 'destroyed') + '<div class="hsc"><div class="hscore' + (String(a).length + String(b).length > 3 ? ' long' : '') + '" role="img" aria-label="Ships: we killed ' + a + ', we lost ' + b + '"><span id="hsA">' + a + '</span><i></i><b id="hsB">' + b + '</b></div><div class="hsl">ships killed</div></div>' + side(them, 'b', N.iskL, them.name === 'Nobody' && N.losses.length ? 'we lost' : 'destroyed') + '</div>' + (none ? '<p class="hnone">None of our pilots are on these kills.</p>' : '') + '</div>' +
+  box.innerHTML = '<div class="htop">' + (win && win.id && !D.lite ? '<img class="wlogo" alt="" src="' + IMG + '/' + win.dir + '/' + (+win.id) + '/logo?size=512">' : '') + '<div class="stripe"></div><h2>' + E(head) + '</h2><div class="hwhen">' + E(D.sys.slice(0, 3).join(', ') + (D.sys.length > 3 ? ' and ' + (D.sys.length - 3) + ' more' : '') + ', ' + new Date(D.T0 * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ', ' + spanTxt(' to ') + ' EVE') + '</div><div class="hvs">' + side(us, 'a', N.iskK, 'destroyed') + '<div class="hsc"><div class="hscore' + (String(a).length + String(b).length > 3 ? ' long' : '') + '" role="img" aria-label="Ships: we killed ' + a + ', we lost ' + b + '"><span id="hsA">' + a + '</span><i></i><b id="hsB">' + b + '</b></div><div class="hsl">ships killed</div></div>' + side(them, 'b', N.iskL, them.name === 'Nobody' && N.losses.length ? 'we lost' : 'destroyed') + '</div>' + (none ? '<p class="hnone">None of our pilots are on these kills.</p>' : '') + (canSides() ? '<div class="hsgo"><button type="button" class="hlink" id="hsGo" data-hs="go" aria-expanded="' + HS.open + '" aria-controls="hsides">Change sides</button></div>' : '') + '</div>' + (canSides() ? '<section class="hsides dl" id="hsides" aria-label="Who is on which side"' + (HS.open ? '' : ' hidden') + '>' + huntSides() + '</section>' : '') +
     '<section class="hdeb" id="hdeb" aria-label="The debrief">' + debrief() + '</section>' +
     (D.K.length ? (none || a + b === 0 ? '' : '<div class="hfun"><h2>' + E($('heroH').textContent) + '</h2></div>') + '<ol class="hsteps" id="hsteps" aria-label="The hunt, step by step"></ol><section class="hplay" id="hplay" aria-label="The replay"></section>' : '') +
     (N.best || N.ouch ? '<div class="hs" id="hawards"><h2>Awards</h2>' + huntAwards() + '</div>' : '') +
     '<div class="hs" id="hbuilt"><div class="tabs" role="group" aria-label="Show"><button type="button" data-flew="0">What we killed</button><button type="button" data-flew="1">What we flew</button></div><div class="plates" id="hplates"></div></div>' +
-    '<div class="hend"><div class="hrow"><button type="button" class="hb pri" data-do="cpDisc">Copy for Discord</button><button type="button" class="hb" data-do="cpLink">Copy the link</button></div><p class="hnote">' + E([$('notes').hidden ? '' : $('notes').textContent, $('keep').hidden ? '' : $('keep').textContent].filter(Boolean).join(' ')) + (D.demo ? '' : ' <button type="button" class="hlink" data-classic="' + (D.kind === 'roam' ? 'roam' : 'sides') + '">' + (D.kind === 'roam' ? 'See the route on the map, in Classic' : 'A group on the wrong side? Move it in Classic') + '</button>') + '</p><div class="stripe"></div></div>';
-  huntPlates(); huntLane(); if (again) { S.P = at; huntDraw(); if (foc && $(foc)) $(foc).focus({ preventScroll: true }); }
+    '<div class="hend"><div class="hrow"><button type="button" class="hb pri" data-do="cpDisc">Copy for Discord</button><button type="button" class="hb" data-do="cpLink">Copy the link</button></div><p class="hnote">' + E([$('notes').hidden ? '' : $('notes').textContent, $('keep').hidden ? '' : $('keep').textContent].filter(Boolean).join(' ')) + (D.demo ? '' : (D.kind === 'roam' ? ' <button type="button" class="hlink" data-classic="roam">See the route on the map, in Classic</button>' : canSides() ? ' <button type="button" class="hlink" data-hs="open">A group on the wrong side? Change it</button>' : '')) + '</p><div class="stripe"></div></div>';
+  huntPlates(); huntLane(); if (again) { S.P = at; huntDraw(); } if (foc && $(foc) && (again || /^hs/.test(foc))) $(foc).focus({ preventScroll: true });
   const w = won ? us : them; stripeOf(w.corp, !won).then((c) => { if (no === huntNo) box.style.setProperty('--win', c); });
 }
 function setLook(hunt, to) {
@@ -1690,7 +1695,7 @@ function bindHunt() {
   showLook();
   $('lookSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-look]'); if (b && (b.dataset.look === 'hunt') !== LOOK.hunt) setLook(b.dataset.look === 'hunt'); });
   $('hunt').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (d.flew) { LOOK.flew = d.flew === '1'; huntPlates(); } else if (d.do) $(d.do).click(); else if (d.classic) setLook(false, d.classic); else if (d.deb) debToggle(d.deb); else if (d.kill) openKill(D.K[+d.kill]); else huntClick(b); });
+    if (d.flew) { LOOK.flew = d.flew === '1'; huntPlates(); } else if (d.do) $(d.do).click(); else if (d.put || d.hs) sidesClick(d); else if (d.classic) setLook(false, d.classic); else if (d.deb) debToggle(d.deb); else if (d.kill) openKill(D.K[+d.kill]); else huntClick(b); });
 }
 const DEB = { k: false, l: false }, DEB_ROWS = 5;
 const foes = () => { if (!D.demo) return D.seenB; const ids = new Set(); for (const k of D.K) if (k.v === 'B') ids.add(k.vn); else for (const x of k.at || []) if (x.foe) ids.add(x.n); return ids.size; };
@@ -1721,6 +1726,20 @@ function debrief() {
   if (!D.K.length && !D.P.length) return '';
   const gs = (D.G || []).filter((g) => g.side === 'B').sort((a, b) => b.seen - a.seen), who = gs.slice(0, 3).map((g) => E(bare(g.name)) + ' ' + g.seen).join(', ') + (gs.length > 3 ? ' and ' + (gs.length - 3) + ' more group' + (gs.length === 4 ? '' : 's') : ''), many = D.cut ? '<p class="hnote">Ships: of a kill with more than 40 attackers, only the 40 who did the most damage.</p>' : '', theirs = D.demo ? N.wins.filter((k) => !isPod(k.sid)).map((k) => ({ ship: k.ship, cls: k.cls, sid: k.sid, d: k.t })) : theirShips();
   return debTiles() + '<div class="d2">' + debList('k', 'We killed', N.wins, N.iskK) + debList('l', 'We lost', N.losses, N.iskL) + '</div><div class="d2">' + debFlown('We brought', oursFlown(), '', 'No ships of ours were seen.') + debFlown('They brought', theirs, who, 'No ships of theirs were seen.') + '</div>' + many;
+}
+/* ---------- 0.17.103: who is on which side, set right here ---------- */
+const HS = { open: false, all: false }, SIDE3 = [['A', 'Us'], ['B', 'Them'], ['C', 'Neither']];
+const canSides = () => !!(!D.demo && GOT && D.G && D.G.length && D.K.length);
+function huntSides() {
+  if (!HS.open) return ''; const gs = D.G.filter((g) => g.n >= 2 || g.side !== g.auto), few = gs.filter((g, i) => i < 8 || g.side !== g.auto), show = HS.all ? gs.slice(0, 60) : few, moved = D.G.filter((g) => g.side !== g.auto).length;
+  return '<h3 id="hsH">Who is on which side?</h3><div class="dsub">The whole report is counted again, and the link keeps it. "Neither" stays out of both totals.</div><ul>' + show.map((g) => '<li class="' + g.side + '"><span class="dn"><b>' + E(g.name) + '</b><small>' + g.seen + (g.seen === 1 ? ' pilot' : ' pilots') + (g.lost ? ', lost ' + g.lost : '') + (g.first > 1.5 && g.first < 1e8 ? ', joined ' + clk(g.first) : '') + '</small></span><span class="s3" role="group" aria-label="' + E(g.name) + '">' + SIDE3.map(([k, t]) => '<button type="button" id="hs' + g.id + k + '" data-put="' + g.id + k + '" aria-pressed="' + (g.side === k) + '">' + t + '</button>').join('') + '</span></li>').join('') + '</ul>' +
+    '<div class="hrow">' + (gs.length > show.length || HS.all && gs.length > few.length ? '<button type="button" class="hb" id="hsAll" data-hs="all">' + (HS.all ? 'Show fewer' : 'Show all ' + Math.min(60, gs.length) + ' groups') + '</button>' : '') + (moved ? '<button type="button" class="hb" id="hsAuto" data-hs="auto">Back to automatic</button>' : '') + '<button type="button" class="hb pri" id="hsDone" data-hs="done">Done</button></div>';
+}
+function drawSides(focus) { const b = $('hsides'); if (!b) return; b.innerHTML = huntSides(); b.hidden = !HS.open; $('hsGo').setAttribute('aria-expanded', String(HS.open)); if (focus && $(focus)) $(focus).focus({ preventScroll: true }); }
+function sidesClick(d) {
+  if (d.put) { const id = +d.put.slice(0, -1), to = d.put.slice(-1); for (const [k] of SIDE3) { const b = $('hs' + id + k); if (b) b.setAttribute('aria-pressed', String(k === to)); } putGroup(id, to); return; } /* shown at once; the numbers follow */
+  if (d.hs === 'auto') { showSides([]); return; } if (d.hs === 'all') { HS.all = !HS.all; drawSides('hsAll'); return; }
+  HS.open = d.hs === 'open' || (d.hs === 'go' && !HS.open); if (!HS.open) HS.all = false; drawSides('hsGo'); if (HS.open || d.hs === 'done') $(HS.open ? 'hsides' : 'hunt').scrollIntoView({ block: 'start' });
 }
 function debToggle(key) { DEB[key] = !DEB[key]; const y = scrollY; $('hdeb').innerHTML = debrief(); const b = document.querySelector('[data-deb="' + key + '"]'); if (DEB[key]) scrollTo(0, y); if (b) b.focus({ preventScroll: DEB[key] }); }
 const HL = { a: 0, b: 1, tiles: [], last: null, sp: 1, W: 0, line: 0 };
