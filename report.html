@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="nbo-report-version" content="0.17.104">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-WfUZYij+G3MVoeNl+n3Zzm/0ysYQDQdGeduxNv37uRs='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; media-src https://north-black-ops-intel.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5Q/Pp9Pm/U3v3Vej2giWA1lArwsL0oW4S35nmVBzB7E='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; media-src https://north-black-ops-intel.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -1453,7 +1453,7 @@ function buildCm() { /* 0.17.52: commentary bars worked out from the same kills;
   return { out, both };
 }
 /* ---------- 0.17.104: saved sides ---------- */
-const SV = { fight: null, saved: null, may: null, who: 0, ask: null, tmr: 0, say: '', set: {}, clear: false, busy: false, touched: false }; /* saved: { group: side } or null; may: may this pilot set them (null = not known); set, clear: pressed and not sent yet */
+const SV = { fight: null, saved: null, may: null, who: 0, ask: null, tmr: 0, say: '', set: {}, base: {}, clear: false, busy: false, touched: false }; /* saved: { group: side } or null; may: may this pilot set them (null = not known); set, clear: pressed and not sent yet; base: the sides the link came with, for a fight nobody has set yet */
 function fightOf(got) { /* a fight is known by its systems and its first and last kill, not by the link. A roam is many fights: its sides stay in the link */
   const r = got.raw; if (got.kind === 'roam' || !r.length) return null; return { t0: Math.min(...r.map((k) => k.t)), t1: Math.max(...r.map((k) => k.t)), sys: [...new Set(r.map((k) => +k.s))].slice(0, 60) };
 }
@@ -1482,20 +1482,20 @@ function sidesText() {
 }
 function sidesTell() { const t = sidesText(); for (const id of ['hsSave', 'sdSave']) if ($(id) && $(id).textContent !== t) $(id).textContent = t; }
 function sidesSave(id, to) { /* a press: sent a moment later, together with the next ones. No id = back to automatic */
-  SV.touched = true; if (!SV.fight) return; if (id) SV.set[id] = to; else { SV.set = {}; SV.clear = true; } SV.say = SV.may ? 'wait' : ''; sidesTell(); clearTimeout(SV.tmr); SV.tmr = setTimeout(sidesSend, 350);
+  if (!SV.touched && !SV.saved) SV.base = Object.fromEntries((new URLSearchParams(Q).get('s') || '').split(',').filter((x) => /^\d{5,12}:[ABC]$/.test(x)).map((x) => x.split(':'))); SV.touched = true; if (!SV.fight) return; if (id) SV.set[id] = to; else { SV.set = {}; SV.base = {}; SV.clear = true; } SV.say = SV.may ? 'wait' : ''; sidesTell(); clearTimeout(SV.tmr); SV.tmr = setTimeout(sidesSend, 350);
 }
 async function sidesSend() { /* one save at a time, so the last press is also the last to arrive */
   clearTimeout(SV.tmr); SV.tmr = 0; if (SV.busy) return; SV.busy = true;
   while (SV.clear || Object.keys(SV.set).length) {
     const set = SV.set, clear = SV.clear; SV.set = {}; SV.clear = false; const may = await sidesMay(); if (may === false) { SV.say = ''; break; }
-    try { if (may === null) throw new Error('no answer'); SV.say = 'wait'; sidesTell(); let j = null; if (clear) j = await sidesCall({ ...SV.fight, clear: true }); if (Object.keys(set).length) j = await sidesCall({ ...SV.fight, set }); SV.saved = j.sides || {}; SV.say = 'ok'; }
+    try { if (may === null) throw new Error('no answer'); SV.say = 'wait'; sidesTell(); let j = null; if (clear) j = await sidesCall({ ...SV.fight, clear: true }); if (Object.keys(set).length) j = await sidesCall({ ...SV.fight, set, base: SV.base }); SV.base = {}; SV.saved = j.sides || {}; SV.say = 'ok'; }
     catch (_) { SV.set = SV.clear ? SV.set : { ...set, ...SV.set }; SV.clear = SV.clear || clear; SV.say = 'bad'; break; } /* kept: it goes along with the next press */
   }
   SV.busy = false; sidesTell(); if (SV.say === 'ok' && D && !D.demo && !D.corpView && D.G.some((g) => SV.saved[g.id] && SV.saved[g.id] !== g.side) && savedUse()) showAgain(); /* another FC had set one too */
 }
 window.addEventListener('pagehide', () => { /* leaving right after a press: sent at once, nothing can be waited for any more */
   if (!SV.tmr || !SV.may || !PASS.t || SV.busy) return; clearTimeout(SV.tmr); SV.tmr = 0; const go = (b) => fetch(relayUrl() + '/r/n8rth/sides', { method: 'POST', keepalive: true, headers: { Authorization: 'Bearer ' + PASS.t, 'Content-Type': 'application/json' }, body: JSON.stringify({ ...SV.fight, ...b }) }).catch(() => { /* gone */ });
-  if (SV.clear) go({ clear: true }); if (Object.keys(SV.set).length) go({ set: SV.set }); SV.clear = false; SV.set = {};
+  if (SV.clear) go({ clear: true }); if (Object.keys(SV.set).length) go({ set: SV.set, base: SV.base }); SV.clear = false; SV.set = {};
 });
 /* ---------- 0.17.104: our corporation alone, in The hunt ---------- */
 const CV = { on: false }; try { CV.on = localStorage.getItem('nbo.hunt.who') === 'corp'; } catch (_) { /* storage blocked */ }

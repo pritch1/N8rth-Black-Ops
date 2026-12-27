@@ -35,17 +35,17 @@ export const SideStore = (Base) => class extends Base {
     const f = cleanFight(b.t0, b.t1, b.sys), now = Date.now(); if (!f) return this.out({ error: "bad_fight" }, 400);
     const near = (await this.sidesNear(f)).map(([k, v]) => ({ k, v, ...sameFight(v, f) })).filter((x) => now - x.v.at <= SIDE_KEEP_MS).sort((x, y) => y.time * y.place - x.time * x.place || y.v.at - x.v.at), seen = near.find((x) => (x.time >= 0.5 && x.place >= 0.5) || x.of);
     if (path === "side-get") return this.out({ ok: true, sides: seen ? seen.v.sides : null, at: seen ? seen.v.at : 0 });
-    const set = b.clear === true ? {} : cleanSides(b.set); if (!set) return this.out({ error: "bad_sides" }, 400);
+    const set = b.clear === true ? {} : cleanSides(b.set), base = cleanSides(b.base || {}); if (!set || !base) return this.out({ error: "bad_sides" }, 400);
     const old = near.find((x) => x.time >= 0.8 && x.place >= 0.5), st = this.state.storage, key = old ? old.k : dayKey(f.t0) + ":" + now.toString(36) + Math.floor(Math.random() * 1e6).toString(36);
-    const sides = b.clear === true ? {} : Object.fromEntries(Object.entries({ ...((old || seen || { v: {} }).v.sides || {}), ...set }).slice(-SIDE_MAX)); /* only what was pressed changes: two FCs at work do not undo each other */
+    const sides = b.clear === true ? {} : Object.fromEntries(Object.entries({ ...((old || seen || { v: { sides: base } }).v.sides || {}), ...set }).slice(-SIDE_MAX)); /* only what was pressed changes: two FCs at work do not undo each other */
     if (!old && now - ((await st.get("swept")) || 0) > 86400000) { await st.put("swept", now); const all = [...(await st.list({ prefix: "s:" })).entries()], gone = all.filter(([, v]) => now - v.at > SIDE_KEEP_MS).map(([k]) => k); for (const k of [...gone, ...all.filter(([k]) => !gone.includes(k)).slice(0, Math.max(0, all.length - gone.length - SIDE_TOTAL + 1)).map(([k]) => k)]) await st.delete(k); }
     await st.put(key, { ...f, sides, by: b.by || null, at: now }); return this.out({ ok: true, sides, at: now });
   }
   async onSides({ request, who, body, now }) { /* in N8RTH: may this pilot set them, and setting them */
     const edit = this.may(who, "report.save"); if (request.method === "GET") return this.out({ ok: true, edit });
     if (!edit) return this.out({ error: "not_found" }, 404);
-    const f = cleanFight(body.t0, body.t1, body.sys), set = body.clear === true ? {} : cleanSides(body.set); if (!f || !set) return this.out({ error: f ? "bad_sides" : "bad_fight" }, 400);
-    const r = await this.env.ROOMS.get(this.env.ROOMS.idFromName("__sides")).fetch(new Request("https://room/side-put", { method: "POST", body: JSON.stringify({ ...f, set, clear: body.clear === true, by: { id: who.id, name: who.name } }) }));
+    const f = cleanFight(body.t0, body.t1, body.sys), set = body.clear === true ? {} : cleanSides(body.set), base = cleanSides(body.base || {}); if (!f || !set || !base) return this.out({ error: f ? "bad_sides" : "bad_fight" }, 400);
+    const r = await this.env.ROOMS.get(this.env.ROOMS.idFromName("__sides")).fetch(new Request("https://room/side-put", { method: "POST", body: JSON.stringify({ ...f, set, base, clear: body.clear === true, by: { id: who.id, name: who.name } }) }));
     if (r.status === 200) { const what = "set the sides of the fight of " + new Date(f.t0 * 1000).toISOString().slice(0, 16).replace("T", " ") + " in system " + f.sys[0], a = this.cfg.audit[0]; if (!a || a.what !== what || a.by !== who.id || now - a.at > 600000) { this.audit(who, what); await this.save(); } } /* one line for a row of presses */
     return this.out(await r.json(), r.status);
   }
