@@ -24,7 +24,7 @@ async function e2e({ P, LOC, OWN, browser, url, server, client, scopes = {} }) {
     const u = rq.url(), f = (b, s = 200) => route.fulfill({ status: s, headers: J, body: JSON.stringify(b) });
     if (/north-black-ops-relay/.test(u)) {
       if (rq.method() === 'OPTIONS') { await route.fulfill({ status: 204, headers: { ...J, 'access-control-allow-headers': '*, Authorization, X-Room-Key, Content-Type', 'access-control-allow-methods': 'GET,POST' } }); return true; }
-      const h = rq.headers(), r = await relay(new Request(u, { method: rq.method(), headers: { Origin: 'https://pritch1.github.io', ...(h.authorization ? { Authorization: h.authorization } : {}), ...(h['x-room-key'] ? { 'X-Room-Key': h['x-room-key'] } : {}) }, body: rq.postData() || undefined }), env);
+      const h = rq.headers(), r = await relay(new Request(u, { method: rq.method(), headers: { Origin: 'https://northblackops.com', ...(h.authorization ? { Authorization: h.authorization } : {}), ...(h['x-room-key'] ? { 'X-Room-Key': h['x-room-key'] } : {}) }, body: rq.postData() || undefined }), env);
       const t = await r.text(); if (/\/sync/.test(u) && r.status === 200) { const j = JSON.parse(t); sent[j.me.id] = t; }
       await route.fulfill({ status: r.status, headers: J, body: t }); return true;
     }

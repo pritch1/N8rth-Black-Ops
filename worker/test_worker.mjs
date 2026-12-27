@@ -59,7 +59,7 @@ await W.refreshIntel(DB, minute);
   edge = 1015;
   const r2 = await W.collect(DB, minute + 1);
   check('a kill by us and a loss of ours are kept in full; a kill not involving us is not', r2.ours === 2 && sq.prepare('SELECT COUNT(*) n FROM our_kill').get().n === 2, JSON.stringify(r2));
-  const rq = (p) => W.route(new Request('https://w.example' + p, { headers: { Origin: 'https://pritch1.github.io', Authorization: ME } }), env).then(async (x) => ({ s: x.status, j: await x.json() }));
+  const rq = (p) => W.route(new Request('https://w.example' + p, { headers: { Origin: 'https://northblackops.com', Authorization: ME } }), env).then(async (x) => ({ s: x.status, j: await x.json() }));
   let x = await rq('/api/v1/ours?days=1');
   check('"Our fights" list: id, time, system, ISK, loss flag', x.s === 200 && x.j.alliance === 99 && x.j.kills.length === 2 && x.j.kills.some((k) => k[0] === 13 && k[4] === 1) && x.j.kills.some((k) => k[0] === 15 && k[4] === 0), JSON.stringify(x.j));
   { const l = x.j.kills.find((k) => k[0] === 13), w = x.j.kills.find((k) => k[0] === 15);
@@ -125,7 +125,7 @@ await W.refreshIntel(DB, minute);
   check('upgrading from schema 2 adds our_kill and keeps the live-feed position', !!sq.prepare("SELECT name FROM sqlite_master WHERE name='our_kill'").get() && sq.prepare("SELECT value FROM collector_state WHERE key='r2z2_sequence'").get().value === seq0);
 }
 { /* 0.17.0: after-action window */
-  const rq = (q) => W.route(new Request('https://w.example/api/v1/kills' + q, { headers: { Origin: 'https://pritch1.github.io', Authorization: ME } }), env).then(async (r) => ({ s: r.status, j: await r.json() }));
+  const rq = (q) => W.route(new Request('https://w.example/api/v1/kills' + q, { headers: { Origin: 'https://northblackops.com', Authorization: ME } }), env).then(async (r) => ({ s: r.status, j: await r.json() }));
   let x = await rq('?from=' + (minute - 30) + '&to=' + (minute + 1));
   check('after-action: kills in a time window come back as compact rows', x.s === 200 && x.j.kills.length === 15 && x.j.kills[0][2] === 30002537, JSON.stringify(x.j).slice(0, 120));
   x = await rq('?from=' + (minute - 600) + '&to=' + minute);
@@ -136,14 +136,15 @@ await W.refreshIntel(DB, minute);
 const intel = JSON.parse(sq.prepare("SELECT value FROM collector_state WHERE key='intel_cache'").get().value);
 check('intel finds the camp and the gang trail', intel.camps.length === 1 && intel.camps[0].systemId === 30002537 && intel.gangs.length === 1 && intel.gangs[0].orgId === 99, JSON.stringify({ c: intel.camps.length, g: intel.gangs.length }));
 const call = async (p, init = {}) => { const q = new Request('https://x' + p, init); if (!q.headers.has('Authorization') && !p.includes('/reports')) q.headers.set('Authorization', ME); const res = await W.default.fetch(q, env); return { s: res.status, j: await res.json(), h: res.headers }; };
-let a = await call('/api/v1/summary', { headers: { Origin: 'https://pritch1.github.io' } });
-check('summary is served from the cache row, CORS for the site', a.s === 200 && a.j.killsLastHour === 12 && a.j.killmails.length === 12 && a.h.get('access-control-allow-origin') === 'https://pritch1.github.io');
+let a = await call('/api/v1/summary', { headers: { Origin: 'https://northblackops.com' } });
+check('summary is served from the cache row, CORS for the site', a.s === 200 && a.j.killsLastHour === 12 && a.j.killmails.length === 12 && a.h.get('access-control-allow-origin') === 'https://northblackops.com');
 { const d = await call('/api/v1/summary', { headers: { Origin: 'https://north-black-ops-dev.northblackops.workers.dev' } }), e = await call('/api/v1/summary', { headers: { Origin: 'https://evil.example' } });
-  check('0.17.9: the test page and any other site get the main address back', d.h.get('access-control-allow-origin') === 'https://pritch1.github.io' && e.h.get('access-control-allow-origin') === 'https://pritch1.github.io');
+  check('0.17.9: the test page and any other site get the main address back', d.h.get('access-control-allow-origin') === 'https://northblackops.com' && e.h.get('access-control-allow-origin') === 'https://northblackops.com');
+  check('0.17.18: our own address, and for now the one of before, for pages still open there', (await call('/api/v1/summary', { headers: { Origin: 'https://northblackops.com' } })).h.get('access-control-allow-origin') === 'https://northblackops.com' && (await call('/api/v1/summary', { headers: { Origin: 'https://pritch1.github.io' } })).h.get('access-control-allow-origin') === 'https://pritch1.github.io');
   env.PAGE_URL = 'https://north-black-ops-dev.northblackops.workers.dev/'; const t = await call('/api/v1/summary', { headers: {} }); delete env.PAGE_URL;
   check('...a server set up for the test page answers that page', t.h.get('access-control-allow-origin') === 'https://north-black-ops-dev.northblackops.workers.dev');
   const l = await call('/api/v1/summary', { headers: { Origin: 'http://localhost:8080' } });
-  check('0.17.5: a localhost page is not told it may read (same as the relay, S9)', l.h.get('access-control-allow-origin') === 'https://pritch1.github.io'); }
+  check('0.17.5: a localhost page is not told it may read (same as the relay, S9)', l.h.get('access-control-allow-origin') === 'https://northblackops.com'); }
 const s0 = stmts; await call('/api/v1/summary'); await call('/api/v1/intelligence'); await call('/api/v1/intelligence');
 check('repeat API calls within 30 s hit memory, not D1 (at most 1 query for the new intel route)', stmts - s0 <= 1, 'queries=' + (stmts - s0));
 await W.collectEsi(DB);
@@ -172,7 +173,7 @@ check('the summary carries today\'s collector use and the free-plan limits', sum
 const bad = await W.default.fetch(new Request('https://x/api/v1/reports', { headers: { Authorization: 'Bearer secret-token' } }), { INTEL_REPORT_TOKEN: 'secret-token', DB: { prepare: () => { throw new Error('secret detail'); } } });
 const bj = await bad.json(); check('a server error does not echo its message', bad.status === 500 && !JSON.stringify(bj).includes('secret detail'), JSON.stringify(bj));
 { /* 0.17.6: corporation only (O-11) and the tighter read limit (S11) */
-  const go = async (p, auth, ip) => { const r = await W.default.fetch(new Request('https://x' + p, { headers: { Origin: 'https://pritch1.github.io', ...(auth ? { Authorization: 'Bearer ' + auth } : {}), ...(ip ? { 'CF-Connecting-IP': ip } : {}) } }), env); return { s: r.status, j: await r.json(), h: r.headers }; };
+  const go = async (p, auth, ip) => { const r = await W.default.fetch(new Request('https://x' + p, { headers: { Origin: 'https://northblackops.com', ...(auth ? { Authorization: 'Bearer ' + auth } : {}), ...(ip ? { 'CF-Connecting-IP': ip } : {}) } }), env); return { s: r.status, j: await r.json(), h: r.headers }; };
   const n = Math.floor(Date.now() / 1000), full = (k) => '/api/v1/ours/full?from=' + (n - 7200 - k * 60) + '&to=' + (n - 3600 - k * 60), locked = ['summary', 'intelligence', 'esi', 'history', 'ours?days=3', 'kills'];
   const st = async (auth) => { const o = []; for (const p of locked) o.push((await go('/api/v1/' + p, auth)).s); return o.join(); };
   check('no login: every feed but the shared reports answers 401', await st() === '401,401,401,401,401,401');
@@ -180,10 +181,10 @@ const bj = await bad.json(); check('a server error does not echo its message', b
   check('a corporation pilot reads them all', await st(await login(1)) === '200,200,200,200,200,200');
   check('a login signed by someone else, expired, for another app or garbage: 401', (await go('/api/v1/summary', await login(1, { key: evil }))).s === 401 && (await go('/api/v1/summary', await login(1, { exp: -120 }))).s === 401 && (await go('/api/v1/summary', await login(1, { app: 'someoneelse' }))).s === 401 && (await go('/api/v1/summary', 'a.b.c')).s === 401);
   let x = await go('/api/v1/summary', await login(1));
-  check('locked answers may not be kept by a shared cache; the refusal can be read by our page', /^private/.test(x.h.get('cache-control')) && (await go('/api/v1/summary')).h.get('access-control-allow-origin') === 'https://pritch1.github.io');
+  check('locked answers may not be kept by a shared cache; the refusal can be read by our page', /^private/.test(x.h.get('cache-control')) && (await go('/api/v1/summary')).h.get('access-control-allow-origin') === 'https://northblackops.com');
   x = await go(full(0)); const h = await go('/api/v1/health');
   check('battle report data and health stay open without a login', x.s === 200 && Array.isArray(x.j.kills) && h.s === 200);
-  const opt = await W.default.fetch(new Request('https://x/api/v1/summary', { method: 'OPTIONS', headers: { Origin: 'https://pritch1.github.io' } }), env);
+  const opt = await W.default.fetch(new Request('https://x/api/v1/summary', { method: 'OPTIONS', headers: { Origin: 'https://northblackops.com' } }), env);
   check('the browser\'s question before sending a login is answered', opt.status === 204 && /Authorization/.test(opt.headers.get('access-control-allow-headers')));
   const t1 = await login(1), c0 = affCalls; await go('/api/v1/summary', t1); await go('/api/v1/summary', t1);
   check('the corporation is not asked on every request', affCalls === c0);
@@ -226,7 +227,7 @@ const bj = await bad.json(); check('a server error does not echo its message', b
   check('nobody puts a recording in without a pass, or with one this server was not told of', (await put(K + '/jarvis.mp3', mp3, '')).s === 403 && (await put(K + '/jarvis.mp3', mp3)).s === 403 && box.size === 0);
   box.set('p:' + sha, '1'); r = await put(K + '/jarvis.mp3', mp3); check('with a pass: the sound is kept, and forgotten after 200 days', r.s === 200 && r.j.bytes === 5000 && ttl.get('s:' + K + ':jarvis') === 200 * 86400);
   r = await put(K, JSON.stringify(words)); check('...and its words with their times', r.s === 200 && r.j.voices.join() === 'jarvis' && ttl.get('v:' + K) === 200 * 86400);
-  r = await go(K); check('the page reads them back', JSON.stringify(r.j.voices) === JSON.stringify(words) && r.h.get('access-control-allow-origin') === 'https://pritch1.github.io');
+  r = await go(K); check('the page reads them back', JSON.stringify(r.j.voices) === JSON.stringify(words) && r.h.get('access-control-allow-origin') === 'https://northblackops.com');
   { const two = { friday: words.jarvis }; r = await put(K, JSON.stringify(two)); r = await go(K); check('another presenter comes in later: the first one stays', Object.keys(r.j.voices).sort().join() === 'friday,jarvis'); box.set('v:' + K, JSON.stringify(words)); }
   r = await go(K + '/jarvis.mp3'); check('the whole sound', r.s === 200 && r.b.equals(mp3) && r.h.get('content-type') === 'audio/mpeg' && r.h.get('accept-ranges') === 'bytes');
   const range = (x) => go(K + '/jarvis.mp3', { headers: { Range: x } }); r = await range('bytes=0-1'); check('in pieces, as an iPhone asks for it', r.s === 206 && r.b.length === 2 && r.h.get('content-range') === 'bytes 0-1/5000');

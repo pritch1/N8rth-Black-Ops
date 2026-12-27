@@ -34,7 +34,7 @@ const stores = new Map(), rooms = new Map();
 const mkState = (name) => { if (!stores.has(name)) stores.set(name, new Map()); const s = stores.get(name); return { storage: { get: async (k) => structuredClone(s.get(k)), put: async (k, v) => { s.set(k, structuredClone(v)); }, delete: async (k) => s.delete(k), list: async ({ prefix, limit = Infinity, startAfter = '' }) => new Map([...s].filter(([k]) => k.startsWith(prefix) && k > startAfter).sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(0, limit).map(([k, v]) => [k, structuredClone(v)])), setAlarm: async (t) => { alarms.set(name, t); }, getAlarm: async () => alarms.get(name) ?? null, deleteAlarm: async () => { alarms.delete(name); } } }; };
 const alarms = new Map();
 const env = { MEMBER_CORPS: '98335809', SHARED_ADMINS: 'admin pilot', CREATORS: '98335809', CLIENT_IDS: 'client123', FLEETKEY_SECRET: 'test-secret-0123456789abcdef0123456789abcdef', ROOMS: { idFromName: (n) => n, get: (n) => { if (!rooms.has(n)) rooms.set(n, new Room(mkState(n), env)); return rooms.get(n); } } };
-const ORIGIN = 'https://pritch1.github.io';
+const ORIGIN = 'https://northblackops.com';
 async function call(path, { tok, key, body, method, origin = ORIGIN } = {}) {
   const h = { Origin: origin }; if (tok) h.Authorization = 'Bearer ' + tok; if (key) h['X-Room-Key'] = key;
   const r = await handle(new Request('https://relay.example' + path, { method: method || (body ? 'POST' : 'GET'), headers: h, body: body ? JSON.stringify(body) : undefined }), env);
@@ -727,7 +727,7 @@ console.log('0.17.12: Discord link cards');
   const good = { src: 'zk=30003978-202612132000', sys: [30003978], t0: 1797192000, k: 3400.5, l: 225, nk: 2, nl: 1, nd: 3, best: { type: 29988, isk: 3174.41 } };
   const page = async (path, method = 'GET') => { const res = await handle(new Request('https://relay.example' + path, { method }), env); return { s: res.status, t: await res.text(), h: res.headers }; };
   let x = await call('/card', { body: good });
-  check('the report page makes a card: 16-character id and a /b/ link', x.s === 200 && /^[A-Za-z0-9_-]{16}$/.test(x.j.id) && x.j.url === 'https://relay.example/b/' + x.j.id, JSON.stringify(x.j));
+  check('the report page makes a card: 16-character id and a /b/ link', x.s === 200 && /^[A-Za-z0-9_-]{16}$/.test(x.j.id) && x.j.url === 'https://go.northblackops.com/b/' + x.j.id, JSON.stringify(x.j));
   const id = x.j.id, n0 = stores.get('__cards').size;
   x = await call('/card', { body: good });
   check('the same numbers give the same card (nothing new stored)', x.j.id === id && stores.get('__cards').size === n0);
@@ -737,7 +737,7 @@ console.log('0.17.12: Discord link cards');
   check('og:title is the page headline for that fight', /P-ZMZV/.test(og('title')) && ['We took P-ZMZV', 'P-ZMZV: came, saw, bridged', 'Bridge over troubled P-ZMZV', 'Black Ops at P-ZMZV, no returns', 'P-ZMZV got the Northern treatment', 'Dark night at P-ZMZV (ours)', 'A massacre at P-ZMZV', 'P-ZMZV will be needing a new paint job', 'Closed for repairs: P-ZMZV', 'Nothing but wrecks at P-ZMZV'].includes(og('title')), og('title'));
   check('og:description has the ISK, the kill of the night and the counts', /Destroyed 3\.40b · Lost 225m · 94% ISK win rate/.test(og('description')) && /Kill of the night: Proteus \(3\.17b\)/.test(og('description')) && /2 kills, 1 loss · P-ZMZV · 2026-12-13 20:00 EVE/.test(og('description')), og('description'));
   check('the picture is CCP\'s 512 px render of the kill of the night, shown large', og('image') === 'https://images.evetech.net/types/29988/render?size=512' && /summary_large_image/.test(pg.t));
-  check('0.17.17: a person is sent on to the report page by the card ID; the page source shows no fight link', pg.t.includes('http-equiv="refresh" content="0;url=https://pritch1.github.io/N8rth-Black-Ops/report.html?r=' + id + '"') && !/30003978-202612132000|[?;](br|zk|roam)=/.test(pg.t));
+  check('0.17.17: a person is sent on to the report page by the card ID; the page source shows no fight link', pg.t.includes('http-equiv="refresh" content="0;url=https://northblackops.com/report.html?r=' + id + '"') && !/30003978-202612132000|[?;](br|zk|roam)=/.test(pg.t));
   { const y = await call('/link/' + id); check('0.17.17: ...and the card ID opens the same fight', y.s === 200 && y.j.src === good.src, JSON.stringify(y.j)); }
   check('the card page runs no script', !/<script/i.test(pg.t) && /default-src 'none'/.test(pg.h.get('content-security-policy')));
   x = await call('/card', { body: { ...good, sys: [30003979] } });
@@ -826,6 +826,7 @@ console.log('0.17.16: security review S1, S3, S5, S8, S9, S12 and loss cards');
   for (const o of ['http://localhost:8080', 'http://127.0.0.1:5500']) { const x = await call('/card', { body: good, origin: o }); check('S9: a test address is refused (' + o + ')', x.s === 403, String(x.s)); }
   const pre = await handle(new Request('https://relay.example/card', { method: 'OPTIONS', headers: { Origin: 'http://localhost:8080' } }), env);
   check('S9: the browser is not told localhost may read answers', pre.headers.get('access-control-allow-origin') === ORIGIN);
+  { const old = await handle(new Request('https://relay.example/health', { headers: { Origin: 'https://pritch1.github.io' } }), env), link = (o) => handle(new Request('https://relay.example/link/abcdefghij', { headers: { Origin: o } }), env); check('0.17.33: the address of before is still answered, any other is not', old.headers.get('access-control-allow-origin') === 'https://pritch1.github.io' && (await link('https://pritch1.github.io')).status === 404 && (await link(ORIGIN)).status === 404 && (await link('https://evil.example')).status === 403); }
   /* S3 */
   globalThis.jwksCalls = 0; const odd = await token(2, 'Hunter Pilot', { kid: 'made-up-key' }), odd2 = await token(3, 'Trouble Pilot', { kid: 'another-made-up' });
   await call('/feedback', { tok: odd }); await call('/feedback', { tok: odd2 }); await call('/feedback', { tok: odd });

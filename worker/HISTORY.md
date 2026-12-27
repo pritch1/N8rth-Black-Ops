@@ -27,3 +27,4 @@ the rows they really read (150,000 an hour), so nobody can use up the day's data
 recordings). Open to anyone with the report, like /ours/full; putting one in needs a pass that lives for a day at most.
 - 0.17.17: the campaign counters by day (/ours/classes?from=&to=, whole days since 1970; a day older than the 90 days of kills keeps its numbers for 400
   days), and /ours/kills, the kills behind one counter, put together by D1 as text. Rows of /ours end with the ship lost.
+- 0.17.18: answers northblackops.com, and for now the address of before.

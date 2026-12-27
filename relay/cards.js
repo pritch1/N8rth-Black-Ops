@@ -3,7 +3,7 @@ import { isOwner } from "../server/access.js";
 import { sha256 } from "../server/eve.js";
 import { pilotOf } from "./login.js";
 import { cardAllowed, esiNames, realSys } from "./names.js";
-import { b64d, esc, json, nothing, okInt, passOn, reportPage } from "./site.js";
+import { SITE, b64d, esc, json, nothing, okInt, passOn, reportPage } from "./site.js";
 
 export const CARD_KEEP_MS = 90 * 86400000, CARD_TOTAL = 5000, CARD_IP_10 = 20, CARD_IP_DAY = 50, CARD_DAY_ALL = 3000; /* 0.17.12 */
 export const CARD_IMG_MAX = 350000, CARD_IMG_TOTAL = 1500, CARD_IMG_DAY_ALL = 300, CARD_IMG_IP_DAY = 5; /* 0.17.16 (S1 option B): 5 new pictures a day per address */ /* 0.17.12: card pictures (JPEG 1200x630 drawn by the report page) */
@@ -52,7 +52,7 @@ export async function card(request, env, fetcher) {
   const ship = c.best ? nm(c.best.type) : null; if (c.best && !(ship && ship.cat === "inventory_type")) return json(request, { error: "bad_card" }, 400);
   const out = { ...c, sysN, shipN: ship ? ship.name : "" }, img = cardJpeg(raw && raw.img);
   const r = await env.ROOMS.get(env.ROOMS.idFromName("__cards")).fetch(new Request("https://room/card-put", { method: "POST", headers: { "Content-Type": "application/json", "X-NBO-Card-Ip": ip }, body: JSON.stringify({ card: out, img: img ? raw.img : "" }) })); /* the checked base64 as sent */
-  const j = await r.json(); if (j && j.id) j.url = new URL(request.url).origin + "/b/" + j.id;
+  const j = await r.json(); if (j && j.id) j.url = (SITE.cards || new URL(request.url).origin) + "/b/" + j.id; /* 0.17.33: links in Discord carry our own address */
   return json(request, j, r.status);
 }
 export function cardJpeg(t) { /* a 1200x630 baseline or progressive JPEG, whole, up to CARD_IMG_MAX bytes; anything else gives null */
