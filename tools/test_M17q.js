@@ -24,7 +24,7 @@ const TARGETS = { 501: 'Alpha Quarry', 502: 'Bravo Quarry' }, NAMES = { 4001: 'M
   const sec = (m) => Math.floor(Date.now() / 1000 - m * 60), load = (c) => c.page.evaluate(() => __nbo.locator.load()), text = (c, sel) => c.page.textContent(sel).catch(() => ''), vis = (c, sel) => c.page.isVisible(sel);
 
   const own = await pilot(OWN), holly = await pilot(301), fern = await pilot(302);
-  const role = async (op, id) => (await relay(new Request('https://relay.example/roles', { method: 'POST', headers: { Origin: 'https://pritch1.github.io', Authorization: 'Bearer ' + await token(OWN), 'Content-Type': 'application/json' }, body: JSON.stringify({ op, id }) }), env)).status;
+  const role = async (op, id) => (await relay(new Request('https://relay.example/roles', { method: 'POST', headers: { Origin: 'https://northblackops.com', Authorization: 'Bearer ' + await token(OWN), 'Content-Type': 'application/json' }, body: JSON.stringify({ op, id }) }), env)).status;
   for (const [op, id] of [['grantLocator', 301], ['grantLocator', 302], ['grantFC', 302]]) check('(' + op + ' ' + id + ')', (await role(op, id)) === 200);
   for (const r of rooms.values()) r.siteAt = 0;
   for (const c of [own, holly, fern]) { await c.poll(); await until(() => c.page.locator('#tabs [data-tab="locator"]').count()); await c.page.click('#tabs [data-tab="locator"]'); }

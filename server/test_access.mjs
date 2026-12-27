@@ -10,7 +10,7 @@ const P = { 1: 'Plain Pilot', 2: 'Hugo Hunter', 3: 'Fern Command', 4: 'Ada Admin
 const server = async (u, o) => /affiliation/.test(u) ? new Response(JSON.stringify(JSON.parse(o.body).map((i) => ({ character_id: i, corporation_id: (WHERE[i] || [OURS])[0], alliance_id: (WHERE[i] || [0, ALLY])[1] })))) : null;
 const { relay, stores, rooms, env, token } = await e2e({ P, LOC: {}, OWN, browser: null, url: '', server });
 const T = {}; for (const id of Object.keys(P)) T[id] = await token(+id);
-const ask = async (id, path, body, key) => { const r = await relay(new Request('https://relay.example' + path, { method: body ? 'POST' : 'GET', headers: { Origin: 'https://pritch1.github.io', Authorization: 'Bearer ' + T[id], ...(key ? { 'X-Room-Key': key } : {}) }, body: body ? JSON.stringify(body) : undefined }), env); return { s: r.status, j: await r.json().catch(() => null) }; };
+const ask = async (id, path, body, key) => { const r = await relay(new Request('https://relay.example' + path, { method: body ? 'POST' : 'GET', headers: { Origin: 'https://northblackops.com', Authorization: 'Bearer ' + T[id], ...(key ? { 'X-Room-Key': key } : {}) }, body: body ? JSON.stringify(body) : undefined }), env); return { s: r.status, j: await r.json().catch(() => null) }; };
 
 /* the intel server */
 const db = { prepare: () => ({ bind() { return this; }, first: async () => null, all: async () => ({ results: [] }), run: async () => ({ meta: {} }) }), batch: async () => [] };

@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-build-version" content="0.17.104">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qPT1866SqdqfVCKEwZzHlCe3csLKQTSJQK/e+JqWleM='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-build-version" content="0.17.106">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hYFHRPCyVSOs+8B3NFqErTArpd4t+bpHZZ+1EBqIAE0='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS · Our hunts</title>
 <!-- 0.17.45: link preview for Discord and others (the picture is a fixed drawing, build-card.jpg) -->
 <meta name="description" content="Pick a fight, check the systems and times, and get a battle report link: both sides, a minute-by-minute timeline and a replay.">
-<meta property="og:site_name" content="NØRTH-BLACK-OPS"><meta property="og:type" content="website"><meta property="og:url" content="https://pritch1.github.io/N8rth-Black-Ops/build.html">
+<meta property="og:site_name" content="NØRTH-BLACK-OPS"><meta property="og:type" content="website"><meta property="og:url" content="https://northblackops.com/build.html">
 <meta property="og:title" content="Build a battle report · NØRTH-BLACK-OPS">
 <meta property="og:description" content="Pick a fight, check the systems and times, and get a battle report link with both sides, a timeline and a replay.">
-<meta property="og:image" content="https://pritch1.github.io/N8rth-Black-Ops/build-card.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:type" content="image/jpeg">
+<meta property="og:image" content="https://northblackops.com/build-card.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:type" content="image/jpeg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -162,7 +162,7 @@ body.look-hunt main.wrap{max-width:1440px;padding-left:0;padding-right:0}body.lo
 #hunt .d2{grid-template-columns:minmax(0,1fr);gap:26px;margin-top:24px}#hunt .hfun{padding:34px 14px 14px}
 }
 *{box-sizing:border-box}body{margin:0;background:#0d0d0d;color:#d5dde2;font:500 17px/1.4 "NBO Barlow",system-ui,sans-serif;-webkit-text-size-adjust:100%}button,input,select,textarea{font:inherit;color:inherit}
-.bar0{display:flex;align-items:center;gap:10px;max-width:1100px;margin:0 auto;padding:7px 14px}.bar0 a:first-child{display:block;padding:6px 0}.bar0 img{display:block}.bar0 h1{flex:1;min-width:0;margin:0;font:400 17px/1.1 "NBO Nord",sans-serif;letter-spacing:.06em;color:#d6e2ee}.bar0 nav{display:flex;gap:4px}.bar0 nav>*{display:flex;align-items:center;min-height:44px;padding:0 13px;border:0;background:#1a2124;color:#d5dde2;font:700 17px "NBO Saira",sans-serif;text-decoration:none;white-space:nowrap;cursor:pointer}.bar0 :focus-visible{outline:3px solid #fff;outline-offset:2px}
+.bar0{display:flex;align-items:center;gap:10px;max-width:1100px;margin:0 auto;padding:7px 14px}.bar0 a:first-child{display:block;padding:4px 0}/* the same logo and name as on the map (src/core.css: .home, h1) */.bar0 .home{display:flex;align-items:center;justify-content:center;width:36px;height:36px;flex:none;border-radius:9px;border:1px solid #2a4058;background:#0a111b;overflow:hidden}.bar0 a:hover .home{border-color:#4fd1e8}.bar0 .home img{display:block;width:32px;height:32px;border-radius:6px;object-fit:cover}.bar0 h1{flex:1;min-width:0;margin:0;font:400 20px/1 "NBO Nord",sans-serif;letter-spacing:.09em;white-space:nowrap;color:#d6e2ee}.bar0 h1 i{font-style:normal;color:#4fd1e8;opacity:.75}.bar0 nav{display:flex;gap:4px}.bar0 nav>*{display:flex;align-items:center;min-height:44px;padding:0 13px;border:0;background:#1a2124;color:#d5dde2;font:700 17px "NBO Saira",sans-serif;text-decoration:none;white-space:nowrap;cursor:pointer}.bar0 :focus-visible{outline:3px solid #fff;outline-offset:2px}
 #hunt.land{margin:0 auto;max-width:1100px}
 #hunt ul{list-style:none;margin:0;padding:0}
 #hunt a.hb,#hunt .kc .hb,#hunt .fx .hb,#hunt .f .hb{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 17px;font-size:20px;text-decoration:none}#hunt .hb[aria-disabled=true],#hunt .hb:disabled{opacity:.45}#hunt .hb.wide{width:100%;margin-top:18px}#hunt .hb.red{border-color:var(--them);color:var(--them)}
@@ -221,7 +221,7 @@ body.look-hunt main.wrap{max-width:1440px;padding-left:0;padding-right:0}body.lo
 </style>
 </head>
 <body>
-<header class="bar0"><a href="index.html" title="Back to the map" aria-label="Back to the map"><img alt="" width="32" height="32" src="art/phoenix.webp"></a><h1>NØRTH-BLACK-OPS</h1><nav><button id="toHunts" type="button">Our hunts</button><a href="index.html">Map</a></nav></header>
+<header class="bar0"><a href="index.html" title="Back to the map" aria-label="Back to the map"><span class="home"><img id="logo" alt="" width="32" height="32" decoding="async" referrerpolicy="no-referrer" src="https://images.evetech.net/corporations/98335809/logo?size=64" srcset="https://images.evetech.net/corporations/98335809/logo?size=64 1x, https://images.evetech.net/corporations/98335809/logo?size=128 2x"></span></a><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><nav><button id="toHunts" type="button">Our hunts</button><a href="index.html">Map</a></nav></header>
 <main id="hunt" class="land">
 <div id="home">
   <section id="camp" class="camp" aria-labelledby="campH" hidden>
@@ -266,7 +266,7 @@ body.look-hunt main.wrap{max-width:1440px;padding-left:0;padding-right:0}body.lo
         <div class="hrow"><button class="hb pri" id="zkgo" type="button">Open</button></div>
         <div class="hnote">Links from br.evetools.org cannot be read: their site does not allow it.</div>
       </div>
-      <div class="hnote">v0.17.104</div>
+      <div class="hnote">v0.17.106</div>
     </div>
   </section>
 </div>
@@ -704,6 +704,7 @@ async function start() {
     for (const [a, b] of U.gates) { adj[a].push(b); adj[b].push(a); }
   } catch (e) { const x = $('s1err'); x.hidden = false; $('s1sub').textContent = ''; x.textContent = 'The page could not start (' + (e && e.message || e) + ').'; return; }
   unfold($('wTimeGo'), $('wTime')); unfold($('wZkGo'), $('wZk'));
+  { const g = $('logo'), own = () => { g.srcset = ''; g.src = 'art/phoenix.webp'; }; g.addEventListener('error', own, { once: true }); if (g.complete && g.naturalWidth === 0) own(); } /* EVE's picture server does not answer: our own drawing */
   $('toHunts').addEventListener('click', () => { const far = $('home').hidden, go = () => $('hunts').scrollIntoView({ block: 'start' }); if (far) { home(); setTimeout(go, 150); } /* after the browser has gone back */ else go(); });
   for (const id of ['fD', 'fA', 'fB']) $(id).addEventListener('input', () => { clearTimeout(FOUND.tmr); FOUND.tmr = setTimeout(onRange, 250); });
   $('fX').addEventListener('click', () => { for (const id of ['fD', 'fA', 'fB']) $(id).value = ''; onRange(); });

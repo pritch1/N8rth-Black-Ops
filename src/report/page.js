@@ -35,6 +35,7 @@ function showError(msg) {
   $('again').hidden = !/could not be read|the relay answered/.test(msg); $('again').onclick = () => location.reload();
 }
 async function start() {
+  { const g = $('logo'), own = () => { g.srcset = ''; g.src = 'art/phoenix.webp'; }; g.addEventListener('error', own, { once: true }); if (g.complete && g.naturalWidth === 0) own(); } /* EVE's picture server does not answer: our own drawing */
   $('slider').addEventListener('input', () => { setPlaying(false); S.P = +$('slider').value / 1000 * D.end; redrawViews(); });
   /* the timeline is drawn again on every step while it plays: the ship under the finger is gone before the finger is up, and the browser then sends no click. So: down on a ship and up near it */
   let down = null; $('tlbox').addEventListener('pointerdown', (e) => { const m = e.target.closest && e.target.closest('.mk'); down = m && S.playing ? { i: +m.dataset.i, x: e.clientX, y: e.clientY } : null; });

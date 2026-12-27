@@ -132,7 +132,7 @@ const hh = (s) => new Date(s * 1000).toISOString().slice(11, 16);
   check('a rubbish &s= is ignored', (await page.$$eval('#vs2 .sd', (e) => e.length)) === 2);
   await page.goto(url + 'build.html', { waitUntil: 'load' });
   const og = await page.$$eval('meta[property^="og:"]', (e) => Object.fromEntries(e.map((m) => [m.getAttribute('property'), m.content])));
-  check('build.html has a link preview: title, description, 1200x630 picture that exists', /Build a battle report/.test(og['og:title'] || '') && og['og:description'] && og['og:image'] === 'https://pritch1.github.io/N8rth-Black-Ops/build-card.jpg' && og['og:image:width'] === '1200', JSON.stringify(og));
+  check('build.html has a link preview: title, description, 1200x630 picture that exists', /Build a battle report/.test(og['og:title'] || '') && og['og:description'] && og['og:image'] === 'https://northblackops.com/build-card.jpg' && og['og:image:width'] === '1200', JSON.stringify(og));
   check('the preview picture file is in the site', require('fs').existsSync(require('path').join(__dirname, '..', 'build-card.jpg')) && require('fs').statSync(require('path').join(__dirname, '..', 'build-card.jpg')).size > 10000);
   await page.goto(url + 'report.html?demo=1', { waitUntil: 'load' }); await until(async () => await page.isVisible('#heroH'), 15000);
   const titles = await page.evaluate(() => { try { D.K.forEach((k) => { k.cls = 'Frigate'; (k.at || []).forEach((x) => { x.cls = 'Frigate'; }); }); const o = []; for (let i = 0; i < 40; i++) { D.T0 += 7; renderHero(); o.push($('heroH').textContent); } return o.join(' | '); } catch (e) { return 'ERR ' + e.message; } });

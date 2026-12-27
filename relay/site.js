@@ -1,9 +1,9 @@
 /* Settings and small helpers every part of the relay uses: which page it serves, answers, checks of numbers and text. */
-export const VERSION = "0.17.32";
+export const VERSION = "0.17.33";
 /* 0.17.22: the page this relay serves and the intel server beside it. The live relay uses these defaults; the test copy sets PAGE_URL and INTEL_URL. */
-export const SITE = { page: "https://pritch1.github.io/N8rth-Black-Ops/", intel: "https://north-black-ops-intel.northblackops.workers.dev" };
+export const SITE = { page: "https://northblackops.com/", intel: "https://north-black-ops-intel.northblackops.workers.dev", cards: "https://go.northblackops.com", also: ["https://pritch1.github.io"] }; /* 0.17.33: our own address. cards: where the links for Discord live (this same relay); also: the address of before, for pages that are still open there */
 export const LIVE = { ...SITE };
-export function useSite(env) { SITE.page = (env && env.PAGE_URL) || LIVE.page; SITE.intel = ((env && env.INTEL_URL) || LIVE.intel).replace(/\/$/, ""); }
+export function useSite(env) { SITE.page = (env && env.PAGE_URL) || LIVE.page; SITE.cards = env && env.PAGE_URL ? env.CARD_URL || "" : LIVE.cards; SITE.also = env && env.PAGE_URL ? String(env.PAGE_ALSO || "").split(",").filter(Boolean) : LIVE.also; SITE.intel = ((env && env.INTEL_URL) || LIVE.intel).replace(/\/$/, ""); }
 export const siteOrigin = () => new URL(SITE.page).origin, reportPage = () => new URL("report.html", SITE.page).href;
 export const ESI = "https://esi.evetech.net/latest";
 export const UA = "NORTH-BLACK-OPS-relay/" + VERSION + " (+https://github.com/pritch1/N8rth-Black-Ops)";
@@ -15,9 +15,9 @@ export const HOME_ROOM = "n8rth"; /* 0.17.10 */
 
 export function cors(request) {
   /* only our own page; 0.17.16 (S9): no test addresses */
-  return { "Access-Control-Allow-Origin": siteOrigin(), "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Room-Key", "Access-Control-Max-Age": "86400", "Vary": "Origin" };
+  return { "Access-Control-Allow-Origin": SITE.also.includes(request.headers.get("Origin")) ? request.headers.get("Origin") : siteOrigin(), "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Room-Key", "Access-Control-Max-Age": "86400", "Vary": "Origin" };
 }
-export const originOk = (request) => { const o = request.headers.get("Origin"); return !o || o === siteOrigin(); };
+export const originOk = (request) => { const o = request.headers.get("Origin"); return !o || o === siteOrigin() || SITE.also.includes(o); };
 export function json(request, data, status = 200) { return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors(request) } }); }
 export const fault = (where, e) => console.error("nbo-relay " + where + ": " + String((e && e.name) || "") + " " + String((e && e.message) || e).slice(0, 200)); /* for Cloudflare's log. Only the error itself: never a request, a token or a name */
 export const nothing = (request) => json(request, { error: "not_found" }, 404);
