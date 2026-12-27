@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="nbo-build-version" content="__VERSION__">
 <meta http-equiv="Content-Security-Policy" content="__CSP__">
-<title>NØRTH-BLACK-OPS · Build a report</title>
+<title>NØRTH-BLACK-OPS · Our hunts</title>
 <!-- 0.17.45: link preview for Discord and others (the picture is a fixed drawing, build-card.jpg) -->
 <meta name="description" content="Pick a fight, check the systems and times, and get a battle report link: both sides, a minute-by-minute timeline and a replay.">
 <meta property="og:site_name" content="NØRTH-BLACK-OPS"><meta property="og:type" content="website"><meta property="og:url" content="https://pritch1.github.io/N8rth-Black-Ops/build.html">
@@ -17,399 +17,107 @@
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
 @font-face{font-family:"NBO Nord";src:url(data:font/woff2;base64,__FONT__) format("woff2");font-display:swap}
-:root{--bg:#05080d;--panel:#0a1019;--panel2:#0d1724;--line:#1c2b3c;--line2:#2a4058;--text:#d6e2ee;--muted:#7f93a8;--accent:#4fd1e8;--amber:#ffb454;--red:#ff5d5d;--green:#5bd68a;
-  --font:"NBO Nord",system-ui,sans-serif;--nord:"NBO Nord",Bahnschrift,"Segoe UI",system-ui,sans-serif;--mono:"NBO Nord",system-ui,sans-serif}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:15.5px/1.45 var(--font);-webkit-text-size-adjust:100%}
-button,input{font:inherit;color:inherit}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{max-width:760px;margin:0 auto;padding:0 12px 40px}
-header.top{background:linear-gradient(#0b121c,#080d15);border-bottom:1px solid var(--line)}
-header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;padding-top:10px;padding-bottom:10px}
-h1{margin:0;font:400 19px/1 var(--nord);letter-spacing:.09em;white-space:nowrap}h1 i{font-style:normal;color:var(--accent);opacity:.75}
-.sub{color:var(--muted);font-size:13.5px}
-.chip{display:inline-block;font:600 12.5px var(--mono);letter-spacing:.04em;padding:3px 8px;border-radius:999px;border:1px solid var(--line2);background:#0d1624;color:var(--accent)}
-a.chip.back{text-decoration:none;border-color:var(--accent);padding:5px 12px}
-.brand{display:flex;align-items:center;gap:10px}.brand img{display:block;width:36px;height:36px;border-radius:7px}
-section{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
-h2{margin:0 0 2px;font:400 17px/1.2 var(--nord);letter-spacing:.08em;text-transform:uppercase}
-.step{font:600 12.5px var(--mono);letter-spacing:.07em;color:var(--accent);text-transform:uppercase}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line2);background:#0f1b2b;cursor:pointer;text-decoration:none;color:var(--text)}
-.btn:hover{border-color:var(--accent)}
-.btn.pri{background:#0f3a46;border-color:var(--accent);color:#fff;font:400 18px var(--nord);letter-spacing:.08em;text-transform:uppercase}
-.btn.pri[aria-disabled=true]{opacity:.45;pointer-events:none}
-.btn.sm{min-height:36px;padding:4px 11px;font-size:14px;border-radius:8px}
-.fights{display:grid;gap:8px;margin-top:10px}
-.fight{display:block;width:100%;text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}
-.fight:hover,.fight:focus-visible{border-color:var(--accent)}
-.fight b{display:block;font:400 18px/1.2 var(--nord);letter-spacing:.04em}
-.fight .when{color:var(--muted);font-size:13.5px}
-.fight .nums{margin-top:2px;font-size:14.5px}.won{color:var(--green)}.lost{color:var(--red)}.isk{color:var(--amber)}
-.days{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
-.days .chip{cursor:pointer;background:#0a111b;color:var(--text)}.days .chip[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
-.paste{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-.paste input,.add input{flex:1;min-width:0;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--line2);background:#08111b}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
-.sc{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:4px 6px 4px 12px;border-radius:999px;border:1px solid var(--accent);background:#0d1d2a}
-.sc small{color:var(--muted);font-size:13px}
-.sc button{min-width:30px;min-height:30px;border-radius:50%;border:1px solid var(--line2);background:#0a111b;cursor:pointer;line-height:1}
-.nx{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:4px 12px;border-radius:999px;border:1px dashed var(--line2);background:#0a111b;cursor:pointer}
-.nx:hover{border-color:var(--accent)}.nx small{color:var(--muted);font-size:13px}
-.rng{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}.rng input{min-height:42px;background:#0a111b;color:var(--text);border:1px solid var(--line2);border-radius:10px;padding:4px 8px;font:inherit;color-scheme:dark}.rng input[type=date]{flex:1 1 150px}.rng input[type=time]{flex:0 1 104px}.rng span{color:var(--muted)}
-.fm{display:block;width:100%;margin-top:12px;text-align:left;border:1px solid #2d7f90;border-radius:12px;background:#0b1a24;color:var(--text);padding:10px 12px;font:inherit;cursor:pointer}.fm b{font:400 18px var(--nord);letter-spacing:.04em;color:var(--accent)}.fm span{display:block;color:var(--muted);font-size:13.5px}
-.pl{display:inline-flex;align-items:center;gap:6px;min-height:38px;border-radius:999px;border:1px solid var(--accent);color:var(--accent);padding:2px 6px 2px 12px;font-size:14px}.pl button{border:0;background:transparent;color:var(--muted);font-size:18px;min-width:30px;min-height:30px;cursor:pointer}
-.pl.me{border-style:dashed;color:var(--text);cursor:pointer;background:transparent;font:inherit;font-size:14px;padding:2px 12px}
-textarea#fmNames{width:100%;min-height:84px;margin-top:8px;background:#0a111b;color:var(--text);border:1px solid var(--line2);border-radius:10px;padding:8px;font:inherit}
-.found{margin-top:10px;font-size:15px}.found b{color:var(--green)}.found i{font-style:normal;color:var(--red)}
-.lab{margin:12px 0 0;font:600 12.5px var(--mono);letter-spacing:.07em;color:var(--amber);text-transform:uppercase}
-.trow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
-.trow .t{min-width:130px;font:400 20px var(--nord);letter-spacing:.04em}.trow .t small{display:block;font:13px var(--font);color:var(--muted);letter-spacing:0}
-.sug{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:4px}
-.sug button{width:100%;text-align:left;min-height:40px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:#0a111b;cursor:pointer}
-.sw{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);cursor:pointer}
-.sw input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--accent);flex:none}
-.sw small{display:block;color:var(--muted);font-size:13.5px}
-.sides{margin:8px 0 0;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2)}
-.err{margin:12px 0 0;padding:8px 10px;border:1px solid #6b4a1c;background:#1a1409;border-radius:8px;color:#f3d9ad;font-size:14px}
-.note{color:var(--muted);font-size:13.5px;margin:8px 0 0}
-.go{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
-/* the campaign: ISK killed and lost, and a counter per ship class with EVE's own class symbols */
-.ct{display:flex;justify-content:space-between;align-items:center;gap:6px 12px;flex-wrap:wrap}.ct .days{margin:0}
-.cs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0 0}.cs b{display:block;font:400 34px/1.05 var(--nord);letter-spacing:.02em;color:var(--accent);font-variant-numeric:tabular-nums}.cs div+div b{color:var(--red)}.cs span{color:var(--muted);font-size:13.5px}
-.cbar{height:5px;margin-top:8px;background:var(--red);border-radius:3px;overflow:hidden}.cbar i{display:block;height:100%;background:var(--accent)}
-.cls{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 0;padding:0;list-style:none}
-.cls li{display:flex;align-items:center;gap:10px;min-width:0;padding:9px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:10px}
-.cls i{flex:none;width:46px;height:46px;margin:-4px -2px -4px -4px;background:var(--text);-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
-.cls b{font:400 25px/1 var(--nord);font-variant-numeric:tabular-nums}.cls em{margin-left:7px;font-style:normal;font-size:13.5px;color:var(--red);white-space:nowrap}.cls span{display:block;margin-top:2px;color:var(--muted);font-size:13px;line-height:1.2}
-.cls li.none{opacity:.42}#camp.away{display:none}#camp.wait{pointer-events:none}#camp.wait .cs,#camp.wait .cls,#camp.wait .cbar{visibility:hidden}
-@media (max-width:640px){.cls{display:flex;overflow-x:auto;margin-right:-12px;padding:0 12px 6px 0;scroll-snap-type:x proximity}.cls li{flex:0 0 146px;scroll-snap-align:start}.cs b{font-size:30px}}
-</style>
+__BUILD_CSS__</style>
 </head>
 <body>
-<header class="top"><div class="wrap">
-  <div class="brand"><a href="index.html" title="Back to the map" aria-label="Back to the map"><img alt="" width="36" height="36" decoding="async" referrerpolicy="no-referrer" src="https://images.evetech.net/corporations/98335809/logo?size=64"></a><div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub">Build a report</div></div></div>
-  <div><a class="chip back" href="index.html">← Back to map</a> <span class="chip" id="chipVer">build page v__VERSION__</span></div>
-</div></header>
-<main class="wrap">
-  <section id="camp" aria-labelledby="campH" hidden>
-    <div class="ct"><h2 id="campH">Campaign</h2><div class="days" id="campWho" role="group" aria-label="Whose campaign"></div><div class="days" id="campDays" role="group" aria-label="How long"></div></div>
-    <div class="cs"><div><b id="campK"></b><span id="campKs"></span></div><div><b id="campL"></b><span id="campLs"></span></div></div>
-    <div class="cbar" aria-hidden="true"><i id="campBar"></i></div>
-    <ul class="cls" id="campCls" tabindex="0" aria-label="Ships killed, by class"></ul>
-    <div class="note" id="campNote" hidden></div>
+<header class="bar0"><a href="index.html" title="Back to the map" aria-label="Back to the map"><img alt="" width="32" height="32" src="__PHOENIX__"></a><h1>NØRTH-BLACK-OPS</h1><nav><button id="toHunts" type="button">Our hunts</button><a href="index.html">Map</a></nav></header>
+<main id="hunt" class="land">
+<div id="home">
+  <section id="camp" class="camp" aria-labelledby="campH" hidden>
+    <img class="wlogo" alt="" src="__PHOENIX__">
+    <div class="chh"><h2 id="campH">Campaign</h2><div class="row2" id="campWho" role="group" aria-label="Whose campaign"></div></div>
+    <div class="ptabs" id="campDays" role="group" aria-label="Which time"></div>
+    <div class="cwhen"><span id="campWhen"></span><button class="hlink" id="campEdit" type="button" hidden></button></div>
+    <div class="nums">
+      <div class="hscore long" id="campScore"><span id="campN"></span><i></i><b id="campNL"></b></div><div class="hsl">ships killed and lost</div>
+      <div class="isk2"><div><b id="campK"></b><span id="campKs"></span></div><div><b id="campL"></b><span id="campLs"></span></div></div>
+      <div class="ibar" aria-hidden="true"><i id="campBar"></i></div>
+      <div class="goal" id="campGoal" hidden><b id="goalN"></b><div><strong id="goalT"></strong><span id="goalS"></span></div><i aria-hidden="true"><i id="goalB"></i></i></div>
+      <h3 id="campClsH">What we killed</h3>
+      <ul class="cl" id="campCls" aria-labelledby="campClsH"></ul>
+      <div class="hnote" id="campNote" hidden></div>
+    </div>
   </section>
-  <section id="s1" aria-label="Pick the fight">
-    <div class="step">Step 1 of 2</div><h2>Pick the fight</h2>
-    <div class="sub" id="s1sub">Our recent fights, newest first. Tap one.</div>
-    <div class="days" id="who" role="group" aria-label="Whose fights" hidden></div>
-    <div class="days" id="days" role="group" aria-label="How far back"></div>
-    <button class="fm" id="fmGo" type="button"><b>FOLLOW ME · ROAM REPORT →</b><span>Pick who roamed and when: every kill and loss on the way, on a map, with the timeline under it.</span></button>
-    <div class="lab">Search by date and time (EVE time)</div>
-    <div class="rng"><input type="date" id="fD" aria-label="Date, EVE time"><input type="time" id="fA" aria-label="From, EVE time"><span>to</span><input type="time" id="fB" aria-label="To, EVE time"><button class="btn sm" id="fX" type="button" hidden>Clear</button></div>
-    <div class="go" style="margin-top:8px"><button class="btn" id="custom" type="button">Build from this date and time →</button></div>
-    <div class="note" id="customNote">Not in the list? This opens the check screen with the time above and no systems: add the systems yourself.</div>
-
-    <div class="err" id="s1err" hidden></div>
-    <div class="fights" id="fights"></div>
-    <div class="go"><button class="btn sm" id="more" type="button" hidden></button></div>
-    <div class="lab">Or paste a zKillboard link</div>
-    <div class="paste"><input id="zkin" type="text" inputmode="url" autocomplete="off" placeholder="zkillboard.com/related/… or zkillboard.com/kill/…" aria-label="zKillboard link"><button class="btn" id="zkgo" type="button">Open</button></div>
-    <div class="note">Links from br.evetools.org cannot be read by a tool (their site does not allow it). Pick the fight from the list above, or paste its zKillboard related link.</div>
+  <section id="s1" aria-label="Our hunts">
+    <div class="hero" id="big" hidden></div>
+    <div class="hunts" id="hunts">
+      <h2>Our hunts</h2>
+      <div class="row2"><div id="who" role="group" aria-label="Whose fights" hidden></div><span></span><div id="days" role="group" aria-label="How far back"></div></div>
+      <div class="dsub" id="s1sub" role="status">Loading…</div>
+      <div class="err" id="s1err" hidden></div>
+      <div class="dl" id="fights"></div>
+      <button class="hb wide" id="more" type="button" hidden></button>
+    </div>
+    <div class="ways">
+      <h2>Not in the list?</h2>
+      <button class="way" id="fmGo" type="button"><b>Follow a roam</b>Pick the pilots and the time. The report follows them on a map.</button>
+      <button class="way" type="button" aria-expanded="false" aria-controls="wTime" id="wTimeGo"><b>Pick a date and time</b>EVE time. You add the systems next.</button>
+      <div class="wx f" id="wTime" hidden>
+        <label for="fD">Date</label><input type="date" id="fD">
+        <div class="two"><div><label for="fA">From</label><input type="time" id="fA"></div><div><label for="fB">To</label><input type="time" id="fB"></div></div>
+        <div class="hnote" id="foundSay" role="status"></div><div class="dl"><ul id="found"></ul></div>
+        <div class="hrow"><button class="hb pri" id="custom" type="button">Next: systems</button><button class="hb" id="fX" type="button" hidden>Clear</button></div>
+      </div>
+      <button class="way" type="button" aria-expanded="false" aria-controls="wZk" id="wZkGo"><b>Paste a zKillboard link</b>A related link or a single kill, also for fights without us.</button>
+      <div class="wx f" id="wZk" hidden>
+        <label for="zkin">Link</label><input id="zkin" type="text" inputmode="url" autocomplete="off" placeholder="zkillboard.com/related/…">
+        <div class="err" id="zkErr" role="alert" hidden></div>
+        <div class="hrow"><button class="hb pri" id="zkgo" type="button">Open</button></div>
+        <div class="hnote">Links from br.evetools.org cannot be read: their site does not allow it.</div>
+      </div>
+      <div class="hnote">v__VERSION__</div>
+    </div>
   </section>
-  <section id="s3" aria-label="Follow me" hidden>
-    <div class="step">Roam report</div><h2>Follow me</h2>
-    <div class="sub">Who roamed, and when. The report follows them through every system where they killed or died.</div>
-    <div class="lab">Who</div>
-    <div class="chips" id="fmPil"></div>
-    <div class="chips" id="fmMine"></div>
-    <textarea id="fmNames" placeholder="Paste pilot names, one per line (copy them from the fleet window or a chat channel's member list)" aria-label="Pilot names"></textarea>
-    <div class="go" style="margin-top:6px"><button class="btn sm" id="fmAdd" type="button">Add these pilots</button></div>
-    <div class="err" id="fmNErr" hidden></div>
-    <div class="lab">When (EVE time)</div>
-    <div class="rng"><input type="date" id="fmD" aria-label="Date, EVE time"><input type="time" id="fmA" aria-label="From, EVE time"><span>to</span><input type="time" id="fmB" aria-label="To, EVE time"></div>
-    <div class="days" id="fmQuick" role="group" aria-label="Quick times"></div>
-    <div class="found" id="fmFound"></div>
-    <div class="err" id="fmErr" hidden></div>
-    <div class="go"><a class="btn pri" id="fmBuild" href="#" role="button" aria-disabled="true">Build roam report</a><button class="btn" id="fmBack" type="button">← Back</button></div>
-    <div class="note">Only killmails with our alliance on them are known (from zKillboard's live feed, last 90 days). A roam can cover up to 12 hours.</div>
-  </section>
-  <section id="s2" aria-label="Check it" hidden>
-    <div class="step">Step 2 of 2 · optional</div><h2>Check it</h2>
-    <div class="sub" id="s2sub"></div>
-    <div class="lab">Systems</div>
-    <div class="chips" id="sysChips"></div>
-    <div class="add" style="display:flex;gap:8px"><input id="addIn" type="text" autocomplete="off" placeholder="+ Add a system by name" aria-label="Add a system"></div>
-    <ul class="sug" id="sug"></ul>
-    <div class="lab" id="nxLab">Next door</div>
-    <div class="chips" id="nxChips"></div>
-    <div class="lab">Time (EVE time)</div>
-    <div class="trow"><div class="t" id="t0t"></div><button class="btn sm" data-t="0,-900" type="button">−15 min</button><button class="btn sm" data-t="0,900" type="button">+15 min</button></div>
-    <div class="trow"><div class="t" id="t1t"></div><button class="btn sm" data-t="1,-900" type="button">−15 min</button><button class="btn sm" data-t="1,900" type="button">+15 min</button></div>
-    <div class="lab">Sides</div>
-    <div class="sides" id="sides">Working out the sides…</div>
-    <label class="sw"><input type="checkbox" id="allK"><span>Also kills without us in these systems<small>Asks zKillboard system by system, so it is a little slower.</small></span></label>
-    <div class="err" id="s2err" hidden></div>
-    <div class="go"><a class="btn pri" id="build" href="#" role="button">Build report</a><button class="btn" id="back" type="button">← Pick another</button></div>
-  </section>
+</div>
+<section id="kl" class="pg" aria-labelledby="klH" hidden>
+  <button class="hlink" id="klBack" type="button">Back</button>
+  <div class="ph"><h2 id="klH"></h2><b id="klSum"></b></div><div class="dsub" id="klSub"></div>
+  <button class="card" id="klTop" type="button" hidden></button>
+  <div class="row2"><div id="klSide" role="group" aria-label="Killed or lost"></div><span></span><div id="klSort" role="group" aria-label="Order"></div></div>
+  <div class="hnote" id="klSay" role="status" hidden></div>
+  <div class="dl" id="klList"></div>
+</section>
+<section id="cf" class="f" aria-labelledby="cfH" hidden>
+  <h2 id="cfH">The campaign</h2><div class="dsub">FC and Admin set it. The whole corp sees it.</div>
+  <label for="cfN">Name</label><input id="cfN" type="text" maxlength="40" autocomplete="off">
+  <label for="cfA">Starts</label><input id="cfA" type="date">
+  <div class="l" id="cfEl">Ends</div><div class="seg2" id="cfMode" role="group" aria-labelledby="cfEl"></div>
+  <div id="cfDate"><label for="cfZ">Last day</label><input id="cfZ" type="date"><div class="hnote">Shows the days left.</div></div>
+  <div id="cfGoal"><div class="two"><div><label for="cfG">How many</label><input id="cfG" type="number" min="1" max="1000000" step="1" inputmode="numeric"></div><div><label for="cfW">Of what</label><select id="cfW"></select></div></div><div class="hnote">Counts down with every kill of our corp.</div></div>
+  <div class="err" id="cfErr" role="alert" hidden></div>
+  <div class="hrow"><button class="hb pri" id="cfOk" type="button">Save</button><button class="hb" id="cfNo" type="button">Cancel</button><button class="hb red" id="cfEnd" type="button" hidden>End this campaign</button></div>
+</section>
+<section id="s3" class="f" aria-labelledby="s3H" hidden>
+  <button class="hlink" id="fmBack" type="button">Back</button>
+  <h2 id="s3H">Follow a roam</h2><div class="dsub">Who roamed, and when. The report follows them through every system where they killed or died.</div>
+  <label for="fmNames">Pilots</label><div class="chips" id="fmPil"></div><div class="chips" id="fmMine"></div>
+  <textarea id="fmNames" placeholder="Paste names, one per line, from the fleet window"></textarea>
+  <div class="hrow"><button class="hb" id="fmAdd" type="button">Add these pilots</button></div><div class="err" id="fmNErr" hidden></div>
+  <label for="fmD">Date, EVE time</label><input type="date" id="fmD">
+  <div class="two"><div><label for="fmA">From</label><input type="time" id="fmA"></div><div><label for="fmB">To</label><input type="time" id="fmB"></div></div>
+  <div class="row2" id="fmQuick" role="group" aria-label="Quick times"></div>
+  <div class="found" id="fmFound" role="status"></div><div class="err" id="fmErr" hidden></div>
+  <div class="hrow"><a class="hb pri" id="fmBuild" href="#" role="button" aria-disabled="true">Build the roam</a></div>
+  <div class="hnote">Only kills and losses with our alliance on them, of the last 90 days. At most 12 hours.</div>
+</section>
+<section id="s2" class="f" aria-labelledby="s2H" hidden>
+  <button class="hlink" id="back" type="button">Back</button>
+  <h2 id="s2H">Systems and time</h2><div class="dsub" id="s2sub" role="status"></div>
+  <div class="l">Systems</div><div class="chips" id="sysChips"></div>
+  <input id="addIn" type="text" autocomplete="off" placeholder="Add a system by name" aria-label="Add a system"><ul class="sug" id="sug"></ul>
+  <div class="l" id="nxLab">Next door</div><div class="chips" id="nxChips"></div>
+  <div class="l">Time, EVE</div>
+  <div class="trow"><div class="t" id="t0t"></div><button class="hb" data-t="0,-900" type="button" aria-label="Start 15 minutes earlier">−15 min</button><button class="hb" data-t="0,900" type="button" aria-label="Start 15 minutes later">+15 min</button></div>
+  <div class="trow"><div class="t" id="t1t"></div><button class="hb" data-t="1,-900" type="button" aria-label="End 15 minutes earlier">−15 min</button><button class="hb" data-t="1,900" type="button" aria-label="End 15 minutes later">+15 min</button></div>
+  <div class="l">Sides</div><div class="sides" id="sides">Working out the sides…</div>
+  <label class="sw"><input type="checkbox" id="allK"><span>Also kills without us in these systems<small>Asks zKillboard system by system, so it is a little slower.</small></span></label>
+  <div class="err" id="s2err" hidden></div>
+  <div class="hrow"><a class="hb pri" id="build" href="#" role="button">Open the report</a></div>
+</section>
 </main>
 <script>
 'use strict';
-const $ = (id) => document.getElementById(id), ESI = 'https://esi.evetech.net/latest';
-const GAP = 15 * 60, HOPS = 2, MAXWIN = 12 * 3600;
-let U = null, CFG = null, ALLI = 0, ALLROWS = [], ROWS = [], FIGHTS = [], DAYS = 3, SHOWALL = false, WHO = 'alli', CORP = 98335809, HASCORP = false;
-try { if (localStorage.getItem('nbo.build.who') === 'corp') WHO = 'corp'; } catch (_) { /* storage blocked */ }
-const byId = new Map(), nameOf = [], idOf = [], adj = [];
-const C = { f: null, sys: [], t0: 0, t1: 0, all: false, full: null, fullFrom: 0, fullTo: 0, fullBusy: false, names: new Map(), side: 0 };
-const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-const jget = async (url, opts) => { const r = await fetch(url, Object.assign({ headers: { Accept: 'application/json' }, cache: 'no-store' }, opts || {})); if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return r.json(); };
-/* 0.17.67: the fight list is for pilots of the corporation. The login made on the map (this browser) is renewed here for a short pass, kept in memory only; a new key goes back where the map keeps it. */
-const PASS = { t: '', exp: 0 };
-async function intelHead() {
-  const h = { Accept: 'application/json' };
-  if (!PASS.t || Date.now() > PASS.exp) {
-    PASS.t = ''; let o = null; try { o = JSON.parse(localStorage.getItem('nbo.auth') || 'null'); } catch (_) { o = null; }
-    if (!o || !o.rt || !o.cid) return h;
-    try {
-      const r = await fetch('https://login.eveonline.com/v2/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: o.rt, client_id: o.cid }).toString() }), j = r.ok ? await r.json() : null;
-      if (!j || !j.access_token) return h;
-      PASS.t = String(j.access_token); PASS.exp = Date.now() + Math.max(60, (+j.expires_in || 1200) - 60) * 1000;
-      if (j.refresh_token && j.refresh_token !== o.rt) { const n = JSON.parse(localStorage.getItem('nbo.auth') || 'null'); if (n && +n.id === +o.id && n.rt === o.rt) localStorage.setItem('nbo.auth', JSON.stringify({ ...n, rt: j.refresh_token })); }
-    } catch (_) { return h; }
-  }
-  h.Authorization = 'Bearer ' + PASS.t; return h;
-}
-const hh = (s) => new Date(s * 1000).toISOString().slice(11, 16), dd = (s) => new Date(s * 1000).toUTCString().slice(0, 11).replace(',', '');
-const iskText = (v) => (v >= 1e9 ? (v / 1e9).toFixed(1) + 'b' : v >= 1e6 ? Math.round(v / 1e6) + 'm' : Math.round(v / 1e3) + 'k');
-const hopsMemo = new Map();
-function hops(i) { let h = hopsMemo.get(i); if (h) return h; h = new Map([[i, 0]]); let q = [i]; for (let d = 1; d <= HOPS; d++) { const nq = []; for (const u of q) for (const v of adj[u]) if (!h.has(v)) { h.set(v, d); nq.push(v); } q = nq; } hopsMemo.set(i, h); return h; }
-function group(rows) { /* [id, t, system, isk, loss] by time -> fights, newest first (the map's rule: gaps up to 15 min, up to 2 gate jumps) */
-  const fights = [];
-  for (const [id, t, sid, isk, loss] of rows) {
-    const s = byId.get(+sid); if (s === undefined) continue;
-    const h = hops(s); let f = null;
-    for (let k = fights.length - 1; k >= 0 && !f; k--) { const g = fights[k]; if (t - g.t1 > GAP) continue; for (const x of g.sys.keys()) if (h.has(x)) { f = g; break; } }
-    if (!f) fights.push(f = { t0: t, t1: t, sys: new Map(), n: 0, lost: 0, won: 0, iskLost: 0, iskWon: 0 });
-    f.t1 = Math.max(f.t1, t); f.sys.set(s, (f.sys.get(s) || 0) + 1); f.n++;
-    if (loss) { f.lost++; f.iskLost += +isk; } else { f.won++; f.iskWon += +isk; }
-  }
-  return fights.reverse();
-}
-/* 0.17.46: date + time search. Date alone = that whole day; times narrow it; fights overlapping the window are listed. */
-function win() {
-  const d = $('fD').value, a = $('fA').value, b = $('fB').value; if (!d && !a && !b) return null;
-  const day = d || new Date().toISOString().slice(0, 10), t0 = Date.parse(day + 'T' + (a || '00:00') + ':00Z') / 1000; let t1 = Date.parse(day + 'T' + (b || '23:59') + ':59Z') / 1000; if (!(t0 > 0) || !(t1 > 0)) return null; if (t1 < t0) t1 += 86400; return [t0, t1];
-}
-function onRange() { /* a date further back than the list loads makes the list reach back by itself (3, 7 or 14 days) */
-  const w = win(); if (w) { const need = Math.ceil((Date.now() / 1000 - w[0]) / 86400); const d = need <= 3 ? 3 : need <= 7 ? 7 : 14; if (d > DAYS && ALLROWS.length >= 0 && need <= 14) { DAYS = d; SHOWALL = false; loadFights(); return; } }
-  renderFights();
-}
-function customGo() { /* no fight picked: the check screen with this window and no systems */
-  let w = win(); if (!w) { const n = Math.floor(Date.now() / 1000); w = [n - 2 * 3600, n]; } else if (!$('fB').value && !$('fA').value) w = [w[0], w[0] + 2 * 3600]; else if (!$('fB').value) w[1] = w[0] + 2 * 3600; else if (!$('fA').value) w[0] = Math.max(w[0], w[1] - 2 * 3600);
-  C.f = { sys: new Map(), custom: true }; C.sys = []; C.t0 = Math.floor(w[0]); C.t1 = Math.floor(w[1]); C.all = false; C.full = null; C.fullFail = false; C.side = 0; $('allK').checked = false; $('addIn').value = ''; $('sug').textContent = '';
-  $('s1').hidden = true; $('camp').classList.add('away'); $('s2').hidden = false; window.scrollTo(0, 0); render2(); loadFull();
-}
-/* ---------- 0.17.48: Follow me (roam report) ---------- */
-const FM = { pil: new Map(), full: null, key: '', busy: false, tmr: 0 };
-function myChars() { /* the characters logged in on the map on this device: names and IDs only, never their keys */
-  const out = new Map(); const rd = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (_) { return null; } };
-  const a = rd('nbo.auth'); if (a && +a.id > 0) out.set(+a.id, String(a.name || 'Pilot').slice(0, 40));
-  const alts = rd('nbo.alts'); if (Array.isArray(alts)) for (const x of alts) if (x && +x.id > 0) out.set(+x.id, String(x.name || 'Pilot').slice(0, 40));
-  return out;
-}
-function fmWin() { const d = $('fmD').value, a = $('fmA').value, b = $('fmB').value; if (!d || !a || !b) return null; const t0 = Date.parse(d + 'T' + a + ':00Z') / 1000; let t1 = Date.parse(d + 'T' + b + ':00Z') / 1000; if (!(t0 > 0) || !(t1 > 0)) return null; if (t1 <= t0) t1 += 86400; return [t0, t1]; }
-function fmSetWin(t0, t1) { const iso = (t) => new Date(t * 1000).toISOString(); $('fmD').value = iso(t0).slice(0, 10); $('fmA').value = iso(t0).slice(11, 16); $('fmB').value = iso(t1).slice(11, 16); }
-function fmRender() {
-  const box = $('fmPil'); box.textContent = '';
-  for (const [id, name] of FM.pil) { const c = mk('span', 'pl'); c.append(mk('span', '', name)); const x = mk('button', '', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remove ' + name); x.addEventListener('click', () => { FM.pil.delete(id); fmRender(); }); c.append(x); box.append(c); }
-  const mine = $('fmMine'); mine.textContent = '';
-  for (const [id, name] of myChars()) { if (FM.pil.has(id)) continue; const b = mk('button', 'pl me', '+ ' + name); b.type = 'button'; b.addEventListener('click', () => { FM.pil.set(id, name); fmRender(); }); mine.append(b); }
-  const w = fmWin(), e = $('fmErr'), a = $('fmBuild'), ok = !!w && FM.pil.size > 0 && w[1] - w[0] <= MAXWIN;
-  e.hidden = !w || w[1] - w[0] <= MAXWIN; e.textContent = 'A roam report can cover at most 12 hours.';
-  a.setAttribute('aria-disabled', String(!ok)); a.href = ok ? 'report.html?roam=' + Math.floor(w[0]) + '-' + Math.floor(w[1]) + '-' + [...FM.pil.keys()].join('.') : '#';
-  clearTimeout(FM.tmr); if (ok) FM.tmr = setTimeout(fmCount, 800); else $('fmFound').textContent = FM.pil.size ? '' : 'Add at least one pilot.';
-}
-async function fmCount() { /* how much the report will find: one read of our server for the window, then counted here */
-  const w = fmWin(); if (!w || !FM.pil.size) return; const key = Math.floor(w[0]) + '-' + Math.floor(w[1]), f = $('fmFound');
-  if (FM.key !== key) { f.textContent = 'Looking…'; try { const u = (CFG.intelUrl || '').replace(/\/$/, ''), j = await jget(u + '/api/v1/ours/full?from=' + (Math.floor(w[0]) - 60) + '&to=' + (Math.floor(w[1]) + 60)); /* the same 1 minute either side as the report */ FM.full = Array.isArray(j.kills) ? j.kills : []; FM.key = key; } catch (e) { f.textContent = 'Could not count (the intel server did not answer). The report will still try.'; return; } }
-  const who = new Set(FM.pil.keys()), ks = FM.full.filter((k) => k && k.v && Array.isArray(k.a) && (who.has(+k.v[0]) || k.a.some((x) => who.has(+x[0])))), lost = ks.filter((k) => who.has(+k.v[0])).length, sys = new Set(ks.map((k) => +k.s));
-  f.innerHTML = ''; if (!ks.length) { f.textContent = 'No kills or losses of these pilots in that time.'; return; }
-  f.append(mk('b', '', (ks.length - lost) + ' killed'), document.createTextNode(' · '), mk('i', '', lost + ' lost'), document.createTextNode(' · ' + sys.size + ' system' + (sys.size === 1 ? '' : 's') + ': ' + [...sys].slice(0, 4).map((x) => (byId.has(x) ? nameOf[byId.get(x)] : x)).join(', ') + (sys.size > 4 ? '…' : '')));
-}
-async function fmAddNames() { /* names -> character IDs at EVE */
-  const lines = $('fmNames').value.split(/\r?\n/).map((l) => l.split('\t')[0].replace(/\s*\(.*\)\s*$/, '').trim()).filter((l) => l.length >= 3 && l.length <= 37), want = [...new Set(lines)].slice(0, 60), e = $('fmNErr');
-  if (!want.length) { e.hidden = false; e.textContent = 'Paste pilot names, one per line.'; return; }
-  try { const r = await fetch(ESI + '/universe/ids/', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(want) }); if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json();
-    const got = Array.isArray(j.characters) ? j.characters : []; for (const c of got) if (FM.pil.size < 60) FM.pil.set(+c.id, String(c.name)); const miss = want.filter((n) => !got.some((c) => String(c.name).toLowerCase() === n.toLowerCase()));
-    $('fmNames').value = miss.join('\n'); e.hidden = !miss.length; e.textContent = miss.length ? 'EVE does not know ' + miss.length + ' of these names (left in the box): ' + miss.slice(0, 5).join(', ') + (miss.length > 5 ? '…' : '') : '';
-  } catch (x) { e.hidden = false; e.textContent = 'EVE could not be asked for the names (' + (x.message || x) + ').'; }
-  fmRender();
-}
-function fmOpen() {
-  if (!FM.pil.size) for (const [id, name] of myChars()) { FM.pil.set(id, name); break; } /* "follow me": start with the character logged in on the map */
-  const w = win(); if (w && $('fA').value && $('fB').value) fmSetWin(w[0], w[1]); else if (!fmWin()) { const n = Math.floor(Date.now() / 1000); fmSetWin(n - 3 * 3600, n); }
-  $('s1').hidden = true; $('camp').classList.add('away'); $('s3').hidden = false; window.scrollTo(0, 0); fmRender();
-}
-/* ---------- step 1 ---------- */
-function renderDays() {
-  const box = $('days'); box.textContent = '';
-  const who = $('who'); who.textContent = ''; who.hidden = !HASCORP; /* 0.17.43: whole alliance, or only fights our corporation was in */
-  for (const [k, label] of [['alli', 'Alliance'], ['corp', 'Our corp']]) { const b = mk('button', 'chip', label); b.type = 'button'; b.setAttribute('aria-pressed', String(k === WHO)); b.addEventListener('click', () => { if (k === WHO) return; WHO = k; try { localStorage.setItem('nbo.build.who', k); } catch (_) { /* storage blocked */ } SHOWALL = false; applyWho(); }); who.append(b); }
-  for (const d of [3, 7, 14]) { const b = mk('button', 'chip', 'Last ' + d + ' days'); b.type = 'button'; b.setAttribute('aria-pressed', String(d === DAYS)); b.addEventListener('click', () => { if (d !== DAYS) { DAYS = d; SHOWALL = false; loadFights(); } }); box.append(b); }
-}
-function renderFights() {
-  const box = $('fights'); box.textContent = '';
-  const w = win(), LIST = w ? FIGHTS.filter((f) => f.t1 >= w[0] && f.t0 <= w[1]) : FIGHTS, big = LIST.filter((f) => f.n >= 3), shown = SHOWALL || !big.length || w ? LIST : big;
-  for (const f of shown.slice(0, 40)) {
-    const names = [...f.sys].sort((a, b) => b[1] - a[1]).map((x) => nameOf[x[0]]), b = mk('button', 'fight'); b.type = 'button';
-    b.append(mk('b', '', names.slice(0, 2).join(' + ') + (names.length > 2 ? ' +' + (names.length - 2) : '')));
-    b.append(mk('span', 'when', dd(f.t0) + ' · ' + hh(f.t0) + '–' + hh(f.t1) + ' EVE'));
-    const n = mk('div', 'nums'); n.append(mk('span', 'won', f.won + ' killed'), document.createTextNode(' · '), mk('span', 'lost', f.lost + ' lost'), document.createTextNode(' · '), mk('span', 'isk', iskText(f.iskWon + f.iskLost)));
-    b.append(n); b.addEventListener('click', () => pick(f)); box.append(b);
-  }
-  const m = $('more'), hidden = LIST.length - big.length;
-  m.hidden = SHOWALL || !big.length || hidden <= 0 || !!w; m.textContent = 'Show ' + hidden + ' smaller fights';
-  const corp = WHO === 'corp' && HASCORP;
-  $('fX').hidden = !w; const oldW = w && w[0] < Date.now() / 1000 - 14 * 86400;
-  $('s1sub').textContent = w ? (LIST.length ? LIST.length + ' fight' + (LIST.length === 1 ? '' : 's') + ' between ' + dd(w[0]) + ' ' + hh(w[0]) + ' and ' + hh(w[1]) + ' EVE. Tap one.' : (oldW ? 'That is older than the 14 days the list covers.' : 'No fights in that time.') + ' Use "Build from this date and time" below, or paste a zKillboard link.') : FIGHTS.length ? (corp ? 'Fights our corp was in' : 'Our alliance\'s fights') + ', newest first. Tap one.' : 'No fights ' + (corp ? 'with our corp in them' : 'of our alliance') + ' in the last ' + DAYS + ' days.';
-}
-function applyWho() { /* corp: keep only kills with our corporation on them (as victim, or among our attackers) */
-  ROWS = WHO === 'corp' && HASCORP ? ALLROWS.filter((r) => Array.isArray(r[5]) && r[5].includes(CORP)) : ALLROWS;
-  FIGHTS = group(ROWS); renderDays(); renderFights();
-}
-async function loadFights() {
-  renderDays(); $('s1err').hidden = true; $('fights').textContent = '';
-  try {
-    const u = (CFG.intelUrl || '').replace(/\/$/, ''); if (!u) throw new Error('no intel server is set on this copy of the page');
-    const j = await jget(u + '/api/v1/ours?days=' + DAYS, { headers: await intelHead() }); if (!Array.isArray(j.kills)) throw new Error('bad answer');
-    ALLI = +j.alliance || 0; ALLROWS = j.kills; HASCORP = j.kills.some((r) => Array.isArray(r[5])); applyWho();
-  } catch (e) { const x = $('s1err'); x.hidden = false; if (e && (e.status === 401 || e.status === 403)) { x.textContent = (e.status === 401 ? 'The list of our fights needs your EVE login. Press "Back to map", log in there, then open this page again.' : 'The list of our fights is for pilots of The Northerners only.') + ' You can still paste a zKillboard link below.'; return; }
-    x.textContent = 'Our fights could not be read from the intel server (' + (e && e.message || e) + '). You can still paste a zKillboard link below.'; }
-}
-const zkParse = (str) => { str = String(str || ''); const k = /zkillboard\.com\/kill\/(\d{3,12})/.exec(str) || /^k(\d{3,12})$/.exec(str); if (k) return 'k' + k[1]; const m = /(\d{8})\D+(\d{12})\b/.exec(str); return m ? m[1] + '-' + m[2] : null; };
-function pasteGo() { const z = zkParse($('zkin').value), x = $('s1err'); if (!z) { x.hidden = false; x.textContent = 'That is not a zKillboard link. Use a related link (zkillboard.com/related/30003978/202612132000/) or a single kill link (zkillboard.com/kill/140467806/).'; return; } location.href = 'report.html?zk=' + z; }
-/* ---------- the campaign: our server adds up kills and losses per ship type, this page sorts the types into classes ---------- */
-const CLASSES = [['Black Ops', 'battleship', 'Black Ops'], ['Bombers', 'frigate', 'Stealth Bomber'], ['Recons', 'cruiser', 'Force Recon Ship', 'Combat Recon Ship'], ['Dreadnoughts', 'capital', 'Dreadnought', 'Lancer Dreadnought'],
-  ['Carriers', 'supercapital', 'Carrier'], ['Force Auxiliaries', 'fax', 'Force Auxiliary'], ['Supercarriers', 'supercarrier', 'Supercarrier'], ['Titans', 'titan', 'Titan'],
-  ['Rorquals', 'industrialcommand', 'Capital Industrial Ship'], ['Freighters', 'freighter', 'Freighter'], ['Jump Freighters', 'freighter', 'Jump Freighter'], ['Haulers', 'industrial', 'Hauler', 'Blockade Runner', 'Deep Space Transport']];
-const ALLI_FROM = 1797292800; /* 15 December 2026: before it only our corporation's kills were collected */
-const CP = { data: null, cls: null, who: 'corp', days: 30 };
-try { const o = JSON.parse(localStorage.getItem('nbo.camp') || '{}'); if (o.who === 'alli') CP.who = 'alli'; if ([7, 90].includes(o.days)) CP.days = o.days; } catch (_) { /* storage blocked */ }
-const iskBig = (v) => (v >= 999.5e9 ? (v / 1e12).toFixed(2) + 't' : iskText(v));
-function campSum() { /* {k, l} ships, pods and ISK, and per class [killed, lost] */
-  const age = { 7: 0, 30: 1, 90: 2 }[CP.days], z = () => ({ n: 0, pods: 0, isk: 0 }), s = { k: z(), l: z(), cls: CLASSES.map(() => [0, 0]) };
-  for (const [a, loss, ship, mine, n, isk] of CP.data.rows) { if (a > age || (CP.who === 'corp' && !mine)) continue; const g = CP.cls.get(+ship), t = loss ? s.l : s.k; t.isk += isk; if (g === 'Capsule') t.pods += n; else if (g) t.n += n; /* structures and the like: their ISK only */ const i = CLASSES.findIndex((c) => c.indexOf(g, 2) > 0); if (i >= 0) s.cls[i][loss ? 1 : 0] += n; }
-  return s;
-}
-function campRender() {
-  const s = campSum(), many = (n, w) => n.toLocaleString('en-GB') + ' ' + w + (n === 1 ? '' : 's'), sum = s.k.isk + s.l.isk;
-  const chips = (box, list, cur, set) => { box.textContent = ''; for (const [v, label] of list) { const b = mk('button', 'chip', label); b.type = 'button'; b.setAttribute('aria-pressed', String(v === cur)); b.addEventListener('click', () => { set(v); try { localStorage.setItem('nbo.camp', JSON.stringify({ who: CP.who, days: CP.days })); } catch (_) { /* storage blocked */ } campRender(); [...box.children].find((x) => x.getAttribute('aria-pressed') === 'true').focus(); }); box.append(b); } };
-  chips($('campWho'), [['corp', 'Our corp'], ['alli', 'Alliance']], CP.who, (v) => { CP.who = v; }); chips($('campDays'), [[7, '7 days'], [30, '30 days'], [90, '90 days']], CP.days, (v) => { CP.days = v; });
-  $('campK').textContent = iskBig(s.k.isk); $('campKs').textContent = 'ISK killed · ' + many(s.k.n, 'ship') + ', ' + many(s.k.pods, 'pod');
-  $('campL').textContent = iskBig(s.l.isk); $('campLs').textContent = 'ISK lost · ' + many(s.l.n, 'ship') + ', ' + many(s.l.pods, 'pod');
-  $('campBar').style.width = (sum ? 100 * s.k.isk / sum : 50) + '%';
-  const ul = $('campCls'); ul.textContent = '';
-  CLASSES.forEach((c, i) => { const [k, l] = s.cls[i], li = mk('li', k || l ? '' : 'none'), ic = mk('i'), d = mk('div'); ic.style.setProperty('--m', 'url("art/c' + c[1] + '.png")'); ic.setAttribute('aria-hidden', 'true'); d.append(mk('b', '', k.toLocaleString('en-GB'))); if (l) d.append(mk('em', '', l.toLocaleString('en-GB') + ' lost')); d.append(mk('span', '', c[0])); li.append(ic, d); ul.append(li); });
-  const late = CP.who === 'alli' && CP.data.at / 1000 - CP.days * 86400 < ALLI_FROM; $('campNote').hidden = !late; $('campNote').textContent = 'The alliance is counted from 15 December.';
-  $('camp').hidden = false;
-}
-function campWait(on) { $('camp').classList.toggle('wait', on); }
-function campRoom() { /* somebody is logged in: its place is kept from the start, so the fight list does not move under a finger when the numbers come */
-  try { if (!JSON.parse(localStorage.getItem('nbo.auth') || 'null').rt) return; } catch (_) { return; }
-  CP.cls = new Map(); CP.data = { at: Date.now(), rows: [] }; campRender(); campWait(true);
-}
-async function campLoad() { /* no login, an older server or no answer: the section goes away; the fight list below says what is wrong */
-  let ok = false;
-  try {
-    const u = (CFG.intelUrl || '').replace(/\/$/, ''), h = await intelHead(); if (!u || !h.Authorization) return;
-    const [d, t] = await Promise.all([jget(u + '/api/v1/ours/classes', { headers: h }), jget('data/ships.json')]); if (!Array.isArray(d.rows) || !d.rows.length) return;
-    CP.cls = new Map(t.ships.map((x) => [x[0], t.groups[x[3]]])); CP.data = d; campWait(false); campRender(); ok = true;
-  } catch (_) { /* see above */ } finally { if (!ok) $('camp').hidden = true; }
-}
-/* ---------- step 2 ---------- */
-function pick(f) {
-  C.f = f; C.sys = [...f.sys].sort((a, b) => b[1] - a[1]).map((x) => x[0]); C.t0 = f.t0; C.t1 = f.t1; C.all = false; C.full = null; C.fullFail = false; C.side = 0; $('allK').checked = false; $('addIn').value = ''; $('sug').textContent = '';
-  $('s1').hidden = true; $('camp').classList.add('away'); $('s2').hidden = false; window.scrollTo(0, 0); render2(); loadFull();
-}
-const inWin = (t) => t >= C.t0 - 60 && t <= C.t1 + 60;
-const sysCount = (i) => { let n = 0; for (const r of ROWS) if (byId.get(+r[2]) === i && inWin(r[1])) n++; return n; };
-function render2() {
-  const sc = $('sysChips'); sc.textContent = '';
-  for (const i of C.sys) {
-    const n = sysCount(i), c = mk('span', 'sc'); c.append(mk('span', '', nameOf[i]), mk('small', '', n + (n === 1 ? ' kill' : ' kills')));
-    const x = mk('button', '', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remove ' + nameOf[i]); x.disabled = C.sys.length < 2;
-    x.addEventListener('click', () => { C.sys = C.sys.filter((s) => s !== i); render2(); }); c.append(x); sc.append(c);
-  }
-  const near = new Map(); for (const i of C.sys) for (const v of adj[i]) if (!C.sys.includes(v)) near.set(v, sysCount(v));
-  const list = [...near].sort((a, b) => b[1] - a[1] || nameOf[a[0]].localeCompare(nameOf[b[0]])).slice(0, 8), nc = $('nxChips'); nc.textContent = '';
-  for (const [v, n] of list) { const b = mk('button', 'nx'); b.type = 'button'; b.append(mk('span', '', '+ ' + nameOf[v]), mk('small', '', n ? n + (n === 1 ? ' kill' : ' kills') : 'next door')); b.addEventListener('click', () => { C.sys.push(v); render2(); }); nc.append(b); }
-  $('nxLab').hidden = nc.hidden = !list.length;
-  $('t0t').textContent = hh(C.t0); $('t0t').prepend(mk('small', '', 'Start · ' + dd(C.t0))); $('t1t').textContent = hh(C.t1); $('t1t').prepend(mk('small', '', 'End · ' + dd(C.t1)));
-  const ok = C.t1 > C.t0 && C.t1 - C.t0 <= MAXWIN && C.sys.length > 0, tot = C.sys.reduce((t, i) => t + sysCount(i), 0), e = $('s2err');
-  e.hidden = ok; e.textContent = C.t1 - C.t0 > MAXWIN ? 'A report can cover at most 12 hours. Move the start or the end in.' : 'Pick at least one system and keep the end after the start.';
-  $('s2sub').textContent = tot + ' kill' + (tot === 1 ? '' : 's') + ' of ours in ' + C.sys.length + ' system' + (C.sys.length === 1 ? '' : 's') + ' · ' + hh(C.t0) + '–' + hh(C.t1) + ' EVE';
-  const a = $('build'); a.setAttribute('aria-disabled', String(!ok)); a.href = ok ? 'report.html?br=' + C.t0 + '-' + C.t1 + '-' + C.sys.map((i) => idOf[i]).join('.') + (C.all ? '&all=1' : '') : '#';
-  sides();
-}
-function addSug() {
-  const q = $('addIn').value.trim().toLowerCase(), box = $('sug'); box.textContent = ''; if (!q) return; const bare = (t) => t.toLowerCase().replace(/[\s-]+/g, ''), b = bare(q); if (!b) return;
-  const hit = []; for (let i = 0; i < nameOf.length && hit.length < 8; i++) if (!C.sys.includes(i) && (nameOf[i].toLowerCase().startsWith(q) || bare(nameOf[i]).startsWith(b))) hit.push(i);
-  for (let i = 0; i < nameOf.length && hit.length < 8; i++) if (!C.sys.includes(i) && !hit.includes(i) && (nameOf[i].toLowerCase().includes(q) || bare(nameOf[i]).includes(b))) hit.push(i);
-  for (const i of hit) { const li = mk('li'), b = mk('button', '', nameOf[i]); b.type = 'button'; b.addEventListener('click', () => { C.sys.push(i); $('addIn').value = ''; box.textContent = ''; render2(); }); li.append(b); box.append(li); }
-}
-/* sides: who is us, who is them, worked out from who shot whom (same rule as the report page) */
-const gOf = (corp, alli) => alli || (corp >= 2000000 ? corp : 0);
-function sidesOf(kills, ours) {
-  const side = new Map(), fA = new Map(), eA = new Map(), all = new Set(), isA = (g) => g === ours, inc = (m, g) => m.set(g, (m.get(g) || 0) + 1);
-  for (const k of kills) { const vg = gOf(k.v[1], k.v[2]), ag = [...new Set(k.a.map((x) => gOf(x[1], x[2])).filter(Boolean))]; if (vg) all.add(vg); for (const g of ag) all.add(g);
-    if (vg && isA(vg)) for (const g of ag) if (!isA(g)) inc(eA, g); if (ag.some(isA)) { if (vg && !isA(vg)) inc(eA, vg); for (const g of ag) if (!isA(g)) inc(fA, g); } }
-  for (const g of all) { if (isA(g)) side.set(g, 'A'); else if ((eA.get(g) || 0) > (fA.get(g) || 0)) side.set(g, 'B'); else if ((fA.get(g) || 0) > (eA.get(g) || 0)) side.set(g, 'A'); }
-  return { side, eA };
-}
-async function loadFull() {
-  const need0 = C.t0 - 60, need1 = C.t1 + 60; if (C.full && C.fullFrom <= need0 && C.fullTo >= need1) return; if (C.fullBusy) return;
-  C.fullBusy = true; const f = C.f, from = Math.max(need0 - 3600, need1 - MAXWIN), to = need1 + 3600;
-  try {
-    if (need1 - need0 > MAXWIN) throw new Error('window too long');
-    const u = (CFG.intelUrl || '').replace(/\/$/, ''), j = await jget(u + '/api/v1/ours/full?from=' + from + '&to=' + Math.min(to, from + MAXWIN));
-    if (C.f !== f) return; C.full = Array.isArray(j.kills) ? j.kills : []; C.fullFrom = from; C.fullTo = Math.min(to, from + MAXWIN); ALLI = +j.alliance || ALLI;
-  } catch (_) { if (C.f === f) { C.full = null; C.fullFrom = C.fullTo = 0; C.fullFail = true; } }
-  C.fullBusy = false; if (C.f === f) sides();
-}
-async function sides() {
-  const box = $('sides'); if (!C.full) { box.textContent = C.fullFail ? 'The sides could not be worked out (the intel server did not answer). The report will still work them out.' : 'Working out the sides…'; if (!C.fullBusy && !C.fullFail) loadFull(); return; }
-  const set = new Set(C.sys.map((i) => idOf[i])), kills = C.full.filter((k) => set.has(+k.s) && inWin(k.t));
-  if (!kills.length) { box.textContent = 'No kills of ours in these systems and times.'; return; }
-  const { side, eA } = sidesOf(kills, ALLI), foes = [...side].filter((x) => x[1] === 'B').map((x) => x[0]).sort((a, b) => (eA.get(b) || 0) - (eA.get(a) || 0)).slice(0, 3), want = [ALLI, ...foes].filter((x) => x && !C.names.has(x)), mySeq = ++C.side;
-  if (want.length) { try { const r = await fetch(ESI + '/universe/names/', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(want) }); if (r.ok) for (const x of await r.json()) C.names.set(+x.id, x.name); } catch (_) { /* names are a nicety */ } if (mySeq !== C.side) return; }
-  const nm = (id) => C.names.get(id) || 'Alliance ' + id, allFoes = [...side].filter((x) => x[1] === 'B').length;
-  box.textContent = (ALLI ? nm(ALLI) : 'Us') + '  vs  ' + (foes.length ? foes.map(nm).join(', ') + (allFoes > foes.length ? ' and ' + (allFoes - foes.length) + ' more' : '') : 'nobody found on the other side') + ' · ' + kills.length + ' killmails';
-}
-let tmr = 0;
-function shift(which, d) { const t = which ? C.t1 : C.t0; if (which) C.t1 = t + d; else C.t0 = t + d; render2(); clearTimeout(tmr); tmr = setTimeout(loadFull, 700); }
-async function start() {
-  try {
-    CFG = await jget('data/config.json'); U = await jget('data/universe.json'); if (+CFG.corpId > 0) CORP = +CFG.corpId;
-    U.systems.forEach((s, i) => { byId.set(s[0], i); idOf.push(s[0]); nameOf.push(s[1]); adj.push([]); });
-    for (const [a, b] of U.gates) { adj[a].push(b); adj[b].push(a); }
-  } catch (e) { const x = $('s1err'); x.hidden = false; x.textContent = 'The page could not start (' + (e && e.message || e) + ').'; return; }
-  for (const id of ['fD', 'fA', 'fB']) $(id).addEventListener('input', onRange);
-  $('fX').addEventListener('click', () => { for (const id of ['fD', 'fA', 'fB']) $(id).value = ''; renderFights(); });
-  $('custom').addEventListener('click', customGo);
-  $('fmGo').addEventListener('click', fmOpen); $('fmAdd').addEventListener('click', fmAddNames); $('fmBack').addEventListener('click', () => { $('s3').hidden = true; $('camp').classList.remove('away'); $('s1').hidden = false; window.scrollTo(0, 0); });
-  for (const id of ['fmD', 'fmA', 'fmB']) $(id).addEventListener('input', fmRender);
-  $('fmBuild').addEventListener('click', (e) => { if ($('fmBuild').getAttribute('aria-disabled') === 'true') e.preventDefault(); });
-  for (const [lab, h] of [['Last 2 hours', 2], ['Last 4 hours', 4], ['Last 8 hours', 8]]) { const b = mk('button', 'chip', lab); b.type = 'button'; b.addEventListener('click', () => { const n = Math.floor(Date.now() / 1000); fmSetWin(n - h * 3600, n); fmRender(); }); $('fmQuick').append(b); }
-  if (new URLSearchParams(location.search).has('follow')) fmOpen();
-  $('more').addEventListener('click', () => { SHOWALL = true; renderFights(); });
-  $('zkgo').addEventListener('click', pasteGo); $('zkin').addEventListener('keydown', (e) => { if (e.key === 'Enter') pasteGo(); });
-  $('back').addEventListener('click', () => { C.f = null; $('s2').hidden = true; $('camp').classList.remove('away'); $('s1').hidden = false; window.scrollTo(0, 0); });
-  $('addIn').addEventListener('input', addSug);
-  $('allK').addEventListener('change', () => { C.all = $('allK').checked; render2(); });
-  for (const b of document.querySelectorAll('[data-t]')) b.addEventListener('click', () => { const [w, d] = b.dataset.t.split(',').map(Number); shift(w, d); });
-  $('build').addEventListener('click', (e) => { if ($('build').getAttribute('aria-disabled') === 'true') e.preventDefault(); });
-  campRoom(); loadFights().then(campLoad);
-}
-start();
+__BUILD_JS__
 </script>
 </body>
 </html>

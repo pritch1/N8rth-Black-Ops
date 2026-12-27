@@ -28,23 +28,47 @@ export async function reportsApi(request, env) {
    database and made again when it is 15 minutes old, or older the more rows it had to read: never more than about 900,000 rows a day. */
 let counted = null, counting = null; /* this server copy's last answer, and the count that is running: everybody who asks meanwhile waits for that one */
 export const campaignForget = () => { counted = null; };
-const campaignOld = (v, corp) => !v || v.corp !== corp || Date.now() - v.at >= Math.max(900000, (v.read || 0) * 100);
+const campaignOld = (v, corp) => !v || v.corp !== corp || !v.days || Date.now() - v.at >= Math.max(900000, (v.read || 0) * 100);
 export function campaign(env) { if (!campaignOld(counted, Number(env.TRACK_CORP || TRACK_CORP))) return Promise.resolve(counted); return counting || (counting = campaignCount(env).then((v) => (counted = v)).finally(() => { counting = null; })); }
 async function campaignCount(env) {
   const db = env.DB, corp = Number(env.TRACK_CORP || TRACK_CORP), now = Date.now(), sec = Math.floor(now / 1000);
   const kept = JSON.parse(await stateGet(db, "campaign") || "null");
   if (!campaignOld(kept, corp)) return kept;
   const r = await db.prepare("SELECT CASE WHEN t>=? THEN 0 WHEN t>=? THEN 1 ELSE 2 END AS age,loss,json_extract(data,'$.v[3]') AS ship," +
-    "CASE WHEN loss=1 THEN json_extract(data,'$.v[1]')=? ELSE instr(data,?)>0 END AS mine,COUNT(*) AS n,SUM(isk) AS isk,MIN(t) AS t0 FROM our_kill GROUP BY 1,2,3,4")
+    "CASE WHEN loss=1 THEN json_extract(data,'$.v[1]')=? ELSE instr(data,?)>0 END AS mine,t/86400 AS day,COUNT(*) AS n,SUM(isk) AS isk,MIN(t) AS t0 FROM our_kill GROUP BY 1,2,3,4,5")
     .bind(sec - 7 * 86400, sec - 30 * 86400, corp, "," + corp + ",").all(), rows = r.results || [];
-  const v = { at: now, corp, read: +(r.meta && r.meta.rows_read) || 0, from: rows.length ? Math.min(...rows.map((x) => x.t0)) : 0, rows: rows.map((x) => [x.age, x.loss, x.ship || 0, x.mine ? 1 : 0, x.n, Math.round(x.isk)]) };
+  const v = { at: now, corp, read: +(r.meta && r.meta.rows_read) || 0, from: rows.length ? Math.min(...rows.map((x) => x.t0)) : 0, rows: addUp(rows, (x) => [x.age, x.loss, x.ship || 0, x.mine ? 1 : 0]) };
+  /* 0.17.17: the same by day, for a named campaign. A day whose kills are being thrown away (90 days) keeps the numbers it had when it was whole, for 400 days */
+  const cut = Math.floor((sec - OURS_DAYS * 86400) / 86400), old = kept && kept.corp === corp && Array.isArray(kept.days) ? kept.days.filter((x) => x[0] <= cut && x[0] > cut - 400) : [], had = new Set(old.map((x) => x[0]));
+  v.days = [...old, ...addUp(rows, (x) => [x.day, x.loss, x.ship || 0, x.mine ? 1 : 0]).filter((x) => !had.has(x[0]))];
   try { await stateSet(db, "campaign", JSON.stringify(v)); } catch (e) { fault("campaign", e); } return v; /* no writes left today: it is still kept in memory */
+}
+function addUp(rows, key) { /* [...key, how many, ISK] */
+  const m = new Map(); for (const x of rows) { const k = key(x), id = k.join(), e = m.get(id); if (e) { e[4] += x.n; e[5] += x.isk; } else m.set(id, [...k, x.n, x.isk]); }
+  for (const e of m.values()) e[5] = Math.round(e[5]); return [...m.values()];
+}
+/* 0.17.17: the kills behind one counter of the campaign: of these ship types, killed (loss=0) or lost (loss=1), by our corporation or the whole alliance; the newest 400.
+   Each: [id, time, system, ISK, attackers, victim [pilot, corporation, alliance, ship, damage taken], pilots]. Pilots, [id, ship, damage, final blow]: ours on a kill, on a loss the six who did it.
+   Put together by D1 as text, so no Worker CPU goes into reading kills with 500 attackers. */
+async function killList(env, db, q) {
+  const now = Math.floor(Date.now() / 1000), day = 86400, ids = [...new Set(String(q.get("ships") || "").split(",").map((x) => safeInt(x, 1, 9999999)))];
+  const from = safeInt(q.get("from"), 0, now + day), to = safeInt(q.get("to"), 0, now + 500 * day), loss = q.get("loss") === "1" ? 1 : 0, corp = q.get("who") !== "alli";
+  if (ids.includes(null) || !ids.length || ids.length > 80 || from === null || to === null || !(to > from)) return null;
+  const a = Math.max(from - from % 600, now - now % 600 - OURS_DAYS * day), b = Math.min(to + (600 - to % 600) % 600, now - now % 600 + 600); ids.sort((x, y) => x - y);
+  return { key: ["ourskills", loss, corp ? 1 : 0, a, b, ids.join()].join(":"), make: async () => {
+    const own = Number(env.TRACK_CORP || TRACK_CORP), side = corp ? own : (await trackAlliance(db)) || 0, col = corp ? 1 : 2;
+    const pil = "json_array(json_extract(value,'$[0]'),json_extract(value,'$[3]'),json_extract(value,'$[4]'),json_extract(value,'$[5]')) AS p FROM json_each(our_kill.data,'$.a')";
+    const rows = spent(await db.prepare("SELECT id,t,sys,isk,json_extract(data,'$.n') AS n,json_extract(data,'$.v') AS v,(SELECT json_group_array(json(p)) FROM (SELECT " + pil +
+      (loss ? " ORDER BY json_extract(value,'$[5]') DESC,json_extract(value,'$[4]') DESC LIMIT 6" : " WHERE json_extract(value,'$[" + col + "]')=" + side + " ORDER BY json_extract(value,'$[4]') DESC LIMIT " + (corp ? 80 : 40)) + ")) AS a" +
+      " FROM our_kill WHERE t>=? AND t<? AND loss=? AND json_extract(data,'$.v[3]') IN (" + ids.join() + ")" + (corp ? loss ? " AND json_extract(data,'$.v[1]')=" + own : " AND instr(data,'," + own + ",')>0" : "") + " ORDER BY t DESC LIMIT 400").bind(a, b, loss).all());
+    return '{"from":' + a + ',"to":' + b + ',"kills":[' + rows.map((r) => "[" + [r.id, r.t, r.sys, Math.round(r.isk), r.n || 0, r.v, r.a].join() + "]").join() + "]}";
+  } };
 }
 export async function route(request, env) { /* 0.17.6: the corporation lock in front of everything but the open paths */
   useSite(env);
   const path = new URL(request.url).pathname;
   if (request.method === "OPTIONS" || path === "/api/v1/health" || path === "/api/v1/reports" || path === "/api/v1/ours/full" || path.startsWith("/api/v1/voice/")) return route0(request, env);
-  const no = await refused(request, env, path === "/api/v1/ours" || path === "/api/v1/ours/classes" ? "fights" : "intel");
+  const no = await refused(request, env, path === "/api/v1/ours" || path === "/api/v1/ours/classes" || path === "/api/v1/ours/kills" ? "fights" : "intel");
   return no ? reply(request, { error: no[1] }, no[0]) : priv(await route0(request, env));
 }
 export async function route0(request, env) {
@@ -66,19 +90,29 @@ export async function route0(request, env) {
     return { history: rows.map((r) => { const s = JSON.parse(r.value); return { hour: new Date(s.sampledAt).toISOString().slice(0, 13), recordedAt: s.sampledAt, kills: s.kills, jumps: s.jumps }; }).reverse() };
   }), 200, 300);
   if (path === "/api/v1/ours") { /* 0.17.1: our kills of the last N days (1-14): [id, timeSec, system, isk, loss, corps] for "Our fights".
-       0.17.3: corps = our corporations on that killmail (the victim's corp on a loss, plus the corps of our attackers), so the page
+       0.17.17: the ship lost comes last. 0.17.3: corps = our corporations on that killmail (the victim's corp on a loss, plus the corps of our attackers), so the page
        can show one corporation's fights. Worked out by D1 (json_each), so no Worker CPU is spent reading the kills. */
     const days = safeInt(new URL(request.url).searchParams.get("days"), 1, 14) || 3, since = Math.floor(Date.now() / 1000) - days * 86400;
     return reply(request, await cached("ours:" + days, 300000, async () => {
       const ally = await trackAlliance(db);
-      const rows = (await db.prepare("SELECT id,t,sys,isk,loss,CASE WHEN loss=1 THEN json_extract(data,'$.v[1]') END AS vc," +
+      const rows = (await db.prepare("SELECT id,t,sys,isk,loss,json_extract(data,'$.v[3]') AS ship,CASE WHEN loss=1 THEN json_extract(data,'$.v[1]') END AS vc," +
         "(SELECT group_concat(c) FROM (SELECT DISTINCT json_extract(value,'$[1]') AS c FROM json_each(our_kill.data,'$.a') WHERE json_extract(value,'$[2]')=?)) AS ac " +
         "FROM our_kill WHERE t>=? ORDER BY t").bind(ally || 0, since).all()).results || [];
       const corps = (r) => [...new Set([r.vc, ...String(r.ac || "").split(",")].map(Number).filter((x) => x > 0))];
-      return { days, alliance: ally, kills: rows.map((r) => [r.id, r.t, r.sys, r.isk, r.loss, corps(r)]) };
+      return { days, alliance: ally, kills: rows.map((r) => [r.id, r.t, r.sys, r.isk, r.loss, corps(r), r.ship || 0]) };
     }), 200, 300);
   }
-  if (path === "/api/v1/ours/classes") { const { read, ...v } = await cached("campaign", 60000, () => campaign(env)); return reply(request, v, 200, 60); }
+  if (path === "/api/v1/ours/classes") {
+    const { read, days, ...v } = await cached("campaign", 60000, () => campaign(env)), q = new URL(request.url).searchParams;
+    if (!q.has("from")) return reply(request, v, 200, 60);
+    const from = safeInt(q.get("from"), 1, 99999), to = safeInt(q.get("to"), 1, 99999); if (from === null || to === null || to < from) return reply(request, { error: "bad_days" }, 400); /* 0.17.17: whole days (EVE time), counted from 1970 */
+    const l = days || []; return reply(request, { at: v.at, corp: v.corp, first: l.length ? Math.min(...l.map((x) => x[0])) : 0, rows: addUp(l.filter((x) => x[0] >= from && x[0] <= to).map((x) => ({ loss: x[1], ship: x[2], mine: x[3], n: x[4], isk: x[5] })), (x) => [0, x.loss, x.ship, x.mine]) }, 200, 60);
+  }
+  if (path === "/api/v1/ours/kills") {
+    const l = await killList(env, db, new URL(request.url).searchParams); if (!l) return reply(request, { error: "bad_list" }, 400);
+    if (!fresh(l.key, 300000) && busy(request)) return reply(request, { error: "busy", retry: 60 }, 429);
+    return new Response(await cached(l.key, 300000, l.make), { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=300", ...cors(request) } });
+  }
   if (path === "/api/v1/ours/full") { /* 0.17.1: full kills (all attackers) between from and to (seconds; at most 12 h, last 90 days) */
     const q = new URL(request.url).searchParams, now = Math.floor(Date.now() / 1000);
     let from = safeInt(q.get("from"), 0, now + 3600), to = safeInt(q.get("to"), 0, now + 3600);
