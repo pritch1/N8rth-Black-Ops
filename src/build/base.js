@@ -36,12 +36,12 @@ function show(id) { /* the reader goes along: to the heading of the new screen, 
 }
 function home() { show('home'); if (history.state && history.state.v) history.back(); }
 window.addEventListener('popstate', () => { if ($('home').hidden) show('home'); });
-const NAMES = new Map(), NONAME = new Set(); let badAsks = 0; /* EVE counts wrong questions per address, the map's too: 20 per visit at most */
+const NAMES = new Map(), NONAME = new Set(); let badAsks = []; const bad = () => (badAsks = badAsks.filter((t) => Date.now() - t < 60000)).length; /* EVE counts wrong questions per address, the map's too, and stops it at 100 a minute: 40 at most from here */
 async function namesFor(ids) { /* names at EVE, 900 at a time; without an answer the numbers stay */
   const want = [...new Set(ids.map(Number))].filter((x) => x > 0 && !NAMES.has(x) && !NONAME.has(x));
   const ask = async (l) => { try { const r = await fetch(ESI + '/universe/names/', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(l) }); if (r.ok) for (const x of await r.json()) NAMES.set(+x.id, String(x.name));
-    else if (r.status === 404 && ++badAsks < 20) { if (l.length === 1) { NONAME.add(l[0]); return; } const h = l.length >> 1; await ask(l.slice(0, h)); await ask(l.slice(h)); } /* one that EVE does not know spoils the whole answer */ } catch (_) { /* names are a nicety */ } };
-  for (let i = 0; i < want.length; i += 900) if (badAsks < 20) await ask(want.slice(i, i + 900));
+    else if (r.status === 404 && badAsks.push(Date.now()) && bad() < 40) { if (l.length === 1) { NONAME.add(l[0]); return; } const h = l.length >> 1; await ask(l.slice(0, h)); await ask(l.slice(h)); } /* one that EVE does not know spoils the whole answer */ } catch (_) { /* names are a nicety */ } };
+  for (let i = 0; i < want.length; i += 900) if (bad() < 45) await ask(want.slice(i, i + 900));
 }
 const FACT = __FACT__, facLight = (f) => '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(1.75 * parseInt(FACT[f][1].slice(i, i + 2), 16))).toString(16).padStart(2, '0')).join('');
 /* the ships: name, class, and the picture on its faction's colour (the same as in The hunt) */

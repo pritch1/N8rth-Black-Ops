@@ -1,6 +1,6 @@
 /* What the page can ask for. */
 import { TRACK_CORP, trackAlliance } from "./feed.js";
-import { busy, busyList, priv, refused, spent, spentList } from "./lock.js";
+import { LIST_GUESS, LIST_ROWS_DAY, busy, busyList, listRows, priv, refused, spent } from "./lock.js";
 import { VERSION, cors, fault, reply, safeInt, useSite } from "./site.js";
 import { OURS_DAYS, stateGet, stateSet } from "./store.js";
 import { voice } from "./voice.js";
@@ -58,14 +58,19 @@ async function killList(env, db, q) {
   const from = safeInt(q.get("from"), 0, now + day), to = safeInt(q.get("to"), 0, now + 500 * day), loss = q.get("loss") === "1" ? 1 : 0, corp = q.get("who") !== "alli";
   if (ids.includes(null) || !ids.length || ids.length > 80 || from === null || to === null || !(to > from)) return null;
   const a = Math.max(from - from % 3600, now - now % 3600 - OURS_DAYS * day), b = Math.min(to + (3600 - to % 3600) % 3600, now - now % 3600 + 3600); ids.sort((x, y) => x - y);
-  return { key: ["ourskills", loss, corp ? 1 : 0, a, b, ids.join()].join(":"), make: async () => {
+  const key = ["ourskills", loss, corp ? 1 : 0, a, b, ids.join()].join(":");
+  return { key, make: async (book) => { /* an answer is kept in the database for half an hour, for all copies of the server */
+    const had = await stateGet(db, key), cutAt = had ? had.indexOf("|") : 0; if (had && Date.now() - Number(had.slice(0, cutAt)) < 1800000) return had.slice(cutAt + 1);
+    const no = (s) => Object.assign(new Error("busy"), { busy: s }), mine = book(); if (!mine) throw no(60);
+    if (await listRows(db, LIST_GUESS) > LIST_ROWS_DAY) { mine[1] = 0; await listRows(db, -LIST_GUESS); throw no(3600); } /* no writes left today: this fails, and nothing is read */
     const own = Number(env.TRACK_CORP || TRACK_CORP), side = corp ? own : (await trackAlliance(db)) || 0, ours = "json_extract(value,'$[" + (corp ? 1 : 2) + "]')=" + side;
     const pil = "json_array(json_extract(value,'$[0]'),json_extract(value,'$[3]'),json_extract(value,'$[4]'),json_extract(value,'$[5]')) AS p FROM json_each(our_kill.data,'$.a')";
-    const rows = spentList(await db.prepare("SELECT id,t,sys,isk,json_extract(data,'$.n') AS n,json_extract(data,'$.v') AS v,(SELECT json_group_array(json(p)) FROM (SELECT " + pil +
+    const r0 = await db.prepare("SELECT id,t,sys,isk,json_extract(data,'$.n') AS n,json_extract(data,'$.v') AS v,(SELECT json_group_array(json(p)) FROM (SELECT " + pil +
       (loss ? " ORDER BY json_extract(value,'$[5]') DESC,json_extract(value,'$[4]') DESC LIMIT 6" : " WHERE " + ours + " ORDER BY json_extract(value,'$[4]') DESC LIMIT 40") + ")) AS a," +
       (loss ? "json_array(0,0)" : "(SELECT json_array(COUNT(*),COALESCE(SUM(json_extract(value,'$[4]')),0)) FROM json_each(our_kill.data,'$.a') WHERE " + ours + ")") + " AS o" +
-      " FROM our_kill WHERE t>=? AND t<? AND loss=? AND json_extract(data,'$.v[3]') IN (" + ids.join() + ")" + (corp ? loss ? " AND json_extract(data,'$.v[1]')=" + own : " AND instr(data,'," + own + ",')>0" : "") + " ORDER BY t DESC LIMIT 400").bind(a, b, loss).all());
-    return '{"from":' + a + ',"to":' + b + ',"kills":[' + rows.map((r) => "[" + [r.id, r.t, r.sys, Math.round(r.isk), r.n || 0, r.v, r.a, r.o].join() + "]").join() + "]}";
+      " FROM our_kill WHERE t>=? AND t<? AND loss=? AND json_extract(data,'$.v[3]') IN (" + ids.join() + ")" + (corp ? loss ? " AND json_extract(data,'$.v[1]')=" + own : " AND instr(data,'," + own + ",')>0" : "") + " ORDER BY t DESC LIMIT 400").bind(a, b, loss).all(), rows = r0.results || [];
+    const text = '{"from":' + a + ',"to":' + b + ',"kills":[' + rows.map((r) => "[" + [r.id, r.t, r.sys, Math.round(r.isk), r.n || 0, r.v, r.a, r.o].join() + "]").join() + "]}";
+    mine[1] = +(r0.meta && r0.meta.rows_read) || rows.length; try { await listRows(db, mine[1] - LIST_GUESS); await stateSet(db, key, Date.now() + "|" + text); } catch (e) { fault("lists", e); } return text; /* no writes left today: this copy still remembers it */
   } };
 }
 export async function route(request, env) { /* 0.17.6: the corporation lock in front of everything but the open paths */
@@ -110,13 +115,13 @@ export async function route0(request, env) {
     const { read, days, ...v } = await cached("campaign", 60000, () => campaign(env)), q = new URL(request.url).searchParams;
     if (!q.has("from")) return reply(request, v, 200, 60);
     const from = safeInt(q.get("from"), 1, 99999), to = safeInt(q.get("to"), 1, 99999); if (from === null || to === null || to < from) return reply(request, { error: "bad_days" }, 400); /* 0.17.17: whole days (EVE time), counted from 1970 */
-    const old = from <= Math.floor(Date.now() / 86400000) - OURS_DAYS ? await cached("campaign-old", 600000, () => oldDays(db, v.corp)) : [], l = [...old, ...(days || [])]; return reply(request, { at: v.at, corp: v.corp, first: l.length ? Math.min(...l.map((x) => x[0])) : 0, rows: addUp(l.filter((x) => x[0] >= from && x[0] <= to).map((x) => ({ loss: x[1], ship: x[2], mine: x[3], n: x[4], isk: x[5] })), (x) => [0, x.loss, x.ship, x.mine]) }, 200, 60);
+    const old = from <= Math.floor(Date.now() / 86400000) - OURS_DAYS ? await cached("campaign-old", 600000, () => oldDays(db, v.corp)) : [], had = new Set(old.map((x) => x[0])), l = [...old, ...(days || []).filter((x) => !had.has(x[0]))]; /* another copy may have moved a day that this one still holds */ return reply(request, { at: v.at, corp: v.corp, first: l.length ? Math.min(...l.map((x) => x[0])) : 0, rows: addUp(l.filter((x) => x[0] >= from && x[0] <= to).map((x) => ({ loss: x[1], ship: x[2], mine: x[3], n: x[4], isk: x[5] })), (x) => [0, x.loss, x.ship, x.mine]) }, 200, 60);
   }
   if (path === "/api/v1/ours/kills") {
     const l = await killList(env, db, new URL(request.url).searchParams); if (!l) return reply(request, { error: "bad_list" }, 400);
-    if (!fresh(l.key, 300000) && busyList(request)) return reply(request, { error: "busy", retry: 60 }, 429);
     const kl = [...memo.keys()].filter((k) => k.startsWith("ourskills:")); if (kl.length > 15 && !fresh(l.key, 300000)) memo.delete(kl[0]); /* they are large */
-    return new Response(await cached(l.key, 300000, l.make), { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=300", ...cors(request) } });
+    let text; try { text = await cached(l.key, 300000, () => l.make(() => busyList(request))); } catch (e) { if (!e.busy) throw e; return reply(request, { error: "busy", retry: e.busy }, 429); }
+    return new Response(text, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=300", ...cors(request) } });
   }
   if (path === "/api/v1/ours/full") { /* 0.17.1: full kills (all attackers) between from and to (seconds; at most 12 h, last 90 days) */
     const q = new URL(request.url).searchParams, now = Math.floor(Date.now() / 1000);
