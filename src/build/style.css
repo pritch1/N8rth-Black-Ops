@@ -54,4 +54,4 @@
 #hunt .hunts,#hunt .ways,#hunt .pg,#hunt section.f{padding-left:14px;padding-right:14px}#hunt .ph h2{font-size:38px}#hunt .ph b{font-size:32px}#hunt .pg .card{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);min-height:230px}#hunt .card .v{font-size:50px}
 #hunt .camp.wait .nums{min-height:640px}
 }
-@media (max-width:374px){.bar0 h1{display:none}.bar0 nav{margin-left:auto}#hunt .hscore,#hunt .camp .hscore{font-size:70px}#hunt .isk2 b{font-size:34px}}
+@media (max-width:374px){.bar0 h1{display:none}.bar0 nav{margin-left:auto}#hunt .hscore,#hunt .camp .hscore{font-size:70px}#hunt .isk2 b{font-size:34px}#hunt .camp .hscore.xl{gap:10px;font-size:54px}}

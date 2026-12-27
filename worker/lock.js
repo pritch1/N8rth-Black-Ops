@@ -27,4 +27,14 @@ export function busy(request) { /* true = refuse; else this try is counted */
   if (mine.length >= WIN_IP_10 || win.all.length >= WIN_HOUR || win.all.filter((x) => t - x < 600000).length >= WIN_10 || win.rows.reduce((n, x) => n + x[1], 0) >= WIN_ROWS_HOUR) return true;
   mine.push(t); win.ip.set(ip, mine); win.all.push(t); return false;
 }
+/* 0.17.17: the kill lists of the hunts page have an allowance of their own, so that looking through them never keeps anybody from a battle report */
+export const lists = { ip: new Map(), all: [] };
+export const LIST_IP_10 = 60, LIST_ROWS_HOUR = 600000;
+export function busyList(request) {
+  const t = Date.now(), ip = request.headers.get("CF-Connecting-IP") || "none"; if (lists.ip.size > 2000) lists.ip.clear();
+  lists.all = lists.all.filter((x) => t - x[0] < 3600000); const mine = (lists.ip.get(ip) || []).filter((x) => t - x < 600000);
+  if (mine.length >= LIST_IP_10 || lists.all.reduce((n, x) => n + x[1], 0) >= LIST_ROWS_HOUR) return true;
+  mine.push(t); lists.ip.set(ip, mine); return false;
+}
+export const spentList = (r) => { lists.all.push([Date.now(), +(r.meta && r.meta.rows_read) || (r.results || []).length]); return r.results || []; };
 export const spent = (r) => { const m = r && r.meta; win.rows.push([Date.now(), (m && +m.rows_read) || ((r && r.results) || []).length]); return (r && r.results) || []; };
