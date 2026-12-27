@@ -87,7 +87,7 @@ async function loadReal(kind, arg) {
   GOT = { kind, arg, roamIds, neutral, brArg, raw, t0, t1, fleet, sysIds, ours, meta, notes, price: new Map(), calc: false, loot };
   if (!loot) await lootRead(GOT, prog);
   prog('Reading names…', 0.97);
-  return build(GOT);
+  return buildSaved(GOT);
 }
 const LOOT_AT_ONCE = 8, pricesRead = () => jget(ESI + '/markets/prices/', null, 45000);
 async function lootItems(raw) { /* what was fitted and what dropped, from EVE. The next kill is asked for as soon as one is answered: a slow one holds up nobody.
@@ -129,6 +129,6 @@ async function lootLater() { /* the report is on the screen already: the loot go
   const got = GOT; if (!got || !got.loot) return;
   try { await lootRead(got, () => { /* nothing on the screen for each step */ }); } catch (_) { /* then with what there is */ }
   got.loot = false; let full; try { full = await build(got); } catch (_) { full = null; } if (GOT !== got || !D || D.demo) return;
-  if (full) { full.K.forEach((k, i) => { for (const x of LOOT_PARTS) D.K[i][x] = k[x]; }); D.dropsKnown = full.dropsKnown; D.calc = full.calc; }
+  if (full) { const at = new Map(full.K.map((k) => [k.id, k])); for (const k of D.K) if (at.has(k.id)) for (const x of LOOT_PARTS) k[x] = at.get(k.id)[x]; /* by its number: the corp view may have come or gone meanwhile */ D.dropsKnown = D.K.length > 0 && D.K.every((k) => k.drop !== null); D.calc = full.calc; }
   D.loot = false; D.cm = null; lootShow();
 }

@@ -8,11 +8,11 @@ function putGroup(id, to) {
   const parts = D.G.filter((x) => moved.has(x.id) && moved.get(x.id) !== x.auto).map((x) => x.id + ':' + moved.get(x.id));
   return showSides(parts);
 }
-async function showSides(parts) { /* 0.17.71: no reload. The kills already read are added up again and the address is swapped in place. */
-  const n = ++moveN, src = cardSrcNow().replace(/&s=.*$/, '') + (parts.length ? '&s=' + parts.slice(0, 60).join(',') : '');
-  Q = '?' + src; CODE = ''; hideP = null;
+function showSides(parts) { Q = '?' + cardSrcNow().replace(/&(s|corp)=[^&]*/g, '') + (parts.length ? '&s=' + parts.slice(0, 60).join(',') : ''); sidesSave(parts); return showAgain(); }
+async function showAgain() { /* 0.17.71: no reload. The kills already read are added up again and the address is swapped in place. */
+  const n = ++moveN; CODE = ''; hideP = null;
   let d; do { d = await build(GOT); if (n !== moveN) return; } while (d.loot && !GOT.loot); /* the loot came in while the names were read: once more, with it */
-  D = d; setPlaying(false); showData();
+  D = d; setPlaying(false); showData(); const src = cardSrcNow();
   const c = bareRep(src) ? '' : await codeFor(src); if (n !== moveN) return;
   CODE = c; const was = reportText();
   try { history.replaceState(null, '', location.pathname + (c ? '?r=' + c : '?' + src) + location.hash); } catch (_) { /* not fatal */ }

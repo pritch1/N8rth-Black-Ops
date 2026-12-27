@@ -7,6 +7,7 @@ import { signedIn } from "./login.js";
 import { REP_MAX_BYTES } from "./reports.js";
 import { roles } from "./roles.js";
 import { shared } from "./shared.js";
+import { sidesRead } from "./sides.js";
 import { HOME_ROOM, VERSION, bodyOf, cors, json, nothing, originOk, passOn, tooBig, useSite } from "./site.js";
 
 /* ---------- Worker: checks the login, then hands the request to the room ---------- */
@@ -23,6 +24,7 @@ export async function handle(request, env, fetcher = fetch) {
   if (url.pathname === "/card") return card(request, env, fetcher);
   if (url.pathname === "/link") return linkMake(request, env); /* 0.17.17 */
   const lp = /^\/link\/([A-Za-z0-9]{10}|[A-Za-z0-9_-]{16})$/.exec(url.pathname); if (lp) return linkRead(request, env, lp[1]);
+  if (url.pathname === "/sides") return sidesRead(request, env); /* 0.17.32 */
   if (url.pathname === "/shared") return shared(request, env, fetcher);
   if (url.pathname === "/roles") return roles(request, env, fetcher); /* 0.17.19 */
   if (url.pathname === "/loc") return locator(request, env, fetcher); /* 0.17.20 */
@@ -33,7 +35,7 @@ export async function handle(request, env, fetcher = fetch) {
     const r = await env.ROOMS.get(env.ROOMS.idFromName("__reports")).fetch(new Request("https://room/rep-get?id=" + rp[1]));
     return new Response(r.body, { status: r.status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": r.status === 200 ? "public, max-age=300" : "no-store", ...cors(request) } });
   }
-  const m = /^\/r\/([a-z0-9-]{3,40})\/(report|roster|sync|leave|admin|me|op|alert|fleet|fleetkey|att|camp|rep|send)$/.exec(url.pathname);
+  const m = /^\/r\/([a-z0-9-]{3,40})\/(report|roster|sync|leave|admin|me|op|alert|fleet|fleetkey|att|camp|sides|rep|send)$/.exec(url.pathname);
   if (!m || m[1] !== HOME_ROOM) return nothing(request); /* 0.17.25: private rooms are gone; the name stays in the address for pages from before */
   const { who, stop, left } = await signedIn(request, env, fetcher);
   if (left) { /* 0.17.18: no longer in the corporation: off the roster at once, and no fleet key is kept */

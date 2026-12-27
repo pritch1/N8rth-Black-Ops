@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-build-version" content="0.17.103">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DYjbAQ5JdnJGzNtlqM/y8QZc7wQ9+WVi0sgIS0wv36Q='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-build-version" content="0.17.104">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4LE5ODSA58yAVGcoiLfcnnmcm4VSE6kSZ4TcLcpzUj0='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS · Our hunts</title>
 <!-- 0.17.45: link preview for Discord and others (the picture is a fixed drawing, build-card.jpg) -->
 <meta name="description" content="Pick a fight, check the systems and times, and get a battle report link: both sides, a minute-by-minute timeline and a replay.">
@@ -138,7 +138,7 @@ body.look-hunt main.wrap{max-width:1440px;padding-left:0;padding-right:0}body.lo
 #hunt .df summary{padding:12px 0;min-height:44px;box-sizing:border-box;cursor:pointer;color:#8fd0ea;font-weight:700}
 #hunt .hfun{padding:40px 40px 18px}
 /* who is on which side */
-#hunt .hsgo{margin-top:8px;text-align:center}#hunt .hsides{padding:22px 40px 28px;background:#131718}#hunt .hsides[hidden]{display:none}#hunt .hsides h3{font:700 32px/1.1 var(--cond)}#hunt .hsides ul{list-style:none;margin:14px 0 20px;padding:0;display:grid;gap:4px}
+#hunt .hsgo{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 20px;margin-top:10px}#hunt .hswho{display:flex;gap:4px}#hunt .hswho button{min-height:44px;padding:0 15px;border:0;background:#1f272b;color:#c0ccd2;font:700 19px var(--cond)}#hunt .hswho [aria-pressed=true]{background:#e8eef1;color:#0d0d0d}#hunt .hssave{margin-top:6px;color:#e3edf1;font-weight:700}#hunt .hsides{padding:22px 40px 28px;background:#131718}#hunt .hsides[hidden]{display:none}#hunt .hsides h3{font:700 32px/1.1 var(--cond)}#hunt .hsides ul{list-style:none;margin:14px 0 20px;padding:0;display:grid;gap:4px}
 #hunt .hsides li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 12px 10px 14px;border:0!important;box-shadow:inset 5px 0 #8b9aa2;background:#1a2124}#hunt .hsides li.A{box-shadow:inset 5px 0 var(--us2)}#hunt .hsides li.B{box-shadow:inset 5px 0 var(--them2)}#hunt .hsides .dn{flex:1 1 180px}
 #hunt .s3{display:grid;grid-template-columns:repeat(3,minmax(84px,1fr));gap:4px}#hunt .hsides .s3 button{display:block;width:auto;min-height:46px;padding:0 10px;border:0;background:#2b363b;color:#c0ccd2;font:700 19px var(--cond);text-align:center}#hunt .hsides .s3 [aria-pressed=true]{background:#e8eef1;color:#0d0d0d}#hunt .hsides .A .s3 [aria-pressed=true]{background:var(--us2)}#hunt .hsides .B .s3 [aria-pressed=true]{background:var(--them2)}
 #hunt .hsides button.hb.hb{display:inline-flex;align-items:center;width:auto;min-height:50px;padding:0 18px;border:1px solid #6b7a82;font:700 20px var(--cond);color:#e8eef1}#hunt .hsides button.hb.pri{background:#e8eef1;color:#0d0d0d}
@@ -266,7 +266,7 @@ body.look-hunt main.wrap{max-width:1440px;padding-left:0;padding-right:0}body.lo
         <div class="hrow"><button class="hb pri" id="zkgo" type="button">Open</button></div>
         <div class="hnote">Links from br.evetools.org cannot be read: their site does not allow it.</div>
       </div>
-      <div class="hnote">v0.17.103</div>
+      <div class="hnote">v0.17.104</div>
     </div>
   </section>
 </div>
@@ -318,15 +318,7 @@ body.look-hunt main.wrap{max-width:1440px;padding-left:0;padding-right:0}body.lo
 </main>
 <script>
 'use strict';
-const $ = (id) => document.getElementById(id), ESI = 'https://esi.evetech.net/latest';
-const GAP = 15 * 60, HOPS = 2, MAXWIN = 12 * 3600;
-let U = null, CFG = null, ALLI = 0, ALLROWS = [], ROWS = [], FIGHTS = [], DAYS = 3, SHOWALL = false, WHO = 'corp', CORP = 98335809, HASCORP = false;
-try { if (localStorage.getItem('nbo.build.who') === 'alli') WHO = 'alli'; } catch (_) { /* storage blocked */ }
-const byId = new Map(), nameOf = [], idOf = [], adj = [];
-const C = { f: null, sys: [], t0: 0, t1: 0, all: false, full: null, fullFrom: 0, fullTo: 0, fullBusy: false, names: new Map(), side: 0 };
-const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-const jget = async (url, opts) => { const r = await fetch(url, Object.assign({ headers: { Accept: 'application/json' }, cache: 'no-store' }, opts || {})); if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return r.json(); };
-/* 0.17.67: the fight list is for pilots of the corporation. The login made on the map (this browser) is renewed here for a short pass, kept in memory only; a new key goes back where the map keeps it. */
+/* 0.17.67: it is renewed here for a short pass, kept in memory only; a new key goes back where the map keeps it. */
 const PASS = { t: '', exp: 0 };
 function intelHead() { PASS.ask = PASS.ask || eveHead().finally(() => { PASS.ask = null; }); return PASS.ask.then((h) => ({ ...h })); } /* one renewal at a time: a login key works once */
 async function eveHead() {
@@ -343,6 +335,14 @@ async function eveHead() {
   }
   h.Authorization = 'Bearer ' + PASS.t; return h;
 }
+const $ = (id) => document.getElementById(id), ESI = 'https://esi.evetech.net/latest';
+const GAP = 15 * 60, HOPS = 2, MAXWIN = 12 * 3600;
+let U = null, CFG = null, ALLI = 0, ALLROWS = [], ROWS = [], FIGHTS = [], DAYS = 3, SHOWALL = false, WHO = 'corp', CORP = 98335809, HASCORP = false;
+try { if (localStorage.getItem('nbo.build.who') === 'alli') WHO = 'alli'; } catch (_) { /* storage blocked */ }
+const byId = new Map(), nameOf = [], idOf = [], adj = [];
+const C = { f: null, sys: [], t0: 0, t1: 0, all: false, full: null, fullFrom: 0, fullTo: 0, fullBusy: false, names: new Map(), side: 0 };
+const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const jget = async (url, opts) => { const r = await fetch(url, Object.assign({ headers: { Accept: 'application/json' }, cache: 'no-store' }, opts || {})); if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return r.json(); };
 const hh = (s) => new Date(s * 1000).toISOString().slice(11, 16), dd = (s) => new Date(s * 1000).toUTCString().slice(0, 11).replace(',', '');
 const iskText = (v) => (v >= 1e9 ? (v / 1e9).toFixed(1) + 'b' : v >= 1e6 ? Math.round(v / 1e6) + 'm' : Math.round(v / 1e3) + 'k');
 /* 0.17.103: one screen at a time; the phone's own Back goes to the landing page, not off the site */

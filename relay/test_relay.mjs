@@ -587,6 +587,21 @@ console.log('0.17.9: the server reads the EVE fleet itself (fleet key)');
     check('...and is not saved by itself either (the FC saves it from Fleet report)', !stores.get('n8rth').get('cfg').fleet.saved);
     await a('fleetkey', { tok: T.fc, body: { stop: true } }); alarms.delete('n8rth'); ar().cfg.attWait = []; /* 0.17.30: no kills left to count either */ await ar().alarm();
     check('with no fleet key and no fleet up, the room stops waking', !alarms.has('n8rth'));
+    console.log('0.17.32: the sides of a fight, for everybody');
+    {
+      const T1 = Math.floor(Date.now() / 1000) - 86400, F = { t0: T1, t1: T1 + 3600, sys: [30003978, 30003953] }, get = (o = {}) => { const f = { ...F, ...o }; return call('/sides?t0=' + f.t0 + '&t1=' + f.t1 + '&sys=' + f.sys.join('.')); }, set = (t, o) => a('sides', { tok: t, body: { ...F, ...o } });
+      let r = await get(); check('nothing saved: anybody may ask, without a login', r.s === 200 && r.j.sides === null);
+      check('FC and Admin may set them, a hunter may not', (await a('sides', { tok: T.hunt })).j.edit === false && (await a('sides', { tok: T.fc })).j.edit === true && (await set(T.hunt, { sides: { 99003581: 'A' } })).s === 404 && (await call('/r/n8rth/sides', { body: { ...F, sides: {} } })).s !== 200);
+      r = await set(T.fc, { sides: { 99003581: 'A', 98000001: 'C' } }); const g = await get(); check('set by an FC, seen by everybody; who set it is not said', r.s === 200 && JSON.stringify(g.j.sides) === JSON.stringify({ 98000001: 'C', 99003581: 'A' }) && !/Fc Pilot|"by"/.test(JSON.stringify(g.j)), JSON.stringify(g.j));
+      check('another link to the same fight: a little longer, a part of it, one kill of it', !!(await get({ t0: T1 - 300, t1: T1 + 4200 })).j.sides && !!(await get({ t0: T1 + 600, t1: T1 + 1200, sys: [30003953] })).j.sides && !!(await get({ t0: T1 + 900, t1: T1 + 900 })).j.sides);
+      check('another system, another evening: not that fight', (await get({ sys: [30000142] })).j.sides === null && (await get({ t0: T1 + 7200, t1: T1 + 9000 })).j.sides === null && (await get({ t0: T1 - 9000, t1: T1 - 60 })).j.sides === null);
+      const n = () => [...stores.get('__sides').keys()].filter((k) => k.startsWith('s:')).length; await set(T.admin || T.fc, { t1: T1 + 3700, sides: { 99003581: 'B' } }); check('set again, a few kills later: it replaces the first', n() === 1 && (await get()).j.sides[99003581] === 'B' && !(98000001 in (await get()).j.sides));
+      await set(T.fc, { t0: T1 + 1800, t1: T1 + 2000, sides: { 99003581: 'C' } }); check('a small part set on its own: the closest one counts', n() === 2 && (await get({ t0: T1 + 1800, t1: T1 + 2000 })).j.sides[99003581] === 'C' && (await get()).j.sides[99003581] === 'B');
+      r = await set(T.fc, { sides: {} }); check('back to automatic is for everybody too', JSON.stringify((await get()).j.sides) === '{}');
+      check('what makes no sense is refused', (await set(T.fc, { sides: { 1: 'A' } })).s === 400 && (await set(T.fc, { sides: { 99003581: 'X' } })).s === 400 && (await set(T.fc, { sides: [] })).s === 400 && (await set(T.fc, { sides: {}, sys: [5] })).s === 400 && (await set(T.fc, { sides: {}, t1: T1 + 90000 })).s === 400 && (await get({ sys: ['x'] })).s === 400 && (await set(T.fc, { sides: Object.fromEntries(Array.from({ length: 61 }, (_, i) => [98000000 + i, 'A'])) })).s === 400);
+      const log = ar().cfg.audit.filter((x) => /sides of the fight/.test(x.what)); check('the Admin sees in the audit trail who did it', log.length >= 1 && log.length <= 4 && log.some((x) => x.byName === 'Fc Pilot'), log.length);
+      check('a link may say: our corporation alone', (await call('/link', { body: { src: 'br=' + T1 + '-' + (T1 + 60) + '-30003978&s=99003581:A&corp=1' } })).s === 200 && (await call('/link', { body: { src: 'br=' + T1 + '-' + (T1 + 60) + '-30003978&corp=2' } })).s === 400);
+    }
     console.log('0.17.31: the named campaign');
     {
       const dy = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10), get = (t) => a('camp', { tok: t }), set = (t, body) => a('camp', { tok: t, body });

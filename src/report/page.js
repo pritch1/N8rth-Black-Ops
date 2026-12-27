@@ -68,6 +68,7 @@ async function start() {
   const code = new URLSearchParams(location.search).get('r');
   if (code) { ldShow(); $('banner').hidden = true; $('banner').textContent = 'Opening the report…'; $('chipMode').hidden = true;
     try { await openCode(code); } catch (e) { D = mkDemo(); derive(); showError(e && e.message ? e.message : String(e)); return; } }
+  if (/[?&]corp=1\b/.test(Q)) { CV.on = true; LOOK.hunt = true; showLook(); } /* 0.17.104: a link to our corporation alone opens in The hunt, for this page only */
   const q = new URLSearchParams(Q), rep = q.get('rep'), br = q.get('br'), zk = q.get('zk'), roam = q.get('roam');
   if (rep || br || zk || roam) {
     try { const k = 'nbo.rpt.busy', old = JSON.parse(sessionStorage.getItem(k) || 'null'); if (old && old.q === Q && Date.now() - old.t < 90000) LITE = true; sessionStorage.setItem(k, JSON.stringify({ q: Q, t: Date.now() })); } catch (_) {}
@@ -78,6 +79,7 @@ async function start() {
       D = await loadReal(rep ? 'rep' : br ? 'br' : roam ? 'roam' : 'zk', rep || br || roam || zk);
     } catch (e) { D = mkDemo(); derive(); showError(e && e.message ? e.message : String(e)); notBusy(); return; }
   } else { D = mkDemo(); }
+  if (CODE && !D.demo && !!D.corpView !== /[?&]corp=1\b/.test(Q)) CODE = ''; /* this pilot looks at our corporation alone, the link did not: copying gives a link to what is on the screen */
   const drawn = showData();
   if (LD.on) Promise.resolve(drawn).finally(() => ldDone()); /* The hunt draws itself a moment later: no empty page in between */
   if (!D.demo) hideLink().then(mapLink);
