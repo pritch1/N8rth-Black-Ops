@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="nbo-report-version" content="0.17.103">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/sjwpDt5KxiUefIQ4N3RsSFrRua7gK57/Tb5zKEGO3A='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; media-src https://north-black-ops-intel.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gyXH+PLOUGUhXB7RiAo0CsxO6AdVXD/sgaSa8rRjyJA='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; media-src https://north-black-ops-intel.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -1671,7 +1671,7 @@ async function renderHunt() { /* it waits a moment for the emblems and names; wh
   await Promise.race([reads, new Promise((r) => { setTimeout(r, 1200); })]); if (here()) { drawn = true; drawHunt(no); }
 }
 function drawHunt(no, again) {
-  const box = $('hunt'), at = S.P, foc = box.contains(document.activeElement) ? document.activeElement.id : '';
+  const box = $('hunt'), at = S.P, hs = HS.open && $('hsides'), hsAt = hs && !hs.hidden ? hs.getBoundingClientRect().top : null, foc = box.contains(document.activeElement) ? document.activeElement.id : '';
   const us = huntSide('A'), them = huntSide('B'), a = shipsOnly(N.wins), b = shipsOnly(N.losses), won = N.eff >= 45;
   const side = (s, c, isk, did) => '<div class="hside ' + c + '">' + crest(s) + '<div><div class="hname">' + E(s.name) + (s.more > 0 ? '<small>+' + s.more + (s.more === 1 ? ' group' : ' groups') + '</small>' : '') + '</div><div class="hisk" id="hisk' + c + '">' + iskZ(isk) + '</div><div>' + did + '</div></div></div>';
   const head = huntHead(us, them), win = / won the night$/.test(head) ? (N.eff >= 55 ? us : them) : null; /* the winner's own logo, faded behind the result */
@@ -1682,7 +1682,8 @@ function drawHunt(no, again) {
     (N.best || N.ouch ? '<div class="hs" id="hawards"><h2>Awards</h2>' + huntAwards() + '</div>' : '') +
     '<div class="hs" id="hbuilt"><div class="tabs" role="group" aria-label="Show"><button type="button" data-flew="0">What we killed</button><button type="button" data-flew="1">What we flew</button></div><div class="plates" id="hplates"></div></div>' +
     '<div class="hend"><div class="hrow"><button type="button" class="hb pri" data-do="cpDisc">Copy for Discord</button><button type="button" class="hb" data-do="cpLink">Copy the link</button></div><p class="hnote">' + E([$('notes').hidden ? '' : $('notes').textContent, $('keep').hidden ? '' : $('keep').textContent].filter(Boolean).join(' ')) + (D.demo ? '' : (D.kind === 'roam' ? ' <button type="button" class="hlink" data-classic="roam">See the route on the map, in Classic</button>' : canSides() ? ' <button type="button" class="hlink" data-hs="open">A group on the wrong side? Change it</button>' : '')) + '</p><div class="stripe"></div></div>';
-  huntPlates(); huntLane(); if (again) { S.P = at; huntDraw(); } if (foc && $(foc) && (again || /^hs/.test(foc))) $(foc).focus({ preventScroll: true });
+  huntPlates(); huntLane(); if (again) { S.P = at; huntDraw(); } if (hsAt !== null && $('hsides')) scrollBy({ top: $('hsides').getBoundingClientRect().top - hsAt, behavior: 'instant' }); /* the list stays under the finger when the heading above gets longer */
+  { const f = /^hs/.test(foc) ? $(foc) || $('hsDone') || $('hsGo') : again && foc ? $(foc) : null; if (f) f.focus({ preventScroll: true }); }
   const w = won ? us : them; stripeOf(w.corp, !won).then((c) => { if (no === huntNo) box.style.setProperty('--win', c); });
 }
 function setLook(hunt, to) {
@@ -1731,7 +1732,7 @@ function debrief() {
 const HS = { open: false, all: false }, SIDE3 = [['A', 'Us'], ['B', 'Them'], ['C', 'Neither']];
 const canSides = () => !!(!D.demo && GOT && D.G && D.G.length && D.K.length);
 function huntSides() {
-  if (!HS.open) return ''; const gs = D.G.filter((g) => g.n >= 2 || g.side !== g.auto), few = gs.filter((g, i) => i < 8 || g.side !== g.auto), show = HS.all ? gs.slice(0, 60) : few, moved = D.G.filter((g) => g.side !== g.auto).length;
+  if (!HS.open) return ''; const gs = D.G, few = gs.filter((g, i) => i < 8 || g.side !== g.auto), show = HS.all ? gs.slice(0, 60) : few, moved = D.G.filter((g) => g.side !== g.auto).length;
   return '<h3 id="hsH">Who is on which side?</h3><div class="dsub">The whole report is counted again, and the link keeps it. "Neither" stays out of both totals.</div><ul>' + show.map((g) => '<li class="' + g.side + '"><span class="dn"><b>' + E(g.name) + '</b><small>' + g.seen + (g.seen === 1 ? ' pilot' : ' pilots') + (g.lost ? ', lost ' + g.lost : '') + (g.first > 1.5 && g.first < 1e8 ? ', joined ' + clk(g.first) : '') + '</small></span><span class="s3" role="group" aria-label="' + E(g.name) + '">' + SIDE3.map(([k, t]) => '<button type="button" id="hs' + g.id + k + '" data-put="' + g.id + k + '" aria-pressed="' + (g.side === k) + '">' + t + '</button>').join('') + '</span></li>').join('') + '</ul>' +
     '<div class="hrow">' + (gs.length > show.length || HS.all && gs.length > few.length ? '<button type="button" class="hb" id="hsAll" data-hs="all">' + (HS.all ? 'Show fewer' : 'Show all ' + Math.min(60, gs.length) + ' groups') + '</button>' : '') + (moved ? '<button type="button" class="hb" id="hsAuto" data-hs="auto">Back to automatic</button>' : '') + '<button type="button" class="hb pri" id="hsDone" data-hs="done">Done</button></div>';
 }
