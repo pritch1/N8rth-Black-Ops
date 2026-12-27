@@ -29,7 +29,7 @@ export function busy(request) { /* true = refuse; else this try is counted */
 }
 /* 0.17.17: the kill lists of the hunts page have an allowance of their own, so that looking through them never keeps anybody from a battle report */
 export const lists = { ip: new Map(), all: [] };
-export const LIST_IP_10 = 60, LIST_ROWS_HOUR = 600000;
+export const LIST_IP_10 = 60, LIST_ROWS_HOUR = 200000, LIST_ROWS_DAY = 1500000; /* a day for all copies of the server together: D1 gives 5,000,000 rows a day, and the collector comes first */
 export function busyList(request) {
   const t = Date.now(), ip = request.headers.get("CF-Connecting-IP") || "none"; if (lists.ip.size > 2000) lists.ip.clear();
   lists.all = lists.all.filter((x) => t - x[0] < 3600000); const mine = (lists.ip.get(ip) || []).filter((x) => t - x < 600000);
