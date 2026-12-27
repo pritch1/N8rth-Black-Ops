@@ -118,7 +118,7 @@ async function renderHunt() { /* it waits a moment for the emblems and names; wh
   await Promise.race([reads, new Promise((r) => { setTimeout(r, 1200); })]); if (here()) { drawn = true; drawHunt(no); }
 }
 function drawHunt(no, again) {
-  const box = $('hunt'), at = S.P, foc = box.contains(document.activeElement) ? document.activeElement.id : '';
+  const box = $('hunt'), at = S.P, hs = HS.open && $('hsides'), hsAt = hs && !hs.hidden ? hs.getBoundingClientRect().top : null, foc = box.contains(document.activeElement) ? document.activeElement.id : '';
   const us = huntSide('A'), them = huntSide('B'), a = shipsOnly(N.wins), b = shipsOnly(N.losses), won = N.eff >= 45;
   const side = (s, c, isk, did) => '<div class="hside ' + c + '">' + crest(s) + '<div><div class="hname">' + E(s.name) + (s.more > 0 ? '<small>+' + s.more + (s.more === 1 ? ' group' : ' groups') + '</small>' : '') + '</div><div class="hisk" id="hisk' + c + '">' + iskZ(isk) + '</div><div>' + did + '</div></div></div>';
   const head = huntHead(us, them), win = / won the night$/.test(head) ? (N.eff >= 55 ? us : them) : null; /* the winner's own logo, faded behind the result */
@@ -129,7 +129,8 @@ function drawHunt(no, again) {
     (N.best || N.ouch ? '<div class="hs" id="hawards"><h2>Awards</h2>' + huntAwards() + '</div>' : '') +
     '<div class="hs" id="hbuilt"><div class="tabs" role="group" aria-label="Show"><button type="button" data-flew="0">What we killed</button><button type="button" data-flew="1">What we flew</button></div><div class="plates" id="hplates"></div></div>' +
     '<div class="hend"><div class="hrow"><button type="button" class="hb pri" data-do="cpDisc">Copy for Discord</button><button type="button" class="hb" data-do="cpLink">Copy the link</button></div><p class="hnote">' + E([$('notes').hidden ? '' : $('notes').textContent, $('keep').hidden ? '' : $('keep').textContent].filter(Boolean).join(' ')) + (D.demo ? '' : (D.kind === 'roam' ? ' <button type="button" class="hlink" data-classic="roam">See the route on the map, in Classic</button>' : canSides() ? ' <button type="button" class="hlink" data-hs="open">A group on the wrong side? Change it</button>' : '')) + '</p><div class="stripe"></div></div>';
-  huntPlates(); huntLane(); if (again) { S.P = at; huntDraw(); } if (foc && $(foc) && (again || /^hs/.test(foc))) $(foc).focus({ preventScroll: true });
+  huntPlates(); huntLane(); if (again) { S.P = at; huntDraw(); } if (hsAt !== null && $('hsides')) scrollBy({ top: $('hsides').getBoundingClientRect().top - hsAt, behavior: 'instant' }); /* the list stays under the finger when the heading above gets longer */
+  { const f = /^hs/.test(foc) ? $(foc) || $('hsDone') || $('hsGo') : again && foc ? $(foc) : null; if (f) f.focus({ preventScroll: true }); }
   const w = won ? us : them; stripeOf(w.corp, !won).then((c) => { if (no === huntNo) box.style.setProperty('--win', c); });
 }
 function setLook(hunt, to) {
