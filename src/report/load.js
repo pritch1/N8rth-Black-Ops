@@ -80,14 +80,14 @@ async function loadReal(kind, arg) {
   }
   raw = raw.filter((k) => k && k.v && Array.isArray(k.a)).sort((a, b) => a.t - b.t);
   if (LITE) { notes.push('lite mode (your browser restarted the page while opening it): no pictures' + (raw.length > 60 ? ', and only the biggest 60 of ' + raw.length + ' kills' : '')); if (raw.length > 60) raw = raw.sort((a, b) => b.isk - a.isk).slice(0, 60).sort((a, b) => a.t - b.t); }
-  raw.forEach((k) => { if (k.a.length > 40 && !k.all) k.all = k.a.map((x) => [x[0], x[1], x[2]]); if (k.a.length > 40) k.a = k.a.slice().sort((x, y) => y[4] - x[4]).slice(0, 40); }); /* keep the 40 hardest hitters of a huge kill; all = who else was there, for the head count */
+  raw.forEach((k) => { if (k.a.length > 40 && !k.all) k.all = k.a.map((x) => [x[0], x[1], x[2]]); if (k.a.length > 40) { const l = k.a.slice().sort((x, y) => y[4] - x[4]), own = l.slice(40).filter((x) => +x[1] === OURCORP); k.a = l.slice(0, 40); if (own.length) k.own = own; } }); /* keep the 40 hardest hitters of a huge kill; all = who else was there, for the head count */
   if (kind !== 'rep' && evMiss.size) notes.push('EVE could not give ' + evMiss.size + ' kill' + (evMiss.size === 1 ? '' : 's') + ' just now, so this report may be incomplete'); /* a saved report counts its own */
   if (!ours && fleet) { const ids = new Set(fleet.pilots.map((p) => p.id)), c = new Map(); for (const k of raw) for (const x of [k.v, ...k.a]) if (ids.has(x[0]) && x[2]) c.set(x[2], (c.get(x[2]) || 0) + 1); ours = [...c.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0])[0] || 0; }
   const loot = kind !== 'zk' && raw.some((k) => !k.it && k.h); /* 0.17.100: our server's kills carry no items. The report is shown without them; lootLater() reads them behind it */
   GOT = { kind, arg, roamIds, neutral, brArg, raw, t0, t1, fleet, sysIds, ours, meta, notes, price: new Map(), calc: false, loot };
   if (!loot) await lootRead(GOT, prog);
   prog('Reading names…', 0.97);
-  return build(GOT);
+  return buildSaved(GOT);
 }
 const LOOT_AT_ONCE = 8, pricesRead = () => jget(ESI + '/markets/prices/', null, 45000);
 async function lootItems(raw) { /* what was fitted and what dropped, from EVE. The next kill is asked for as soon as one is answered: a slow one holds up nobody.
@@ -129,6 +129,6 @@ async function lootLater() { /* the report is on the screen already: the loot go
   const got = GOT; if (!got || !got.loot) return;
   try { await lootRead(got, () => { /* nothing on the screen for each step */ }); } catch (_) { /* then with what there is */ }
   got.loot = false; let full; try { full = await build(got); } catch (_) { full = null; } if (GOT !== got || !D || D.demo) return;
-  if (full) { full.K.forEach((k, i) => { for (const x of LOOT_PARTS) D.K[i][x] = k[x]; }); D.dropsKnown = full.dropsKnown; D.calc = full.calc; }
+  if (full) { const at = new Map(full.K.map((k) => [k.id, k])); for (const k of D.K) if (at.has(k.id)) for (const x of LOOT_PARTS) k[x] = at.get(k.id)[x]; /* by its number: the corp view may have come or gone meanwhile */ D.dropsKnown = D.K.length > 0 && D.K.every((k) => k.drop !== null); D.calc = full.calc; }
   D.loot = false; D.cm = null; lootShow();
 }

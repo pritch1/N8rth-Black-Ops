@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-report-version" content="0.17.103">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gyXH+PLOUGUhXB7RiAo0CsxO6AdVXD/sgaSa8rRjyJA='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; media-src https://north-black-ops-intel.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-report-version" content="0.17.104">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5Q/Pp9Pm/U3v3Vej2giWA1lArwsL0oW4S35nmVBzB7E='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; media-src https://north-black-ops-intel.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -421,7 +421,7 @@ body.look-hunt .vo,body.look-hunt .ksheet{font-family:"NBO Barlow",system-ui,san
 #hunt .df summary{padding:12px 0;min-height:44px;box-sizing:border-box;cursor:pointer;color:#8fd0ea;font-weight:700}
 #hunt .hfun{padding:40px 40px 18px}
 /* who is on which side */
-#hunt .hsgo{margin-top:8px;text-align:center}#hunt .hsides{padding:22px 40px 28px;background:#131718}#hunt .hsides[hidden]{display:none}#hunt .hsides h3{font:700 32px/1.1 var(--cond)}#hunt .hsides ul{list-style:none;margin:14px 0 20px;padding:0;display:grid;gap:4px}
+#hunt .hsgo{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 20px;margin-top:10px}#hunt .hswho{display:flex;gap:4px}#hunt .hswho button{min-height:44px;padding:0 15px;border:0;background:#1f272b;color:#c0ccd2;font:700 19px var(--cond)}#hunt .hswho [aria-pressed=true]{background:#e8eef1;color:#0d0d0d}#hunt .hssave{margin-top:6px;color:#e3edf1;font-weight:700}#hunt .hsides{padding:22px 40px 28px;background:#131718}#hunt .hsides[hidden]{display:none}#hunt .hsides h3{font:700 32px/1.1 var(--cond)}#hunt .hsides ul{list-style:none;margin:14px 0 20px;padding:0;display:grid;gap:4px}
 #hunt .hsides li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 12px 10px 14px;border:0!important;box-shadow:inset 5px 0 #8b9aa2;background:#1a2124}#hunt .hsides li.A{box-shadow:inset 5px 0 var(--us2)}#hunt .hsides li.B{box-shadow:inset 5px 0 var(--them2)}#hunt .hsides .dn{flex:1 1 180px}
 #hunt .s3{display:grid;grid-template-columns:repeat(3,minmax(84px,1fr));gap:4px}#hunt .hsides .s3 button{display:block;width:auto;min-height:46px;padding:0 10px;border:0;background:#2b363b;color:#c0ccd2;font:700 19px var(--cond);text-align:center}#hunt .hsides .s3 [aria-pressed=true]{background:#e8eef1;color:#0d0d0d}#hunt .hsides .A .s3 [aria-pressed=true]{background:var(--us2)}#hunt .hsides .B .s3 [aria-pressed=true]{background:var(--them2)}
 #hunt .hsides button.hb.hb{display:inline-flex;align-items:center;width:auto;min-height:50px;padding:0 18px;border:1px solid #6b7a82;font:700 20px var(--cond);color:#e8eef1}#hunt .hsides button.hb.pri{background:#e8eef1;color:#0d0d0d}
@@ -449,7 +449,7 @@ body.look-hunt .vo,body.look-hunt .ksheet{font-family:"NBO Barlow",system-ui,san
 <body>
 <header class="top"><div class="wrap">
   <div class="brand"><a class="home" href="index.html" title="Back to the map" aria-label="Back to the map"><img alt="" width="36" height="36" decoding="async" referrerpolicy="no-referrer" src="https://images.evetech.net/corporations/98335809/logo?size=64" srcset="https://images.evetech.net/corporations/98335809/logo?size=64 1x, https://images.evetech.net/corporations/98335809/logo?size=128 2x"></a><div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div></div>
-  <div><a class="chip back" href="index.html">← Map</a> <button type="button" class="chip back" id="lsTop" data-listen>Listen</button> <a class="chip back" id="toBuild" href="build.html">＋ Build a report</a> <span class="seg lookseg" id="lookSeg" role="group" aria-label="How the report looks"><button type="button" data-look="classic" aria-pressed="true">Classic</button><button type="button" data-look="hunt" aria-pressed="false">The hunt</button></span> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.103</span></div>
+  <div><a class="chip back" href="index.html">← Map</a> <button type="button" class="chip back" id="lsTop" data-listen>Listen</button> <a class="chip back" id="toBuild" href="build.html">＋ Build a report</a> <span class="seg lookseg" id="lookSeg" role="group" aria-label="How the report looks"><button type="button" data-look="classic" aria-pressed="true">Classic</button><button type="button" data-look="hunt" aria-pressed="false">The hunt</button></span> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.104</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
   <a href="#hero">Result</a><a href="#sides">Sides</a><a href="#trophies">Trophies</a><a href="#roam" id="navRoam" hidden>Roam</a><a href="#fight">Fight</a><a href="#ships">Ships</a><a href="#bridge">Bridge</a><a href="#camp">Campaign</a><a href="#share">Share</a>
@@ -574,7 +574,7 @@ body.look-hunt .vo,body.look-hunt .ksheet{font-family:"NBO Barlow",system-ui,san
   <div class="sub warn" style="margin-top:6px">Pilots seen = in the fleet record or on a public killmail. A pilot who was OFF or HIDDEN shows only if a killmail names them.</div>
 </section>
 
-<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.103 · ship and pilot pictures © CCP Games.</footer>
+<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.104 · ship and pilot pictures © CCP Games.</footer>
 </main>
 <div class="ksheet" id="ksheet" role="dialog" aria-label="Kill card" hidden><button class="btn ksx" id="ksX" type="button" aria-label="Close the kill card">✕</button><div id="kcard"></div></div>
 <div class="vo" id="vo" role="region" aria-label="The report, read to you" hidden><div class="vwait" id="voWait" role="status" hidden><span class="vring"><svg viewBox="0 0 400 400" aria-hidden="true"></svg><img alt="" src="art/phoenix.webp"></span><span id="voWaitT"></span></div><p id="voText"></p>
@@ -758,6 +758,24 @@ async function timed(url, opts, use, ms = LIMIT_MS) {
   } catch (e) { if (late) throw Object.assign(new Error('no answer in ' + Math.round(ms / 1000) + ' seconds'), { late: true }); throw e; } finally { clearTimeout(t); }
 }
 function jget(url, opts, ms) { return timed(url, Object.assign({ headers: { Accept: 'application/json' }, cache: url.startsWith(ESI + '/killmails/') ? 'force-cache' : 'no-store' }, opts || {}), /* 0.17.71: a killmail never changes, so the browser may keep it */ (r) => { if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return r.json(); }, ms); }
+/* 0.17.67: it is renewed here for a short pass, kept in memory only; a new key goes back where the map keeps it. */
+const PASS = { t: '', exp: 0, id: 0 };
+function intelHead() { PASS.ask = PASS.ask || eveHead().finally(() => { PASS.ask = null; }); return PASS.ask.then((h) => ({ ...h })); } /* one renewal at a time: a login key works once */
+async function eveHead() {
+  const h = { Accept: 'application/json' };
+  let o = null; try { o = JSON.parse(localStorage.getItem('nbo.auth') || 'null'); } catch (_) { o = null; }
+  if (!o || !o.rt || !o.cid) { PASS.t = ''; return h; } /* logged out on the map meanwhile, or another pilot */
+  if (!PASS.t || Date.now() > PASS.exp || PASS.id !== +o.id) {
+    PASS.t = ''; PASS.id = +o.id;
+    try {
+      const r = await fetch('https://login.eveonline.com/v2/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: o.rt, client_id: o.cid }).toString() }), j = r.ok ? await r.json() : null;
+      if (!j || !j.access_token) return h;
+      PASS.t = String(j.access_token); PASS.exp = Date.now() + Math.max(60, (+j.expires_in || 1200) - 60) * 1000;
+      if (j.refresh_token && j.refresh_token !== o.rt) { const n = JSON.parse(localStorage.getItem('nbo.auth') || 'null'); if (n && +n.id === +o.id && n.rt === o.rt) localStorage.setItem('nbo.auth', JSON.stringify({ ...n, rt: j.refresh_token })); }
+    } catch (_) { return h; }
+  }
+  h.Authorization = 'Bearer ' + PASS.t; return h;
+}
 const gOf = (corp, alli) => alli || (corp >= 2000000 ? corp : 0); /* NPC corporations are not a side */
 const shipOf = (id) => SH.byId.get(+id) || null;
 const shipName = (id, names) => { const s = shipOf(id); return s ? s.name : (names && names.get(+id)) || 'Ship ' + id; };
@@ -912,14 +930,14 @@ async function loadReal(kind, arg) {
   }
   raw = raw.filter((k) => k && k.v && Array.isArray(k.a)).sort((a, b) => a.t - b.t);
   if (LITE) { notes.push('lite mode (your browser restarted the page while opening it): no pictures' + (raw.length > 60 ? ', and only the biggest 60 of ' + raw.length + ' kills' : '')); if (raw.length > 60) raw = raw.sort((a, b) => b.isk - a.isk).slice(0, 60).sort((a, b) => a.t - b.t); }
-  raw.forEach((k) => { if (k.a.length > 40 && !k.all) k.all = k.a.map((x) => [x[0], x[1], x[2]]); if (k.a.length > 40) k.a = k.a.slice().sort((x, y) => y[4] - x[4]).slice(0, 40); }); /* keep the 40 hardest hitters of a huge kill; all = who else was there, for the head count */
+  raw.forEach((k) => { if (k.a.length > 40 && !k.all) k.all = k.a.map((x) => [x[0], x[1], x[2]]); if (k.a.length > 40) { const l = k.a.slice().sort((x, y) => y[4] - x[4]), own = l.slice(40).filter((x) => +x[1] === OURCORP); k.a = l.slice(0, 40); if (own.length) k.own = own; } }); /* keep the 40 hardest hitters of a huge kill; all = who else was there, for the head count */
   if (kind !== 'rep' && evMiss.size) notes.push('EVE could not give ' + evMiss.size + ' kill' + (evMiss.size === 1 ? '' : 's') + ' just now, so this report may be incomplete'); /* a saved report counts its own */
   if (!ours && fleet) { const ids = new Set(fleet.pilots.map((p) => p.id)), c = new Map(); for (const k of raw) for (const x of [k.v, ...k.a]) if (ids.has(x[0]) && x[2]) c.set(x[2], (c.get(x[2]) || 0) + 1); ours = [...c.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0])[0] || 0; }
   const loot = kind !== 'zk' && raw.some((k) => !k.it && k.h); /* 0.17.100: our server's kills carry no items. The report is shown without them; lootLater() reads them behind it */
   GOT = { kind, arg, roamIds, neutral, brArg, raw, t0, t1, fleet, sysIds, ours, meta, notes, price: new Map(), calc: false, loot };
   if (!loot) await lootRead(GOT, prog);
   prog('Reading names…', 0.97);
-  return build(GOT);
+  return buildSaved(GOT);
 }
 const LOOT_AT_ONCE = 8, pricesRead = () => jget(ESI + '/markets/prices/', null, 45000);
 async function lootItems(raw) { /* what was fitted and what dropped, from EVE. The next kill is asked for as soon as one is answered: a slow one holds up nobody.
@@ -961,22 +979,25 @@ async function lootLater() { /* the report is on the screen already: the loot go
   const got = GOT; if (!got || !got.loot) return;
   try { await lootRead(got, () => { /* nothing on the screen for each step */ }); } catch (_) { /* then with what there is */ }
   got.loot = false; let full; try { full = await build(got); } catch (_) { full = null; } if (GOT !== got || !D || D.demo) return;
-  if (full) { full.K.forEach((k, i) => { for (const x of LOOT_PARTS) D.K[i][x] = k[x]; }); D.dropsKnown = full.dropsKnown; D.calc = full.calc; }
+  if (full) { const at = new Map(full.K.map((k) => [k.id, k])); for (const k of D.K) if (at.has(k.id)) for (const x of LOOT_PARTS) k[x] = at.get(k.id)[x]; /* by its number: the corp view may have come or gone meanwhile */ D.dropsKnown = D.K.length > 0 && D.K.every((k) => k.drop !== null); D.calc = full.calc; }
   D.loot = false; D.cm = null; lootShow();
 }
 /* 0.17.71: everything that depends on which side a group is on. Nothing is read again except names not yet known. */
 async function build(got) {
-  const { kind, arg, roamIds, neutral, brArg, raw, t0, t1, fleet, sysIds, ours, meta, notes, price, calc, loot } = got; /* all taken now: the loot can come in while the names are read */
-  const side = sidesOf(raw, ours), autoSide = new Map(side), sideOf = (c, a) => side.get(gOf(c, a)) || 'C';
+  const { kind, arg, roamIds, neutral, brArg, raw: all, t0, t1, fleet: fleetAll, sysIds, ours, meta, notes, price, calc, loot } = got; /* all taken now: the loot can come in while the names are read */
+  const side = sidesOf(all, ours), autoSide = new Map(side), sideAll = (c, a) => side.get(gOf(c, a)) || 'C';
   const sOv = new URLSearchParams(Q).get('s'); /* 0.17.45: &s=<group id>:<A|B|C>,... moves a group to Us / Them / Third */
   if (sOv) for (const p of sOv.split(',').slice(0, 60)) { const m = /^(\d{5,12}):([ABC])$/.exec(p); if (m && side.has(+m[1])) side.set(+m[1], m[2]); }
+  /* 0.17.104: our corporation alone (The hunt) */
+  const cut = kind === 'roam' || neutral ? { can: false } : corpCut(all, sideAll), corp = cut.can && corpWant(), /* taken now, before anything is waited for */ raw = corp ? cut.kills : all, fleet = corp && fleetAll ? await corpPilots(fleetAll, all) : fleetAll;
+  const sideOf = corp ? (c, a) => { const s = sideAll(c, a); return +c === OURCORP ? 'A' : s === 'A' ? 'C' : s; } : sideAll, gK = (c, a) => (corp && +c === OURCORP ? OURCORP : gOf(c, a)), sideG = (g, m) => (!corp ? m.get(g) : g === OURCORP ? 'A' : m.get(g) === 'A' ? 'C' : m.get(g)) || 'C';
   /* systems in the order they first saw a kill, then the fleet's other systems */
-  const sysOrder = []; for (const k of raw) if (!sysOrder.includes(+k.s)) sysOrder.push(+k.s); for (const s of (fleet ? fleet.sys || [] : sysIds)) if (!sysOrder.includes(+s)) sysOrder.push(+s);
+  const sysOrder = []; for (const k of raw) if (!sysOrder.includes(+k.s)) sysOrder.push(+k.s); for (const s of (fleet ? fleet.sys || [] : corp ? [] : sysIds)) if (!sysOrder.includes(+s)) sysOrder.push(+s);
   /* who needs a name */
   const need = new Set(sysOrder), grab = (id) => { if (id) need.add(+id); }; if (roamIds) for (const id of roamIds) grab(id);
   for (const k of raw) { grab(k.v[0]); grab(k.v[1]); grab(k.v[2]); grab(k.v[3]); let top = null, fb = null; for (const x of k.a) { grab(x[3]); const ours_ = sideOf(x[1], x[2]) === 'A'; if (ours_ || !top || x[4] > top[4]) { if (ours_) grab(x[0]); else top = x; } if (x[5]) fb = x; } if (top) grab(top[0]); if (fb) grab(fb[0]); }
   for (const k of raw) { let b = null; for (const x of k.a) if (!b || x[4] > b[4]) b = x; if (b) grab(b[0]); }
-  for (const k of raw) for (const x of [k.v, ...k.a]) { const g = gOf(x[1], x[2]); if (g) grab(g); } /* 0.17.45: names for the groups (alliance, else corporation) */
+  for (const k of raw) for (const x of [k.v, ...k.a]) { const g = gK(x[1], x[2]); if (g) grab(g); } /* 0.17.45: names for the groups (alliance, else corporation) */
   for (const k of raw) if (k.best) grab(k.best.id);
   const names = await namesFor([...need]);
   const nm = (id, pre) => names.get(+id) || (id ? pre + ' ' + id : '?');
@@ -990,10 +1011,10 @@ async function build(got) {
     return { i, id: k.id, t: (k.t - T0) / 60, s: sIdx.get(+k.s), v: vs, ship: shipName(k.v[3], names), sid: k.v[3], cls: shipCls(k.v[3]), isk: (+k.isk || 0) / 1e6, cyno: (k.fi || []).some((x) => CYNO_MODS.includes(x[0])), covert: !!((SH.byId.get(+k.v[3]) || {}).flags & 6) || (k.fi || []).some((x) => x[0] === COVERT_CLOAK), us: (k.all || k.a).some((x) => sideOf(x[1], x[2]) === 'A'), imp: (k.imp || []).reduce((t, [id, q]) => t + (price.get(id) || 0) * q, 0) / 1e6, drop: typeof k.drop === 'number' ? k.drop / 1e6 : null, fit: (k.fit || 0) / 1e6, fi: k.fi || [], bi: k.best ? { id: k.best.id, qty: k.best.qty, name: nm(k.best.id, 'Item'), isk: k.best.p / 1e6 } : null, hull: (price.get(k.v[3]) || 0) / 1e6, cid: k.v[1], aid: k.v[2], cn: k.v[1] ? nm(k.v[1], 'Corp') : '', an: k.v[2] ? nm(k.v[2], 'Alliance') : '', vid: k.v[0], vn: k.v[0] ? nm(k.v[0], 'Pilot') : 'Unmanned', corp: [k.v[1] ? nm(k.v[1], 'Corp') : '', k.v[2] ? nm(k.v[2], 'Alliance') : ''].filter(Boolean).join(' · '), at: humans, top, fbx, tdmg: at.reduce((t, x) => t + x.dmg, 0), n: k.n };
   });
   /* 0.17.45: the groups (alliance, else corporation): side, pilots seen with their ship, ships lost, first seen */
-  const GM = new Map(), gget = (g) => { let e = GM.get(g); if (!e) GM.set(g, e = { id: g, name: nm(g, 'Group'), side: side.get(g) || 'C', auto: autoSide.get(g) || 'C', pil: new Map(), lost: 0, n: 0, first: 1e9 }); return e; };
-  for (const k of K) { const vg = gOf(k.cid, k.aid); if (vg) { const e = gget(vg); e.lost++; e.n++; e.first = Math.min(e.first, k.t); if (k.vid) e.pil.set(k.vid, k.sid); } for (const x of k.at) { const g = gOf(x.corp, x.alli); if (!g) continue; const e = gget(g); e.n++; e.first = Math.min(e.first, k.t); if (x.id && (x.sid || !e.pil.has(x.id))) e.pil.set(x.id, x.sid || 0); } }
+  const GM = new Map(), gget = (g) => { let e = GM.get(g); if (!e) GM.set(g, e = { id: g, name: nm(g, 'Group'), side: sideG(g, side), auto: sideG(g, autoSide), pil: new Map(), lost: 0, n: 0, first: 1e9 }); return e; };
+  for (const k of K) { const vg = gK(k.cid, k.aid); if (vg) { const e = gget(vg); e.lost++; e.n++; e.first = Math.min(e.first, k.t); if (k.vid) e.pil.set(k.vid, k.sid); } for (const x of k.at) { const g = gK(x.corp, x.alli); if (!g) continue; const e = gget(g); e.n++; e.first = Math.min(e.first, k.t); if (x.id && (x.sid || !e.pil.has(x.id))) e.pil.set(x.id, x.sid || 0); } }
   const GL = [...GM.values()].sort((a, b) => b.n - a.n);
-  const head = new Map(); for (const k of raw) for (const x of [k.v, ...(k.all || k.a)]) { const g = gOf(x[1], x[2]); if (g && x[0]) { if (!head.has(g)) head.set(g, new Set()); head.get(g).add(x[0]); } } /* everybody on the killmails, also of kills cut to 40 names */
+  const head = new Map(); for (const k of raw) for (const x of [k.v, ...(k.all || k.a)]) { const g = gK(x[1], x[2]); if (g && x[0]) { if (!head.has(g)) head.set(g, new Set()); head.get(g).add(x[0]); } } /* everybody on the killmails, also of kills cut to 40 names */
   for (const g of GL) g.seen = (head.get(g.id) || g.pil).size;
   /* our pilots: damage, final blows, kills (on kills where the victim is not ours) */
   const st = new Map();
@@ -1027,7 +1048,7 @@ async function build(got) {
   }
   const route = sysOrder.map((s, i) => { const f = K.find((k) => k.s === i); return [f ? f.t : null, i, f ? 'first kill' : 'fleet only']; });
   const link = kind === 'rep' ? 'index.html?map=1&rep=' + encodeURIComponent(arg) : 'index.html?map=1&br=' + encodeURIComponent(brArg || arg);
-  return { demo: false, lite: LITE, loot: !!loot, G: GL, cut: raw.some((k) => k.all), seenA: new Set([...P.map((p) => p.id), ...GL.filter((g) => g.side === 'A').flatMap((g) => [...(head.get(g.id) || [])])]).size, seenB: new Set(GL.filter((g) => g.side === 'B').flatMap((g) => [...(head.get(g.id) || [])])).size, T0, sys: sysOrder.map(sysName), sysIds: sysOrder, route, P, K, end, fleet: !!fleet, fleetRec: fleet, arrive, arriveReal, arriveBy, arriveThere, fuelIsk: null, fuelUnits: null, nights: null, dropsKnown: K.length > 0 && K.every((k) => k.drop !== null), ours, calc, repId: kind === 'rep' ? arg : '', meta, notes: notes.filter(Boolean), link, kind, neutral, win: [t0, t1], oursName: names.get(ours) || '', roam: roamIds ? roamIds.map((id) => ({ id, name: names.get(id) || '' })).filter((p) => raw.some((k) => +k.v[0] === p.id || k.a.some((x) => +x[0] === p.id))) : null };
+  return { demo: false, canCorp: cut.can, corpView: corp, lite: LITE, loot: !!loot, G: GL, cut: raw.some((k) => k.all), seenA: new Set([...P.map((p) => p.id), ...GL.filter((g) => g.side === 'A').flatMap((g) => [...(head.get(g.id) || [])])]).size, seenB: new Set(GL.filter((g) => g.side === 'B').flatMap((g) => [...(head.get(g.id) || [])])).size, T0, sys: sysOrder.map(sysName), sysIds: sysOrder, route, P, K, end, fleet: !!fleet, fleetRec: fleet, arrive, arriveReal, arriveBy, arriveThere, fuelIsk: null, fuelUnits: null, nights: null, dropsKnown: K.length > 0 && K.every((k) => k.drop !== null), ours, calc, repId: kind === 'rep' ? arg : '', meta, notes: notes.filter(Boolean), link, kind, neutral, win: [t0, t1], oursName: names.get(ours) || '', roam: roamIds ? roamIds.map((id) => ({ id, name: names.get(id) || '' })).filter((p) => raw.some((k) => +k.v[0] === p.id || k.a.some((x) => +x[0] === p.id))) : null };
 }
 
 /* ---------- numbers ---------- */
@@ -1250,10 +1271,10 @@ function discordText(link) {
 }
 /* 0.17.35: a short link that Discord shows as a card. The relay builds the card from these numbers (no text) and EVE's names. */
 const zkArg = (z) => (z.kill ? 'k' + z.kill : z.sys + '-' + new Date(z.t * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 12));
-function cardSrcNow() { /* 0.17.46: the card keeps &all=1 (kill-window links) and the sides moved by hand (&s=), as relay 0.17.15 allows */
+function cardSrcNow() { /* 0.17.46: the card keeps &all=1 (kill-window links) and the sides moved by hand (&s=), as relay 0.17.15 allows; 0.17.104: &corp=1, our corporation alone (relay 0.17.32) */
   const q = new URLSearchParams(Q), z = parseZk(q.get('zk')), base = q.get('rep') ? 'rep=' + q.get('rep') : q.get('br') ? 'br=' + q.get('br') : q.get('roam') ? 'roam=' + q.get('roam') : z ? 'zk=' + zkArg(z) : ''; if (!base) return '';
   const sv = (q.get('s') || '').split(',').filter((x) => /^\d{5,12}:[ABC]$/.test(x)).slice(0, 60);
-  return base + (q.get('br') && q.get('all') === '1' ? '&all=1' : '') + (sv.length ? '&s=' + sv.join(',') : '');
+  return base + (q.get('br') && q.get('all') === '1' ? '&all=1' : '') + (sv.length ? '&s=' + sv.join(',') : '') + (D && D.corpView ? '&corp=1' : '');
 }
 function cardBody(src) {
   const c = new Map(); for (const k of D.K) c.set(k.s, (c.get(k.s) || 0) + 1); const top = [...c.entries()].sort((a, b) => b[1] - a[1])[0], mi = top ? top[0] : 0;
@@ -1344,8 +1365,8 @@ function renderSides() {
   for (const g of D.G.filter((x) => x.n >= 2).slice(0, 16)) { const b = document.createElement('button'); b.type = 'button'; b.className = 'gc ' + g.side; b.dataset.g = g.id;
     b.innerHTML = E(g.name) + ' <small>' + (g.side === 'A' ? 'us' : g.side === 'B' ? 'them' : 'third') + (g.first > 1.5 ? ' · joined ' + clk(g.first) : '') + '</small>'; b.addEventListener('click', () => moveGroup(g.id)); box.append(b); }
   const moved = D.G.filter((g) => g.side !== g.auto).length;
-  $('sdNote').innerHTML = (moved ? 'You moved ' + moved + ' group' + (moved === 1 ? '' : 's') + ' (kept in the link). <a href="#" id="sdReset" style="color:var(--accent)">Back to automatic</a>. ' : '') + 'Third parties are amber and stay out of both totals. Tap a name to cycle Us, Them, Third. Sides are worked out from who shot whom; blue standings are not known here.';
-  const r = $('sdReset'); if (r) r.addEventListener('click', (e) => { e.preventDefault(); showSides([]); });
+  $('sdNote').innerHTML = (moved ? 'You moved ' + moved + ' group' + (moved === 1 ? '' : 's') + ' <a href="#" id="sdReset" style="color:var(--accent)">Back to automatic</a>. ' : '') + 'Third parties are amber and stay out of both totals. Tap a name to cycle Us, Them, Third. Sides are worked out from who shot whom; blue standings are not known here. <span id="sdSave" role="status">' + E(sidesText()) + '</span>';
+  const r = $('sdReset'); if (r) r.addEventListener('click', (e) => { e.preventDefault(); sidesSave(0); showSides([]); });
   $('story').hidden = false; renderStory();
 }
 /* ---------- 0.17.48: roam map (Follow me) ---------- */
@@ -1396,16 +1417,16 @@ let moveN = 0;
 function movedNow() { return new Map((new URLSearchParams(Q).get('s') || '').split(',').map((p) => /^(\d{5,12}):([ABC])$/.exec(p)).filter(Boolean).map((m) => [+m[1], m[2]])); /* from the link, so a second tap is not lost while the first is still working */ }
 function moveGroup(id) { const g = D && D.G && D.G.find((x) => x.id === id); if (g) return putGroup(id, { A: 'B', B: 'C', C: 'A' }[movedNow().get(id) || g.auto] || 'A'); } /* Classic: a tap goes on to the next side */
 function putGroup(id, to) {
-  if (!GOT || !D || D.demo) return;
+  if (!GOT || !D || D.demo || D.corpView) return; /* the corp view is on its way out: sides are set on the whole fight */
   const moved = movedNow(); moved.set(id, to);
-  const parts = D.G.filter((x) => moved.has(x.id) && moved.get(x.id) !== x.auto).map((x) => x.id + ':' + moved.get(x.id));
-  return showSides(parts);
+  const parts = D.G.filter((x) => moved.has(x.id) && (moved.get(x.id) !== x.auto || (SV.saved && x.id in SV.saved))).map((x) => x.id + ':' + moved.get(x.id));
+  sidesSave(id, to); return showSides(parts);
 }
-async function showSides(parts) { /* 0.17.71: no reload. The kills already read are added up again and the address is swapped in place. */
-  const n = ++moveN, src = cardSrcNow().replace(/&s=.*$/, '') + (parts.length ? '&s=' + parts.slice(0, 60).join(',') : '');
-  Q = '?' + src; CODE = ''; hideP = null;
+function showSides(parts) { Q = '?' + cardSrcNow().replace(/&(s|corp)=[^&]*/g, '') + (parts.length ? '&s=' + parts.slice(0, 60).join(',') : ''); return showAgain(); }
+async function showAgain() { /* 0.17.71: no reload. The kills already read are added up again and the address is swapped in place. */
+  const n = ++moveN; CODE = ''; hideP = null; corpAsked = corpWant();
   let d; do { d = await build(GOT); if (n !== moveN) return; } while (d.loot && !GOT.loot); /* the loot came in while the names were read: once more, with it */
-  D = d; setPlaying(false); showData();
+  D = d; setPlaying(false); showData(); const src = cardSrcNow();
   const c = bareRep(src) ? '' : await codeFor(src); if (n !== moveN) return;
   CODE = c; const was = reportText();
   try { history.replaceState(null, '', location.pathname + (c ? '?r=' + c : '?' + src) + location.hash); } catch (_) { /* not fatal */ }
@@ -1431,6 +1452,65 @@ function buildCm() { /* 0.17.52: commentary bars worked out from the same kills;
   const both = new Set(); for (const g of D.G) if (g.side === 'C') { const sd = new Set(); for (const k of K) if ((k.v === 'A' || k.v === 'B') && (k.at || []).some((a) => (a.alli || a.corp) === g.id)) sd.add(k.v); if (sd.size === 2) both.add(g.id); }
   return { out, both };
 }
+/* ---------- 0.17.104: saved sides ---------- */
+const SV = { fight: null, saved: null, may: null, who: 0, ask: null, tmr: 0, say: '', set: {}, base: {}, clear: false, busy: false, touched: false }; /* saved: { group: side } or null; may: may this pilot set them (null = not known); set, clear: pressed and not sent yet; base: the sides the link came with, for a fight nobody has set yet */
+function fightOf(got) { /* a fight is known by its systems and its first and last kill, not by the link. A roam is many fights: its sides stay in the link */
+  const r = got.raw; if (got.kind === 'roam' || !r.length) return null; return { t0: Math.min(...r.map((k) => k.t)), t1: Math.max(...r.map((k) => k.t)), sys: [...new Set(r.map((k) => +k.s))].slice(0, 60) };
+}
+async function savedRead(got) { /* an older relay, or none: the page works as before, with the sides of the link */
+  SV.fight = fightOf(got); SV.saved = null; const f = SV.fight; if (!f || !relayUrl()) return;
+  try { const j = await timed(relayUrl() + '/sides?t0=' + f.t0 + '&t1=' + f.t1 + '&sys=' + f.sys.join('.'), { cache: 'no-store' }, (r) => (r.ok ? r.json() : null), 6000); if (j && j.sides && typeof j.sides === 'object') SV.saved = j.sides; } catch (_) { /* see above */ }
+}
+const sPart = (l) => l.filter((x) => /^\d{5,12}:[ABC]$/.test(x)).sort().join(',');
+function savedUse() { /* puts them into what this page shows; they win over the sides in a link. true = something changed */
+  if (!SV.saved) return false; const now = sPart((new URLSearchParams(Q).get('s') || '').split(',')), want = sPart(Object.entries(SV.saved).map(([g, s]) => g + ':' + s)); if (now === want) return false;
+  Q = Q.replace(/&s=[^&]*/, '') + (want ? '&s=' + want : ''); return true;
+}
+async function buildSaved(got) { /* the names and the saved sides are asked for together, so nobody waits longer. Sides that come late are put in when they are there, unless the reader has moved a group himself */
+  const p = savedRead(got), d = await build(got), late = await Promise.race([p.then(() => false), new Promise((r) => { setTimeout(() => r(true), 1200); })]);
+  if (late) { p.then(() => { if (GOT === got && !SV.touched && D && !D.demo && savedUse()) showAgain(); }); return d; } return savedUse() ? build(got) : d;
+}
+const mapPilot = () => { try { const o = JSON.parse(localStorage.getItem('nbo.auth') || 'null'); return o && o.rt ? +o.id || 0 : 0; } catch (_) { return 0; } };
+async function sidesCall(body) { const h = await intelHead(); if (!h.Authorization) throw new Error('no login'); if (body) h['Content-Type'] = 'application/json'; const r = await fetch(relayUrl() + '/r/n8rth/sides', { method: body ? 'POST' : 'GET', cache: 'no-store', keepalive: !!body, headers: h, body: body ? JSON.stringify(body) : undefined }); if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status }); return r.json(); }
+function sidesMay() { /* asked when somebody opens the list or moves a group. Only a clear no is a no: without an answer it is asked again at the next press. true, false, or null = no answer */
+  const who = mapPilot(); if (who !== SV.who) { SV.who = who; SV.may = null; } if (!who || !SV.fight || !relayUrl()) SV.may = false; if (SV.may !== null) { sidesTell(); return Promise.resolve(SV.may); }
+  return SV.ask || (SV.ask = sidesCall().then((j) => { SV.may = !!(j && j.edit); }, (e) => { if (e.status === 403 || e.status === 404) SV.may = false; }).then(() => { SV.ask = null; sidesTell(); return SV.may; }));
+}
+function sidesText() {
+  if (SV.say === 'bad') return 'Not saved for everyone: no answer. Press a side again.'; if (SV.may && SV.fight) return SV.say === 'wait' ? 'Saving…' : SV.say === 'ok' ? 'Saved for everyone who opens this fight.' : 'What you set here is saved for everyone who opens this fight.';
+  return SV.saved ? 'An FC set the sides of this fight for everyone. What you change shows only on your screen.' : 'What you change is kept in the link you copy.' + (SV.fight ? ' An FC or Admin who is logged in on the map sets it for everyone.' : '');
+}
+function sidesTell() { const t = sidesText(); for (const id of ['hsSave', 'sdSave']) if ($(id) && $(id).textContent !== t) $(id).textContent = t; }
+function sidesSave(id, to) { /* a press: sent a moment later, together with the next ones. No id = back to automatic */
+  if (!SV.touched && !SV.saved) SV.base = Object.fromEntries((new URLSearchParams(Q).get('s') || '').split(',').filter((x) => /^\d{5,12}:[ABC]$/.test(x)).map((x) => x.split(':'))); SV.touched = true; if (!SV.fight) return; if (id) SV.set[id] = to; else { SV.set = {}; SV.base = {}; SV.clear = true; } SV.say = SV.may ? 'wait' : ''; sidesTell(); clearTimeout(SV.tmr); SV.tmr = setTimeout(sidesSend, 350);
+}
+async function sidesSend() { /* one save at a time, so the last press is also the last to arrive */
+  clearTimeout(SV.tmr); SV.tmr = 0; if (SV.busy) return; SV.busy = true;
+  while (SV.clear || Object.keys(SV.set).length) {
+    const set = SV.set, clear = SV.clear; SV.set = {}; SV.clear = false; const may = await sidesMay(); if (may === false) { SV.say = ''; break; }
+    try { if (may === null) throw new Error('no answer'); SV.say = 'wait'; sidesTell(); let j = null; if (clear) j = await sidesCall({ ...SV.fight, clear: true }); if (Object.keys(set).length) j = await sidesCall({ ...SV.fight, set, base: SV.base }); SV.base = {}; SV.saved = j.sides || {}; SV.say = 'ok'; }
+    catch (_) { SV.set = SV.clear ? SV.set : { ...set, ...SV.set }; SV.clear = SV.clear || clear; SV.say = 'bad'; break; } /* kept: it goes along with the next press */
+  }
+  SV.busy = false; sidesTell(); if (SV.say === 'ok' && D && !D.demo && !D.corpView && D.G.some((g) => SV.saved[g.id] && SV.saved[g.id] !== g.side) && savedUse()) showAgain(); /* another FC had set one too */
+}
+window.addEventListener('pagehide', () => { /* leaving right after a press: sent at once, nothing can be waited for any more */
+  if (!SV.tmr || !SV.may || !PASS.t || SV.busy) return; clearTimeout(SV.tmr); SV.tmr = 0; const go = (b) => fetch(relayUrl() + '/r/n8rth/sides', { method: 'POST', keepalive: true, headers: { Authorization: 'Bearer ' + PASS.t, 'Content-Type': 'application/json' }, body: JSON.stringify({ ...SV.fight, ...b }) }).catch(() => { /* gone */ });
+  if (SV.clear) go({ clear: true }); if (Object.keys(SV.set).length) go({ set: SV.set, base: SV.base }); SV.clear = false; SV.set = {};
+});
+/* ---------- 0.17.104: our corporation alone, in The hunt ---------- */
+const CV = { on: false }; try { CV.on = localStorage.getItem('nbo.hunt.who') === 'corp'; } catch (_) { /* storage blocked */ }
+const corpWant = () => LOOK.hunt && CV.on;
+function corpCut(raw, sideOf) { /* the kills our corporation was on, and how sides go then: we are the corporation, friends are neither, the enemy stays the enemy */
+  const mine = (k) => +k.v[1] === OURCORP || (k.all || k.a).some((x) => +x[1] === OURCORP), kills = raw.filter(mine).map((k) => (k.own ? { ...k, a: [...k.a, ...k.own] } : k)); /* own: ours who are not among the 40 who did the most damage */ return { kills, can: kills.length > 0 && raw.some((k) => [k.v, ...k.a].some((x) => +x[1] !== OURCORP && sideOf(x[1], x[2]) === 'A')) };
+}
+const AFF = new Map(); /* pilots of a fleet record: whose corporation, from the killmails, else from EVE */
+async function corpPilots(fleet, raw) {
+  for (const k of raw) for (const x of [k.v, ...(k.all || k.a)]) if (x[0]) AFF.set(+x[0], +x[1]); const miss = fleet.pilots.map((p) => +p.id).filter((id) => !AFF.has(id)).slice(0, 900);
+  if (miss.length) try { const l = await timed(ESI + '/characters/affiliation/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(miss) }, (r) => (r.ok ? r.json() : []), 5000); for (const x of l) AFF.set(+x.character_id, +x.corporation_id); } catch (_) { /* who is not known stays in */ }
+  return { ...fleet, pilots: fleet.pilots.filter((p) => !AFF.has(+p.id) || AFF.get(+p.id) === OURCORP) };
+}
+let corpAsked = false; /* the view asked for last: D may still be the one before */
+function setCorp(on, once) { if (CV.on === on && corpAsked === on) return Promise.resolve(); CV.on = on; if (!once) try { localStorage.setItem('nbo.hunt.who', on ? 'corp' : 'alli'); } catch (_) { /* storage blocked */ } return showAgain(); }
 /* ---------- 0.17.53: story time. Template text only, picked with a fixed seed so a link always reads the same. ---------- */
 const ST = {
   open: ['Curious capsuleers, o/ Local was quiet in {sys} at {t}. Then it wasn\'t.', 'Another night, another Black Ops roam, and somehow nobody was AFK. {sys}, {t}.', 'o/ local. We show up in {sys} at {t} and immediately start making friends.'],
@@ -1676,7 +1756,7 @@ function drawHunt(no, again) {
   const side = (s, c, isk, did) => '<div class="hside ' + c + '">' + crest(s) + '<div><div class="hname">' + E(s.name) + (s.more > 0 ? '<small>+' + s.more + (s.more === 1 ? ' group' : ' groups') + '</small>' : '') + '</div><div class="hisk" id="hisk' + c + '">' + iskZ(isk) + '</div><div>' + did + '</div></div></div>';
   const head = huntHead(us, them), win = / won the night$/.test(head) ? (N.eff >= 55 ? us : them) : null; /* the winner's own logo, faded behind the result */
   const none = !N.wins.length && !N.losses.length && D.K.length > 0; box.classList.toggle('none', none); /* a fight without us has no score */
-  box.innerHTML = '<div class="htop">' + (win && win.id && !D.lite ? '<img class="wlogo" alt="" src="' + IMG + '/' + win.dir + '/' + (+win.id) + '/logo?size=512">' : '') + '<div class="stripe"></div><h2>' + E(head) + '</h2><div class="hwhen">' + E(D.sys.slice(0, 3).join(', ') + (D.sys.length > 3 ? ' and ' + (D.sys.length - 3) + ' more' : '') + ', ' + new Date(D.T0 * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ', ' + spanTxt(' to ') + ' EVE') + '</div><div class="hvs">' + side(us, 'a', N.iskK, 'destroyed') + '<div class="hsc"><div class="hscore' + (String(a).length + String(b).length > 3 ? ' long' : '') + '" role="img" aria-label="Ships: we killed ' + a + ', we lost ' + b + '"><span id="hsA">' + a + '</span><i></i><b id="hsB">' + b + '</b></div><div class="hsl">ships killed</div></div>' + side(them, 'b', N.iskL, them.name === 'Nobody' && N.losses.length ? 'we lost' : 'destroyed') + '</div>' + (none ? '<p class="hnone">None of our pilots are on these kills.</p>' : '') + (canSides() ? '<div class="hsgo"><button type="button" class="hlink" id="hsGo" data-hs="go" aria-expanded="' + HS.open + '" aria-controls="hsides">Change sides</button></div>' : '') + '</div>' + (canSides() ? '<section class="hsides dl" id="hsides" aria-label="Who is on which side"' + (HS.open ? '' : ' hidden') + '>' + huntSides() + '</section>' : '') +
+  box.innerHTML = '<div class="htop">' + (win && win.id && !D.lite ? '<img class="wlogo" alt="" src="' + IMG + '/' + win.dir + '/' + (+win.id) + '/logo?size=512">' : '') + '<div class="stripe"></div><h2>' + E(head) + '</h2><div class="hwhen">' + E(D.sys.slice(0, 3).join(', ') + (D.sys.length > 3 ? ' and ' + (D.sys.length - 3) + ' more' : '') + ', ' + new Date(D.T0 * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ', ' + spanTxt(' to ') + ' EVE') + '</div><div class="hvs">' + side(us, 'a', N.iskK, 'destroyed') + '<div class="hsc"><div class="hscore' + (String(a).length + String(b).length > 3 ? ' long' : '') + '" role="img" aria-label="Ships: we killed ' + a + ', we lost ' + b + '"><span id="hsA">' + a + '</span><i></i><b id="hsB">' + b + '</b></div><div class="hsl">ships killed</div></div>' + side(them, 'b', N.iskL, them.name === 'Nobody' && N.losses.length ? 'we lost' : 'destroyed') + '</div>' + (none ? '<p class="hnone">None of our pilots are on these kills.</p>' : '') + (canSides() ? '<div class="hsgo">' + (D.canCorp ? '<div class="hswho" role="group" aria-label="Whose kills">' + [['corp', 'Our corp'], ['alli', 'Alliance']].map(([k, t]) => '<button type="button" id="hsw' + k + '" data-who="' + k + '" aria-pressed="' + ((k === 'corp') === !!D.corpView) + '">' + t + '</button>').join('') + '</div>' : '') + '<button type="button" class="hlink" id="hsGo" data-hs="go" aria-expanded="' + (HS.open && !D.corpView) + '" aria-controls="hsides">Change sides</button></div>' : '') + '</div>' + (canSides() ? '<section class="hsides dl" id="hsides" aria-label="Who is on which side"' + (HS.open && !D.corpView ? '' : ' hidden') + '>' + huntSides() + '</section>' : '') +
     '<section class="hdeb" id="hdeb" aria-label="The debrief">' + debrief() + '</section>' +
     (D.K.length ? (none || a + b === 0 ? '' : '<div class="hfun"><h2>' + E($('heroH').textContent) + '</h2></div>') + '<ol class="hsteps" id="hsteps" aria-label="The hunt, step by step"></ol><section class="hplay" id="hplay" aria-label="The replay"></section>' : '') +
     (N.best || N.ouch ? '<div class="hs" id="hawards"><h2>Awards</h2>' + huntAwards() + '</div>' : '') +
@@ -1688,7 +1768,8 @@ function drawHunt(no, again) {
 }
 function setLook(hunt, to) {
   if (S.playing) setPlaying(false); LOOK.hunt = hunt; try { localStorage.setItem('nbo.look', hunt ? 'hunt' : 'classic'); } catch (_) { /* no storage */ }
-  showLook(); if (D) { S.P = hunt ? S.P : S.a; if (hunt) { V.playing = false; renderHunt(); } else { huntSpeed(false); fitView(); syncSlider(); showFight(); } }
+  showLook(); if (D && D.canCorp && corpWant() !== corpAsked) { V.playing = false; huntSpeed(false); showAgain().then(() => { const el = to && $(to); if (el) el.scrollIntoView(); }); return; } /* Classic always shows the whole side */
+  if (D) { S.P = hunt ? S.P : S.a; if (hunt) { V.playing = false; renderHunt(); } else { huntSpeed(false); fitView(); syncSlider(); showFight(); } }
   if (to) { const el = $(to); if (el) el.scrollIntoView(); }
 }
 function showLook() { document.body.classList.toggle('look-hunt', LOOK.hunt); $('hunt').hidden = !LOOK.hunt || !$('err').hidden; for (const b of document.querySelectorAll('[data-look]')) b.setAttribute('aria-pressed', String((b.dataset.look === 'hunt') === LOOK.hunt)); }
@@ -1696,7 +1777,7 @@ function bindHunt() {
   showLook();
   $('lookSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-look]'); if (b && (b.dataset.look === 'hunt') !== LOOK.hunt) setLook(b.dataset.look === 'hunt'); });
   $('hunt').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (d.flew) { LOOK.flew = d.flew === '1'; huntPlates(); } else if (d.do) $(d.do).click(); else if (d.put || d.hs) sidesClick(d); else if (d.classic) setLook(false, d.classic); else if (d.deb) debToggle(d.deb); else if (d.kill) openKill(D.K[+d.kill]); else huntClick(b); });
+    if (d.flew) { LOOK.flew = d.flew === '1'; huntPlates(); } else if (d.do) $(d.do).click(); else if (d.put || d.hs || d.who) sidesClick(d); else if (d.classic) setLook(false, d.classic); else if (d.deb) debToggle(d.deb); else if (d.kill) openKill(D.K[+d.kill]); else huntClick(b); });
 }
 const DEB = { k: false, l: false }, DEB_ROWS = 5;
 const foes = () => { if (!D.demo) return D.seenB; const ids = new Set(); for (const k of D.K) if (k.v === 'B') ids.add(k.vn); else for (const x of k.at || []) if (x.foe) ids.add(x.n); return ids.size; };
@@ -1732,15 +1813,16 @@ function debrief() {
 const HS = { open: false, all: false }, SIDE3 = [['A', 'Us'], ['B', 'Them'], ['C', 'Neither']];
 const canSides = () => !!(!D.demo && GOT && D.G && D.G.length && D.K.length);
 function huntSides() {
-  if (!HS.open) return ''; const gs = D.G, few = gs.filter((g, i) => i < 8 || g.side !== g.auto), show = HS.all ? gs.slice(0, 60) : few, moved = D.G.filter((g) => g.side !== g.auto).length;
-  return '<h3 id="hsH">Who is on which side?</h3><div class="dsub">The whole report is counted again, and the link keeps it. "Neither" stays out of both totals.</div><ul>' + show.map((g) => '<li class="' + g.side + '"><span class="dn"><b>' + E(g.name) + '</b><small>' + g.seen + (g.seen === 1 ? ' pilot' : ' pilots') + (g.lost ? ', lost ' + g.lost : '') + (g.first > 1.5 && g.first < 1e8 ? ', joined ' + clk(g.first) : '') + '</small></span><span class="s3" role="group" aria-label="' + E(g.name) + '">' + SIDE3.map(([k, t]) => '<button type="button" id="hs' + g.id + k + '" data-put="' + g.id + k + '" aria-pressed="' + (g.side === k) + '">' + t + '</button>').join('') + '</span></li>').join('') + '</ul>' +
+  if (!HS.open || D.corpView) return ''; const gs = D.G, few = gs.filter((g, i) => i < 8 || g.side !== g.auto), show = HS.all ? gs.slice(0, 60) : few, moved = D.G.filter((g) => g.side !== g.auto).length;
+  return '<h3 id="hsH">Who is on which side?</h3><div class="dsub">The whole report is counted again. "Neither" stays out of both totals.</div><div class="dsub hssave" id="hsSave" role="status">' + E(sidesText()) + '</div><ul>' + show.map((g) => '<li class="' + g.side + '"><span class="dn"><b>' + E(g.name) + '</b><small>' + g.seen + (g.seen === 1 ? ' pilot' : ' pilots') + (g.lost ? ', lost ' + g.lost : '') + (g.first > 1.5 && g.first < 1e8 ? ', joined ' + clk(g.first) : '') + '</small></span><span class="s3" role="group" aria-label="' + E(g.name) + '">' + SIDE3.map(([k, t]) => '<button type="button" id="hs' + g.id + k + '" data-put="' + g.id + k + '" aria-pressed="' + (g.side === k) + '">' + t + '</button>').join('') + '</span></li>').join('') + '</ul>' +
     '<div class="hrow">' + (gs.length > show.length || HS.all && gs.length > few.length ? '<button type="button" class="hb" id="hsAll" data-hs="all">' + (HS.all ? 'Show fewer' : 'Show all ' + Math.min(60, gs.length) + ' groups') + '</button>' : '') + (moved ? '<button type="button" class="hb" id="hsAuto" data-hs="auto">Back to automatic</button>' : '') + '<button type="button" class="hb pri" id="hsDone" data-hs="done">Done</button></div>';
 }
-function drawSides(focus) { const b = $('hsides'); if (!b) return; b.innerHTML = huntSides(); b.hidden = !HS.open; $('hsGo').setAttribute('aria-expanded', String(HS.open)); if (focus && $(focus)) $(focus).focus({ preventScroll: true }); }
+function drawSides(focus) { const b = $('hsides'); if (!b) return; b.innerHTML = huntSides(); b.hidden = !HS.open || !!D.corpView; $('hsGo').setAttribute('aria-expanded', String(HS.open)); if (focus && $(focus)) $(focus).focus({ preventScroll: true }); }
 function sidesClick(d) {
   if (d.put) { const id = +d.put.slice(0, -1), to = d.put.slice(-1); for (const [k] of SIDE3) { const b = $('hs' + id + k); if (b) b.setAttribute('aria-pressed', String(k === to)); } putGroup(id, to); return; } /* shown at once; the numbers follow */
-  if (d.hs === 'auto') { showSides([]); return; } if (d.hs === 'all') { HS.all = !HS.all; drawSides('hsAll'); return; }
-  HS.open = d.hs === 'open' || (d.hs === 'go' && !HS.open); if (!HS.open) HS.all = false; drawSides('hsGo'); if (HS.open || d.hs === 'done') $(HS.open ? 'hsides' : 'hunt').scrollIntoView({ block: 'start' });
+  if (d.who) { setCorp(d.who === 'corp'); return; } if (D.corpView) { HS.open = true; setCorp(false, true).then(() => { drawSides('hsGo'); if ($('hsides')) $('hsides').scrollIntoView({ block: 'start' }); }); sidesMay(); return; } /* sides are set on the whole fight */
+  if (d.hs === 'auto') { sidesSave(0); showSides([]); return; } if (d.hs === 'all') { HS.all = !HS.all; drawSides('hsAll'); return; }
+  HS.open = d.hs === 'open' || (d.hs === 'go' && !HS.open); if (!HS.open) HS.all = false; if (HS.open) sidesMay(); drawSides('hsGo'); if (HS.open || d.hs === 'done') $(HS.open ? 'hsides' : 'hunt').scrollIntoView({ block: 'start' });
 }
 function debToggle(key) { DEB[key] = !DEB[key]; const y = scrollY; $('hdeb').innerHTML = debrief(); const b = document.querySelector('[data-deb="' + key + '"]'); if (DEB[key]) scrollTo(0, y); if (b) b.focus({ preventScroll: DEB[key] }); }
 const HL = { a: 0, b: 1, tiles: [], last: null, sp: 1, W: 0, line: 0 };
@@ -2143,6 +2225,7 @@ async function start() {
   const code = new URLSearchParams(location.search).get('r');
   if (code) { ldShow(); $('banner').hidden = true; $('banner').textContent = 'Opening the report…'; $('chipMode').hidden = true;
     try { await openCode(code); } catch (e) { D = mkDemo(); derive(); showError(e && e.message ? e.message : String(e)); return; } }
+  if (/[?&]corp=1\b/.test(Q)) { CV.on = true; LOOK.hunt = true; showLook(); } /* 0.17.104: a link to our corporation alone opens in The hunt, for this page only */
   const q = new URLSearchParams(Q), rep = q.get('rep'), br = q.get('br'), zk = q.get('zk'), roam = q.get('roam');
   if (rep || br || zk || roam) {
     try { const k = 'nbo.rpt.busy', old = JSON.parse(sessionStorage.getItem(k) || 'null'); if (old && old.q === Q && Date.now() - old.t < 90000) LITE = true; sessionStorage.setItem(k, JSON.stringify({ q: Q, t: Date.now() })); } catch (_) {}
@@ -2153,7 +2236,8 @@ async function start() {
       D = await loadReal(rep ? 'rep' : br ? 'br' : roam ? 'roam' : 'zk', rep || br || roam || zk);
     } catch (e) { D = mkDemo(); derive(); showError(e && e.message ? e.message : String(e)); notBusy(); return; }
   } else { D = mkDemo(); }
-  const drawn = showData();
+  if (CODE && !D.demo && !!D.corpView !== /[?&]corp=1\b/.test(Q)) CODE = ''; /* this pilot looks at our corporation alone, the link did not: copying gives a link to what is on the screen */
+  corpAsked = corpWant(); const drawn = showData();
   if (LD.on) Promise.resolve(drawn).finally(() => ldDone()); /* The hunt draws itself a moment later: no empty page in between */
   if (!D.demo) hideLink().then(mapLink);
   Promise.resolve(drawn).finally(lootLater);

@@ -139,3 +139,5 @@ What each part does and why. Newest rules win over older lines.
   a fleet stood down by hand does not start again by itself while the EVE fleet is still open. Under 3 minutes a fleet is not counted.
 - 0.17.31: /camp, the named campaign: one at a time, a name, a first day, and a last day or a target (so many of a ship class, or billions of ISK). FC and
   Admin set it, every pilot of the corporation reads it. relay/campaign.js.
+- 0.17.32: /sides, who was on which side of a fight (open to read; FC and Admin set it at /r/n8rth/sides). A fight is known by its systems and its time, so
+  every link to it shows the same. Report links may end with &corp=1. relay/sides.js.

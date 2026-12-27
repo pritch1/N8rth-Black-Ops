@@ -9,6 +9,7 @@ import { Keys } from "./keys.js";
 import { LinkStore } from "./links.js";
 import { LocatorStore } from "./locator.js";
 import { ReportStore } from "./reports.js";
+import { SideStore } from "./sides.js";
 import { Roles } from "./roles.js";
 import { Send } from "./send.js";
 import { SharedStore } from "./shared.js";
@@ -55,6 +56,7 @@ class Core {
     if (path === "fb-add" || path === "fb-list" || path === "fb-del") return this.feedback(request, path); /* 0.17.7: only in "__feedback" */
     if (path === "card-put" || path === "card-get" || path === "card-img" || path === "card-list" || path === "card-del") return this.cards(request, path); /* 0.17.12: only in "__cards" */
     if (path === "link-put" || path === "link-get") return this.links(request, path); /* 0.17.17: only in "__links" */
+    if (path === "side-get" || path === "side-put") return this.sideStore(request, path); /* 0.17.32: only in "__sides" */
     if (path === "loc" || path.startsWith("loc-")) return this.locatorStore(request, path); /* 0.17.20: only in "__locator" */
     if (path === "seen-list") return this.out({ ok: true, ...(await this.seenList()) }); /* only asked by roles() above, after N8RTH said yes */
     if (path === "role-snap") { await this.load(); return this.out(this.roles()); } /* 0.17.19: only asked by other rooms (syncRoles), never from outside */
@@ -119,6 +121,7 @@ class Core {
     if (path === "fleetkey") return this.onFleetKey(ask);
     if (path === "fleet") return this.onFleet(ask);
     if (path === "att") return this.onAttend(ask); /* 0.17.30 */
+    if (path === "sides") return this.onSides(ask); /* 0.17.32 */
     if (path === "camp") return this.onCamp(ask); /* 0.17.31 */
     if (path === "rep") return this.onReport(ask);
     if (path === "alert") return this.onAlert(ask);
@@ -158,4 +161,4 @@ class Core {
     return this.out({ ok: true });
   }
 }
-export class Room extends LocatorStore(CardStore(LinkStore(ReportStore(FeedbackStore(SharedStore(Discord(Fleet(Attend(Campaign(Send(Keys(Roles(Core))))))))))))) {}
+export class Room extends LocatorStore(CardStore(LinkStore(ReportStore(FeedbackStore(SharedStore(Discord(Fleet(Attend(Campaign(SideStore(Send(Keys(Roles(Core)))))))))))))) {}
