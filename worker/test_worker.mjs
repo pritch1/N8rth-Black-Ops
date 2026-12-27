@@ -139,11 +139,12 @@ const call = async (p, init = {}) => { const q = new Request('https://x' + p, in
 let a = await call('/api/v1/summary', { headers: { Origin: 'https://pritch1.github.io' } });
 check('summary is served from the cache row, CORS for the site', a.s === 200 && a.j.killsLastHour === 12 && a.j.killmails.length === 12 && a.h.get('access-control-allow-origin') === 'https://pritch1.github.io');
 { const d = await call('/api/v1/summary', { headers: { Origin: 'https://north-black-ops-dev.northblackops.workers.dev' } }), e = await call('/api/v1/summary', { headers: { Origin: 'https://evil.example' } });
-  check('0.17.9: the test page and any other site get the main address back', d.h.get('access-control-allow-origin') === 'https://pritch1.github.io' && e.h.get('access-control-allow-origin') === 'https://pritch1.github.io');
+  check('0.17.9: the test page and any other site get the main address back', d.h.get('access-control-allow-origin') === 'https://northblackops.com' && e.h.get('access-control-allow-origin') === 'https://northblackops.com');
+  check('0.17.18: our own address, and for now the one of before, for pages still open there', (await call('/api/v1/summary', { headers: { Origin: 'https://northblackops.com' } })).h.get('access-control-allow-origin') === 'https://northblackops.com' && (await call('/api/v1/summary', { headers: { Origin: 'https://pritch1.github.io' } })).h.get('access-control-allow-origin') === 'https://pritch1.github.io');
   env.PAGE_URL = 'https://north-black-ops-dev.northblackops.workers.dev/'; const t = await call('/api/v1/summary', { headers: {} }); delete env.PAGE_URL;
   check('...a server set up for the test page answers that page', t.h.get('access-control-allow-origin') === 'https://north-black-ops-dev.northblackops.workers.dev');
   const l = await call('/api/v1/summary', { headers: { Origin: 'http://localhost:8080' } });
-  check('0.17.5: a localhost page is not told it may read (same as the relay, S9)', l.h.get('access-control-allow-origin') === 'https://pritch1.github.io'); }
+  check('0.17.5: a localhost page is not told it may read (same as the relay, S9)', l.h.get('access-control-allow-origin') === 'https://northblackops.com'); }
 const s0 = stmts; await call('/api/v1/summary'); await call('/api/v1/intelligence'); await call('/api/v1/intelligence');
 check('repeat API calls within 30 s hit memory, not D1 (at most 1 query for the new intel route)', stmts - s0 <= 1, 'queries=' + (stmts - s0));
 await W.collectEsi(DB);
@@ -226,7 +227,7 @@ const bj = await bad.json(); check('a server error does not echo its message', b
   check('nobody puts a recording in without a pass, or with one this server was not told of', (await put(K + '/jarvis.mp3', mp3, '')).s === 403 && (await put(K + '/jarvis.mp3', mp3)).s === 403 && box.size === 0);
   box.set('p:' + sha, '1'); r = await put(K + '/jarvis.mp3', mp3); check('with a pass: the sound is kept, and forgotten after 200 days', r.s === 200 && r.j.bytes === 5000 && ttl.get('s:' + K + ':jarvis') === 200 * 86400);
   r = await put(K, JSON.stringify(words)); check('...and its words with their times', r.s === 200 && r.j.voices.join() === 'jarvis' && ttl.get('v:' + K) === 200 * 86400);
-  r = await go(K); check('the page reads them back', JSON.stringify(r.j.voices) === JSON.stringify(words) && r.h.get('access-control-allow-origin') === 'https://pritch1.github.io');
+  r = await go(K); check('the page reads them back', JSON.stringify(r.j.voices) === JSON.stringify(words) && r.h.get('access-control-allow-origin') === 'https://northblackops.com');
   { const two = { friday: words.jarvis }; r = await put(K, JSON.stringify(two)); r = await go(K); check('another presenter comes in later: the first one stays', Object.keys(r.j.voices).sort().join() === 'friday,jarvis'); box.set('v:' + K, JSON.stringify(words)); }
   r = await go(K + '/jarvis.mp3'); check('the whole sound', r.s === 200 && r.b.equals(mp3) && r.h.get('content-type') === 'audio/mpeg' && r.h.get('accept-ranges') === 'bytes');
   const range = (x) => go(K + '/jarvis.mp3', { headers: { Range: x } }); r = await range('bytes=0-1'); check('in pieces, as an iPhone asks for it', r.s === 206 && r.b.length === 2 && r.h.get('content-range') === 'bytes 0-1/5000');
