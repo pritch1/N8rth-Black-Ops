@@ -33,7 +33,7 @@ const files = (dir) => fs.readdirSync(path.join(ROOT, dir)).filter((f) => /^\w+\
 const mods = (dir) => [...files(dir).sort((a) => (a.path.endsWith('/index.js') ? -1 : 1)), ...files('server')]; /* the start file goes first */
 const vars = { CLIENT_IDS: 'client123' };
 /* Miniflare refuses a request with a foreign Origin; this small worker in front puts our page's Origin on, then calls the server like Cloudflare does */
-const FRONT = 'export default { fetch(r, env) { const h = new Headers(r.headers), to = h.get("X-To"); h.delete("X-To"); h.set("Origin", "https://pritch1.github.io"); return env[to].fetch(new Request(r.url, { method: r.method, headers: h, body: r.body })); } };';
+const FRONT = 'export default { fetch(r, env) { const h = new Headers(r.headers), to = h.get("X-To"); h.delete("X-To"); h.set("Origin", "https://northblackops.com"); return env[to].fetch(new Request(r.url, { method: r.method, headers: h, body: r.body })); } };';
 const STORE = fs.mkdtempSync(path.join(os.tmpdir(), 'nbo-engine-')); /* kept between the two starts below, like Cloudflare keeps it when a server copy is replaced */
 const start = () => new Miniflare({ durableObjectsPersist: STORE, workers: [
   { name: 'front', modules: [{ type: 'ESModule', path: 'front.js', contents: FRONT }], compatibilityDate: DATE, serviceBindings: { relay: 'relay', intel: 'intel', probe: 'probe' } },
