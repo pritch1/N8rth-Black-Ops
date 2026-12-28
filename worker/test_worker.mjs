@@ -150,7 +150,7 @@ check('repeat API calls within 30 s hit memory, not D1 (at most 1 query for the 
 await W.collectEsi(DB);
 a = await call('/api/v1/esi'); check('hourly ESI snapshot stored and served', a.j.kills.length === 1 && a.j.sov[0].alliance_id === 99);
 a = await call('/api/v1/history'); check('history served (small top-150 rows), full snapshot kept for PULSE', a.j.history.length === 1 && !!sq.prepare("SELECT 1 FROM collector_state WHERE key LIKE 'esi_full:%'").get());
-a = await call('/api/v1/reports', { headers: { Authorization: 'Bearer secret-token' } }); check('0.17.20: the old address for reports by script is gone, with or without its secret', a.s === 401 && !/report/.test(JSON.stringify(a.j)));
+env.INTEL_REPORT_TOKEN = 'secret-token'; a = await call('/api/v1/reports', { headers: { Authorization: 'Bearer secret-token' } }); delete env.INTEL_REPORT_TOKEN; check('0.17.20: the old address for reports by script is gone, even with its secret', a.s === 401 && a.j.error === 'login' && !sq.prepare("SELECT 1 FROM sqlite_master WHERE name='intel_reports'").get());
 a = await call('/api/v1/nope'); check('unknown path 404', a.s === 404);
 sq.prepare('INSERT INTO kill_min VALUES(?,?,?)').run(minute - 8 * 1440, 1, '[]');
 await W.prune(DB, minute); check('prune removes batches older than 7 days', sq.prepare('SELECT COUNT(*) n FROM kill_min').get().n === 2);

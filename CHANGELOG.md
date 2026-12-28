@@ -1,6 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
-0.17.109 | 2026-12-28 | Safer: the page talks to our two servers at our own address, where floods can be slowed down; no other website can show our page inside its own; the Discord webhook is kept encrypted. Nothing looks different.
+0.17.109 | 2026-12-28 | Safer: the page talks to our two servers at our own address, where rules can stand in front of them; no other website can show our page inside its own; the Discord webhook is kept encrypted. Nothing looks different.
 0.17.108 | 2026-12-28 | Battle reports: "Add context". A pilot of the corporation who is logged in can say what the night was about, a vigil, a brawl for fun, and pick a presenter. The story is written from that and from the kills, checked, and then stands in the report for everyone who opens that fight. Text only.
 0.17.107 | 2026-12-28 | The preview of the map link in Discord shows the landing page with its words readable, not in runes.
 0.17.106 | 2026-12-28 | One logo everywhere: the REPORT page and the battle reports show the same logo and name as the map, our corp logo from EVE itself.
