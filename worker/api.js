@@ -32,8 +32,8 @@ async function campaignCount(env) {
 }
 async function oldDays(db, corp) { const o = JSON.parse(await stateGet(db, "campaign-old") || "null"); return o && o.corp === corp ? o.days : []; }
 const PODS = [670, 33328]; /* 0.17.21: of pods also the dearest one is told, as the last number of their rows */
-function addUp(rows, key) { /* [...key, how many, ISK], and for a pod the ISK of the dearest */
-  const m = new Map(); for (const x of rows) { const k = key(x), id = k.join(), e = m.get(id); if (e) { e[4] += x.n; e[5] += x.isk; if (e.length > 6) e[6] = Math.max(e[6], Math.round(x.top || 0)); } else m.set(id, [...k, x.n, x.isk, ...(PODS.includes(k[2]) ? [Math.round(x.top || 0)] : [])]); }
+function addUp(rows, key) { /* [...key, how many, ISK], and for a pod the ISK of the dearest; null = not known (days put away before 0.17.21) */
+  const m = new Map(); for (const x of rows) { const k = key(x), id = k.join(), e = m.get(id); if (e) { e[4] += x.n; e[5] += x.isk; if (e.length > 6) e[6] = e[6] === null || x.top == null ? null : Math.max(e[6], Math.round(x.top)); } else m.set(id, [...k, x.n, x.isk, ...(PODS.includes(k[2]) ? [x.top == null ? null : Math.round(x.top)] : [])]); }
   for (const e of m.values()) e[5] = Math.round(e[5]); return [...m.values()];
 }
 /* 0.17.17: the kills behind one counter of the campaign: of these ship types, killed (loss=0) or lost (loss=1), by our corporation or the whole alliance; the newest 400.
@@ -52,10 +52,11 @@ async function killList(env, db, q) {
     if (await listRows(db, LIST_GUESS) > LIST_ROWS_DAY) { mine[1] = 0; await listRows(db, -LIST_GUESS); throw no(3600); } /* no writes left today: this fails, and nothing is read */
     const own = Number(env.TRACK_CORP || TRACK_CORP), side = corp ? own : (await trackAlliance(db)) || 0, ours = "json_extract(value,'$[" + (corp ? 1 : 2) + "]')=" + side;
     const pil = "json_array(json_extract(value,'$[0]'),json_extract(value,'$[3]'),json_extract(value,'$[4]'),json_extract(value,'$[5]')) AS p FROM json_each(our_kill.data,'$.a')";
+    const which = "t>=? AND t<? AND loss=? AND json_extract(data,'$.v[3]') IN (" + ids.join() + ")" + (corp ? loss ? " AND json_extract(data,'$.v[1]')=" + own : " AND instr(data,'," + own + ",')>0" : ""); /* by worth: the 400 are chosen first, so that only their pilots are read */
     const r0 = await db.prepare("SELECT id,t,sys,isk,json_extract(data,'$.n') AS n,json_extract(data,'$.v') AS v,(SELECT json_group_array(json(p)) FROM (SELECT " + pil +
       (loss ? " ORDER BY json_extract(value,'$[5]') DESC,json_extract(value,'$[4]') DESC LIMIT 6" : " WHERE " + ours + " ORDER BY json_extract(value,'$[4]') DESC LIMIT 40") + ")) AS a," +
       (loss ? "json_array(0,0)" : "(SELECT json_array(COUNT(*),COALESCE(SUM(json_extract(value,'$[4]')),0)) FROM json_each(our_kill.data,'$.a') WHERE " + ours + ")") + " AS o" +
-      " FROM our_kill WHERE t>=? AND t<? AND loss=? AND json_extract(data,'$.v[3]') IN (" + ids.join() + ")" + (corp ? loss ? " AND json_extract(data,'$.v[1]')=" + own : " AND instr(data,'," + own + ",')>0" : "") + (dear ? " ORDER BY isk DESC LIMIT 400" : " ORDER BY t DESC LIMIT 400")).bind(a, b, loss).all(), rows = r0.results || [];
+      " FROM our_kill WHERE " + (dear ? "id IN (SELECT id FROM our_kill WHERE " + which + " ORDER BY isk DESC LIMIT 400) ORDER BY isk DESC" : which + " ORDER BY t DESC LIMIT 400")).bind(a, b, loss).all(), rows = r0.results || [];
     const text = '{"from":' + a + ',"to":' + b + ',"kills":[' + rows.map((r) => "[" + [r.id, r.t, r.sys, Math.round(r.isk), r.n || 0, r.v, r.a, r.o].join() + "]").join() + "]}";
     mine[1] = +(r0.meta && r0.meta.rows_read) || rows.length; try { await listRows(db, mine[1] - LIST_GUESS); await stateSet(db, key, Date.now() + "|" + text); } catch (e) { fault("lists", e); } return text; /* no writes left today: this copy still remembers it */
   } };
