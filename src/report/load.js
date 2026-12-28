@@ -7,7 +7,7 @@ async function loadReal(kind, arg) {
   SH = { groups: sj.groups, byId: new Map(sj.ships.map((s) => [s[0], { name: s[1], group: sj.groups[s[3]] || '', flags: s[4] }])) };
   const relay = (CFG.relayUrl || '').replace(/\/$/, '');
   let roamIds = null, neutral = false, brArg = null, raw = [], t0 = 0, t1 = 0, fleet = null, sysIds = [], ours = 0, meta = null, notes = [];
-  const oldNote = (t) => { if (t < Date.now() / 1000 - 90 * 86400) notes.push('older than 90 days: only the kills with our corp on them are still kept'); };
+  const oldNote = (t) => { if (t < Date.now() / 1000 - 90 * 86400) notes.push('older than 90 days: of our own record only the kills with our corp on them are left'); };
   if (kind === 'rep') {
     if (!relay) throw new Error('no relay is set on this copy of the page');
     let rep; try { rep = await jget(relay + '/rep/' + arg); } catch (e) { throw new Error(e.status === 404 ? 'that report does not exist, or is older than 90 days' : 'the relay answered ' + (e.status || 'nothing')); }
