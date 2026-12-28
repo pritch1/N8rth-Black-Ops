@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-build-version" content="0.17.109">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hYFHRPCyVSOs+8B3NFqErTArpd4t+bpHZZ+1EBqIAE0='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://go.northblackops.com https://intel.northblackops.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-build-version" content="0.17.110">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EC/yYEORhECwoMr9SwPP95yb8Y5ILaimWV/jSoyCXrY='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://go.northblackops.com https://intel.northblackops.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS · Our hunts</title>
 <!-- 0.17.45: link preview for Discord and others (the picture is a fixed drawing, build-card.jpg) -->
 <meta name="description" content="Pick a fight, check the systems and times, and get a battle report link: both sides, a minute-by-minute timeline and a replay.">
@@ -183,6 +183,13 @@ body.look-hunt main.wrap{max-width:1440px;padding-left:0;padding-right:0}body.lo
 #hunt .cl{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:12px}#hunt .cl li{display:grid}#hunt .cl button{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-start;min-height:112px;padding:10px 12px;border:0;background:#1a2124;text-align:left;color:#b4c0c6}#hunt .cl button:hover{background:#21343c}
 #hunt .cl .n{font:800 44px/.95 var(--cond);color:var(--us);font-variant-numeric:tabular-nums}#hunt .cl .c{margin-top:4px;font:700 18px/1.1 var(--cond);color:var(--hi)}#hunt .cl .x{color:var(--them);font-size:16px;line-height:1.25}
 #hunt .cl .ic{position:absolute;right:-8px;top:-6px;width:74px;height:74px;background:#fff;opacity:.2;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
+#hunt .cl .xs{display:flex;flex-wrap:wrap;gap:0 8px;margin-top:2px;font-size:16px;line-height:1.25}#hunt .cl .v{color:#d5dde2}
+#hunt #campAll{width:100%;min-height:52px;margin-top:12px;font-size:20px}#hunt #campAll[hidden],#hunt .mn[hidden]{display:none}
+/* the small tiles */
+#hunt .mn{grid-template-columns:repeat(8,minmax(0,1fr));margin-top:4px}#hunt .mn button{min-height:86px;padding:7px 7px 6px}#hunt .mn .n{font-size:27px;line-height:1}#hunt .mn .c{margin-top:3px;font-size:14.5px;line-height:1.08}#hunt .mn .xs{gap:0 6px;font-size:13.5px}#hunt .mn .x{font-size:inherit}#hunt .mn .ic{right:0;top:0;width:40px;height:40px;opacity:.55}
+/* the pods */
+#hunt .pd{grid-column:span 3}#hunt .pd button{flex-direction:row;align-items:center;justify-content:space-between;gap:10px;min-height:112px;padding:8px 14px 8px 12px}#hunt .pd.gold button{background:linear-gradient(100deg,#1a2124 25%,#33291a 62%,#1a2124)}#hunt .pl,#hunt .pr{display:flex;flex-direction:column}#hunt .pr{text-align:right;font-size:15px;line-height:1.3}#hunt .pr b{font:800 38px/1 var(--cond);color:var(--us)}#hunt .gd{color:var(--gold)}
+#hunt .pp{position:relative;flex:0 0 150px;height:104px;margin:0 -8px}#hunt .pp img{position:absolute;left:0;top:-4px;width:84px;height:84px;object-fit:contain;filter:brightness(1.5)}#hunt .pp img.g{left:auto;right:0;top:auto;bottom:-5px;width:106px;height:106px;filter:drop-shadow(-6px 2px 8px rgba(0,0,0,.6))}#hunt .pp.one img{left:22px;top:-2px;width:106px;height:106px}
 /* the biggest hunt */
 #hunt .hero{position:relative;overflow:hidden;min-height:400px;display:flex;flex-direction:column;justify-content:flex-end;padding:20px 40px 24px}#hunt .hero[hidden]{display:none}#hunt .hero .fac img:not(.fb){object-fit:contain;object-position:70% 20%}#hunt .hero .sh{position:absolute;inset:0;background:linear-gradient(rgba(13,13,13,.1) 18%,rgba(13,13,13,.55) 42%,rgba(13,13,13,.94) 74%)}#hunt .hero>div:not(.sh){position:relative}#hunt .hero .k{font:700 23px var(--cond);color:var(--gold)}#hunt .hero h2{font-size:52px}#hunt .hero .hwhen{text-align:left}#hunt .hero .hscore{justify-content:flex-start;font-size:92px;gap:16px}#hunt .hero .r{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;margin:8px 0 16px}#hunt .hero .r>div:last-child{text-align:right}#hunt .hero .vi{font:800 40px/1 var(--cond);color:var(--hi)}
 /* the lists */
@@ -209,10 +216,11 @@ body.look-hunt main.wrap{max-width:1440px;padding-left:0;padding-right:0}body.lo
 #hunt .trow{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:4px;padding:8px 8px 8px 14px;background:#1a2124}#hunt .trow .t{flex:1;min-width:112px;font:800 32px/1 var(--cond);color:var(--hi)}#hunt .trow small{display:block;margin-bottom:3px;font:500 16px "NBO Barlow",sans-serif;color:#b4c0c6}#hunt .trow .hb{padding:0 11px;font-size:18px}
 #hunt .sides{padding:12px 14px;background:#1a2124}#hunt .sw{display:flex;gap:12px;margin-top:16px;padding:12px 14px;background:#1a2124;cursor:pointer}#hunt .sw input{flex:none;width:24px;height:24px;margin:0;accent-color:#5fb4d6}#hunt .sw small{display:block;color:#b4c0c6;font-size:15px}
 #hunt .found{margin-top:12px}#hunt .found b{color:var(--us)}#hunt .found i{font-style:normal;color:var(--them)}
+@media (max-width:1020px){#hunt .cl:not(.mn) .c{font-size:16.5px}#hunt .mn{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media (max-width:760px){
 #hunt .kc .kp{height:300px}.bar0{gap:8px;padding:5px 10px 5px 14px}.bar0 h1{font-size:14.5px;letter-spacing:.03em}.bar0 nav>*{padding:0 11px;font-size:16px}
 #hunt .camp{padding:14px 14px 26px}#hunt .chh h2{font-size:40px}#hunt .chh .row2 button{padding:0 11px;font-size:18px}#hunt .ptabs button{font-size:18px}#hunt .camp .hscore{font-size:84px}#hunt .camp .hscore.xl{font-size:66px}
-#hunt .cl{grid-template-columns:repeat(3,minmax(0,1fr))}#hunt .cl button{min-height:104px;padding:9px 9px 8px}#hunt .cl .n{font-size:38px}#hunt .cl .c{font-size:16.5px;overflow-wrap:anywhere}#hunt .cl .ic{width:60px;height:60px}#hunt .goal b{font-size:62px}#hunt .goal strong{font-size:24px}
+#hunt .cl{grid-template-columns:repeat(3,minmax(0,1fr))}#hunt .cl button{min-height:104px;padding:9px 9px 8px}#hunt .cl .n{font-size:38px}#hunt .cl .c{font-size:16.5px;overflow-wrap:anywhere}#hunt .cl .ic{width:60px;height:60px}#hunt .mn{grid-template-columns:repeat(4,minmax(0,1fr))}#hunt .mn button{min-height:84px;padding:7px 7px 6px}#hunt .mn .n{font-size:27px}#hunt .mn .c{font-size:14.5px}#hunt .mn .ic{width:40px;height:40px}#hunt .pd button{min-height:128px}#hunt .goal b{font-size:62px}#hunt .goal strong{font-size:24px}
 #hunt .hero{padding:16px 14px 20px;min-height:430px}#hunt .hero h2{font-size:42px}#hunt .hero .hscore{font-size:84px}#hunt .hero .r{margin-bottom:12px}
 #hunt .hunts,#hunt .ways,#hunt .pg,#hunt section.f{padding-left:14px;padding-right:14px}#hunt .ph h2{font-size:38px}#hunt .ph b{font-size:32px}#hunt .pg .card{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);min-height:230px}#hunt .card .v{font-size:50px}
 #hunt .camp.wait .nums{min-height:640px}
@@ -236,6 +244,8 @@ body.look-hunt main.wrap{max-width:1440px;padding-left:0;padding-right:0}body.lo
       <div class="goal" id="campGoal" hidden><b id="goalN"></b><div><strong id="goalT"></strong><span id="goalS"></span></div><i aria-hidden="true"><i id="goalB"></i></i></div>
       <h3 id="campClsH">What we killed</h3>
       <ul class="cl" id="campCls" aria-labelledby="campClsH"></ul>
+      <button class="hb" id="campAll" type="button" aria-controls="campMore" aria-expanded="false" hidden></button>
+      <ul class="cl mn" id="campMore" aria-label="The other ship types" hidden></ul>
       <div class="hnote" id="campNote" hidden></div>
     </div>
   </section>
@@ -266,7 +276,7 @@ body.look-hunt main.wrap{max-width:1440px;padding-left:0;padding-right:0}body.lo
         <div class="hrow"><button class="hb pri" id="zkgo" type="button">Open</button></div>
         <div class="hnote">Links from br.evetools.org cannot be read: their site does not allow it.</div>
       </div>
-      <div class="hnote">v0.17.109</div>
+      <div class="hnote">v0.17.110</div>
     </div>
   </section>
 </div>
@@ -453,25 +463,35 @@ async function onRange() {
 }
 const zkParse = (str) => { str = String(str || ''); const k = /zkillboard\.com\/kill\/(\d{3,12})/.exec(str) || /^k(\d{3,12})$/.exec(str); if (k) return 'k' + k[1]; const m = /(\d{8})\D+(\d{12})\b/.exec(str); return m ? m[1] + '-' + m[2] : null; };
 function pasteGo() { const z = zkParse($('zkin').value), x = $('zkErr'); x.hidden = true; if (!z) { x.hidden = false; x.textContent = 'That is not a zKillboard link. Use a related link (zkillboard.com/related/30003978/202612132000/) or a single kill link (zkillboard.com/kill/140467806/).'; return; } location.href = 'report.html?zk=' + z; }
-const CLASSES = [ /* key, name, one, EVE's class symbol, EVE's own ship groups */
+const CLASSES = [ /* key, name, one, EVE's class symbol, EVE's own ship groups. The first twelve can be the target of a campaign: the relay knows these keys */
   ['blops', 'Black Ops', 'Black Ops', 'battleship', 'Black Ops'], ['bomber', 'Bombers', 'bomber', 'frigate', 'Stealth Bomber'], ['recon', 'Recons', 'recon', 'cruiser', 'Force Recon Ship', 'Combat Recon Ship'],
   ['dread', 'Dreadnoughts', 'dreadnought', 'capital', 'Dreadnought', 'Lancer Dreadnought'], ['carrier', 'Carriers', 'carrier', 'supercapital', 'Carrier'], ['fax', 'Force Auxiliaries', 'Force Auxiliary', 'fax', 'Force Auxiliary'],
   ['super', 'Supercarriers', 'supercarrier', 'supercarrier', 'Supercarrier'], ['titan', 'Titans', 'Titan', 'titan', 'Titan'], ['rorqual', 'Rorquals', 'Rorqual', 'industrialcommand', 'Capital Industrial Ship'],
-  ['freighter', 'Freighters', 'freighter', 'freighter', 'Freighter'], ['jf', 'Jump Freighters', 'Jump Freighter', 'freighter', 'Jump Freighter'], ['hauler', 'Haulers', 'hauler', 'industrial', 'Hauler', 'Blockade Runner', 'Deep Space Transport']];
+  ['freighter', 'Freighters', 'freighter', 'freighter', 'Freighter'], ['jf', 'Jump Freighters', 'Jump Freighter', 'freighter', 'Jump Freighter'], ['hauler', 'Haulers', 'hauler', 'industrial', 'Hauler', 'Blockade Runner', 'Deep Space Transport'],
+  ['marauder', 'Marauders', 'marauder', 'battleship', 'Marauder'], ['bs', 'Battleships', 'battleship', 'battleship', 'Battleship'], ['command', 'Command Ships', 'command ship', 'battlecruiser', 'Command Ship'],
+  ['abc', 'Attack Battlecruisers', 'attack battlecruiser', 'battlecruiser', 'Attack Battlecruiser'], ['bc', 'Battlecruisers', 'battlecruiser', 'battlecruiser', 'Combat Battlecruiser'], ['t3c', 'Strategic Cruisers', 'strategic cruiser', 'cruiser', 'Strategic Cruiser'],
+  ['hac', 'Heavy Assault Cruisers', 'heavy assault cruiser', 'cruiser', 'Heavy Assault Cruiser'], ['hic', 'Heavy Interdictors', 'heavy interdictor', 'cruiser', 'Heavy Interdiction Cruiser'], ['logi', 'Logistics', 'logistics cruiser', 'cruiser', 'Logistics'],
+  ['cruiser', 'Cruisers', 'cruiser', 'cruiser', 'Cruiser', 'Flag Cruiser'], ['dictor', 'Interdictors', 'interdictor', 'destroyer', 'Interdictor'], ['cd', 'Command Destroyers', 'command destroyer', 'destroyer', 'Command Destroyer'],
+  ['t3d', 'Tactical Destroyers', 'tactical destroyer', 'destroyer', 'Tactical Destroyer'], ['destroyer', 'Destroyers', 'destroyer', 'destroyer', 'Destroyer'], ['covops', 'Covert Ops', 'covert ops', 'frigate', 'Covert Ops'],
+  ['ceptor', 'Interceptors', 'interceptor', 'frigate', 'Interceptor'], ['af', 'Assault Frigates', 'assault frigate', 'frigate', 'Assault Frigate'], ['eaf', 'Electronic Attack Ships', 'electronic attack ship', 'frigate', 'Electronic Attack Ship'],
+  ['logifrig', 'Logistics Frigates', 'logistics frigate', 'frigate', 'Logistics Frigate'], ['expfrig', 'Expedition Frigates', 'expedition frigate', 'frigate', 'Expedition Frigate'], ['frigate', 'Frigates', 'frigate', 'frigate', 'Frigate', 'Prototype Exploration Ship'],
+  ['corvette', 'Corvettes', 'corvette', 'rookie', 'Corvette'], ['mining', 'Mining Ships', 'mining ship', 'miningbarge', 'Mining Barge', 'Exhumer', 'Industrial Command Ship', 'Expedition Command Ship'], ['shuttle', 'Shuttles', 'shuttle', 'shuttle', 'Shuttle'],
+  ['pod', 'Pods', 'pod', 'capsule', 'Capsule']];
+const GOALS = CLASSES.slice(0, 12), POD_I = CLASSES.length - 1, GOLDPOD = 33328, BIG = 9, SHORT = { eaf: 'Electronic Attack', abc: 'Attack BCs', cd: 'Command Destr.', t3d: 'Tactical Destr.' }; /* GOLDPOD: the pod of somebody with the golden implants (Genolution Auroral). BIG: how many classes get a large tile */
 const lower = (c, n) => (n === 1 ? c[2] : /^(Black|Force|Titan|Rorq|Jump)/.test(c[1]) ? c[1] : c[1].toLowerCase()), whatName = (w, n) => (w === 'isk' ? 'billion ISK' : lower(CLASSES.find((c) => c[0] === w) || CLASSES[0], n));
 const ALLI_FROM = 1797292800; /* 15 December 2026: before it only our corporation's kills were collected */
 const DAY = 86400, dayNo = (s) => Date.parse(s + 'T00:00:00Z') / 1000 / DAY, today = () => Math.floor(Date.now() / 1000 / DAY), isoDay = (n) => new Date(n * DAY * 1000).toISOString().slice(0, 10), dayText = (s) => longDay(dayNo(s) * DAY);
 /* camp: the named campaign or null; edit: may this pilot set it; own: its counters; data: the counters of 7, 30 and 90 days; per: 'c' (the campaign), 7, 30 or 90 */
-const CP = { data: null, own: null, camp: null, edit: false, who: 'corp', per: 30, busy: true };
+const CP = { data: null, own: null, camp: null, edit: false, who: 'corp', per: 30, busy: true, all: false }; /* all: every class is shown */
 const campKey = () => (CP.camp ? CP.camp.name + CP.camp.from : '');
 function campChoice() { /* what was looked at last; a campaign that is new here comes first */
   let o = {}; try { o = JSON.parse(localStorage.getItem('nbo.camp') || '{}') || {}; } catch (_) { /* storage blocked */ }
   CP.who = o.who === 'alli' ? 'alli' : 'corp'; CP.per = [7, 30, 90].includes(o.per) ? o.per : [7, 90].includes(o.days) ? o.days : 30; if (CP.camp && (o.per === 'c' || o.c !== campKey())) CP.per = 'c';
 }
 function campKeep() { try { localStorage.setItem('nbo.camp', JSON.stringify({ who: CP.who, per: CP.per, c: campKey() })); } catch (_) { /* storage blocked */ } }
-function campSum(per, who) { /* {k, l} ships, pods and ISK, and per class [killed, lost, ISK killed, ISK lost] */
-  const age = { 7: 0, 30: 1, 90: 2 }[per], z = () => ({ n: 0, pods: 0, isk: 0 }), s = { k: z(), l: z(), cls: CLASSES.map(() => [0, 0, 0, 0]) }, rows = (per === 'c' ? CP.own && CP.own.rows : CP.data && CP.data.rows) || [];
-  for (const [a, loss, ship, mine, n, isk] of rows) { if (a > age || (who === 'corp' && !mine)) continue; const g = (SHIPS.get(+ship) || [])[1], t = loss ? s.l : s.k; t.isk += isk; if (g === 'Capsule') t.pods += n; else if (g) t.n += n; /* structures and the like: their ISK only */ const i = CLASSES.findIndex((c) => c.indexOf(g, 4) > 0); if (i >= 0) { s.cls[i][loss ? 1 : 0] += n; s.cls[i][loss ? 3 : 2] += isk; } }
+function campSum(per, who) { /* {k, l} ships, pods and ISK, and per class [killed, lost, ISK killed, ISK lost]; gold: golden pods killed; top: the dearest pod killed (null: not known, from an older server or for days put away long ago) */
+  const age = { 7: 0, 30: 1, 90: 2 }[per], z = () => ({ n: 0, pods: 0, isk: 0 }), s = { k: z(), l: z(), cls: CLASSES.map(() => [0, 0, 0, 0]), gold: 0, top: 0 }, rows = (per === 'c' ? CP.own && CP.own.rows : CP.data && CP.data.rows) || [];
+  for (const [a, loss, ship, mine, n, isk, top] of rows) { if (a > age || (who === 'corp' && !mine)) continue; const g = (SHIPS.get(+ship) || [])[1], t = loss ? s.l : s.k; t.isk += isk; if (g === 'Capsule') { t.pods += n; if (!loss) { if (s.top !== null) s.top = top == null ? null : Math.max(s.top, top); if (+ship === GOLDPOD) s.gold += n; } } else if (g) t.n += n; /* structures and the like: their ISK only */ const i = CLASSES.findIndex((c) => c.indexOf(g, 4) > 0); if (i >= 0) { s.cls[i][loss ? 1 : 0] += n; s.cls[i][loss ? 3 : 2] += isk; } }
   return s;
 }
 const campDates = () => { const c = CP.camp, now = today(); return dayNo(c.from) > now ? 'Starts on ' + dayText(c.from) : c.to ? dayText(c.from) + ' to ' + dayText(c.to) : 'Since ' + dayText(c.from); };
@@ -482,6 +502,30 @@ function goalRender() { /* the countdown: days left, or what is still to go. Alw
   else { const isk = c.what === 'isk', sum = campSum('c', 'corp'), done = isk ? Math.floor(sum.k.isk / 1e9) : sum.cls[Math.max(0, CLASSES.findIndex((x) => x[0] === c.what))][0]; n = Math.max(0, c.goal - done); t = n ? whatName(c.what, n) + ' to go' : 'Target reached'; s = count(done) + ' of ' + count(c.goal) + (n ? '' : ' ' + whatName(c.what, c.goal)) + ' down' + (CP.who === 'alli' ? ' by our corp' : ''); p = done / c.goal; }
   $('goalN').textContent = count(n); $('goalT').textContent = t; $('goalS').textContent = s; $('goalB').style.width = 100 * Math.max(0, Math.min(1, p)) + '%';
 }
+/* ---------- 0.17.110: what we killed, every class ---------- */
+function tileOrder(cls) { /* the owner's rule (28 Dec 2026): the most ISK destroyed first, then the most ships; a titan or supercarrier we killed always comes first and pushes out the last. [large tiles, the others]; a class we only lost never gets a large one */
+  const top = (i) => (cls[i][0] ? ['titan', 'super'].indexOf(CLASSES[i][0]) + 1 || 3 : 3), l = CLASSES.map((_, i) => i).filter((i) => i !== POD_I && (cls[i][0] || cls[i][1])).sort((a, b) => top(a) - top(b) || cls[b][2] - cls[a][2] || cls[b][0] - cls[a][0] || cls[b][1] - cls[a][1] || a - b), big = l.filter((i) => cls[i][0]).slice(0, BIG);
+  return [big, l.filter((i) => !big.includes(i))];
+}
+function tile(i, v, small) { /* v: [killed, lost, ISK killed]. The symbol is a mask, so it takes any colour */
+  const c = CLASSES[i], li = mk('li'), b = mk('button'), ic = mk('span', 'ic'), x = mk('span', 'xs'); b.type = 'button'; b.dataset.c = c[0]; ic.style.setProperty('--m', 'url("art/c' + c[3] + '.png")'); ic.setAttribute('aria-hidden', 'true');
+  const name = mk('span', 'c', small && SHORT[c[0]] || c[1]); if (small && SHORT[c[0]]) b.setAttribute('aria-label', count(v[0]) + ' ' + c[1] + (v[2] >= 5e5 ? ', ' + iskBig(v[2]) : '') + (v[1] ? ', ' + count(v[1]) + ' lost' : ''));
+  if (v[2] >= 5e5) x.append(mk('span', 'v', iskBig(v[2]))); if (v[1]) x.append(mk('span', 'x', count(v[1]) + ' lost')); b.append(ic, mk('span', 'n', count(v[0])), name); if (x.firstChild) b.append(x);
+  b.addEventListener('click', () => klOpen(i, !v[0])); li.append(b); return li;
+}
+function podTile(s) { /* pods are no ships, but a dear one is a trophy: always in view. The golden one stands in front when we killed one in this time */
+  const [k, l, isk] = s.cls[POD_I], li = mk('li', 'pd'), b = mk('button'), a = mk('span', 'pl'), p = mk('span', 'pp'), r = mk('span', 'pr'), im = (id, c) => { const e = mk('img', c); e.alt = ''; e.src = 'art/s' + id + '.webp'; return e; }; b.type = 'button'; b.dataset.c = 'pod';
+  a.append(mk('span', 'n', count(k)), mk('span', 'c', k === 1 ? 'Pod' : 'Pods')); if (l) a.append(mk('span', 'x', count(l) + ' lost')); p.append(im(670, '')); if (s.gold) p.append(im(GOLDPOD, 'g')); p.classList.toggle('one', !s.gold); li.classList.toggle('gold', !!s.gold);
+  if (k) { if (s.top >= 5e5) r.append(mk('b', '', iskBig(s.top)), mk('span', '', 'the dearest pod')); if (isk >= 5e5) r.append(mk('span', '', iskBig(isk) + ' in all')); if (s.gold) r.append(mk('span', 'gd', many(s.gold, 'golden pod'))); }
+  b.append(a, p, r); b.addEventListener('click', () => klOpen(POD_I, !k)); li.append(b); return li;
+}
+function tilesRender(s) { /* true = there is something to show */
+  const [big, rest] = tileOrder(s.cls), pod = s.cls[POD_I], ul = $('campCls'), more = $('campMore'), go = $('campAll'); ul.textContent = more.textContent = '';
+  for (const i of big) ul.append(tile(i, s.cls[i])); if (pod[0] || pod[1]) ul.append(podTile(s)); for (const i of rest) more.append(tile(i, s.cls[i], true));
+  const show = !big.length || CP.all; go.hidden = !rest.length || !big.length; go.textContent = CP.all ? 'Show fewer' : 'Show all ' + (big.length + rest.length) + ' ship types'; go.setAttribute('aria-expanded', String(CP.all)); more.hidden = !rest.length || !show;
+  go.onclick = () => { CP.all = !CP.all; const y = go.getBoundingClientRect().top; campRender(); window.scrollBy(0, go.getBoundingClientRect().top - y); };
+  return !!(big.length || rest.length || pod[0] || pod[1]);
+}
 function campRender() {
   const s = campSum(CP.per, CP.who), sum = s.k.isk + s.l.isk, set = (k) => (v) => { CP[k] = v; campKeep(); campRender(); };
   press($('campWho'), [['corp', 'Our corp'], ['alli', 'Alliance']], CP.who, set('who')); press($('campDays'), [...(CP.camp ? [['c', CP.camp.name]] : []), [7, '7 days'], [30, '30 days'], [90, '90 days']], CP.per, set('per')); $('campDays').classList.toggle('named', !!CP.camp);
@@ -489,8 +533,7 @@ function campRender() {
   $('campN').textContent = count(s.k.n); $('campNL').textContent = count(s.l.n); $('campScore').classList.toggle('xl', [7, 30, 90, 'c'].some((x) => ['corp', 'alli'].some((w) => { const t = campSum(x, w); return t.k.n > 999 || t.l.n > 999; }))); /* one size for every tab, so that it does not jump */
   $('campK').textContent = iskBig(s.k.isk); $('campKs').textContent = 'destroyed, ' + many(s.k.pods, 'pod'); $('campL').textContent = iskBig(s.l.isk); $('campLs').textContent = 'lost, ' + many(s.l.pods, 'pod');
   $('campBar').style.width = (sum ? 100 * s.k.isk / sum : 50) + '%'; goalRender();
-  const ul = $('campCls'); ul.textContent = ''; let some = false;
-  CLASSES.forEach((c, i) => { const [k, l] = s.cls[i]; if (!k && !l) return; some = true; const li = mk('li'), b = mk('button'), ic = mk('span', 'ic'); b.type = 'button'; b.dataset.c = c[0]; ic.style.setProperty('--m', 'url("art/c' + c[3] + '.png")'); ic.setAttribute('aria-hidden', 'true'); b.append(ic, mk('span', 'n', count(k)), mk('span', 'c', c[1])); if (l) b.append(mk('span', 'x', count(l) + ' lost')); b.addEventListener('click', () => klOpen(i, !k)); li.append(b); ul.append(li); });
+  const some = tilesRender(s);
   $('campClsH').hidden = !some; const now = CP.data ? CP.data.at / 1000 : Date.now() / 1000, from = CP.per === 'c' ? dayNo(CP.camp.from) * DAY : now - CP.per * DAY, first = CP.per === 'c' && CP.own && CP.own.first ? CP.own.first * DAY : 0, late = CP.who === 'alli' && from < ALLI_FROM;
   const t = CP.busy ? '' : CP.per === 'c' && !CP.own ? 'The numbers of this campaign could not be read. Open the page again in a minute.' : late ? 'The alliance is counted from 15 December.' : first > from + 7 * DAY ? 'Counted from ' + longDay(first) + '.' : ''; $('campNote').hidden = !t; $('campNote').textContent = t;
   $('camp').hidden = false;
@@ -521,7 +564,7 @@ async function campLoad() { /* no login, an older server or no answer: the secti
 const CF = { mode: 'goal', end: 0 };
 function cfMode(m) { CF.mode = m; press($('cfMode'), [['date', 'On a date'], ['goal', 'At a target']], m, cfMode); $('cfDate').hidden = m !== 'date'; $('cfGoal').hidden = m === 'date'; }
 function cfOpen() {
-  const c = CP.camp || { name: '', from: isoDay(today()), to: '', goal: 100, what: 'dread' }, w = $('cfW'); w.textContent = ''; for (const [k, n] of [...CLASSES.map((x) => [x[0], x[1]]), ['isk', 'Billion ISK']]) { const o = mk('option', '', n); o.value = k; w.append(o); }
+  const c = CP.camp || { name: '', from: isoDay(today()), to: '', goal: 100, what: 'dread' }, w = $('cfW'); w.textContent = ''; for (const [k, n] of [...GOALS.map((x) => [x[0], x[1]]), ['isk', 'Billion ISK']]) { const o = mk('option', '', n); o.value = k; w.append(o); }
   $('cfN').value = c.name; $('cfA').value = c.from; $('cfA').min = CP.camp && dayNo(c.from) < today() - 89 ? c.from : isoDay(today() - 89); $('cfZ').value = c.to || isoDay(Math.max(today(), dayNo(c.from)) + 30); $('cfG').value = c.goal || 100; w.value = c.what || 'dread'; cfMode(c.to ? 'date' : 'goal');
   $('cfErr').hidden = true; $('cfEnd').hidden = !CP.camp; $('cfEnd').textContent = 'End this campaign'; CF.end = 0; show('cf');
 }
@@ -541,7 +584,7 @@ const KL = { i: 0, loss: false, sort: 'new', kills: [], cap: false, seq: 0 };
 const KILL_CAP = 400, mineOf = (k) => k[7] || [k[6].length, k[6].reduce((s, p) => s + p[2], 0)], /* how many of ours, and their damage */ share = (d, all) => (all > 0 ? (100 * d / all).toFixed(1) : '0') + '%', nameOr = (id, no) => NAMES.get(+id) || (id ? no : '');
 const sysOf = (id) => (byId.has(+id) ? nameOf[byId.get(+id)] : 'System ' + id), victim = (k) => nameOr(k[5][0], 'Pilot ' + k[5][0]) || nameOr(k[5][1], 'Corporation ' + k[5][1]) || 'Nobody';
 function klRange() { const now = Math.floor(Date.now() / 1000); if (CP.per !== 'c') return [Math.floor(CP.data.at / 1000) - CP.per * DAY, now]; const c = CP.camp; return [dayNo(c.from) * DAY, c.to ? Math.min(now, (dayNo(c.to) + 1) * DAY - 1) : now]; }
-function klOpen(i, loss) { KL.i = i; KL.loss = !!loss; KL.sort = 'new'; show('kl'); klLoad(); }
+function klOpen(i, loss) { KL.i = i; KL.loss = !!loss; KL.sort = i === POD_I ? 'isk' : 'new'; show('kl'); klLoad(); }
 function klHead() {
   const c = CLASSES[KL.i], s = campSum(CP.per, CP.who).cls[KL.i], l = KL.loss, whole = KL.kills.length && !KL.cap && klRange()[0] >= Date.now() / 1000 - 89 * DAY, n = whole ? KL.kills.length : s[l ? 1 : 0], isk = whole ? KL.kills.reduce((t, k) => t + k[3], 0) : s[l ? 3 : 2], other = s[l ? 0 : 1];
   $('klH').textContent = count(n) + ' ' + lower(c, n) + (l ? ' lost' : ''); $('klSum').textContent = n ? iskBig(isk) : ''; $('kl').classList.toggle('loss', l); $('klSub').textContent = perText() + (CP.who === 'alli' ? ', the whole alliance' : '');
@@ -551,10 +594,10 @@ async function klLoad() {
   const my = ++KL.seq, c = CLASSES[KL.i], [from, to] = klRange(), ids = [...SHIPS].filter(([, x]) => c.indexOf(x[1], 4) > 0).map(([id]) => id), say = $('klSay'), u = (CFG.intelUrl || '').replace(/\/$/, '');
   KL.kills = []; KL.cap = false; klHead(); $('klList').textContent = ''; $('klTop').hidden = true; say.hidden = false; say.textContent = 'Loading…';
   try {
-    const j = await jget(u + '/api/v1/ours/kills?ships=' + ids.join() + '&from=' + from + '&to=' + to + '&who=' + CP.who + '&loss=' + (KL.loss ? 1 : 0), { headers: await intelHead() }); if (my !== KL.seq) return; if (!Array.isArray(j.kills)) throw new Error('bad answer');
+    const j = await jget(u + '/api/v1/ours/kills?ships=' + ids.join() + '&from=' + from + '&to=' + to + '&who=' + CP.who + '&loss=' + (KL.loss ? 1 : 0) + (KL.i === POD_I ? '&by=isk' : ''), { headers: await intelHead() }); if (my !== KL.seq) return; if (!Array.isArray(j.kills)) throw new Error('bad answer');
     KL.kills = j.kills.filter((k) => k[1] >= from && k[1] <= to); KL.cap = j.kills.length >= KILL_CAP;
   } catch (e) { if (my !== KL.seq) return; say.textContent = e && e.status === 429 ? 'Too many lists were asked for just now. Try again later.' : 'The kills could not be read from the intel server (' + (e && e.message || e) + ').'; return; }
-  const old = CP.per === 'c' && from < Date.now() / 1000 - 90 * DAY; say.textContent = !KL.kills.length ? 'Nothing here in this time.' : KL.cap ? 'The newest ' + KILL_CAP + ' are listed.' : old ? 'Kills older than 90 days are counted, but no longer listed.' : ''; say.hidden = !say.textContent;
+  const old = CP.per === 'c' && from < Date.now() / 1000 - 90 * DAY; say.textContent = !KL.kills.length ? 'Nothing here in this time.' : KL.cap ? (KL.i === POD_I ? 'The ' + KILL_CAP + ' dearest are listed.' : 'The newest ' + KILL_CAP + ' are listed.') : old ? 'Kills older than 90 days are counted, but no longer listed.' : ''; say.hidden = !say.textContent;
   klHead(); klDraw(); await namesFor(KL.kills.flatMap((k) => [k[5][0] || k[5][1]])); if (my === KL.seq) klNames();
 }
 function klNames() { for (const e of $('kl').querySelectorAll('[data-who]')) { const n = NAMES.get(+e.dataset.who); if (n) e.textContent = n; } } /* the list stands before the names come */
