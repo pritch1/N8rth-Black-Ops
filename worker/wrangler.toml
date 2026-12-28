@@ -23,4 +23,3 @@ script_name = "north-black-ops-relay"
 # binding = "VOICE"
 # id = ""
 
-# Secret (set in the dashboard, never in git): INTEL_REPORT_TOKEN

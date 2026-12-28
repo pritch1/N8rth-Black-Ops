@@ -36,7 +36,7 @@ const W = { summary: 200, zk: 500 };
 const calls = [];
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200) => route.fulfill({ status: s, headers: J, body: typeof b === 'string' ? b : JSON.stringify(b) });
-  if (/esi\.evetech\.net|workers\.dev|zkillboard/.test(u)) calls.push(u);
+  if (/esi\.evetech\.net|(?:go|intel)\.northblackops\.com|zkillboard/.test(u)) calls.push(u);
   if (/sovereignty\/map/.test(u)) { await f([{ system_id: N1[0], alliance_id: OWN_ALLI }]); return true; }
   if (/universe\/system_kills/.test(u)) { await f(ESI_KILLS); return true; }
   if (/universe\/system_jumps/.test(u)) { await f(ESI_JUMPS); return true; }

@@ -30,15 +30,15 @@ const handle = async (route, rq) => {
   if (/zkillboard\.com\/api\/systemID\/(\d+)\/(pastSeconds\/\d+|year\/\d+\/month\/\d+)\//.test(u)) { S.zk.push(u); if (S.zkDown) await f({ error: 'x' }, 500); else await f(S.zkEmpty ? [] : KILLS.map((k) => ({ killmail_id: k.id, zkb: { hash: k.h, droppedValue: 1e6 * (k.id - 700), totalValue: k.isk, fittedValue: k.isk * 0.9 } })).reverse()); return true; }
   if (/zkillboard\.com\/api\/killID\/(\d+)\//.test(u)) { S.zk.push(u); const k = KILLS.find((x) => x.id === +/killID\/(\d+)/.exec(u)[1]); await f(k ? [{ killmail_id: k.id, zkb: { hash: k.h, droppedValue: k.isk * 0.2 } }] : []); return true; }
   if (/images\.evetech\.net\//.test(u)) { await f(PNG, 200, { 'content-type': 'image/png', 'access-control-allow-origin': '*' }); return true; }
-  if (/north-black-ops-relay\.northblackops\.workers\.dev\/card$/.test(u)) { S.card.push(JSON.parse(rq.postData() || '{}')); if (S.cardDown) await f({ error: 'eve_unreachable' }, 503); else await f({ ok: true, id: 'CardIdCardId0123', url: 'https://north-black-ops-relay.northblackops.workers.dev/b/CardIdCardId0123' }); return true; }
-  if (/north-black-ops-relay\.northblackops\.workers\.dev\/link(\/\w+)?$/.test(u)) { /* 0.17.66: codes for report links */
+  if (/go\.northblackops\.com\/card$/.test(u)) { S.card.push(JSON.parse(rq.postData() || '{}')); if (S.cardDown) await f({ error: 'eve_unreachable' }, 503); else await f({ ok: true, id: 'CardIdCardId0123', url: 'https://go.northblackops.com/b/CardIdCardId0123' }); return true; }
+  if (/go\.northblackops\.com\/link(\/\w+)?$/.test(u)) { /* 0.17.66: codes for report links */
     S.links = S.links || new Map(); const id = (/link\/(\w+)$/.exec(u) || [])[1];
     if (S.linkDown) await f({ error: 'slow_down' }, 429);
     else if (id) await f(S.links.has(id) ? { ok: true, src: S.links.get(id) } : { error: 'not_found' }, S.links.has(id) ? 200 : 404);
     else { const src = JSON.parse(rq.postData()).src; let c = [...S.links].find((e) => e[1] === src); if (!c) { c = ['Code' + String(100001 + S.links.size), src]; S.links.set(...c); } await f({ ok: true, id: c[0] }); }
     return true; }
-  if (/north-black-ops-relay\.northblackops\.workers\.dev\/rep\/(.+)$/.test(u)) { S.relay.push(u); if (S.rep404 || !/ABCDEFGHIJKLMNOP$/.test(u)) await f({ error: 'not_found' }, 404); else await f(REP); return true; }
-  if (/north-black-ops-intel\.northblackops\.workers\.dev\/api\/v1\/ours\/full/.test(u)) { S.intel.push(u); if (S.intelDown) await f({ error: 'down' }, 500); else await f({ alliance: OWN, kills: KILLS }); return true; }
+  if (/go\.northblackops\.com\/rep\/(.+)$/.test(u)) { S.relay.push(u); if (S.rep404 || !/ABCDEFGHIJKLMNOP$/.test(u)) await f({ error: 'not_found' }, 404); else await f(REP); return true; }
+  if (/intel\.northblackops\.com\/api\/v1\/ours\/full/.test(u)) { S.intel.push(u); if (S.intelDown) await f({ error: 'down' }, 500); else await f({ alliance: OWN, kills: KILLS }); return true; }
   if (/esi\.evetech\.net\/latest\/universe\/names\//.test(u)) { S.names++; const ids = JSON.parse(rq.postData() || '[]'); await f(ids.filter((i) => NAMES[i]).map((i) => ({ id: i, name: NAMES[i], category: 'x' }))); return true; }
   if (/esi\.evetech\.net\/latest\/universe\/types\/\d+\//.test(u)) { await f({ dogma_attributes: [{ attribute_id: 1692, value: 4 }] }); return true; }
   if (/zkillboard\.com\/api\/prices\/20280\//.test(u)) { S.zk.push(u); await f({ typeID: 20280, currentPrice: '2500000000.00' }); return true; }
@@ -67,7 +67,7 @@ const handle = async (route, rq) => {
   check('replay: ship tokens appear on the timeline as the replay runs', ghost0 === 0 && ghost1 > 0 && ghost1 < 16, ghost0 + ' -> ' + ghost1);
   await page.evaluate(() => document.querySelector('#tlsvg .mk').dispatchEvent(new MouseEvent('click', { bubbles: true })));
   check('tapping a token shows its kill card (final blow and top damage)', /FINAL BLOW/.test(await txt(page, '#kcard')) && /TOP DAMAGE/.test(await txt(page, '#kcard')));
-  check('the page holds a Content-Security-Policy with a pinned script', await page.$eval('meta[http-equiv="Content-Security-Policy"]', (m) => /script-src 'sha256-[A-Za-z0-9+/=]+'/.test(m.content) && /connect-src[^;]*workers\.dev/.test(m.content) && /img-src[^;]*images\.evetech\.net/.test(m.content)));
+  check('the page holds a Content-Security-Policy with a pinned script', await page.$eval('meta[http-equiv="Content-Security-Policy"]', (m) => /script-src 'sha256-[A-Za-z0-9+/=]+'/.test(m.content) && /connect-src[^;]*(?:go|intel)\.northblackops\.com/.test(m.content) && /img-src[^;]*images\.evetech\.net/.test(m.content)));
   check('Copy for Discord works and carries the headline numbers', await (async () => { await page.click('#cpDisc'); await sleep(400); const t = await page.evaluate(() => navigator.clipboard.readText()).catch(() => ''); return /NØRTH-BLACK-OPS/.test(t) && /Kill of the night/.test(t); })());
 
   console.log('Saved report (?rep=)');
@@ -95,7 +95,7 @@ const handle = async (route, rq) => {
   check('the bridge scorecard is built from the fleet record', /Fleet up/.test(await txt(page, '#bcards')), await txt(page, '#bcards'));
   { S.card.length = 0; const clip = async () => { await sleep(500); return page.evaluate(() => navigator.clipboard.readText()).catch(() => ''); };
     await page.click('#cpLink'); const t1 = await clip(), b = S.card[0] || {};
-    check('0.17.35 Copy link asks the relay for a Discord card and copies the card link', t1 === 'https://north-black-ops-relay.northblackops.workers.dev/b/CardIdCardId0123' && S.card.length === 1, t1);
+    check('0.17.35 Copy link asks the relay for a Discord card and copies the card link', t1 === 'https://go.northblackops.com/b/CardIdCardId0123' && S.card.length === 1, t1);
     { const im = Buffer.from(b.img || '', 'base64'); let w = 0, h = 0; for (let i = 2; i + 9 < im.length;) { const m = im[i + 1], len = im.readUInt16BE(i + 2); if (m === 0xc0 || m === 0xc2) { h = im.readUInt16BE(i + 5); w = im.readUInt16BE(i + 7); break; } i += 2 + len; }
       check('0.17.35 the page draws the card picture and sends it: a 1200x630 JPEG under 350 KB', im[0] === 0xff && im[1] === 0xd8 && w === 1200 && h === 630 && im.length < 350000, w + 'x' + h + ' ' + im.length); delete b.img; }
     check('0.17.35 the card request holds only numbers and the report link (no names or text)', b.src === 'rep=ABCDEFGHIJKLMNOP' && Array.isArray(b.sys) && b.sys.length >= 1 && b.sys.every((x) => x >= 30000000) && Number.isInteger(b.t0) && b.k > 0 && b.nk >= 1 && b.best && b.best.type > 0 && !/Moros|Rival|Jita/.test(JSON.stringify(b)), JSON.stringify(b));
@@ -110,7 +110,7 @@ const handle = async (route, rq) => {
   check('0.17.22 a landing time in the fleet record gives "first jump in (pilot) to first kill"', /first jump in \(Bridger One, /.test(await txt(page, '#bcards')) && !/not recorded yet/i.test(await txt(page, '#bcards')), (await txt(page, '#bcards')).replace(/\n/g, ' ').slice(0, 200));
   delete REP.fleet.pilots[0].jumps;
   check('pilot names from EVE are escaped: nothing was injected into the page', !(await page.$('img[src="x"]')) && (await page.content()).indexOf('onerror=alert') === -1 || (await page.$eval('#kotn', (e) => e.innerHTML.indexOf('<img src=x') === -1)));
-  check('pictures come only from images.evetech.net', c.log.external.every((u) => /images\.evetech\.net|workers\.dev|esi\.evetech\.net/.test(u)) || c.log.external.length === 0, c.log.external.slice(0, 3).join(' '));
+  check('pictures come only from images.evetech.net', c.log.external.every((u) => /images\.evetech\.net|(?:go|intel)\.northblackops\.com|esi\.evetech\.net/.test(u)) || c.log.external.length === 0, c.log.external.slice(0, 3).join(' '));
   const keep = await txt(page, '#keep'); check('says how long the saved report is kept', /kept until/.test(keep), keep);
 
   console.log('Intel server down: killmails come from EVE');

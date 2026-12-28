@@ -24,8 +24,8 @@ const NAMES = { [OWN]: 'Our Alliance', [FRAT]: 'Rival Alliance', [THIRD]: 'Third
 const S = { rows: [], full: [], zk: [], esi: [], intelDown: false, zkDown: false, fullHits: 0, rowsHits: 0 };
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200) => route.fulfill({ status: s, headers: J, body: typeof b === 'string' ? b : JSON.stringify(b) });
-  if (/north-black-ops-intel\.northblackops\.workers\.dev\/api\/v1\/ours\/full/.test(u)) { S.fullHits++; if (S.intelDown) await f({ error: 'x' }, 500); else { const m = /from=(\d+)&to=(\d+)/.exec(u); await f({ alliance: OWN, kills: S.full.filter((k) => k.t >= +m[1] && k.t <= +m[2]) }); } return true; }
-  if (/north-black-ops-intel\.northblackops\.workers\.dev\/api\/v1\/ours\?days=(\d+)/.test(u)) { S.rowsHits++; if (S.intelDown) await f({ error: 'x' }, 500); else await f({ alliance: OWN, kills: S.rows }); return true; }
+  if (/intel\.northblackops\.com\/api\/v1\/ours\/full/.test(u)) { S.fullHits++; if (S.intelDown) await f({ error: 'x' }, 500); else { const m = /from=(\d+)&to=(\d+)/.exec(u); await f({ alliance: OWN, kills: S.full.filter((k) => k.t >= +m[1] && k.t <= +m[2]) }); } return true; }
+  if (/intel\.northblackops\.com\/api\/v1\/ours\?days=(\d+)/.test(u)) { S.rowsHits++; if (S.intelDown) await f({ error: 'x' }, 500); else await f({ alliance: OWN, kills: S.rows }); return true; }
   if (/zkillboard\.com\/api\/systemID\/(\d+)\/(pastSeconds\/\d+|year\/\d+\/month\/\d+)\//.test(u)) { S.zk.push(u); if (S.zkDown) { await f({ error: 'x' }, 500); return true; } const sid = +/systemID\/(\d+)/.exec(u)[1];
     await f([...KILLS, EXTRA].filter((k) => k.s === sid).sort((a, b) => b.id - a.id).map((k) => ({ killmail_id: k.id, zkb: { hash: k.h, totalValue: k.isk, droppedValue: 0, fittedValue: 0 } }))); return true; }
   if (/zkillboard\.com\//.test(u)) { await f([]); return true; }
@@ -64,7 +64,7 @@ const hh = (s) => new Date(s * 1000).toISOString().slice(11, 16);
   check('"Alliance" brings every fight back', (await page.$$('.fight')).length === 2);
   { const keep = S.rows; S.rows = keep.map((r) => r.slice(0, 5)); await page.reload({ waitUntil: 'load' }); await until(async () => (await page.$$('.fight')).length > 0);
     check('an older intel server (no corps in the list): the switch is hidden and the list still works', !(await page.isVisible('#who')) && (await page.$$('.fight')).length === 2); S.rows = keep; await page.reload({ waitUntil: 'load' }); await until(async () => (await page.$$('.fight')).length > 0); }
-  check('the page holds a Content-Security-Policy with a pinned script and reads no server but ours, EVE and zKillboard', await page.$eval('meta[http-equiv="Content-Security-Policy"]', (m) => /script-src 'sha256-[A-Za-z0-9+/=]+'/.test(m.content) && /connect-src[^;]*workers\.dev/.test(m.content)));
+  check('the page holds a Content-Security-Policy with a pinned script and reads no server but ours, EVE and zKillboard', await page.$eval('meta[http-equiv="Content-Security-Policy"]', (m) => /script-src 'sha256-[A-Za-z0-9+/=]+'/.test(m.content) && /connect-src[^;]*(?:go|intel)\.northblackops\.com/.test(m.content)));
   await page.click('#days button:nth-child(2)'); await until(async () => S.rowsHits >= 2);
   check('"Last 7 days" asks the intel server again', S.rowsHits >= 2 && (await page.$eval('#days button:nth-child(2)', (e) => e.getAttribute('aria-pressed'))) === 'true');
 

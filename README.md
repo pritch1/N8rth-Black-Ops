@@ -106,8 +106,6 @@ In both `wrangler.toml` files, add `PAGE_URL` under `[vars]` with your page's fu
 3. Run `npx wrangler deploy` in `worker/`.
 4. Put the address in `data/config.json` (`intelUrl`).
 
-`INTEL_REPORT_TOKEN` is an optional secret for posting reports by script. The page does not use it.
-
 Free plan limits to watch: 100,000 requests a day (both servers together); 5,000,000 database rows read and 100,000 written a day. **Settings › Server status** shows them. The limits reset at 00:00 UTC.
 
 These server steps describe the files in this repository; they have not been tried on a fresh Cloudflare account.
@@ -135,7 +133,7 @@ The full text is in the page (**Privacy** at the bottom). In short:
 - **Not yet checked in the live game:** fleet read, structure search and import, ship type following, Ansiblex rules, two-pilot room use, intel chat folder watching, Discord posts from the relay, blue timers shared by several pilots, Fleet up / Stand down with real pilots, phone app install on iPhone and Android. Use `TEST-CHECKLIST.md`.
 - ESI kill and jump numbers are hourly. A quiet system is not proven safe.
 - The page cannot type into EVE chat.
-- The intel server's public addresses have no rate limit of their own, so heavy outside traffic could use up the daily allowance.
+- Heavy outside traffic can still use up the daily allowance of the free plan. The rules in front of our two servers (`CLAUDE.md`, "In front of the servers") stop simple floods, not a determined one.
 
 ---
 

@@ -84,7 +84,7 @@ try {
     r = await ask('intel', '/api/v1/ours/kills?ships=11567&from=1&to=' + n, T.out); check('...another corporation gets nothing', r.s === 403, say(r));
     r = await ask('relay', '/r/n8rth/camp', T.pilot); check('0.17.31: no campaign yet; it can be asked for', r.s === 200 && r.j.camp === null, say(r)); }
   r = await ask('probe', '/link'); check('the relay gets a fleet\'s kills from the intel server over the private link', r.s === 200 && r.j.kills && r.j.kills.length === 3 && Array.isArray(r.j.kills[0].v), say(r));
-  r = await ask('probe', '/none'); check('...and without that link it hears nothing (Cloudflare refuses the public address), and says so with null', r.s === 200 && r.j.kills === null, say(r)); while (out.some((u) => /north-black-ops-intel/.test(u))) out.splice(out.findIndex((u) => /north-black-ops-intel/.test(u)), 1);
+  r = await ask('probe', '/none'); check('...and without that link it hears nothing (the public address is not used), and says so with null', r.s === 200 && r.j.kills === null, say(r)); while (out.some((u) => /intel\.northblackops\.com/.test(u))) out.splice(out.findIndex((u) => /intel\.northblackops\.com/.test(u)), 1);
   r = await ask('intel', '/api/v1/summary', T.out); check('...another corporation may not', r.s === 403, say(r));
   r = await ask('intel', '/api/v1/summary'); check('...nor somebody without a login', r.s === 401, say(r));
   /* the four faults the reviewer found on 23 Dec 2026 (relay 0.17.27) */

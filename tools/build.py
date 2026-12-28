@@ -35,6 +35,12 @@ def changelog():
     return rows
 
 
+def servers(cfg):
+    """The addresses of our two servers, for the security policy: both, the relay alone, the intel server alone."""
+    at = lambda k: ["%s://%s" % (urlparse(cfg[k]).scheme, urlparse(cfg[k]).netloc)] if cfg.get(k) else []
+    return sorted({*at("relayUrl"), *at("intelUrl")}), at("relayUrl"), at("intelUrl")
+
+
 def csp(html):
     """M16: Content-Security-Policy. Only this page's own script runs (pinned by its SHA-256); it may talk only to EVE,
     zKillboard and our two servers. JSON <script type> blocks are data."""
@@ -42,13 +48,13 @@ def csp(html):
     assert len(runs) == 1, "expected exactly one executable <script>"
     digest = base64.b64encode(hashlib.sha256(runs[0].encode("utf-8")).digest()).decode()
     cfg = json.load(open(os.path.join(ROOT, "data", "config.json"), encoding="utf-8"))
-    own = sorted({"%s://%s" % (urlparse(cfg[k]).scheme, urlparse(cfg[k]).netloc) for k in ("relayUrl", "intelUrl") if cfg.get(k)})
-    connect = ["'self'", "https://esi.evetech.net", "https://login.eveonline.com", "https://zkillboard.com", "https://r2z2.zkillboard.com"] + own  # 0.17.74 (S10): no other workers.dev address
+    own, relay, intel = servers(cfg)
+    connect = ["'self'", "https://esi.evetech.net", "https://login.eveonline.com", "https://zkillboard.com", "https://r2z2.zkillboard.com"] + own  # 0.17.74 (S10): no other server
     return "; ".join([
         "default-src 'none'",
         "script-src 'sha256-%s'" % digest,
         "style-src 'unsafe-inline'",
-        "img-src 'self' data: blob: https://images.evetech.net" + ("".join(" " + o for o in own if "relay" in o)),  # 0.17.51: card pictures in Settings (page Admin)
+        "img-src 'self' data: blob: https://images.evetech.net" + "".join(" " + o for o in relay),  # 0.17.51: card pictures in Settings (page Admin)
         "font-src data:",
         "connect-src " + " ".join(dict.fromkeys(connect)),
         "base-uri 'none'",
@@ -65,10 +71,10 @@ def report_csp(html, audio=False):
     assert len(runs) == 1, "report.html: expected exactly one executable <script>"
     digest = base64.b64encode(hashlib.sha256(runs[0].encode("utf-8")).digest()).decode()
     cfg = json.load(open(os.path.join(ROOT, "data", "config.json"), encoding="utf-8"))
-    own = sorted({"%s://%s" % (urlparse(cfg[k]).scheme, urlparse(cfg[k]).netloc) for k in ("relayUrl", "intelUrl") if cfg.get(k)})
+    own, relay, intel = servers(cfg)
     connect = ["'self'", "https://esi.evetech.net", "https://zkillboard.com"] + ["https://login.eveonline.com"] + own  # 0.17.67: they renew the map's login
     return "; ".join(["default-src 'none'", "script-src 'sha256-%s'" % digest, "style-src 'unsafe-inline'", "img-src 'self' data: https://images.evetech.net", "font-src 'self' data:",
-                      "connect-src " + " ".join(dict.fromkeys(connect)), *([] if not audio else ["media-src " + " ".join(o for o in own if "intel" in o)]),  # the report read aloud: recordings from our own server only
+                      "connect-src " + " ".join(dict.fromkeys(connect)), *([] if not audio else ["media-src " + " ".join(intel)]),  # the report read aloud: recordings from our own server only
                       "base-uri 'none'", "form-action 'none'", "object-src 'none'"])
 
 

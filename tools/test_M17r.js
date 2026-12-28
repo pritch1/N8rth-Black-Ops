@@ -19,7 +19,7 @@ const handle = async (route, rq) => {
     if (b - a > 12 * 3600) { await f({ error: 'bad_window' }, 400); return true; } /* the real server's rule */
     await f({ from: a, to: b, alliance: 99010468, kills: ALL.filter((k) => k.t >= a && k.t <= b) }); return true;
   }
-  if (/relay[^/]*\/link/.test(u)) { await f({ id: 'abcdefghij' }); return true; }
+  if (/go\.northblackops\.com[^/]*\/link/.test(u)) { await f({ id: 'abcdefghij' }); return true; }
   if (/\/killmails\//.test(u)) { R.ev++; if (R.evSilent) return true; if (R.evSlow && /\/30(05|06|07)\//.test(u)) await sleep(23000); if (/\/30\d\d\//.test(u)) { const id = +/killmails\/(\d+)/.exec(u)[1]; await f({ killmail_id: id, killmail_time: new Date(T0 * 1000).toISOString(), solar_system_id: SYS, victim: {}, attackers: [] }); return true; } }
   if (/\/killmails\/2002\//.test(u)) { await f({ killmail_id: 2002, killmail_time: new Date(T0 * 1000).toISOString(), solar_system_id: SYS, victim: {}, attackers: [] }); return true; }
   if (/\/killmails\//.test(u)) { await f({ error: 'x' }, 502); return true; }

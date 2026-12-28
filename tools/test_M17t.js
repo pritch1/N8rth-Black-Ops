@@ -14,8 +14,8 @@ const R = { admin: true, bodies: [], down: false };
 const ro = (id, name, role, sys, me) => ({ id, name, role, sys, at: Date.now(), since: Date.now() - 6e5, hidden: false, ship: 22428, blue: Date.now() + 9e5, me });
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200) => route.fulfill({ status: s, headers: J, body: JSON.stringify(b) });
-  if (/relay[^/]*\/shared/.test(u)) { await f({ ok: true, member: true, admin: R.admin, ansi: '', harb: [], at: 0 }); return true; }
-  const m = /relay[^/]*\/r\/([^/]+)\/(\w+)/.exec(u);
+  if (/go\.northblackops\.com[^/]*\/shared/.test(u)) { await f({ ok: true, member: true, admin: R.admin, ansi: '', harb: [], at: 0 }); return true; }
+  const m = /go\.northblackops\.com[^/]*\/r\/([^/]+)\/(\w+)/.exec(u);
   if (m) { if (R.down) { await route.abort(); return true; } R.bodies.push([m[2], rq.postData()]);
     if (m[2] === 'admin') await f({ ok: true, users: [], fcs: [], approved: [], hunters: [], admins: [90000001], corps: [], alliances: [], settings: { discord: {} }, hook: false });
     else await f({ ok: true, now: Date.now(), me: { id: 90000001, name: 'Test Pilot', admin: R.admin, fc: R.admin, view: {} }, whoSees: { count: 0, kinds: [] }, op: null, fleet: null, fk: { names: ['Test Pilot'], mine: true, auto: [{ id: 'ABCDEFGHIJKLMNOP', t0: Date.now() - 9e6, t1: Date.now() - 6e6, byName: 'Test Pilot', kills: 12 }] }, roster: [ro(90000001, 'Test Pilot', 'fleet', 30003978, true), ro(90000002, 'Hunter One', 'hunter', 30003953), ro(90000003, 'Trouble Two', 'trouble', 30003954)] }); return true; }
@@ -26,7 +26,7 @@ const handle = async (route, rq) => {
   if (/characters\/90000001(\?|$|\/\?)/.test(u)) { await f({ name: 'Test Pilot', corporation_id: 98335809, alliance_id: 99010468 }); return true; }
   if (/alliances\/99010468/.test(u)) { await f({ name: 'Our Alliance', ticker: 'OURS' }); return true; }
   if (/images\.evetech\.net/.test(u)) { await route.fulfill({ status: 200, headers: { 'content-type': 'image/png' }, body: PIC }); return true; }
-  if (/ops-intel[^/]*\/api/.test(u)) { await f(/ours\?/.test(u) ? { days: 3, alliance: 1, kills: [] } : { ok: true, kills: [], list: [] }); return true; }
+  if (/intel\.northblackops\.com[^/]*\/api/.test(u)) { await f(/ours\?/.test(u) ? { days: 3, alliance: 1, kills: [] } : { ok: true, kills: [], list: [] }); return true; }
   return false;
 };
 /* text over a button, or a box squashed below its text, in what is on screen inside `root` */

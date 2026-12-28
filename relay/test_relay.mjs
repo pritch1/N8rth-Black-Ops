@@ -200,6 +200,7 @@ console.log('M17 Ops (0.17.0): shared op, readiness, Discord');
   x = await c('admin', { tok: T.admin, body: { op: 'setHook', url: HOOK } });
   const ag = await c('admin', { tok: T.admin }), sy = await c('sync', { tok: T.fc, body: {} });
   check('...it is stored but never sent back (Admin sees only "set")', x.s === 200 && ag.j.hook === true && !JSON.stringify(ag.j).includes('abcdefghij') && !JSON.stringify(sy.j).includes('abcdefghij'));
+  check('0.17.34: ...and it is encrypted where it is kept', !JSON.stringify([...stores.get('n8rth')]).includes('abcdefghij') && !!stores.get('n8rth').get('cfg').hook.iv);
   x = await c('alert', { tok: T.hunt, body: { kind: 'trouble', key: '3', text: 'x' } });
   check('...an ordinary pilot cannot post alerts (404)', x.s === 404 && posts.length === 0);
   x = await c('alert', { tok: T.fc, body: { kind: 'trouble', key: '3', text: 'Trouble Pilot in Jita @everyone see https://evil.example/x <@123>' } });
@@ -210,6 +211,9 @@ console.log('M17 Ops (0.17.0): shared op, readiness, Discord');
   await c('admin', { tok: T.admin, body: { op: 'discord', ready: false } });
   x = await c('alert', { tok: T.fc, body: { kind: 'ready', key: 'r', text: 'Fleet ready at 20:15' } });
   check('...an Admin can switch an alert kind off', x.j.sent === false && x.j.why === 'switched_off' && posts.length === 1);
+  { const cfg = rooms.get('n8rth').cfg; cfg.hook = HOOK; stores.get('n8rth').set('cfg', structuredClone(cfg)); rooms.get('n8rth').cfg = null; await c('sync', { tok: T.fc, body: {} }); } /* an address from before 0.17.34 */
+  check('0.17.34: an address from before is encrypted the first time the room wakes up', !JSON.stringify([...stores.get('n8rth')]).includes('abcdefghij') && !!rooms.get('n8rth').cfg.hook.iv);
+  { const s = env.FLEETKEY_SECRET; env.FLEETKEY_SECRET = 'another-secret-0123456789abcdef0123456789'; const y = await c('admin', { tok: T.admin, body: { op: 'testHook' } }); check('...with another secret it cannot be read: said so, nothing sent', y.j.sent === false && y.j.why === 'webhook_unreadable' && posts.length === 1); env.FLEETKEY_SECRET = s; }
   x = await c('admin', { tok: T.admin, body: { op: 'testHook' } });
   check('..."Send test message" works', x.j.sent === true && posts.length === 2 && /Test/.test(posts[1].content));
   for (let i = 0; i < 15; i++) x = await c('alert', { tok: T.fc, body: { kind: 'camp', key: 'c' + i, text: 'camp ' + i } });

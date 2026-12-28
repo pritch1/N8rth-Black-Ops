@@ -40,18 +40,18 @@ const SINGLE = fk(105, 3 * 3600 - 600, FAR[0], [5009, 6100, FRAT, 587, 100], [[3
 const OURS = FIGHT.concat([SINGLE]).map((k) => [k.id, k.t, k.s, k.isk, k.v[2] === OWN_ALLI ? 1 : 0]);
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200) => route.fulfill({ status: s, headers: J, body: typeof b === 'string' ? b : JSON.stringify(b) });
-  if (/north-black-ops-relay\.northblackops\.workers\.dev\/link(\/\w+)?$/.test(u)) { /* 0.17.66: codes for report links */
+  if (/go\.northblackops\.com\/link(\/\w+)?$/.test(u)) { /* 0.17.66: codes for report links */
     R.links = R.links || new Map(); const id = (/link\/(\w+)$/.exec(u) || [])[1];
     if (R.linkDown) await f({ error: 'slow_down' }, 429);
     else if (id) await f(R.links.has(id) ? { ok: true, src: R.links.get(id) } : { error: 'not_found' }, R.links.has(id) ? 200 : 404);
     else { const src = JSON.parse(rq.postData()).src; let c = [...R.links].find((e) => e[1] === src); if (!c) { c = ['Code' + String(100001 + R.links.size), src]; R.links.set(...c); } await f({ ok: true, id: c[0] }); }
     return true; }
-  if (/north-black-ops-relay\.northblackops\.workers\.dev\/shared(\?ping=1&role=\w+)?$/.test(u)) {
+  if (/go\.northblackops\.com\/shared(\?ping=1&role=\w+)?$/.test(u)) {
     if (!R.shared) { await f({ error: 'not_found' }, 404); return true; }
     if (rq.method() === 'POST') { if (!R.shared.admin) { await f({ error: 'not_found' }, 404); return true; } const b = JSON.parse(rq.postData()); R.sharedPosts.push(b); Object.assign(R.shared, b, { at: Date.now(), byName: 'Test Pilot' }); }
     await f({ ok: true, ...R.shared }); return true;
   }
-  const m = /north-black-ops-relay\.northblackops\.workers\.dev\/r\/([^/]+)\/(\w+)/.exec(u);
+  const m = /go\.northblackops\.com\/r\/([^/]+)\/(\w+)/.exec(u);
   if (m) {
     if (rq.headers()['x-room-key'] !== undefined || !/\/r\/n8rth\//.test(u)) { /* 0.17.75: one room, no key */ await f({ error: 'not_found' }, 404); return true; }
     const body = rq.postData() ? JSON.parse(rq.postData()) : {};
@@ -67,11 +67,11 @@ const handle = async (route, rq) => {
     }
     await f({ error: 'not_found' }, 404); return true;
   }
-  if (/workers\.dev\/api\/v1\/summary/.test(u)) { await f(SUMMARY); return true; }
-  if (/workers\.dev\/api\/v1\/ours\/full/.test(u)) { R.fullUrl = u; const q = new URL(u).searchParams; await f({ from: +q.get('from'), to: +q.get('to'), alliance: OWN_ALLI, kills: FIGHT.concat([SINGLE]).filter((k) => k.t >= +q.get('from') && k.t <= +q.get('to')) }); return true; }
-  if (/workers\.dev\/api\/v1\/ours/.test(u)) { R.oursUrl = u; await f({ days: 3, alliance: OWN_ALLI, kills: OURS }); return true; }
-  if (/workers\.dev\/api\/v1\/kills/.test(u)) { R.aarUrl = u; await f({ from: 0, to: 0, kills: AAR }); return true; }
-  if (/workers\.dev\/api\/v1\//.test(u)) { await f({}, 404); return true; }
+  if (/(?:go|intel)\.northblackops\.com\/api\/v1\/summary/.test(u)) { await f(SUMMARY); return true; }
+  if (/(?:go|intel)\.northblackops\.com\/api\/v1\/ours\/full/.test(u)) { R.fullUrl = u; const q = new URL(u).searchParams; await f({ from: +q.get('from'), to: +q.get('to'), alliance: OWN_ALLI, kills: FIGHT.concat([SINGLE]).filter((k) => k.t >= +q.get('from') && k.t <= +q.get('to')) }); return true; }
+  if (/(?:go|intel)\.northblackops\.com\/api\/v1\/ours/.test(u)) { R.oursUrl = u; await f({ days: 3, alliance: OWN_ALLI, kills: OURS }); return true; }
+  if (/(?:go|intel)\.northblackops\.com\/api\/v1\/kills/.test(u)) { R.aarUrl = u; await f({ from: 0, to: 0, kills: AAR }); return true; }
+  if (/(?:go|intel)\.northblackops\.com\/api\/v1\//.test(u)) { await f({}, 404); return true; }
   if (/login\.eveonline\.com\/v2\/oauth\/token/.test(u)) { await f({ access_token: jwt(), refresh_token: 'r', expires_in: 1199 }); return true; }
   if (/characters\/90000001\/location/.test(u)) { await f({ solar_system_id: O[0] }); return true; }
   if (/characters\/90000001\/fatigue/.test(u)) { await f({ jump_fatigue_expire_date: new Date(R.fatigue).toISOString(), last_jump_date: new Date(Date.now() - 600000).toISOString() }); return true; }
