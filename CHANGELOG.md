@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.107 | 2026-12-28 | The preview of the map link in Discord shows the landing page with its words readable, not in runes.
 0.17.106 | 2026-12-28 | One logo everywhere: the REPORT page and the battle reports show the same logo and name as the map, our corp logo from EVE itself.
 0.17.105 | 2026-12-27 | Our own address: northblackops.com. Old links are sent on. Everyone logs in with EVE once more and adds extra characters again; pins and other settings kept in the browser start fresh. Installed it on your phone? Remove that one and install it again from the new address. Links for Discord now start with go.northblackops.com. In The hunt, Our corp / Alliance shows which one is on again when the report has a voice.
 0.17.104 | 2026-12-27 | Battle reports: when an FC or Admin moves a group to another side, it is saved for everyone who opens that fight, whatever link they use. In The hunt a switch, Our corp or Alliance: our corp alone counts only the kills and losses of The Northerners. The link you copy keeps the choice.
