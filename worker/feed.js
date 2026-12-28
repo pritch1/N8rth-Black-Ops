@@ -1,16 +1,20 @@
 /* The live kill feed (zKillboard R2Z2), read every minute: one compact row per minute, and our own kills in full. */
 import { USER_AGENT } from "./site.js";
-import { OURS_ATT, stateGet, stateSet, stateStmt } from "./store.js";
+import { KEEP_MIN, OURS_ATT, stateGet, stateSet, stateStmt } from "./store.js";
 
 export const TRACK_CORP = 98335809;       /* The Northerners; "ours" = its alliance (WOMP). Override with the TRACK_CORP variable. */
 export const MAX_PACKETS = 30;            /* R2Z2 packets per cron run */
+export const GAP_MS = 150;                /* 0.17.22: rest between two reads, so never more than 7 a second (zKillboard allows 15 for one address) */
+export const OLD_S = 86400, PILE = 10, STEP = 100; /* 0.17.22: a pile = 10 kills in a row over a day old, and the one 100 further on too */
+export const NIGHT = [1, 6];              /* 0.17.22: hours in EVE time in which what was set aside is read */
+export const ASIDE_MAX = 40, ASIDE_KEEP = 30 * 3600000; /* ranges kept at most; zKillboard keeps a file for a day or a little longer */
 export const MAX_ATT = 20;                /* attacker character ids kept per kill */
 
 /* ---------- R2Z2 live feed -> one compact row per minute ---------- */
 export async function r2z2(url) {
   const r = await fetch(url, { headers: { Accept: "application/json", "User-Agent": USER_AGENT } });
   if (r.status === 404) return null;
-  if (r.status === 429) { const e = new Error("R2Z2 429"); e.slow = true; throw e; }
+  if (r.status === 429 || r.status === 403) { const e = new Error("R2Z2 " + r.status); e.slow = true; e.wait = Math.min(3600, Math.max(0, +r.headers.get("Retry-After") || 0)); throw e; }
   if (!r.ok) throw new Error("R2Z2 HTTP " + r.status);
   return r.json();
 }
@@ -68,28 +72,65 @@ export async function watchSend(env, hits) { /* two tries */
   for (let i = 0; i < 2 && hits.length; i++) { try { const r = await env.ROOMS.get(env.ROOMS.idFromName("__locator")).fetch("https://room/loc-hits", { method: "POST", body: JSON.stringify({ hits }) }); if (r.ok) return true; } catch (_) { /* once more */ } }
   return !hits.length;
 }
-export async function collect(db, minute, env) {
-  let seq = Number(await stateGet(db, "r2z2_sequence"));
+/* 0.17.22: ranges of old killmails somebody uploaded all at once: [{ from, to, at }]. Set aside, read at night. */
+export async function asideGet(db) {
+  try { return [].concat(JSON.parse(await stateGet(db, "r2z2_backlog") || "[]")).filter((x) => x && x.from > 0 && x.to >= x.from); } catch (_) { return []; }
+}
+const rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const ageOf = (doc, now) => { const k = doc && (doc.killmail || doc.esi || doc), t = k ? Date.parse(k.killmail_time) : NaN; return t > 0 ? now / 1000 - t / 1000 : 0; };
+/* One run: the live kills first. A run never makes more than MAX_PACKETS reads, all sorts together, with a rest between them.
+   Told to slow down half-way: what was read is kept, and the answer has "slow" (the error), so the timer can wait. */
+export async function collect(db, minute, env, o = {}) {
+  const now = o.now || Date.now(), gap = o.gap ?? GAP_MS, hour = new Date(now).getUTCHours();
+  let seq = Number(await stateGet(db, "r2z2_sequence")), asks = 0, slow = null;
+  const ask = async (n) => { /* a killmail, null = not there, undefined = stop */
+    if (slow || asks >= MAX_PACKETS) return undefined;
+    if (asks++) await rest(gap);
+    try { return await r2z2("https://r2z2.zkillboard.com/ephemeral/" + n + ".json"); } catch (e) { slow = e; return undefined; } /* any fault: keep what was read */
+  };
   if (!seq) {
     const p = await r2z2("https://r2z2.zkillboard.com/ephemeral/sequence.json");
     if (!p || !Number.isSafeInteger(+p.sequence)) throw new Error("R2Z2 sequence pointer unavailable");
-    seq = +p.sequence - 5;
+    seq = +p.sequence - 5; asks++;
   }
-  const kills = [], ours = [], hits = [], ally = await trackAlliance(db), ids = env && env.ROOMS ? await watchIds(env) : new Set();
-  let read = 0;
-  for (let i = 0; i < MAX_PACKETS; i++) {
-    const doc = await r2z2("https://r2z2.zkillboard.com/ephemeral/" + (seq + 1) + ".json");
-    if (!doc) break;
-    seq++; read++;
-    const c = compact(doc); if (c) kills.push(c);
+  const kills = [], late = [], ours = [], hits = [], ally = await trackAlliance(db), ids = env && env.ROOMS ? await watchIds(env) : new Set();
+  const take = (doc, to) => {
+    const c = compact(doc); if (c) to.push(c);
     hits.push(...watchHits(doc, ids));
     if (c && ally) { const f = fullKill(doc); if (f && (f.v[2] === ally || f.a.some((x) => x[2] === ally))) ours.push(f); } /* 0.17.1 */
+  };
+  let aside = await asideGet(db), read = 0, back = 0, old = 0, edge = false, moved = false;
+  for (;;) {
+    const doc = await ask(seq + 1);
+    if (doc === undefined) break;
+    if (!doc) { edge = true; break; }
+    seq++; read++; take(doc, kills);
+    old = ageOf(doc, now) > OLD_S ? old + 1 : 0;
+    if (old >= PILE && aside.length < ASIDE_MAX) { /* how far does it go? Look 100 further on, and again, until a new kill or the end */
+      let far = seq;
+      for (;;) { const d = await ask(far + STEP); if (!d || !(ageOf(d, now) > OLD_S)) break; far += STEP; }
+      old = 0;
+      if (far > seq) { const last = aside[aside.length - 1]; if (last && last.to === seq) last.to = far; else aside.push({ from: seq + 1, to: far, at: now }); seq = far; moved = true; }
+    }
+  }
+  if (edge && hour >= NIGHT[0] && hour < NIGHT[1] && aside.length) { /* nothing new is waiting, and it is night */
+    const n0 = aside.length; aside = aside.filter((x) => now - x.at < ASIDE_KEEP); if (aside.length < n0) moved = true;
+    while (aside.length) {
+      const doc = await ask(aside[0].from); if (doc === undefined) break;
+      if (doc) { back++; take(doc, late); }
+      moved = true; if (++aside[0].from > aside[0].to) aside.shift();
+    }
   }
   const stmts = [stateStmt(db, "r2z2_sequence", seq)];
+  if (moved) stmts.push(stateStmt(db, "r2z2_backlog", JSON.stringify(aside)));
   for (const f of ours) stmts.push(db.prepare("INSERT OR IGNORE INTO our_kill(id,t,sys,isk,loss,data) VALUES(?,?,?,?,?,?)").bind(f.id, f.t, f.s, f.isk, f.v[2] === ally ? 1 : 0, JSON.stringify(f)));
   if (kills.length) stmts.push(db.prepare("INSERT INTO kill_min(minute,n,data) VALUES(?,?,?) ON CONFLICT(minute) DO UPDATE SET n=excluded.n,data=excluded.data").bind(minute, kills.length, JSON.stringify(kills)));
-  if (minute % 15 === 0) stmts.push(stateStmt(db, "r2z2_status", JSON.stringify({ at: Date.now(), read, stored: kills.length, sequence: seq })));
+  for (const c of late) { /* read late: into the minute it happened, where the lists look for it; older than those lists go: not kept */
+    const m = Math.floor(c[1] / 60); if (m <= minute - KEEP_MIN || m > minute) continue;
+    stmts.push(db.prepare("INSERT INTO kill_min(minute,n,data) VALUES(?1,1,json_array(json(?2))) ON CONFLICT(minute) DO UPDATE SET n=n+1,data=json_insert(data,'$[#]',json(?2))").bind(m, JSON.stringify(c)));
+  }
+  if (minute % 15 === 0) stmts.push(stateStmt(db, "r2z2_status", JSON.stringify({ at: Date.now(), read, stored: kills.length, sequence: seq, aside: aside.reduce((n, x) => n + x.to - x.from + 1, 0) })));
   await db.batch(stmts);
   if (hits.length) await watchSend(env, hits);
-  return { read, stored: kills.length, ours: ours.length, sequence: seq };
+  return { read, stored: kills.length, ours: ours.length, sequence: seq, asks, back, aside, slow };
 }

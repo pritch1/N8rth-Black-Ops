@@ -30,3 +30,9 @@ recordings). Open to anyone with the report, like /ours/full; putting one in nee
 - 0.17.18: answers northblackops.com, and for now the address of before.
 - 0.17.20: /api/v1/reports (camps sent by script, never used by the page) and its secret INTEL_REPORT_TOKEN are gone. Lives at intel.northblackops.com.
   Limits per address count an IPv6 block (/64) as one. Pilots' notes for a story go after 30 days, and a full list still takes a pilot's first note.
+- 0.17.21: of pods also the dearest one; /ours/kills?by=isk starts with the dearest.
+- 0.17.22: the kill feed keeps up when somebody uploads weeks of old killmails at once (27 and 28 Dec 2026: over 1,000, the feed stood still for two hours).
+  A pile (10 in a row over a day old, and the one 100 further on too) is stepped over and written down in "r2z2_backlog"; it is read between 01:00 and
+  06:00 EVE time, after the live kills, into the minutes the kills happened. A new kill in the middle of a pile waits until then as well.
+  At most 30 reads a run, 150 ms apart (zKillboard: 15 a second for one address, 403 or 429 above it). Told to slow down: what was read is kept, then
+  a pause of 3 minutes, doubled each time up to an hour, or what Retry-After asks.
