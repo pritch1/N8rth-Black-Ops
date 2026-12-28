@@ -26,7 +26,7 @@ const realErrors = (log) => log.errors.filter((e) => !/^console: Failed to load 
   await page.evaluate(() => window.__nbo.landTest('busy'));
   check('while the login is finishing the button says so and is disabled', /Logging in/.test(await page.textContent('#landLoginTxt')) && await page.$eval('#landLogin', (b) => b.disabled));
   const meta = await page.evaluate(() => [...document.querySelectorAll('meta[property^="og:"]')].map((m) => m.getAttribute('property') + '=' + m.content).join(' | '));
-  check('the Discord preview says The Northerners and uses the landing picture', /og:title=The Northerners/.test(meta) && /og-landing\.jpg/.test(meta), meta.slice(0, 300));
+  check('the Discord preview says The Northerners and uses the landing picture', /og:title=The Northerners/.test(meta) && /og-lobby\.jpg/.test(meta), meta.slice(0, 300));
   console.log('One-time logout');
   const c2 = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], home: true }), p2 = c2.page;
   await c2.ctx.addInitScript(() => { try { if (!localStorage.getItem('nbo.seeded')) { localStorage.setItem('nbo.seeded', '1'); localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'x', id: 90000001, name: 'Old Pilot', cid: 'x' })); } } catch (_) {} });
