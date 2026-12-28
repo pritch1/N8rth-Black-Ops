@@ -5,7 +5,7 @@ import { KEEP_MIN, OURS_ATT, stateGet, stateSet, stateStmt } from "./store.js";
 export const TRACK_CORP = 98335809;       /* The Northerners; "ours" = its alliance (WOMP). Override with the TRACK_CORP variable. */
 export const MAX_PACKETS = 30;            /* R2Z2 packets per cron run */
 export const GAP_MS = 150;                /* 0.17.22: rest between two reads, so never more than 7 a second (zKillboard allows 15 for one address) */
-export const OLD_S = 86400, PILE = 10, STEP = 100; /* 0.17.22: a pile = 10 kills in a row over a day old, and the one 100 further on too */
+export const OLD_S = 86400, PILE = 10, STEP = 100; /* 0.17.22: a pile = 10 kills in a row over a day old, and those 33, 67 and 100 further on too */
 export const NIGHT = [1, 6];              /* 0.17.22: hours in EVE time in which what was set aside is read */
 export const ASIDE_MAX = 40, ASIDE_KEEP = 30 * 3600000; /* ranges kept at most; zKillboard keeps a file for a day or a little longer */
 export const MAX_ATT = 20;                /* attacker character ids kept per kill */
@@ -108,7 +108,10 @@ export async function collect(db, minute, env, o = {}) {
     old = ageOf(doc, now) > OLD_S ? old + 1 : 0;
     if (old >= PILE && aside.length < ASIDE_MAX) { /* how far does it go? Look 100 further on, and again, until a new kill or the end */
       let far = seq;
-      for (;;) { const d = await ask(far + STEP); if (!d || !(ageOf(d, now) > OLD_S)) break; far += STEP; }
+      for (;;) { /* three looks for each hundred: one old kill by chance is no pile */
+        let all = true; for (const x of [STEP, 67, 33]) { const d = await ask(far + x); if (!d || !(ageOf(d, now) > OLD_S)) { all = false; break; } }
+        if (!all) break; far += STEP;
+      }
       old = 0;
       if (far > seq) { const last = aside[aside.length - 1]; if (last && last.to === seq) last.to = far; else aside.push({ from: seq + 1, to: far, at: now }); seq = far; moved = true; }
     }
@@ -127,7 +130,7 @@ export async function collect(db, minute, env, o = {}) {
   if (kills.length) stmts.push(db.prepare("INSERT INTO kill_min(minute,n,data) VALUES(?,?,?) ON CONFLICT(minute) DO UPDATE SET n=excluded.n,data=excluded.data").bind(minute, kills.length, JSON.stringify(kills)));
   for (const c of late) { /* read late: into the minute it happened, where the lists look for it; older than those lists go: not kept */
     const m = Math.floor(c[1] / 60); if (m <= minute - KEEP_MIN || m > minute) continue;
-    stmts.push(db.prepare("INSERT INTO kill_min(minute,n,data) VALUES(?1,1,json_array(json(?2))) ON CONFLICT(minute) DO UPDATE SET n=n+1,data=json_insert(data,'$[#]',json(?2))").bind(m, JSON.stringify(c)));
+    stmts.push(db.prepare("INSERT INTO kill_min(minute,n,data) VALUES(?1,1,json_array(json(?2))) ON CONFLICT(minute) DO UPDATE SET n=n+1,data=json_insert(CASE WHEN json_valid(data) THEN data ELSE '[]' END,'$[#]',json(?2))").bind(m, JSON.stringify(c)));
   }
   if (minute % 15 === 0) stmts.push(stateStmt(db, "r2z2_status", JSON.stringify({ at: Date.now(), read, stored: kills.length, sequence: seq, aside: aside.reduce((n, x) => n + x.to - x.from + 1, 0) })));
   await db.batch(stmts);

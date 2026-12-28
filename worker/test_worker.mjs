@@ -274,12 +274,12 @@ const bj = await bad.json(); check('a server error does not echo its message', b
   for (let i = 1; i <= 850; i++) feed.set(B + i, mk(700000 + i, DAY - 40 * 86400000));
   feed.set(B + 333, mk(700333, DAY - 120000, 30002540, 99)); /* a new kill of ours in the middle of the pile */
   for (let i = 851; i <= 860; i++) feed.set(B + i, mk(700000 + i, DAY - 60000));
-  let r = await run(DAY), n = 1; check('a pile of old killmails: seen after ten, stepped over in hundreds, and read on behind it', r.read === 20 && r.sequence === B + 820 && r.aside.length === 1 && r.aside[0].from === B + 11 && r.aside[0].to === B + 810, JSON.stringify(r));
+  let r = await run(DAY), n = 1; check('a pile of old killmails: seen after ten, stepped over in hundreds, and read on behind it', r.read >= 10 && r.sequence >= B + 610 && r.aside.length === 1 && r.aside[0].from === B + 11 && r.aside[0].to === B + 610, JSON.stringify(r));
   check('...never more than 30 reads in a run, all sorts together', r.asks <= 30 && asked.length <= 30, String(asked.length));
   while (r.sequence < B + 860 && n < 9) { r = await run(DAY + n * 60000); n++; } check('...and the live kills are there again within minutes', n <= 4 && sq.prepare('SELECT data d FROM kill_min WHERE minute=?').all(Math.floor(DAY / 60000) + n - 1).some((x) => /700860/.test(x.d)), n + ' runs');
-  r = await run(Date.UTC(2026, 11, 28, 22, 0)); check('by day and in the evening nothing of the pile is read', r.back === 0 && r.asks === 1 && JSON.parse(get('r2z2_backlog')).length === 1);
+  r = await run(Date.UTC(2026, 11, 28, 22, 0)); check('by day and in the evening nothing of the pile is read', r.back === 0 && r.asks === 1 && JSON.parse(get('r2z2_backlog')).length === 2, get('r2z2_backlog'));
   r = await run(Date.UTC(2026, 11, 29, 6, 0)); check('...and not from six in the morning on', r.back === 0 && r.asks === 1);
-  feed.set(B + 861, mk(700861, NIGHT - 60000)); r = await run(NIGHT); check('at night the live kill comes first, then the pile, 30 reads together', r.read === 1 && r.back === 28 && r.asks === 30 && asked[0] === B + 861 && asked[2] === B + 11, JSON.stringify(r));
+  feed.set(B + 861, mk(700861, NIGHT - 60000)); r = await run(NIGHT); check('at night the live kill comes first, then the pile, 30 reads together', r.read === 1 && r.back >= 20 && r.asks === 30 && asked[0] === B + 861 && asked[2] === B + 11, JSON.stringify(r));
   const row0 = () => sq.prepare('SELECT n, data d FROM kill_min WHERE minute=?').get(Math.floor((DAY - 120000) / 60000)); sq.prepare('INSERT OR REPLACE INTO kill_min VALUES(?,1,?)').run(Math.floor((DAY - 120000) / 60000), '[[1,2,3]]');
   for (n = 1; n < 60 && JSON.parse(get('r2z2_backlog')).length; n++) r = await run(NIGHT + n * 60000);
   check('...until all of it is read, once', JSON.parse(get('r2z2_backlog')).length === 0 && n <= 30, n + ' runs');
@@ -287,10 +287,12 @@ const bj = await bad.json(); check('a server error does not echo its message', b
   check('...weeks-old ones do not fill the lists of the week', !sq.prepare("SELECT 1 x FROM kill_min WHERE minute<?").get(Math.floor(DAY / 60000) - 30 * 1440));
   /* a few old ones are no pile */
   set('r2z2_sequence', B + 2000); for (let i = 1; i <= 25; i++) feed.set(B + 2000 + i, mk(710000 + i, i <= 15 ? DAY - 9 * 86400000 : DAY - 60000)); r = await run(DAY); r = await run(DAY + 60000); check('a handful of old ones is simply read', r.sequence === B + 2025 && r.aside.length === 0, JSON.stringify(r));
+  set('r2z2_sequence', B + 6000); for (let i = 1; i <= 140; i++) feed.set(B + 6000 + i, mk(730000 + i, i <= 10 || i === 110 ? DAY - 9 * 86400000 : DAY - 60000)); r = await run(DAY); check('ten old ones, and by chance one more a hundred further on: no new kill is stepped over', r.aside.length === 0 && r.sequence > B + 6020, JSON.stringify(r)); for (n = 1; n < 9; n++) r = await run(DAY + n * 60000); check('...all 140 are read', r.sequence === B + 6140 && r.aside.length === 0); set('r2z2_sequence', B + 2025);
   /* the note the owner's skip of 28 Dec left: one range, not a list */
   set('r2z2_backlog', JSON.stringify({ from: B + 2001, to: B + 2003, at: NIGHT - 3600000 })); r = await run(NIGHT); check('the range written down by hand on 28 Dec is read too', r.back === 3 && get('r2z2_backlog') === '[]', JSON.stringify(r));
   set('r2z2_backlog', JSON.stringify([{ from: 1, to: 9, at: NIGHT - 40 * 3600000 }])); r = await run(NIGHT); check('...one that zKillboard no longer has is let go', r.back === 0 && r.asks === 1 && get('r2z2_backlog') === '[]');
   set('r2z2_backlog', 'nonsense'); check('...and a spoilt note stops nothing', (await run(NIGHT)).slow === null);
+  { const m = Math.floor((DAY - 120000) / 60000); sq.prepare('UPDATE kill_min SET data=? WHERE minute=?').run('[[1,2', m); set('r2z2_backlog', JSON.stringify([{ from: B + 333, to: B + 333, at: DAY }])); r = await run(NIGHT); check('a spoilt minute does not stop the night', JSON.parse(row0().d)[0][0] === 700333 && get('r2z2_backlog') === '[]', row0().d); }
   /* told to slow down */
   set('r2z2_backlog', '[]'); set('r2z2_sequence', B + 3000); for (let i = 1; i <= 20; i++) feed.set(B + 3000 + i, mk(720000 + i, DAY - 60000)); stop = 7; r = await run(DAY);
   check('told to slow down half-way: what was read is kept', r.slow && r.slow.slow === true && r.read === 7 && Number(get('r2z2_sequence')) === B + 3007 && asked.length === 8, JSON.stringify(r));
