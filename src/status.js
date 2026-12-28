@@ -40,7 +40,7 @@ function renderStatus() { if (typeof fbRender === 'function') fbRender(); urShow
       const m = c && c.lastError ? /^(\d{4}-\d\d-\d\dT[\d:.]+Z)\s+(.*)$/.exec(c.lastError) : null, at = m ? Date.parse(m[1]) : 0;
       if (at && Date.now() - at < 86400000) { const fixed = c.r2z2 && c.r2z2.at > at; stRow(box, 'Collector error', stAge(at) + (fixed ? ' (fixed since: the feed read after it)' : '') + ': ' + m[2], fixed ? 'warn' : 'bad'); }
       else stRow(box, 'Collector error', 'none in the last 24 h');
-      if (c && c.old) stRow(box, 'Old corp kills', c.old.added + ' added, ' + (c.old.why === 'database_full' ? 'stopped: the database is nearly full' : c.old.done ? 'all read' : 'now at ' + c.old.month + (c.old.why ? ' (' + c.old.why + ')' : '')) + (c.old.skipped ? ', ' + c.old.skipped + ' pages skipped' : ''), c.old.why || c.old.skipped ? 'warn' : '');
+      if (c && c.old) stRow(box, 'Old corp kills', c.old.added + ' added, ' + (c.old.why === 'database_full' ? 'stopped: the database is nearly full' : c.old.done ? 'all read' : 'now at ' + c.old.month + (c.old.why ? ' (' + c.old.why + ')' : '')) + (c.old.skipped ? ', ' + c.old.skipped + ' pages skipped' : '') + (c.old.full ? ', ' + c.old.full + ' months cut off at 20,000' : ''), c.old.why || c.old.skipped || c.old.full ? 'warn' : '');
       const u = c && c.usageToday;
       if (u) { stBar(box, 'Database reads today (UTC)', +u.r || 0, +u.freeReads || 5000000); stBar(box, 'Database writes today (UTC)', +u.w || 0, +u.freeWrites || 100000); }
       else stRow(box, 'Database use today', 'not counted yet (needs intel server 0.16.0)', 'warn');

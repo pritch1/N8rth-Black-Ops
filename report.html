@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="nbo-report-version" content="0.17.111">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tw8TwSIPTCKB+clT76sVarrijhal29nJGNSMuPwCLXY='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://go.northblackops.com https://intel.northblackops.com; media-src https://intel.northblackops.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-WJ6fb7TdSa1hx7TFwe1Qodz6HTkagKIup6uyYeX2zC8='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://go.northblackops.com https://intel.northblackops.com; media-src https://intel.northblackops.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -869,7 +869,7 @@ async function loadReal(kind, arg) {
   SH = { groups: sj.groups, byId: new Map(sj.ships.map((s) => [s[0], { name: s[1], group: sj.groups[s[3]] || '', flags: s[4] }])) };
   const relay = (CFG.relayUrl || '').replace(/\/$/, '');
   let roamIds = null, neutral = false, brArg = null, raw = [], t0 = 0, t1 = 0, fleet = null, sysIds = [], ours = 0, meta = null, notes = [];
-  const oldNote = (t) => { if (t < Date.now() / 1000 - 90 * 86400) notes.push('older than 90 days: only the kills with our corp on them are still kept'); };
+  const oldNote = (t) => { if (t < Date.now() / 1000 - 90 * 86400) notes.push('older than 90 days: of our own record only the kills with our corp on them are left'); };
   if (kind === 'rep') {
     if (!relay) throw new Error('no relay is set on this copy of the page');
     let rep; try { rep = await jget(relay + '/rep/' + arg); } catch (e) { throw new Error(e.status === 404 ? 'that report does not exist, or is older than 90 days' : 'the relay answered ' + (e.status || 'nothing')); }
