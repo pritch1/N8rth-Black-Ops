@@ -22,14 +22,14 @@ async function e2e({ P, LOC, OWN, browser, url, server, client, scopes = {} }) {
   const sent = {}; /* what the relay answered to each pilot's roster requests */
   const handle = async (route, rq) => {
     const u = rq.url(), f = (b, s = 200) => route.fulfill({ status: s, headers: J, body: JSON.stringify(b) });
-    if (/north-black-ops-relay/.test(u)) {
+    if (/go\.northblackops\.com/.test(u)) {
       if (rq.method() === 'OPTIONS') { await route.fulfill({ status: 204, headers: { ...J, 'access-control-allow-headers': '*, Authorization, X-Room-Key, Content-Type', 'access-control-allow-methods': 'GET,POST' } }); return true; }
       const h = rq.headers(), r = await relay(new Request(u, { method: rq.method(), headers: { Origin: 'https://northblackops.com', ...(h.authorization ? { Authorization: h.authorization } : {}), ...(h['x-room-key'] ? { 'X-Room-Key': h['x-room-key'] } : {}) }, body: rq.postData() || undefined }), env);
       const t = await r.text(); if (/\/sync/.test(u) && r.status === 200) { const j = JSON.parse(t); sent[j.me.id] = t; }
       await route.fulfill({ status: r.status, headers: J, body: t }); return true;
     }
     if (client && await client(u, route, rq, token)) return true;
-    if (/workers\.dev\//.test(u)) { await f({}, 404); return true; }
+    if (/(?:go|intel)\.northblackops\.com\//.test(u)) { await f({}, 404); return true; }
     if (/oauth\/token/.test(u)) { const id = +/refresh_token=rt-(\d+)/.exec(rq.postData())[1]; await f({ access_token: await token(id), refresh_token: 'rt-' + id, expires_in: 1199 }); return true; }
     const l = /characters\/(\d+)\/location/.exec(u); if (l) { await f({ solar_system_id: LOC[l[1]] }); return true; }
     if (/characters\/\d+\/?(\?|$)/.test(u)) { await f({ alliance_id: 99010468, corporation_id: 98335809, name: 'x' }); return true; }

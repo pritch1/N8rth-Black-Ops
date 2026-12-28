@@ -15,14 +15,14 @@ const J = { 'access-control-allow-origin': '*', 'content-type': 'application/jso
   const code = (/<script>([\s\S]*?)<\/script>/.exec(html) || [])[1] || '';
   const hash = crypto.createHash('sha256').update(code, 'utf8').digest('base64');
   check('the page carries a CSP that pins its one script by hash', csp.includes("script-src 'sha256-" + hash + "'") && !/script-src[^;]*unsafe-inline/.test(csp), csp.slice(0, 120));
-  check('only EVE, zKillboard and our two servers may be contacted', !/\*/.test(csp) && /connect-src 'self' https:\/\/esi\.evetech\.net https:\/\/login\.eveonline\.com https:\/\/zkillboard\.com https:\/\/r2z2\.zkillboard\.com https:\/\/north-black-ops-intel\.northblackops\.workers\.dev https:\/\/north-black-ops-relay\.northblackops\.workers\.dev;/.test(csp) && /default-src 'none'/.test(csp) && /form-action 'none'/.test(csp) && /base-uri 'none'/.test(csp));
+  check('only EVE, zKillboard and our two servers may be contacted', !/\*/.test(csp) && /connect-src 'self' https:\/\/esi\.evetech\.net https:\/\/login\.eveonline\.com https:\/\/zkillboard\.com https:\/\/r2z2\.zkillboard\.com https:\/\/go\.northblackops\.com https:\/\/intel\.northblackops\.com;/.test(csp) && /default-src 'none'/.test(csp) && /form-action 'none'/.test(csp) && /base-uri 'none'/.test(csp));
 
   const { srv, url } = await serve();
   const browser = await chromium.launch();
   const MOCKS = [LOGO_MOCK, PRICES_MOCK,
-    { match: /intel\.northblackops\.workers\.dev\/api\/v1\/health/, headers: J, body: { ok: true, version: '0.16.0', service: 'nbo-intelligence', now: Date.now() } },
-    { match: /intel\.northblackops\.workers\.dev\/api\/v1\/summary/, headers: J, body: { ok: true, version: '0.16.0', generatedAt: Date.now() - 120000, killmails: [], collector: { r2z2: { at: Date.now() - 60000, read: 5, stored: 5 }, esiSampledAt: Date.now() - 1800000, lastError: new Date(Date.now() - 7200000).toISOString() + ' R2Z2 HTTP 429', usageToday: { day: '2026-12-14', r: 4100000, w: 2500, runs: 600, freeReads: 5000000, freeWrites: 100000 } } } },
-    { match: /relay\.northblackops\.workers\.dev\/health/, headers: J, body: { ok: true, service: 'nbo-relay', version: '0.16.0' } }];
+    { match: /intel\.northblackops\.com\/api\/v1\/health/, headers: J, body: { ok: true, version: '0.16.0', service: 'nbo-intelligence', now: Date.now() } },
+    { match: /intel\.northblackops\.com\/api\/v1\/summary/, headers: J, body: { ok: true, version: '0.16.0', generatedAt: Date.now() - 120000, killmails: [], collector: { r2z2: { at: Date.now() - 60000, read: 5, stored: 5 }, esiSampledAt: Date.now() - 1800000, lastError: new Date(Date.now() - 7200000).toISOString() + ' R2Z2 HTTP 429', usageToday: { day: '2026-12-14', r: 4100000, w: 2500, runs: 600, freeReads: 5000000, freeWrites: 100000 } } } },
+    { match: /go\.northblackops\.com\/health/, headers: J, body: { ok: true, service: 'nbo-relay', version: '0.16.0' } }];
   const c = await open(browser, { mocks: MOCKS }), page = c.page;
   const viol = [];
   await page.exposeFunction('__cspHit', (d) => viol.push(d));
@@ -58,7 +58,7 @@ const J = { 'access-control-allow-origin': '*', 'content-type': 'application/jso
   check('no unexpected requests', !c.log.external.length, c.log.external.join(' | '));
   await c.ctx.close();
 
-  const c2 = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK, { match: /workers\.dev/, status: 503, headers: J, body: { error: 'down' } }] }), p2 = c2.page;
+  const c2 = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK, { match: /(?:go|intel)\.northblackops\.com/, status: 503, headers: J, body: { error: 'down' } }] }), p2 = c2.page;
   await p2.goto(url + '?setup', { waitUntil: 'load' }); await p2.waitForFunction(() => window.__nbo);
   await p2.click('[data-tool="settings"] .tb');
   await until(() => p2.evaluate(() => /HUNTERS relay/.test(document.getElementById('stBox').textContent)));

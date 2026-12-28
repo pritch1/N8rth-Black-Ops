@@ -27,8 +27,8 @@ R.roster.set(4, { id: 4, name: 'Trouble Four', role: 'trouble', sys: TM[0], at: 
 const calls = [];
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200) => route.fulfill({ status: s, headers: J, body: typeof b === 'string' ? b : JSON.stringify(b) });
-  if (/workers\.dev/.test(u)) calls.push(rq.method() + ' ' + u.replace(/^https:\/\/[^/]+/, ''));
-  const m = /north-black-ops-relay\.northblackops\.workers\.dev\/r\/([^/]+)\/(\w+)/.exec(u);
+  if (/(?:go|intel)\.northblackops\.com/.test(u)) calls.push(rq.method() + ' ' + u.replace(/^https:\/\/[^/]+/, ''));
+  const m = /go\.northblackops\.com\/r\/([^/]+)\/(\w+)/.exec(u);
   if (m) {
     const auth = rq.headers()['authorization'] || '';
     if (!auth.startsWith('Bearer ') || rq.headers()['x-room-key'] !== undefined || !/\/r\/n8rth\//.test(u) || !R.admitted) { await f({ error: 'not_found' }, 404); return true; }

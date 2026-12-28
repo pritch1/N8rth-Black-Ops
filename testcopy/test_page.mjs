@@ -12,10 +12,11 @@ for (const f of ['index.html', 'report.html', 'build.html']) {
   check(f + ': it says TEST COPY', /<body[^>]*><div[^>]*>TEST COPY</.test(t) && t.includes('<title>TEST: '));
 }
 const cfg = JSON.parse(testText(read('data/config.json'), 'json', APP));
-check('the settings file points at the test servers and the test EVE app', cfg.clientId === APP && /-relay-test\./.test(cfg.relayUrl) && /-intel-test\./.test(cfg.intelUrl));
+check('the settings file points at the test servers and the test EVE app', cfg.clientId === APP && cfg.relayUrl === 'https://go-test.northblackops.com' && cfg.intelUrl === 'https://intel-test.northblackops.com');
 check('no test EVE app yet: the page has none, so login stays off', JSON.parse(testText(read('data/config.json'), 'json', '')).clientId === '');
 const asked = []; globalThis.fetch = async (u) => { asked.push(String(u)); return new Response('<title>x</title><body>'); };
 const get = (p, env = {}) => page.fetch(new Request('https://t.example' + p), env);
+{ const h = (await get('/')).headers; check('no other site may show the page inside its own', h.get('x-frame-options') === 'DENY' && h.get('content-security-policy') === "frame-ancestors 'none'" && h.get('x-content-type-options') === 'nosniff'); asked.length = 0; }
 check('serves the dev branch', (await get('/')).status === 200 && /\/dev\/index\.html$/.test(asked[0]), asked[0]);
 check('serves the emblems and typefaces of the report', (await get('/art/f500001.png')).headers.get('content-type') === 'image/png' && (await get('/art/saira700.woff2')).status === 200 && (await get('/art/s587.webp')).headers.get('content-type') === 'image/webp' && (await get('/art/../relay/index.js')).status === 404);
 const n = asked.length; for (const p of ['/relay/index.js', '/src/core.js', '/../x.html', '/%2e%2e/x.html', '/CLAUDE.md', '/data/../relay/index.js']) await get(p);

@@ -6,7 +6,7 @@
 .lookseg{vertical-align:middle}.lookseg button{min-height:38px;font-size:14px}
 @media (max-width:760px){header.top .wrap{flex-wrap:wrap;justify-content:flex-start}header.top .wrap>div:last-child{display:contents}header.top .lookseg{order:2;margin-left:auto}header.top .chip{order:3}.lookseg button{min-height:44px;padding:0 13px}}
 body.look-hunt{background:#0d0d0d}
-body.look-hunt nav.mini,body.look-hunt #hero,body.look-hunt #sides,body.look-hunt #trophies,body.look-hunt #roam,body.look-hunt #fight,body.look-hunt #ships,body.look-hunt #bridge,body.look-hunt #camp,body.look-hunt #share{display:none}
+body.look-hunt nav.mini,body.look-hunt #hero,body.look-hunt #tale,body.look-hunt #sides,body.look-hunt #trophies,body.look-hunt #roam,body.look-hunt #fight,body.look-hunt #ships,body.look-hunt #bridge,body.look-hunt #camp,body.look-hunt #share{display:none}
 body.look-hunt header.top{background:#0d0d0d;border-color:#23292d}
 body.look-hunt main.wrap{max-width:1440px;padding-left:0;padding-right:0}body.look-hunt main.wrap>:not(#hunt){margin-left:12px;margin-right:12px}
 #hunt{--us:#7cc6e4;--us2:#5fb4d6;--them:#ff8a80;--them2:#ff5146;--hi:#f1f5f7;--gold:#f0c14b;--cond:"NBO Saira","Arial Narrow",sans-serif;margin:12px 0 0;color:#d5dde2;font:500 17px/1.4 "NBO Barlow",system-ui,sans-serif}

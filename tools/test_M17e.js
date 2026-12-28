@@ -31,8 +31,8 @@ const handle = async (route, rq) => {
   if (/characters\/90000002\/fatigue/.test(u)) { await f({ jump_fatigue_expire_date: new Date(E.altBlue).toISOString() }); return true; }
   if (/characters\/90000003\/location/.test(u)) { await f({ solar_system_id: ALT2[0] }); return true; }
   if (/characters\/9000000[123]\/?(\?|$)/.test(u)) { await f({ alliance_id: 99001, corporation_id: 98000001, name: 'x' }); return true; }
-  if (/north-black-ops-relay\.northblackops\.workers\.dev\/shared/.test(u)) { await f({ ok: true, admin: false, ansi: '', harb: [] }); return true; }
-  const m = /north-black-ops-relay\.northblackops\.workers\.dev\/r\/([^/]+)\/(\w+)/.exec(u);
+  if (/go\.northblackops\.com\/shared/.test(u)) { await f({ ok: true, admin: false, ansi: '', harb: [] }); return true; }
+  const m = /go\.northblackops\.com\/r\/([^/]+)\/(\w+)/.exec(u);
   if (m) {
     const body = rq.postData() ? JSON.parse(rq.postData()) : {};
     if (m[2] === 'report') { E.reports.push(body); await f({ ok: true }); return true; }
@@ -45,7 +45,7 @@ const handle = async (route, rq) => {
     }
     await f({ ok: true }); return true;
   }
-  if (/workers\.dev\/api\/v1\//.test(u)) { await f({}, 404); return true; }
+  if (/(?:go|intel)\.northblackops\.com\/api\/v1\//.test(u)) { await f({}, 404); return true; }
   if (/images\.evetech\.net\/characters/.test(u)) { await route.fulfill({ status: 200, headers: { 'content-type': 'image/png' }, body: fs.readFileSync(path.join(__dirname, 'mock_logo.png')) }); return true; }
   return false;
 };

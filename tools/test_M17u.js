@@ -15,17 +15,17 @@ const reset = (o) => Object.assign(S, { knows: true, at: 1, foe: [], ansi: '', h
   [{ contact_id: 1002, contact_type: 'corporation', standing: 5 }, { contact_id: 1003, contact_type: 'alliance', standing: 0.5 }]] }, o);
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200, h = {}) => route.fulfill({ status: s, headers: { ...J, ...h }, body: JSON.stringify(b) });
-  if (/relay[^/]*\/shared/.test(u)) {
+  if (/go\.northblackops\.com[^/]*\/shared/.test(u)) {
     if (rq.method() === 'POST') { const b = JSON.parse(rq.postData()); S.posts.push(b); if (S.slow) await sleep(S.slow); if (S.postFails) { await f({ error: 'x' }, 500); return true; } Object.assign(S, S.knows ? clean(b, S) : { ansi: b.ansi, harb: b.harb }); S.at++; } /* the relay's own code works the change in */
     if (/ping=1/.test(u)) { await f(S.knows ? { ok: true, at: S.at } : { ok: true }); return true; }
     await f({ ok: true, member: true, admin: S.admin, ansi: S.ansi || '', harb: S.harb || [], at: S.at, byName: 'Test Pilot', ...(S.knows ? { blues: S.blues, bluesAt: S.bluesAt, foe: S.foe || [] } : {}) }); return true;
   }
-  if (/relay[^/]*\/r\//.test(u)) { await f({ ok: true, now: Date.now(), me: { id: 90000001, name: 'Test Pilot', admin: S.admin, fc: S.admin, view: {} }, whoSees: { count: 0, kinds: [] }, op: null, fleet: null, roster: [] }); return true; }
+  if (/go\.northblackops\.com[^/]*\/r\//.test(u)) { await f({ ok: true, now: Date.now(), me: { id: 90000001, name: 'Test Pilot', admin: S.admin, fc: S.admin, view: {} }, whoSees: { count: 0, kinds: [] }, op: null, fleet: null, roster: [] }); return true; }
   if (/oauth\/authorize/.test(u)) { const q = new URL(u).searchParams; S.scope = q.get('scope'); await route.fulfill({ status: 302, headers: { location: q.get('redirect_uri') + (S.deny ? '?error=' + S.deny : '?code=c1') + '&state=' + q.get('state') } }); return true; }
   if (/oauth\/revoke/.test(u)) { S.revoked.push(rq.postData()); await f({}); return true; }
   if (/oauth\/token/.test(u)) { const one = /authorization_code/.test(rq.postData()); S.tokens++; await f({ access_token: one && S.alt ? jwt(S.scope).replace(/\.[^.]+\./, '.' + b64({ scp: S.scope, sub: 'CHARACTER:EVE:90000009', name: 'Alt Char', aud: [CFG.clientId, 'EVE Online'], iss: 'https://login.eveonline.com', exp: Math.floor(Date.now() / 1000) + 1199 }) + '.') : jwt(one ? S.scope : ['esi-location.read_location.v1']), refresh_token: one ? 'rt-blues' : 'rt-main', expires_in: 1199 }); return true; }
   if (/alliances\/99010468\/contacts/.test(u)) { const n = +new URL(u).searchParams.get('page') || 1; if (S.contacts !== 200 && n >= (S.failAt || 1)) { await f({ error: 'no' }, S.contacts); return true; } await f(S.pages[n - 1] || [], 200, { 'x-pages': String(S.pages.length) }); return true; }
-  if (/workers\.dev\/health/.test(u)) { await f({ ok: true, version: '0.17.28' }); return true; }
+  if (/(?:go|intel)\.northblackops\.com\/health/.test(u)) { await f({ ok: true, version: '0.17.28' }); return true; }
   if (/universe\/names/.test(u)) { await f(JSON.parse(rq.postData()).map((id) => ({ id, name: NAMES[id], category: 'alliance' }))); return true; }
   if (/universe\/ids/.test(u)) { await f({ alliances: [{ id: 1009, name: 'By Hand' }] }); return true; }
   if (/universe\/system_kills/.test(u)) { await f([['Amamake', 4, 2], ['Osoggur', 15, 0], ['Dal', 4, 1], ['Siseide', 5, 1], ['Vard', 16, 3], ['Hofjaldgund', 4, 1], ['Lasleinur', 4, 1], ['Bosboger', 5, 2]].map(([n, s, p]) => ({ system_id: ID[n], ship_kills: s, pod_kills: p, npc_kills: 300 }))); return true; }
@@ -36,7 +36,7 @@ const handle = async (route, rq) => {
   if (/alliances\/99010468/.test(u)) { await f({ name: 'Our Alliance', ticker: 'OURS' }); return true; }
   if (/sovereignty/.test(u)) { await f([]); return true; }
   if (/images\.evetech\.net/.test(u)) { await route.fulfill({ status: 200, headers: { 'content-type': 'image/png' }, body: PIC }); return true; }
-  if (/ops-intel[^/]*\/api|r2z2/.test(u)) { await f({}, 503); return true; }
+  if (/intel\.northblackops\.com[^/]*\/api|r2z2/.test(u)) { await f({}, 503); return true; }
   return false;
 };
 (async () => {

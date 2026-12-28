@@ -15,19 +15,19 @@ const R = { cards: [{ id: 'CCCCCCCCCCCCCCCC', at: Date.now() - 60000, src: 'zk=1
   { id: 'BBBBBBBBBBBBBBBB', at: Date.now() - 3600000, text: 'Love the report page', page: 'tool', ver: '', name: '', cid: 0 }] };
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200) => route.fulfill({ status: s, headers: J, body: JSON.stringify(b) });
-  if (/workers\.dev\/feedback/.test(u)) {
+  if (/(?:go|intel)\.northblackops\.com\/feedback/.test(u)) {
     const auth = rq.headers().authorization || '', q = new URL(u).searchParams;
     if (rq.method() === 'GET') { R.gets++; await (auth && R.admin ? f({ ok: true, notes: R.notes }) : f({ error: 'not_found' }, 404)); return true; }
     if (q.get('del')) { R.dels.push(q.get('del')); R.notes = R.notes.filter((n) => n.id !== q.get('del')); await f({ ok: true }); return true; }
     R.posts.push({ body: JSON.parse(rq.postData()), auth });
     await (R.slow ? f({ error: 'slow_down' }, 429) : f({ ok: true })); return true;
   }
-  if (/workers\.dev\/card/.test(u)) { /* 0.17.51: card pictures list */
+  if (/(?:go|intel)\.northblackops\.com\/card/.test(u)) { /* 0.17.51: card pictures list */
     const auth = rq.headers().authorization || '', q = new URL(u).searchParams;
     if (q.get('del')) { R.cpDels.push(q.get('del') + ':' + rq.method()); R.cards = R.cards.filter((c) => c.id !== q.get('del')); await f({ ok: true }); return true; }
     await (auth && R.admin ? f({ ok: true, cards: R.cards }) : f({ error: 'not_found' }, 404)); return true; }
-  if (/workers\.dev\/b\/[A-Za-z0-9_-]{16}\.jpg/.test(u)) { R.pics++; await route.fulfill({ status: 200, headers: { 'content-type': 'image/jpeg' }, body: Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP////////////////////////////////////////////////////////////////////////////////////8AAAj/2Q==', 'base64') }); return true; }
-  if (/workers\.dev\/shared/.test(u)) { await f({ ok: true, admin: R.admin, ansi: '', harb: [], at: 0 }); return true; }
+  if (/(?:go|intel)\.northblackops\.com\/b\/[A-Za-z0-9_-]{16}\.jpg/.test(u)) { R.pics++; await route.fulfill({ status: 200, headers: { 'content-type': 'image/jpeg' }, body: Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP////////////////////////////////////////////////////////////////////////////////////8AAAj/2Q==', 'base64') }); return true; }
+  if (/(?:go|intel)\.northblackops\.com\/shared/.test(u)) { await f({ ok: true, admin: R.admin, ansi: '', harb: [], at: 0 }); return true; }
   if (/login\.eveonline\.com\/v2\/oauth\/token/.test(u)) { await f({ access_token: jwt(), refresh_token: 'r', expires_in: 1199 }); return true; }
   if (/characters\/90000001\/location/.test(u)) { await f({ solar_system_id: 30004759 }); return true; }
   if (/characters\/90000001\/?(\?|$)/.test(u)) { await f({ alliance_id: 99001, corporation_id: 98000001, name: 'Test Pilot' }); return true; }

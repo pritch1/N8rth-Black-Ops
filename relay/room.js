@@ -5,7 +5,7 @@ import { CardStore } from "./cards.js";
 import { ALERT_KINDS, Discord, HOOK_RE } from "./discord.js";
 import { FeedbackStore } from "./feedback.js";
 import { EVE_DROP_MS, EVE_STALE_MS, FK_MAX, Fleet } from "./fleet.js";
-import { Keys } from "./keys.js";
+import { Keys, fkSeal } from "./keys.js";
 import { LinkStore } from "./links.js";
 import { LocatorStore } from "./locator.js";
 import { ReportStore } from "./reports.js";
@@ -36,6 +36,7 @@ class Core {
     if (this.cfg) return this.cfg;
     this.cfg = (await this.state.storage.get("cfg")) || null;
     if (this.cfg && this.cfg.home && !this.cfg.hunters) { this.cfg.hunters = Object.entries(this.cfg.roleLock || {}).filter(([, v]) => v === "hunter").map(([id]) => +id); this.cfg.approved = []; } /* 0.17.19: Hunters an Admin had assigned stay Hunters */
+    if (this.cfg && typeof this.cfg.hook === "string" && this.cfg.hook) { const u = this.cfg.hook; try { const box = await fkSeal(this.env, "room-hook", u); if (this.cfg.hook === u) { this.cfg.hook = box; await this.save(); } } catch (_) { /* no secret on this server: it stays as it is */ } } /* 0.17.34: an address from before is locked too */
     return this.cfg;
   }
   async save() { await this.state.storage.put("cfg", this.cfg); }
@@ -148,7 +149,7 @@ class Core {
     const op = String(body.op || "");
     if (op === "setHook") { /* 0.17.0 */
       const u = String(body.url || "").trim(); if (!HOOK_RE.test(u)) return this.out({ error: "bad_webhook" }, 400);
-      this.cfg.hook = u; this.audit(who, "set the Discord webhook");
+      try { this.cfg.hook = await fkSeal(this.env, "room-hook", u); } catch (_) { return this.out({ error: "not_set_up" }, 503); } this.audit(who, "set the Discord webhook");
     } else if (op === "clearHook") { this.cfg.hook = ""; this.audit(who, "removed the Discord webhook"); }
     else if (op === "testHook") {
       const res = await this.discord("test", "the room's Discord alerts work", who, request.headers.get("X-NBO-Room") || "");

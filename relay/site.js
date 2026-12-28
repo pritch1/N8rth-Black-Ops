@@ -1,7 +1,7 @@
 /* Settings and small helpers every part of the relay uses: which page it serves, answers, checks of numbers and text. */
-export const VERSION = "0.17.33";
+export const VERSION = "0.17.34";
 /* 0.17.22: the page this relay serves and the intel server beside it. The live relay uses these defaults; the test copy sets PAGE_URL and INTEL_URL. */
-export const SITE = { page: "https://northblackops.com/", intel: "https://north-black-ops-intel.northblackops.workers.dev", cards: "https://go.northblackops.com", also: ["https://pritch1.github.io"] }; /* 0.17.33: our own address. cards: where the links for Discord live (this same relay); also: the address of before, for pages that are still open there */
+export const SITE = { page: "https://northblackops.com/", intel: "https://intel.northblackops.com", cards: "https://go.northblackops.com", also: ["https://pritch1.github.io"] }; /* 0.17.33: our own address. cards: where the links for Discord live (this same relay); also: the address of before, for pages that are still open there */
 export const LIVE = { ...SITE };
 export function useSite(env) { SITE.page = (env && env.PAGE_URL) || LIVE.page; SITE.cards = env && env.PAGE_URL ? env.CARD_URL || "" : LIVE.cards; SITE.also = env && env.PAGE_URL ? String(env.PAGE_ALSO || "").split(",").filter(Boolean) : LIVE.also; SITE.intel = ((env && env.INTEL_URL) || LIVE.intel).replace(/\/$/, ""); }
 export const siteOrigin = () => new URL(SITE.page).origin, reportPage = () => new URL("report.html", SITE.page).href;

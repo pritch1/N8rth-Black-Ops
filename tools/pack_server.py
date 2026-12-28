@@ -32,8 +32,8 @@ FETCH = r"""async () => {
   const P = %s, base = `/accounts/${accountId}/workers/scripts/north-black-ops-courier`;
   const code = `export default { async scheduled(c, env) {
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS deploy_file (ref TEXT, path TEXT, text TEXT, PRIMARY KEY(ref, path))").run();
-  const ref = env.REF; if ((await env.DB.prepare("SELECT COUNT(*) n FROM deploy_file WHERE ref=?").bind(ref).first()).n >= JSON.parse(env.FILES).length) return;
-  for (const p of JSON.parse(env.FILES)) { const r = await fetch("https://raw.githubusercontent.com/pritch1/N8rth-Black-Ops/" + ref + "/" + p); if (r.ok) await env.DB.prepare("INSERT OR REPLACE INTO deploy_file VALUES(?,?,?)").bind(ref, p, await r.text()).run(); }
+  const ref = env.REF, had = new Set((await env.DB.prepare("SELECT path FROM deploy_file WHERE ref=?").bind(ref).all()).results.map((x) => x.path));
+  for (const p of JSON.parse(env.FILES).filter((x) => !had.has(x)).slice(0, 18)) { const r = await fetch("https://raw.githubusercontent.com/pritch1/N8rth-Black-Ops/" + ref + "/" + p); if (r.ok) await env.DB.prepare("INSERT OR REPLACE INTO deploy_file VALUES(?,?,?)").bind(ref, p, await r.text()).run(); } // free plan: 50 questions a run, so both servers take two minutes
 } };`;
   const f = new FormData(); f.append("metadata", new Blob([JSON.stringify({ main_module: "courier.js", compatibility_date: "2026-12-14", bindings: [{ type: "d1", name: "DB", id: P.db }, { type: "plain_text", name: "REF", text: P.ref }, { type: "plain_text", name: "FILES", text: JSON.stringify(P.files) }] })], { type: "application/json" }));
   f.append("courier.js", new Blob([code], { type: "application/javascript+module" }), "courier.js");

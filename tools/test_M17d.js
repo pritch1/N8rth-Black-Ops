@@ -17,13 +17,13 @@ const R = { mode: 'in', lead: true, syncs: [], waits: [], pings: 0, seenReads: 0
 const now = () => Date.now();
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200) => route.fulfill({ status: s, headers: J, body: typeof b === 'string' ? b : JSON.stringify(b) });
-  if (/north-black-ops-relay\.northblackops\.workers\.dev\/shared/.test(u)) {
+  if (/go\.northblackops\.com\/shared/.test(u)) {
     const q = new URL(u).searchParams;
     if (q.get('ping') === '1') { R.pings++; await f({ ok: true }); return true; }
     if (q.get('seen') === '1') { R.seenReads++; await f({ ok: true, now: 2, today: 3, week: 4, pilots: [{ id: 91, name: 'Fresh Pilot', corp: 98000001, alliance: 99001, first: now() - 3600000, last: now() - 60000 }, { id: 92, name: 'Old Pilot', corp: 98000001, alliance: 99001, first: now() - 5 * 86400000, last: now() - 2 * 86400000 }] }); return true; }
     await f({ ok: true, admin: true, ansi: '', harb: [], at: 0, byName: '' }); return true;
   }
-  const m = /north-black-ops-relay\.northblackops\.workers\.dev\/r\/([^/]+)\/(\w+)/.exec(u);
+  const m = /go\.northblackops\.com\/r\/([^/]+)\/(\w+)/.exec(u);
   if (m) {
     const body = rq.postData() ? JSON.parse(rq.postData()) : {};
     if (m[2] === 'leave') { await f({ ok: true }); return true; }
@@ -38,7 +38,7 @@ const handle = async (route, rq) => {
     }
     await f({ error: 'not_found' }, 404); return true;
   }
-  if (/workers\.dev\/api\/v1\//.test(u)) { await f({}, 404); return true; }
+  if (/(?:go|intel)\.northblackops\.com\/api\/v1\//.test(u)) { await f({}, 404); return true; }
   if (/login\.eveonline\.com\/v2\/oauth\/token/.test(u)) { await f({ access_token: jwt(), refresh_token: 'r', expires_in: 1199 }); return true; }
   if (/characters\/90000001\/location/.test(u)) { await f({ solar_system_id: O[0] }); return true; }
   if (/characters\/90000001\/?(\?|$)/.test(u)) { await f({ alliance_id: 99001, corporation_id: 98000001, name: 'Test Pilot' }); return true; }
@@ -101,7 +101,7 @@ const LINK = '#join=n8rth&role=trouble';
   console.log('Not the page Admin');
   await c.ctx.close();
   check('no page errors', realErrors(c.log).length === 0, realErrors(c.log).join(' | ').slice(0, 300));
-  c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle: async (route, rq) => { if (/workers\.dev\/shared/.test(rq.url())) { await route.fulfill({ status: 200, headers: J, body: JSON.stringify({ ok: true, admin: false, ansi: '', harb: [] }) }); return true; } return handle(route, rq); } }); page = c.page;
+  c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], handle: async (route, rq) => { if (/(?:go|intel)\.northblackops\.com\/shared/.test(rq.url())) { await route.fulfill({ status: 200, headers: J, body: JSON.stringify({ ok: true, admin: false, ansi: '', harb: [] }) }); return true; } return handle(route, rq); } }); page = c.page;
   R.lead = false; await c.ctx.addInitScript((cid) => localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'r', id: 90000001, name: 'Test Pilot', cid })), CFG.clientId);
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo && __nbo.me().state === 'in'); await sleep(800);
   await page.evaluate(() => { document.getElementById('win-settings').hidden = false; });

@@ -142,3 +142,7 @@ What each part does and why. Newest rules win over older lines.
 - 0.17.32: /sides, who was on which side of a fight (open to read; FC and Admin set it at /r/n8rth/sides). A fight is known by its systems and its time, so
   every link to it shows the same. Report links may end with &corp=1. relay/sides.js.
 - 0.17.33: our own address, northblackops.com. Links for Discord are made with go.northblackops.com (the same relay); the address of before is still answered.
+- 0.17.34: the address of the room's Discord webhook is encrypted where it is kept, like the locator's; one from before is encrypted the first time the room wakes up.
+  Going back to 0.17.33 or older: room alerts stop until an Admin saves the webhook again.
+  Asks the intel server by its new name, intel.northblackops.com. Limits per address count an IPv6 block (/64) as one (server/asker.js). No other site may
+  show the Discord card page inside its own.

@@ -3,26 +3,12 @@ import { TRACK_CORP, trackAlliance } from "./feed.js";
 import { LIST_GUESS, LIST_ROWS_DAY, busy, busyList, listRows, priv, refused, spent } from "./lock.js";
 import { VERSION, cors, fault, reply, safeInt, useSite } from "./site.js";
 import { OURS_DAYS, stateGet, stateSet } from "./store.js";
+import { story } from "./story.js";
 import { voice } from "./voice.js";
 
 /* ---------- API (each call reads at most one row, or the history rows; cached 30 s per isolate) ---------- */
 export const memo = new Map(), fresh = (key, ms) => { const m = memo.get(key); return !!m && Date.now() - m.at < ms; };
 export async function cached(key, ms, fn) { if (fresh(key, ms)) return memo.get(key).v; const v = await fn(); memo.delete(key); memo.set(key, { at: Date.now(), v }); if (memo.size > 60) memo.delete(memo.keys().next().value); return v; }
-export function sameText(a, b) { /* constant-time for equal lengths */ a = String(a); b = String(b); let d = a.length ^ b.length; for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0); return d === 0; }
-export async function authorized(request, env) { const a = request.headers.get("Authorization") || ""; const t = a.toLowerCase().startsWith("bearer ") ? a.slice(7) : ""; return !!env.INTEL_REPORT_TOKEN && t.length > 0 && sameText(t, env.INTEL_REPORT_TOKEN); }
-export async function reportsApi(request, env) {
-  if (!await authorized(request, env)) return { error: "unauthorised" };
-  if (request.method === "GET") {
-    const rows = await env.DB.prepare("SELECT id,type,system_id,system_name,source,confidence,notes,created_at,expires_at FROM intel_reports WHERE expires_at>? ORDER BY created_at DESC LIMIT 100").bind(Date.now()).all();
-    return { reports: (rows.results || []).map((r) => ({ id: r.id, type: r.type, systemId: r.system_id, systemName: r.system_name, source: r.source, confidence: r.confidence, notes: r.notes, createdAt: r.created_at, expiresAt: r.expires_at })) };
-  }
-  let b; try { b = await request.json(); } catch (_) { return { error: "invalid_report" }; }
-  const types = ["camp", "gang", "fleet", "cyno", "staging", "dscan", "local"], type = types.includes(b.type) ? b.type : null, systemId = safeInt(b.systemId, 1, 99999999), confidence = ["high", "medium", "low"].includes(b.confidence) ? b.confidence : "low", expiry = safeInt(b.expiresInMinutes, 5, 1440);
-  if (!type || !systemId || !String(b.systemName || "").trim() || !expiry) return { error: "invalid_report" };
-  const id = crypto.randomUUID(), created = Date.now();
-  await env.DB.prepare("INSERT INTO intel_reports(id,type,system_id,system_name,source,confidence,notes,created_at,expires_at,visibility) VALUES(?,?,?,?,?,?,?,?,?,'PRIVATE')").bind(id, type, systemId, String(b.systemName).slice(0, 80), String(b.source || "").slice(0, 120), confidence, String(b.notes || "").slice(0, 1000), created, created + expiry * 60000).run();
-  return { report: { id, type, systemId, systemName: String(b.systemName), createdAt: created, expiresAt: created + expiry * 60000 } };
-}
 /* 0.17.15: the campaign. Every kill of ours still kept (90 days), added up by D1 per ship type; the page knows which class a ship is.
    rows: [age 0 = last 7 days, 1 = 8-30, 2 = older; loss; victim's ship; 1 = our corporation's; how many; ISK]. The answer is kept in the
    database and made again when it is 15 minutes old, or older the more rows it had to read: never more than about 900,000 rows a day. */
@@ -76,7 +62,7 @@ async function killList(env, db, q) {
 export async function route(request, env) { /* 0.17.6: the corporation lock in front of everything but the open paths */
   useSite(env);
   const path = new URL(request.url).pathname;
-  if (request.method === "OPTIONS" || path === "/api/v1/health" || path === "/api/v1/reports" || path === "/api/v1/ours/full" || path.startsWith("/api/v1/voice/")) return route0(request, env);
+  if (request.method === "OPTIONS" || path === "/api/v1/health" || path === "/api/v1/ours/full" || path === "/api/v1/story" || path.startsWith("/api/v1/voice/")) return route0(request, env);
   const no = await refused(request, env, path === "/api/v1/ours" || path === "/api/v1/ours/classes" || path === "/api/v1/ours/kills" ? "fights" : "intel");
   return no ? reply(request, { error: no[1] }, no[0]) : priv(await route0(request, env));
 }
@@ -84,8 +70,8 @@ export async function route0(request, env) {
   const path = new URL(request.url).pathname, db = env.DB;
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(request) });
   if (path === "/api/v1/health") return reply(request, { ok: true, version: VERSION, service: "nbo-intelligence", now: Date.now() });
-  if (path === "/api/v1/reports") { const r = await reportsApi(request, env); return reply(request, r, r.error === "unauthorised" ? 401 : r.error ? 400 : 200); }
   if (path.startsWith("/api/v1/voice/")) return voice(request, env, path);
+  if (path === "/api/v1/story") return story(request, env); /* 0.17.19: reading is open like the report; sending context asks for the login itself */
   if (request.method !== "GET") return reply(request, { error: "method_not_allowed" }, 405);
   if (path === "/api/v1/summary") return reply(request, await cached("summary", 30000, async () => JSON.parse(await stateGet(db, "summary_cache") || '{"ok":true,"version":"' + VERSION + '","pending":"first build after start-up","killmails":[]}')), 200, 30);
   if (path === "/api/v1/intelligence") return reply(request, await cached("intel", 30000, async () => JSON.parse(await stateGet(db, "intel_cache") || '{"generatedAt":null,"camps":[],"fights":[],"gangs":[]}')), 200, 30);
