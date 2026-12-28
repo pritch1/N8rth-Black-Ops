@@ -1,5 +1,5 @@
 /* Settings and small helpers every part of the relay uses: which page it serves, answers, checks of numbers and text. */
-export const VERSION = "0.17.34";
+export const VERSION = "0.17.35";
 /* 0.17.22: the page this relay serves and the intel server beside it. The live relay uses these defaults; the test copy sets PAGE_URL and INTEL_URL. */
 export const SITE = { page: "https://northblackops.com/", intel: "https://intel.northblackops.com", cards: "https://go.northblackops.com", also: ["https://pritch1.github.io"] }; /* 0.17.33: our own address. cards: where the links for Discord live (this same relay); also: the address of before, for pages that are still open there */
 export const LIVE = { ...SITE };

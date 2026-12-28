@@ -8,6 +8,7 @@ import { EVE_DROP_MS, EVE_STALE_MS, FK_MAX, Fleet } from "./fleet.js";
 import { Keys, fkSeal } from "./keys.js";
 import { LinkStore } from "./links.js";
 import { LocatorStore } from "./locator.js";
+import { oldPage } from "./oldkills.js";
 import { ReportStore } from "./reports.js";
 import { SideStore } from "./sides.js";
 import { Roles } from "./roles.js";
@@ -59,6 +60,7 @@ class Core {
     if (path === "link-put" || path === "link-get") return this.links(request, path); /* 0.17.17: only in "__links" */
     if (path === "side-get" || path === "side-put") return this.sideStore(request, path); /* 0.17.32: only in "__sides" */
     if (path === "loc" || path.startsWith("loc-")) return this.locatorStore(request, path); /* 0.17.20: only in "__locator" */
+    if (path === "old-page") return oldPage(request); /* 0.17.35: only asked by the intel server */
     if (path === "seen-list") return this.out({ ok: true, ...(await this.seenList()) }); /* only asked by roles() above, after N8RTH said yes */
     if (path === "role-snap") { await this.load(); return this.out(this.roles()); } /* 0.17.19: only asked by other rooms (syncRoles), never from outside */
     this.keepAwake();

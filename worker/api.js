@@ -21,8 +21,8 @@ async function campaignCount(env) {
   const kept = JSON.parse(await stateGet(db, "campaign") || "null");
   if (!campaignOld(kept, corp)) return kept;
   const r = await db.prepare("SELECT CASE WHEN t>=? THEN 0 WHEN t>=? THEN 1 ELSE 2 END AS age,loss,json_extract(data,'$.v[3]') AS ship," +
-    "CASE WHEN loss=1 THEN json_extract(data,'$.v[1]')=? ELSE instr(data,?)>0 END AS mine,t/86400 AS day,COUNT(*) AS n,SUM(isk) AS isk,MAX(isk) AS top,MIN(t) AS t0 FROM our_kill GROUP BY 1,2,3,4,5")
-    .bind(sec - 7 * 86400, sec - 30 * 86400, corp, "," + corp + ",").all(), rows = r.results || [];
+    "CASE WHEN loss=1 THEN json_extract(data,'$.v[1]')=? ELSE instr(data,?)>0 END AS mine,t/86400 AS day,COUNT(*) AS n,SUM(isk) AS isk,MAX(isk) AS top,MIN(t) AS t0 FROM our_kill WHERE t>=? GROUP BY 1,2,3,4,5") /* 0.17.23: older ones of our corporation are kept, and are not of these 90 days */
+    .bind(sec - 7 * 86400, sec - 30 * 86400, corp, "," + corp + ",", sec - OURS_DAYS * 86400).all(), rows = r.results || [];
   const v = { at: now, corp, read: +(r.meta && r.meta.rows_read) || 0, from: rows.length ? Math.min(...rows.map((x) => x.t0)) : 0, rows: addUp(rows, (x) => [x.age, x.loss, x.ship || 0, x.mine ? 1 : 0]) };
   /* 0.17.17: the same by day, for a named campaign. A day whose kills are about to be thrown away (90 days) moves with its numbers to a row of its own, "campaign-old", for 400 days */
   const cut = Math.floor((sec - OURS_DAYS * 86400) / 86400), all = addUp(rows, (x) => [x.day, x.loss, x.ship || 0, x.mine ? 1 : 0]), gone = (kept && kept.corp === corp && Array.isArray(kept.days) ? kept.days : all).filter((x) => x[0] <= cut);
@@ -44,7 +44,7 @@ async function killList(env, db, q) {
   const now = Math.floor(Date.now() / 1000), day = 86400, ids = [...new Set(String(q.get("ships") || "").split(",").map((x) => safeInt(x, 1, 9999999)))];
   const from = safeInt(q.get("from"), 0, now + day), to = safeInt(q.get("to"), 0, now + 500 * day), loss = q.get("loss") === "1" ? 1 : 0, corp = q.get("who") !== "alli";
   if (ids.includes(null) || !ids.length || ids.length > 80 || from === null || to === null || !(to > from)) return null;
-  const a = Math.max(from - from % 3600, now - now % 3600 - OURS_DAYS * day), b = Math.min(to + (3600 - to % 3600) % 3600, now - now % 3600 + 3600); ids.sort((x, y) => x - y);
+  const a = Math.max(from - from % 3600, now - now % 3600 - (corp ? 500 : OURS_DAYS) * day), b = Math.min(to + (3600 - to % 3600) % 3600, now - now % 3600 + 3600); ids.sort((x, y) => x - y);
   const dear = q.get("by") === "isk", key = ["ourskills", loss, corp ? 1 : 0, a, b, ids.join(), ...(dear ? ["isk"] : [])].join(":"); /* 0.17.21: the 400 worth most, not the newest */
   return { key, make: async (book) => { /* an answer is kept in the database for half an hour, for all copies of the server */
     const had = await stateGet(db, key), cutAt = had ? had.indexOf("|") : 0; if (had && Date.now() - Number(had.slice(0, cutAt)) < 1800000) return had.slice(cutAt + 1);
@@ -111,16 +111,18 @@ export async function route0(request, env) {
     let text; try { text = await cached(l.key, 300000, () => l.make(() => busyList(request))); } catch (e) { if (!e.busy) throw e; return reply(request, { error: "busy", retry: e.busy }, 429); }
     return new Response(text, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=300", ...cors(request) } });
   }
-  if (path === "/api/v1/ours/full") { /* 0.17.1: full kills (all attackers) between from and to (seconds; at most 12 h, last 90 days) */
+  if (path === "/api/v1/ours/full") { /* 0.17.1: full kills (all attackers) between from and to (seconds; at most 12 h). 0.17.23: from any time; older than 90 days only our corporation's are there */
     const q = new URL(request.url).searchParams, now = Math.floor(Date.now() / 1000);
     let from = safeInt(q.get("from"), 0, now + 3600), to = safeInt(q.get("to"), 0, now + 3600);
-    if (from === null || to === null || !(to > from) || to - from > 12 * 3600 || from < now - OURS_DAYS * 86400) return reply(request, { error: "bad_window", max: "12 hours, last 90 days" }, 400);
+    if (from === null || to === null || !(to > from) || to - from > 12 * 3600) return reply(request, { error: "bad_window", max: "12 hours" }, 400);
     from -= from % 60; to += (60 - to % 60) % 60;
     const k = "oursfull:" + from + ":" + to;
     if (!fresh(k, 300000) && busy(request)) return reply(request, { error: "busy", retry: 60 }, 429);
     const body = await cached(k, 300000, async () => {
       const rows = spent(await db.prepare("SELECT data FROM our_kill WHERE t>=? AND t<=? ORDER BY t LIMIT 2000").bind(from, to).all());
-      return '{"from":' + from + ',"to":' + to + ',"alliance":' + (await trackAlliance(db)) + ',"kills":[' + rows.map((r) => r.data).join(",") + "]}"; /* no JSON.parse: cheap on CPU */
+      let side = await trackAlliance(db); /* 0.17.23: in an old fight our corporation may have been in another alliance: that one is "us" there; in none: the corporation itself, as the report page does */
+      if (from < now - OURS_DAYS * 86400 && rows.length) { const own = Number(env.TRACK_CORP || TRACK_CORP), x = await db.prepare("SELECT CASE WHEN json_extract(data,'$.v[1]')=?1 THEN json_extract(data,'$.v[2]') ELSE (SELECT json_extract(value,'$[2]') FROM json_each(our_kill.data,'$.a') WHERE json_extract(value,'$[1]')=?1 LIMIT 1) END AS a FROM our_kill WHERE t>=?2 AND t<=?3 AND instr(data,?4)>0 LIMIT 1").bind(own, from, to, "," + own + ",").first(); if (x) side = x.a || own; }
+      return '{"from":' + from + ',"to":' + to + ',"alliance":' + side + ',"kills":[' + rows.map((r) => r.data).join(",") + "]}"; /* no JSON.parse: cheap on CPU */
     });
     return new Response(body, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=300", ...cors(request) } });
   }

@@ -27,6 +27,7 @@ async function eve(request) { /* everything the servers ask outside comes here: 
   if (/characters\/\d+\/online\//.test(u)) return Response.json({ online: true });
   if (/characters\/\d+\/location\//.test(u)) return Response.json({ solar_system_id: 30000142 });
   if (/autopilot\/waypoint/.test(u)) return new Response(null, { status: 204 });
+  if (u.startsWith('https://zkillboard.com/api/corporationID/98335809/')) return u.endsWith('/page/1/') ? Response.json([1, 2, 3].map((i) => ({ killmail_id: 5000 + i, killmail_time: '2016-03-04T05:06:07Z', solar_system_id: 30002537, victim: { character_id: 9, corporation_id: i === 3 ? 98335809 : 5, ship_type_id: 587, damage_taken: 10 }, attackers: [{ character_id: 1, corporation_id: 98335809, alliance_id: 77, ship_type_id: 24690, damage_done: 1, final_blow: true }], zkb: { hash: 'ab', totalValue: 1.5e6 } }))) : Response.json([]);
   return new Response('', { status: 404 });
 }
 const files = (dir) => fs.readdirSync(path.join(ROOT, dir)).filter((f) => /^\w+\.js$/.test(f)).map((f) => ({ type: 'ESModule', path: dir + '/' + f, contents: fs.readFileSync(path.join(ROOT, dir, f), 'utf8') }));
@@ -36,8 +37,9 @@ const vars = { CLIENT_IDS: 'client123' };
 const FRONT = 'export default { fetch(r, env) { const h = new Headers(r.headers), to = h.get("X-To"); h.delete("X-To"); h.set("Origin", "https://northblackops.com"); return env[to].fetch(new Request(r.url, { method: r.method, headers: h, body: r.body })); } };';
 const STORE = fs.mkdtempSync(path.join(os.tmpdir(), 'nbo-engine-')); /* kept between the two starts below, like Cloudflare keeps it when a server copy is replaced */
 const start = () => new Miniflare({ durableObjectsPersist: STORE, workers: [
-  { name: 'front', modules: [{ type: 'ESModule', path: 'front.js', contents: FRONT }], compatibilityDate: DATE, serviceBindings: { relay: 'relay', intel: 'intel', probe: 'probe' } },
+  { name: 'front', modules: [{ type: 'ESModule', path: 'front.js', contents: FRONT }], compatibilityDate: DATE, serviceBindings: { relay: 'relay', intel: 'intel', probe: 'probe', old: 'old' } },
   { name: 'probe', modules: [{ type: 'ESModule', path: 'probe.js', contents: 'import { intelKills } from "./relay/site.js"; export default { async fetch(r, env) { const t = Math.floor(Date.now() / 1000); return Response.json({ kills: await intelKills(new URL(r.url).pathname === "/link" ? env : {}, t - 7200, t) }); } };' }, ...mods('relay').slice(0)], compatibilityDate: DATE, serviceBindings: { INTEL: 'intel' }, outboundService: eve },
+  { name: 'old', modules: [{ type: 'ESModule', path: 'old.js', contents: 'import { oldKills } from "./worker/oldkills.js"; import { migrate } from "./worker/store.js"; export default { async fetch(r, env) { await env.DB.prepare("CREATE TABLE IF NOT EXISTS collector_state(key TEXT PRIMARY KEY, value TEXT, updated_at INTEGER)").run(); await migrate(env.DB); const S = await oldKills(env.DB, env); return Response.json({ S, rows: (await env.DB.prepare("SELECT id,t,loss,isk,json_extract(data,\'$.a[0][3]\') AS ship FROM our_kill WHERE id>5000 AND id<5010 ORDER BY id").all()).results }); } };' }, ...files('worker'), ...files('server')], compatibilityDate: DATE, durableObjects: { ROOMS: { className: 'Room', scriptName: 'relay' } }, d1Databases: { DB: 'test' }, outboundService: eve },
   { name: 'relay', modules: mods('relay'), compatibilityDate: DATE, durableObjects: { ROOMS: 'Room' }, serviceBindings: { INTEL: 'intel' }, outboundService: eve, bindings: { ...vars, MEMBER_CORPS: '98335809', CREATORS: '98335809', SHARED_ADMINS: '1', FLEETKEY_SECRET: 'test-secret-0123456789abcdef0123456789abcdef' } },
   { name: 'intel', modules: mods('worker'), compatibilityDate: DATE, durableObjects: { ROOMS: { className: 'Room', scriptName: 'relay' } }, kvNamespaces: { VOICE: 'voice' }, d1Databases: { DB: 'test' }, outboundService: eve, bindings: vars },
 ] });
@@ -101,6 +103,8 @@ try {
   r = await ask('intel', '/api/v1/summary', T.pilot); check('...the intel server says the same', r.s === 503, say(r));
   await wait(3000); S.keys = true;
   r = await ask('relay', '/r/n8rth/sync', T.pilot, {}); check('...and when CCP is back, the FC\'s fleet key is still there', r.s === 200 && r.j.fk.mine === true, say(r));
-  check('the servers asked only the pretend EVE', out.length > 0 && out.every((u) => /^https:\/\/(login\.eveonline\.com|esi\.evetech\.net)\//.test(u)), [...new Set(out)].join(' '));
+  r = await ask('old', '/'); check('old kills: the intel server asks the relay, the relay zKillboard, and the database takes them', r.s === 200 && r.j.S.n === 3 && r.j.S.p === 2 && r.j.S.size > 0 && JSON.stringify(r.j.rows.map((x) => [x.id, x.t, x.loss, x.isk, x.ship])) === '[[5001,1457067967,0,1500000,24690],[5002,1457067967,0,1500000,24690],[5003,1457067967,1,1500000,24690]]', say(r));
+  r = await ask('old', '/'); check('...and an empty page leads to the month before', r.s === 200 && r.j.S.p === 1 && r.j.S.n === 3, say(r));
+  check('the servers asked only the pretend EVE', out.length > 0 && out.every((u) => /^https:\/\/(login\.eveonline\.com|esi\.evetech\.net|zkillboard\.com)\//.test(u)), [...new Set(out)].join(' '));
 } finally { await mf.dispose(); fs.rmSync(STORE, { recursive: true, force: true }); }
 console.log('\n' + pass + ' passed, ' + fails + ' failed'); process.exit(fails ? 1 : 0);

@@ -7,6 +7,7 @@ async function loadReal(kind, arg) {
   SH = { groups: sj.groups, byId: new Map(sj.ships.map((s) => [s[0], { name: s[1], group: sj.groups[s[3]] || '', flags: s[4] }])) };
   const relay = (CFG.relayUrl || '').replace(/\/$/, '');
   let roamIds = null, neutral = false, brArg = null, raw = [], t0 = 0, t1 = 0, fleet = null, sysIds = [], ours = 0, meta = null, notes = [];
+  const oldNote = (t) => { if (t < Date.now() / 1000 - 90 * 86400) notes.push('older than 90 days: only the kills with our corp on them are still kept'); };
   if (kind === 'rep') {
     if (!relay) throw new Error('no relay is set on this copy of the page');
     let rep; try { rep = await jget(relay + '/rep/' + arg); } catch (e) { throw new Error(e.status === 404 ? 'that report does not exist, or is older than 90 days' : 'the relay answered ' + (e.status || 'nothing')); }
@@ -22,7 +23,7 @@ async function loadReal(kind, arg) {
     t0 = +m[1]; t1 = +m[2]; sysIds = m[3].split('.').filter(Boolean).map(Number);
     if (t1 < t0 || t1 - t0 > 12 * 3600) throw new Error('that window is longer than 12 hours');
     let w; try { w = await serverWindow(t0 - 60, t1 + 60); } catch (e) { throw new Error('our intel server could not be read (' + (e.message || e) + ')'); }
-    ours = w.alliance; const set = new Set(sysIds); raw = w.kills.filter((k) => !set.size || set.has(+k.s));
+    ours = w.alliance; oldNote(t0); const set = new Set(sysIds); raw = w.kills.filter((k) => !set.size || set.has(+k.s));
     if (new URLSearchParams(Q).get('all') === '1' && sysIds.length) { /* 0.17.42: also the kills without us, from zKillboard */
       try { const extra = await zkWindowKills(sysIds, t0, t1, new Set(raw.map((k) => +k.id))); raw = raw.concat(extra); notes.push(extra.length ? extra.length + ' kill' + (extra.length === 1 ? '' : 's') + ' without us added from zKillboard' : 'zKillboard had no further kills in these systems and times'); }
       catch (e) { notes.push('kills without us are missing (' + (e && e.message || e) + ')'); }
@@ -34,7 +35,7 @@ async function loadReal(kind, arg) {
     if (!roamIds.length) throw new Error('that roam link names no pilots');
     if (t1 < t0 || t1 - t0 > 12 * 3600) throw new Error('that window is longer than 12 hours');
     let w; try { w = await serverWindow(t0 - 60, t1 + 60); } catch (e) { throw new Error('our intel server could not be read (' + (e.message || e) + ')'); }
-    ours = w.alliance; const who = new Set(roamIds);
+    ours = w.alliance; oldNote(t0); const who = new Set(roamIds);
     raw = w.kills.filter((k) => k && k.v && Array.isArray(k.a) && k.t >= t0 - 60 && k.t <= t1 + 60 && (who.has(+k.v[0]) || k.a.some((x) => who.has(+x[0]))));
     if (!raw.length) throw new Error('no kills or losses of these pilots in that time (only killmails with our alliance on them are known)');
     sysIds = [...new Set(raw.slice().sort((a, b) => a.t - b.t).map((k) => +k.s))]; brArg = t0 + '-' + t1 + '-' + sysIds.join('.');
