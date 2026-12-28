@@ -10,7 +10,7 @@ export async function cron(env, cronText) {
   try { await cron0(db, cronText, minute, env); }
   finally { try { await saveUsage(env.DB, u); } catch (_) { /* D1 unavailable */ } }
 }
-export const slowWait = (n) => Math.min(60, 3 * 2 ** n) * 60000; /* 0.17.22: 3 minutes, then 6, 12, 24, 48, 60 */
+export const slowWait = (n) => Math.min(15, 3 * 2 ** n) * 60000; /* 0.17.22: 3 minutes, then 6, 12, 15: soon back after an hour's ban */
 async function cron0(db, cronText, minute, env) {
   let fault = null;
   try {
@@ -19,11 +19,11 @@ async function cron0(db, cronText, minute, env) {
     if (!(await trackAlliance(db)) && minute % 10 === 0) { try { await refreshTrack(db, env); } catch (_) { /* later */ } } /* 0.17.1: first start */
     const slow = Number(await stateGet(db, "r2z2_pause_until") || 0);
     if (Date.now() >= slow) {
-      let e = null;
-      try { e = (await collect(db, minute, env)).slow; } catch (x) { e = x; }
-      const n = Number(await stateGet(db, "r2z2_slow") || 0); /* how many times in a row we were told to slow down */
+      let e = null, got = 0;
+      try { const c = await collect(db, minute, env); e = c.slow; got = c.read + c.back; } catch (x) { e = x; }
+      const was = Number(await stateGet(db, "r2z2_slow") || 0), n = got ? 0 : was; /* how many times in a row we were told to slow down */
       if (e && e.slow) { await stateSet(db, "r2z2_slow", n + 1); await stateSet(db, "r2z2_pause_until", Date.now() + Math.max(slowWait(n), (e.wait || 0) * 1000)); }
-      else if (n && !e) await stateSet(db, "r2z2_slow", 0);
+      else if (was && !e) await stateSet(db, "r2z2_slow", 0);
       if (e) fault = e;
     }
     if (minute % 5 === 0) await refreshIntel(db, minute); /* 0.17.22: also when the feed had a fault */

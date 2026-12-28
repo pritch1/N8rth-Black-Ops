@@ -35,4 +35,5 @@ recordings). Open to anyone with the report, like /ours/full; putting one in nee
   A pile (10 in a row over a day old, and those 33, 67 and 100 further on too) is stepped over and written down in "r2z2_backlog"; it is read between 01:00 and
   06:00 EVE time, after the live kills, into the minutes the kills happened. A new kill in the middle of a pile waits until then as well.
   At most 30 reads a run, 150 ms apart (zKillboard: 15 a second for one address, 403 or 429 above it). Told to slow down: what was read is kept, then
-  a pause of 3 minutes, doubled each time up to an hour, or what Retry-After asks.
+  a pause of 3 minutes, doubled up to 15 while nothing can be read, or what Retry-After asks. A run stops after 40 seconds, so two never overlap.
+  Kills over a day old go into the minute they happened, by day too (before: the minute they were read).

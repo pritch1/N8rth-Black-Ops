@@ -5,6 +5,7 @@ import { KEEP_MIN, OURS_ATT, stateGet, stateSet, stateStmt } from "./store.js";
 export const TRACK_CORP = 98335809;       /* The Northerners; "ours" = its alliance (WOMP). Override with the TRACK_CORP variable. */
 export const MAX_PACKETS = 30;            /* R2Z2 packets per cron run */
 export const GAP_MS = 150;                /* 0.17.22: rest between two reads, so never more than 7 a second (zKillboard allows 15 for one address) */
+export const READ_MS = 8000, RUN_MS = 40000; /* 0.17.22: one read, and all of a run: done before the next minute starts, or two runs would store the same kills */
 export const OLD_S = 86400, PILE = 10, STEP = 100; /* 0.17.22: a pile = 10 kills in a row over a day old, and those 33, 67 and 100 further on too */
 export const NIGHT = [1, 6];              /* 0.17.22: hours in EVE time in which what was set aside is read */
 export const ASIDE_MAX = 40, ASIDE_KEEP = 30 * 3600000; /* ranges kept at most; zKillboard keeps a file for a day or a little longer */
@@ -12,7 +13,7 @@ export const MAX_ATT = 20;                /* attacker character ids kept per kil
 
 /* ---------- R2Z2 live feed -> one compact row per minute ---------- */
 export async function r2z2(url) {
-  const r = await fetch(url, { headers: { Accept: "application/json", "User-Agent": USER_AGENT } });
+  const r = await fetch(url, { headers: { Accept: "application/json", "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(READ_MS) });
   if (r.status === 404) return null;
   if (r.status === 429 || r.status === 403) { const e = new Error("R2Z2 " + r.status); e.slow = true; e.wait = Math.min(3600, Math.max(0, +r.headers.get("Retry-After") || 0)); throw e; }
   if (!r.ok) throw new Error("R2Z2 HTTP " + r.status);
@@ -81,10 +82,10 @@ const ageOf = (doc, now) => { const k = doc && (doc.killmail || doc.esi || doc),
 /* One run: the live kills first. A run never makes more than MAX_PACKETS reads, all sorts together, with a rest between them.
    Told to slow down half-way: what was read is kept, and the answer has "slow" (the error), so the timer can wait. */
 export async function collect(db, minute, env, o = {}) {
-  const now = o.now || Date.now(), gap = o.gap ?? GAP_MS, hour = new Date(now).getUTCHours();
+  const begun = Date.now(), runMs = o.runMs ?? RUN_MS, now = o.now || begun, gap = o.gap ?? GAP_MS, hour = new Date(now).getUTCHours();
   let seq = Number(await stateGet(db, "r2z2_sequence")), asks = 0, slow = null;
   const ask = async (n) => { /* a killmail, null = not there, undefined = stop */
-    if (slow || asks >= MAX_PACKETS) return undefined;
+    if (slow || asks >= MAX_PACKETS || Date.now() - begun > runMs) return undefined;
     if (asks++) await rest(gap);
     try { return await r2z2("https://r2z2.zkillboard.com/ephemeral/" + n + ".json"); } catch (e) { slow = e; return undefined; } /* any fault: keep what was read */
   };
@@ -104,8 +105,8 @@ export async function collect(db, minute, env, o = {}) {
     const doc = await ask(seq + 1);
     if (doc === undefined) break;
     if (!doc) { edge = true; break; }
-    seq++; read++; take(doc, kills);
-    old = ageOf(doc, now) > OLD_S ? old + 1 : 0;
+    const was = ageOf(doc, now) > OLD_S; seq++; read++; take(doc, was ? late : kills);
+    old = was ? old + 1 : 0;
     if (old >= PILE && aside.length < ASIDE_MAX) { /* how far does it go? Look 100 further on, and again, until a new kill or the end */
       let far = seq;
       for (;;) { /* three looks for each hundred: one old kill by chance is no pile */
@@ -119,7 +120,11 @@ export async function collect(db, minute, env, o = {}) {
   if (edge && hour >= NIGHT[0] && hour < NIGHT[1] && aside.length) { /* nothing new is waiting, and it is night */
     const n0 = aside.length; aside = aside.filter((x) => now - x.at < ASIDE_KEEP); if (aside.length < n0) moved = true;
     while (aside.length) {
-      const doc = await ask(aside[0].from); if (doc === undefined) break;
+      const doc = await ask(aside[0].from);
+      if (doc === undefined) { /* a file that cannot be read: to the end of the list, so that it does not hold up the others (the site itself works: it just answered) */
+        if (slow && !slow.slow && aside.length < ASIDE_MAX / 2) { const x = aside[0], bad = { from: x.from, to: x.from, at: x.at }; if (++x.from > x.to) aside.shift(); aside.push(bad); moved = true; }
+        break;
+      }
       if (doc) { back++; take(doc, late); }
       moved = true; if (++aside[0].from > aside[0].to) aside.shift();
     }
@@ -128,7 +133,7 @@ export async function collect(db, minute, env, o = {}) {
   if (moved) stmts.push(stateStmt(db, "r2z2_backlog", JSON.stringify(aside)));
   for (const f of ours) stmts.push(db.prepare("INSERT OR IGNORE INTO our_kill(id,t,sys,isk,loss,data) VALUES(?,?,?,?,?,?)").bind(f.id, f.t, f.s, f.isk, f.v[2] === ally ? 1 : 0, JSON.stringify(f)));
   if (kills.length) stmts.push(db.prepare("INSERT INTO kill_min(minute,n,data) VALUES(?,?,?) ON CONFLICT(minute) DO UPDATE SET n=excluded.n,data=excluded.data").bind(minute, kills.length, JSON.stringify(kills)));
-  for (const c of late) { /* read late: into the minute it happened, where the lists look for it; older than those lists go: not kept */
+  for (const c of late) { /* over a day old, or read at night: into the minute it happened, where the lists look for it; older than those lists go: not kept */
     const m = Math.floor(c[1] / 60); if (m <= minute - KEEP_MIN || m > minute) continue;
     stmts.push(db.prepare("INSERT INTO kill_min(minute,n,data) VALUES(?1,1,json_array(json(?2))) ON CONFLICT(minute) DO UPDATE SET n=n+1,data=json_insert(CASE WHEN json_valid(data) THEN data ELSE '[]' END,'$[#]',json(?2))").bind(m, JSON.stringify(c)));
   }
