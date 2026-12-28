@@ -8,7 +8,7 @@ import { cors, reply } from "./site.js";
 export const READERS = ["jarvis", "wednesday", "friday", "wizard", "correspondent"], KEEP_S = 200 * 86400, MAX_SOUND = 2000000, MAX_WORDS = 120000;
 const KEY = /^[0-9a-f]{32}$/, asks = new Map(), ASKS_10 = 120; /* questions of one address in ten minutes, per server copy: a listener needs two or three */
 
-function tooMany(request) {
+export function tooMany(request) {
   const t = Date.now(), ip = request.headers.get("CF-Connecting-IP") || "none"; if (asks.size > 2000) asks.clear();
   const mine = (asks.get(ip) || []).filter((x) => t - x < 600000); if (mine.length >= ASKS_10) return true; mine.push(t); asks.set(ip, mine); return false;
 }

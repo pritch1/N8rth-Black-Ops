@@ -17,7 +17,7 @@ function showData() {
   $('zall').hidden = S.a === 0 && S.b === D.end;
   if (D.notes && D.notes.length) { $('notes').hidden = false; $('notes').textContent = 'Note: ' + D.notes.join('; ') + '.'; } else $('notes').hidden = true;
   if (D.meta && D.meta.until) { $('keep').hidden = false; $('keep').textContent = 'Saved report: kept until ' + new Date(D.meta.until).toISOString().slice(0, 10) + '.'; } else $('keep').hidden = true;
-  voReady(); return renderHunt();
+  voReady(); cxReady(); return renderHunt();
 }
 function lootShow() { /* 0.17.100: the loot is here. Only what shows loot is written again */
   for (const k of D.K) if (k.v === 'A' && ((k.hull > 0 && k.fit - k.hull >= 1000) || (k.cls === 'Black Ops' && baitLine(k, D.K)))) SAID.delete(k); /* now a better line about this loss is possible */
@@ -30,7 +30,7 @@ function menuFor() { let n = 0; for (const a of document.querySelectorAll('#mini
 function showError(msg) {
   ldDone(true);
   if (VO.open) voClose(); document.body.classList.add('no-voice');
-  for (const id of ['hero', 'sides', 'trophies', 'roam', 'fight', 'bridge', 'ships', 'camp', 'share']) $(id).hidden = true; $('hunt').hidden = true; $('ksheet').hidden = true; menuFor(); $('banner').hidden = true; $('chipMode').hidden = true;
+  for (const id of ['hero', 'tale', 'sides', 'trophies', 'roam', 'fight', 'bridge', 'ships', 'camp', 'share']) $(id).hidden = true; $('hunt').hidden = true; $('ksheet').hidden = true; menuFor(); $('banner').hidden = true; $('chipMode').hidden = true;
   $('err').hidden = false; $('zkbox').hidden = false; $('errtxt').textContent = 'This report could not be opened: ' + msg + '.';
   $('again').hidden = !/could not be read|the relay answered/.test(msg); $('again').onclick = () => location.reload();
 }
@@ -63,7 +63,7 @@ async function start() {
   $('vSp').addEventListener('click', () => { const l = [1, 3, 10, 30]; V.sp = l[(l.indexOf(V.sp) + 1) % l.length]; $('vSp').textContent = V.sp + '×'; });
   $('vMore').addEventListener('click', () => { V.full = !V.full; drawVt(); });
   $('vl').addEventListener('click', (e) => { const b = e.target.closest('.k2'); if (!b) return; pick(+b.dataset.i); });
-  bindViews(); bindHunt(); bindVoice();
+  bindViews(); bindHunt(); bindVoice(); bindContext();
   $('zkgo').addEventListener('click', () => { const z = parseZk($('zkin').value); if (!z) { toast('Paste a zKillboard link: a related link (zkillboard.com/related/30003978/202612132000/) or a single kill link (zkillboard.com/kill/140467806/)'); return; } location.href = location.pathname + '?zk=' + (z.kill ? 'k' + z.kill : z.sys + '-' + new Date(z.t * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 12)); });
   $('zkin').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('zkgo').click(); });
   const code = new URLSearchParams(location.search).get('r');

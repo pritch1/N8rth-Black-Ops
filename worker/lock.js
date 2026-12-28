@@ -5,14 +5,15 @@ import { TRACK_CORP } from "./feed.js";
 import { USER_AGENT, fault } from "./site.js";
 
 export const CLIENT_IDS = "b4d97134ac434742ae9beb799a91fdcf"; /* the tool's EVE app (public); override with the CLIENT_IDS variable */
-export async function refused(request, env, what) { /* null = this pilot may (../server/access.js), else [status, error] */
+export async function refused(request, env, what) { return (await allowed(request, env, what)).no || null; } /* null = this pilot may, else [status, error] */
+export async function allowed(request, env, what) { /* { who } = this pilot may (../server/access.js), or { no: [status, error] } */
   const a = request.headers.get("Authorization") || "", tok = a.toLowerCase().startsWith("bearer ") ? a.slice(7).trim() : "", o = { fetcher: fetch, agent: USER_AGENT };
-  if (!tok) return [401, "login"];
+  if (!tok) return { no: [401, "login"] };
   try {
-    const who = await checkLogin(tok, csv(env.CLIENT_IDS || CLIENT_IDS), o); if (!who) return [401, "login"];
+    const who = await checkLogin(tok, csv(env.CLIENT_IDS || CLIENT_IDS), o); if (!who) return { no: [401, "login"] };
     const rows = groupsOf(await whereIs(who.id, who.iat, o), { TRACK_CORP, ...env });
-    return !rows.length ? [403, "not_corp"] : allows(rows, what) ? null : [403, "not_allowed"];
-  } catch (e) { fault("login", e); return [503, "eve_unreachable"]; }
+    return !rows.length ? { no: [403, "not_corp"] } : allows(rows, what) ? { who } : { no: [403, "not_allowed"] };
+  } catch (e) { fault("login", e); return { no: [503, "eve_unreachable"] }; }
 }
 export const priv = (r) => { if (r.headers.get("Cache-Control") !== "no-store") r.headers.set("Cache-Control", "private, " + r.headers.get("Cache-Control").replace("public, ", "")); return r; };
 

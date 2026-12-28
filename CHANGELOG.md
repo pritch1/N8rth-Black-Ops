@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.108 | 2026-12-28 | Battle reports: "Add context". A pilot of the corporation who is logged in can say what the night was about, a vigil, a brawl for fun, and pick a presenter. The story is written from that and from the kills, checked, and then stands in the report for everyone who opens that fight. Text only.
 0.17.107 | 2026-12-28 | The preview of the map link in Discord shows the landing page with its words readable, not in runes.
 0.17.106 | 2026-12-28 | One logo everywhere: the REPORT page and the battle reports show the same logo and name as the map, our corp logo from EVE itself.
 0.17.105 | 2026-12-27 | Our own address: northblackops.com. Old links are sent on. Everyone logs in with EVE once more and adds extra characters again; pins and other settings kept in the browser start fresh. Installed it on your phone? Remove that one and install it again from the new address. Links for Discord now start with go.northblackops.com. In The hunt, Our corp / Alliance shows which one is on again when the report has a voice.

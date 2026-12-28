@@ -238,4 +238,24 @@ const bj = await bad.json(); check('a server error does not echo its message', b
   r = await go(K, { method: 'DELETE' }); check('no other way in', r.s === 405, String(r.s));
   const many = []; for (let i = 0; i < 125; i++) many.push((await go(K, { headers: { 'CF-Connecting-IP': '9.9.9.9' } })).s); check('one address may ask 120 times in ten minutes, then waits; others do not', many.filter((x) => x === 200).length === 120 && many[124] === 429 && (await go(K, { headers: { 'CF-Connecting-IP': '8.8.8.8' } })).s === 200);
 }
+{ /* 0.17.19: context for a battle report, and the story of it */
+  const T = 1798403000, F = { t0: T, t1: T + 4300, sys: [30000207] }, good = { ...F, kind: 'vigil', who: 'correspondent', text: 'A cyno vigil for a friend.\nThen a brawl.', r: 'ZRmILnZv3a' }, U = 'https://x/api/v1/story';
+  for (const i of [1, 2]) W.corpCache.set(i, { at: Date.now(), v: { corp: CORP[i], alliance: 0 } }); /* EVE was down in a test before this one */
+  let ip = 0; const go = async (q, o = {}) => { const r = await W.route(new Request(U + q, { ...o, headers: { Origin: 'https://northblackops.com', 'CF-Connecting-IP': 'story' + (o.ip ?? ip++), ...(o.headers || {}) } }), env); return { s: r.status, h: r.headers, j: await r.json() }; };
+  const get = (f = F) => go('?t0=' + f.t0 + '&t1=' + f.t1 + '&sys=' + f.sys.join('.')), post = (b, a = ME) => go('', { method: 'POST', body: typeof b === 'string' ? b : JSON.stringify(b), headers: a ? { Authorization: a } : {} });
+  const asks = () => sq.prepare("SELECT key,value FROM collector_state WHERE key>='story-ask:' AND key<'story-ask;'").all();
+  let r = await get(); check('story: nothing yet is an empty answer, without a login', r.s === 200 && r.j.story === null && r.j.asked === false, JSON.stringify(r.j));
+  r = await post(good, ''); const r2 = await post(good, 'Bearer ' + await login(2)); check('context: only with a login of the corporation', r.s === 401 && r2.s === 403 && !asks().length, r.s + ' ' + r2.s);
+  r = await post(good); const a = asks(); check('...a pilot of ours: kept with who, when, and the report', r.s === 200 && a.length === 1 && a[0].key === 'story-ask:' + T + ':1' && JSON.parse(a[0].value).by.id === 1 && JSON.parse(a[0].value).text === good.text && JSON.parse(a[0].value).r === good.r, JSON.stringify(a));
+  r = await get(); check('...a reader hears that there is context, not what it says or from whom', r.j.asked === true && r.j.story === null && !/vigil|P1/.test(JSON.stringify(r.j)));
+  await post({ ...good, text: 'Better words than before.' }); check('...sent again: takes the place of the first', asks().length === 1 && /Better words/.test(asks()[0].value));
+  const bad = [{ ...good, kind: 'x' }, { ...good, who: 'nobody' }, { ...good, text: 'short' }, { ...good, text: 'x'.repeat(601) }, { ...good, text: 5 }, { ...good, t1: T - 5 }, { ...good, t1: T + 50000 }, { ...good, sys: [] }, { ...good, sys: ['a'] }, 'nonsense', 'null', 'x'.repeat(7000)], got = []; for (const b of bad) got.push((await post(b)).s);
+  check('...nonsense is refused', got.every((x) => x === 400), got.join()); await post({ ...good, text: 'With a \u202ehidden\u0000 turn.', r: '<b>' }); check('...hidden characters and a false link are left out', !/202e|u0000/.test(asks()[0].value) && JSON.parse(asks()[0].value).r === '');
+  sq.prepare('INSERT INTO collector_state VALUES(?,?,?)').run('story:' + T + ':1', JSON.stringify({ ...F, who: 'correspondent', text: ['One.', 'Two.'], at: Date.now() + 5 }), Date.now());
+  r = await get(); check('the finished story: for everybody, and the asking is over', r.j.story.text.length === 2 && r.j.story.who === 'correspondent' && r.j.asked === false, JSON.stringify(r.j));
+  r = await get({ ...F, t0: T - 200, t1: T + 4400 }); check('...also through a slightly longer window', !!r.j.story); const o = [await get({ ...F, sys: [30002537] }), await get({ ...F, t0: T + 5000, t1: T + 9000 }), await get({ ...F, t0: T - 9000, t1: T - 4000 })]; check('...not in another system or at another time', o.every((x) => x.j.story === null), JSON.stringify(o.map((x) => x.j)));
+  r = await go('?t0=1&t1=2&sys=3'); check('...a fight that makes no sense', r.s === 400); r = await go('', { method: 'DELETE' }); check('...no other way in', r.s === 405);
+  for (let i = 0; i < 200; i++) sq.prepare('INSERT INTO collector_state VALUES(?,?,?)').run('story-ask:0000000001:' + (500 + i), '{}', 1); r = await post(good); const other = await post({ ...good, t0: T - 100000, t1: T - 99500 }); check('200 waiting: no new ones, but one that is there can be corrected', r.s === 200 && other.s === 429, r.s + ' ' + other.s);
+  await W.prune(DB, minute); check('what pilots sent goes away after 60 days; the story stays', asks().length === 1 && !!sq.prepare("SELECT 1 x FROM collector_state WHERE key='story:" + T + ":1'").get());
+}
 console.log('\n' + pass + ' passed, ' + fails + ' failed'); process.exit(fails ? 1 : 0);
