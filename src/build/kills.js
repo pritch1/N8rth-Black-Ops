@@ -16,7 +16,7 @@ async function klLoad() {
     const j = await jget(u + '/api/v1/ours/kills?ships=' + ids.join() + '&from=' + from + '&to=' + to + '&who=' + CP.who + '&loss=' + (KL.loss ? 1 : 0) + (KL.i === POD_I ? '&by=isk' : ''), { headers: await intelHead() }); if (my !== KL.seq) return; if (!Array.isArray(j.kills)) throw new Error('bad answer');
     KL.kills = j.kills.filter((k) => k[1] >= from && k[1] <= to); KL.cap = j.kills.length >= KILL_CAP;
   } catch (e) { if (my !== KL.seq) return; say.textContent = e && e.status === 429 ? 'Too many lists were asked for just now. Try again later.' : 'The kills could not be read from the intel server (' + (e && e.message || e) + ').'; return; }
-  const old = CP.per === 'c' && from < Date.now() / 1000 - 90 * DAY; say.textContent = !KL.kills.length ? 'Nothing here in this time.' : KL.cap ? (KL.i === POD_I ? 'The ' + KILL_CAP + ' dearest are listed.' : 'The newest ' + KILL_CAP + ' are listed.') : old ? 'Kills older than 90 days are counted, but no longer listed.' : ''; say.hidden = !say.textContent;
+  const old = CP.who === 'alli' && CP.per === 'c' && from < Date.now() / 1000 - 90 * DAY; say.textContent = !KL.kills.length ? 'Nothing here in this time.' : KL.cap ? (KL.i === POD_I ? 'The ' + KILL_CAP + ' dearest are listed.' : 'The newest ' + KILL_CAP + ' are listed.') : old ? 'Kills older than 90 days are counted, but no longer listed.' : ''; say.hidden = !say.textContent;
   klHead(); klDraw(); await namesFor(KL.kills.flatMap((k) => [k[5][0] || k[5][1]])); if (my === KL.seq) klNames();
 }
 function klNames() { for (const e of $('kl').querySelectorAll('[data-who]')) { const n = NAMES.get(+e.dataset.who); if (n) e.textContent = n; } } /* the list stands before the names come */

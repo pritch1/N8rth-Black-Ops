@@ -1044,7 +1044,7 @@ console.log('0.17.20: locator');
   /* the kill feed */
   const NYX = 23913; await loc('loc', { op: 'want', id: 501, ship: NYX });
   check('the intel server is told who to look for (IDs only)', JSON.stringify(await (await env.ROOMS.get('__locator').fetch(new Request('https://room/loc-ids'))).json()) === '{"ids":[501]}');
-  for (const p of ['loc-ids', 'loc-hits', 'loc-keys', 'loc-check', 'role-snap']) check('...that door is not open to the outside: /' + p, (await call('/' + p, { tok: K.own })).s === 404 && (await call('/r/__locator/' + p, { tok: K.own })).s === 404 && (await call('/r/n8rth/' + p, { tok: K.own })).s === 404);
+  for (const p of ['loc-ids', 'loc-hits', 'loc-keys', 'loc-check', 'role-snap', 'old-page']) check('...that door is not open to the outside: /' + p, (await call('/' + p, { tok: K.own })).s === 404 && (await call('/r/__locator/' + p, { tok: K.own })).s === 404 && (await call('/r/n8rth/' + p, { tok: K.own })).s === 404);
   const sec = (h) => Math.floor((Date.now() - h * HR) / 1000);
   await hits([{ c: 501, t: sec(1), s: 30000144, ship: NYX, lost: 0 }, { c: 777, t: sec(1), s: 30000144, ship: 1, lost: 0 }, null, { c: 501, t: 'x', s: 1 }]);
   t = (await loc('loc')).j.targets[0]; check('a killmail moves the target and names the ship; pilots not on the list are dropped', t.sys === 30000144 && t.ship === NYX && t.how === 'kill' && ![...store().keys()].includes('h:777'));
@@ -1208,6 +1208,27 @@ console.log('0.17.18: corporation only');
   const rd = x.j && x.j.id ? await call('/link/' + x.j.id) : { s: 0 };
   check('report links stay open to anyone, no login', x.s === 200 && rd.s === 200, JSON.stringify(x.j));
   for (const q of rooms.values()) clearTimeout(q.keep);
+}
+{ /* 0.17.35: old kills of our corporation, a page at a time */
+  const real = globalThis.fetch, C = 98335809; let ans = null, asked = '', head = null;
+  globalThis.fetch = async (u, o = {}) => { u = String(u); if (!u.startsWith('https://zkillboard.com/')) return real(u, o); asked = u; head = o.headers; return ans(); };
+  const km = (id, att, x = {}) => ({ killmail_id: id, killmail_time: '2016-03-04T05:06:07Z', solar_system_id: 30002537, victim: { character_id: 9, corporation_id: 5, alliance_id: 6, ship_type_id: 587, damage_taken: 10, items: [{ flag: 5, item_type_id: 1, note: 'a "quote" \\ } ] { [' }] }, attackers: att, zkb: { hash: 'ab'.repeat(20), totalValue: 1234567.8 }, ...x });
+  const us = { character_id: 1, corporation_id: C, alliance_id: 77, ship_type_id: 24690, damage_done: 1 }, them = (i) => ({ character_id: 1000 + i, corporation_id: 3, alliance_id: 4, ship_type_id: 1, damage_done: 5000 - i, final_blow: i === 299 });
+  const chunks = (t, n) => () => new Response(new ReadableStream({ start(c) { const b = new TextEncoder().encode(t); for (let i = 0; i < b.length; i += n) c.enqueue(b.slice(i, i + n)); c.close(); } }));
+  const page = async (q = 'corp=' + C + '&y=2016&m=3&p=2') => { const l = (await (await env.ROOMS.get('__old').fetch(new Request('https://room/old-page?' + q))).text()).split('\n'); return { h: JSON.parse(l[0]), l: l.slice(1), k: l.slice(1).flatMap((x) => JSON.parse(x)) }; };
+  const list = [km(1, [us]), km(2, [...Array.from({ length: 300 }, (_, i) => them(i)), us]), km(3, [them(1)], { victim: { character_id: 1, corporation_id: C, alliance_id: 77, ship_type_id: 670 } }), km(4, [them(2)])], T = JSON.stringify(list, null, 1);
+  ans = chunks(T, 7); let r = await page();
+  check('old kills: the right page is asked for, with our name on it', asked === 'https://zkillboard.com/api/corporationID/98335809/year/2016/month/3/page/2/' && /NORTH-BLACK-OPS/.test(head['User-Agent']), asked);
+  check('...read in crumbs of 7 bytes, with brackets and quotes inside words', r.h.ok && r.h.n === 4 && r.h.thin === 1 && r.k.map((k) => k.id).join() === '1,2,3', JSON.stringify(r.h));
+  check('...in the form of the live feed', JSON.stringify(r.k[0]) === JSON.stringify({ id: 1, t: 1457067967, s: 30002537, isk: 1234568, h: 'ab'.repeat(20), v: [9, 5, 6, 587, 10], a: [[1, C, 77, 24690, 1, 0]], n: 1 }), JSON.stringify(r.k[0]));
+  check('...of a big fight 200 attackers: ours first, the final blow, then the most damage, and the true number', r.k[1].a.length === 200 && r.k[1].a[0][1] === C && r.k[1].a[1][5] === 1 && r.k[1].a[2][4] === 5000 && r.k[1].n === 301);
+  ans = chunks(JSON.stringify(Array.from({ length: 200 }, (_, i) => km(i + 1, [us, ...Array.from({ length: 250 }, (_, j) => ({ ...them(j), character_id: 2100000000 + j, corporation_id: 98000001, alliance_id: 99000001 }))]))), 65536); r = await page(); check('...a full page of big fights comes in pieces the database can take', r.h.n === 200 && r.l.length > 1 && r.l.every((x) => x.length < 1000000) && new Set(r.k.map((k) => k.id)).size === 200, r.l.length + ' pieces');
+  ans = chunks('[]', 1); r = await page(); check('...an empty page', r.h.ok && r.h.n === 0 && r.l.length === 0);
+  const why = async (f) => { ans = f; return (await page()).h.why; };
+  check('...anything else is a reason, never an empty page', (await why(chunks(T.slice(0, -40), 50))) === 'cut_off' && (await why(chunks('<html>no</html>', 50))) === 'no_list' && (await why(chunks('{"error":"x"}', 50))) === 'no_list' && (await why(chunks('"blocked"', 50))) === 'no_list' && (await why(chunks('', 5))) === 'cut_off' && (await why(() => new Response('', { status: 429, headers: { 'Retry-After': '90' } }))) === 'http_429' && (await why(() => { throw new Error('down'); })) === 'no_answer');
+  ans = () => new Response('', { status: 403, headers: { 'Retry-After': '90' } }); check('...with the wait they ask for', (await page()).h.wait === 90); asked = ''; check('...odd questions are not passed on', (await page('corp=1&y=1&m=3&p=1')).h.why === 'bad_page' && asked === '');
+  ans = chunks(JSON.stringify([{ killmail_id: 5, zkb: { hash: 'x' } }]), 50); r = await page(); check('...only numbers, no kills: said so', r.h.n === 1 && r.h.thin === 1 && r.l.length === 0);
+  globalThis.fetch = real; for (const q of rooms.values()) clearTimeout(q.keep);
 }
 console.log('\n' + pass + ' passed, ' + fails + ' failed');
 process.exit(fails ? 1 : 0);

@@ -1,6 +1,7 @@
 /* The live kill feed (zKillboard R2Z2), read every minute: one compact row per minute, and our own kills in full. */
 import { USER_AGENT } from "./site.js";
-import { KEEP_MIN, OURS_ATT, stateGet, stateSet, stateStmt } from "./store.js";
+import { fullKill } from "../server/killmail.js";
+import { KEEP_MIN, OURS_DAYS, stateGet, stateSet, stateStmt } from "./store.js";
 
 export const TRACK_CORP = 98335809;       /* The Northerners; "ours" = its alliance (WOMP). Override with the TRACK_CORP variable. */
 export const MAX_PACKETS = 30;            /* R2Z2 packets per cron run */
@@ -8,6 +9,7 @@ export const GAP_MS = 150;                /* 0.17.22: rest between two reads, so
 export const READ_MS = 8000, RUN_MS = 40000; /* 0.17.22: one read, and all of a run: done before the next minute starts, or two runs would store the same kills */
 export const OLD_S = 86400, PILE = 10, STEP = 100; /* 0.17.22: a pile = 10 kills in a row over a day old, and those 33, 67 and 100 further on too */
 export const NIGHT = [1, 6];              /* 0.17.22: hours in EVE time in which what was set aside is read */
+export const isNight = (now) => { const h = new Date(now).getUTCHours(); return h >= NIGHT[0] && h < NIGHT[1]; };
 export const ASIDE_MAX = 40, ASIDE_KEEP = 30 * 3600000; /* ranges kept at most; zKillboard keeps a file for a day or a little longer */
 export const MAX_ATT = 20;                /* attacker character ids kept per kill */
 
@@ -31,14 +33,7 @@ export async function refreshTrack(db, env) {
   if (!r.ok) return null;
   const a = +(await r.json()).alliance_id || 0; await stateSet(db, "track_alliance", a); trackMemo = { at: Date.now(), v: a }; return a;
 }
-/* full kill for battle reports: { id, t (s), s, isk, h, v: [char, corp, alliance, ship, damage], a: [[char, corp, alliance, ship, damage, finalBlow]] } */
-export function fullKill(doc) {
-  const k = doc && (doc.killmail || doc.esi || doc); if (!k || !k.killmail_id || !k.killmail_time || !k.solar_system_id) return null;
-  const v = k.victim || {}, z = doc.zkb || k.zkb || {}, att = Array.isArray(k.attackers) ? k.attackers : [];
-  return { id: +k.killmail_id, t: Math.floor(Date.parse(k.killmail_time) / 1000), s: +k.solar_system_id, isk: Math.round(+z.totalValue || 0), h: String(z.hash || doc.hash || "").slice(0, 64),
-    v: [+v.character_id || 0, +v.corporation_id || 0, +v.alliance_id || 0, +v.ship_type_id || 0, +v.damage_taken || 0],
-    a: att.slice(0, OURS_ATT).map((x) => [+x.character_id || 0, +x.corporation_id || 0, +x.alliance_id || 0, +x.ship_type_id || 0, +x.damage_done || 0, x.final_blow ? 1 : 0]), n: att.length };
-}
+export { fullKill }; /* ../server/killmail.js */
 /* compact kill: [id, timeSec, system, victimChar, victimShip, iskMillions, attackerCount, [attacker chars], [sides], primaryOrg,
                   victimCorp, victimAlliance, [attacker ship types], [attacker corps]]  (the last four added in 0.11.0 for the Kills window) */
 export function compact(doc) {
@@ -82,7 +77,7 @@ const ageOf = (doc, now) => { const k = doc && (doc.killmail || doc.esi || doc),
 /* One run: the live kills first. A run never makes more than MAX_PACKETS reads, all sorts together, with a rest between them.
    Told to slow down half-way: what was read is kept, and the answer has "slow" (the error), so the timer can wait. */
 export async function collect(db, minute, env, o = {}) {
-  const begun = Date.now(), runMs = o.runMs ?? RUN_MS, now = o.now || begun, gap = o.gap ?? GAP_MS, hour = new Date(now).getUTCHours();
+  const begun = Date.now(), corp = Number((env && env.TRACK_CORP) || TRACK_CORP), runMs = o.runMs ?? RUN_MS, now = o.now || begun, gap = o.gap ?? GAP_MS;
   let seq = Number(await stateGet(db, "r2z2_sequence")), asks = 0, slow = null;
   const ask = async (n) => { /* a killmail, null = not there, undefined = stop */
     if (slow || asks >= MAX_PACKETS || Date.now() - begun > runMs) return undefined;
@@ -98,7 +93,7 @@ export async function collect(db, minute, env, o = {}) {
   const take = (doc, to) => {
     const c = compact(doc); if (c) to.push(c);
     hits.push(...watchHits(doc, ids));
-    if (c && ally) { const f = fullKill(doc); if (f && (f.v[2] === ally || f.a.some((x) => x[2] === ally))) ours.push(f); } /* 0.17.1 */
+    if (c && ally) { const f = fullKill(doc); const own = f && (f.v[1] === corp || f.a.some((x) => x[1] === corp)); if (own || (f && f.t > now / 1000 - OURS_DAYS * 86400 && (f.v[2] === ally || f.a.some((x) => x[2] === ally)))) ours.push(f); } /* 0.17.1. 0.17.23: our corporation's of any age, from any alliance */
   };
   let aside = await asideGet(db), read = 0, back = 0, old = 0, edge = false, moved = false;
   for (;;) {
@@ -117,7 +112,7 @@ export async function collect(db, minute, env, o = {}) {
       if (far > seq) { const last = aside[aside.length - 1]; if (last && last.to === seq) last.to = far; else aside.push({ from: seq + 1, to: far, at: now }); seq = far; moved = true; }
     }
   }
-  if (edge && hour >= NIGHT[0] && hour < NIGHT[1] && aside.length) { /* nothing new is waiting, and it is night */
+  if (edge && isNight(now) && aside.length) { /* nothing new is waiting, and it is night */
     const n0 = aside.length; aside = aside.filter((x) => now - x.at < ASIDE_KEEP); if (aside.length < n0) moved = true;
     while (aside.length) {
       const doc = await ask(aside[0].from);
@@ -131,7 +126,7 @@ export async function collect(db, minute, env, o = {}) {
   }
   const stmts = [stateStmt(db, "r2z2_sequence", seq)];
   if (moved) stmts.push(stateStmt(db, "r2z2_backlog", JSON.stringify(aside)));
-  for (const f of ours) stmts.push(db.prepare("INSERT OR IGNORE INTO our_kill(id,t,sys,isk,loss,data) VALUES(?,?,?,?,?,?)").bind(f.id, f.t, f.s, f.isk, f.v[2] === ally ? 1 : 0, JSON.stringify(f)));
+  for (const f of ours) stmts.push(db.prepare("INSERT OR IGNORE INTO our_kill(id,t,sys,isk,loss,data) VALUES(?,?,?,?,?,?)").bind(f.id, f.t, f.s, f.isk, f.v[2] === ally || f.v[1] === corp ? 1 : 0, JSON.stringify(f)));
   if (kills.length) stmts.push(db.prepare("INSERT INTO kill_min(minute,n,data) VALUES(?,?,?) ON CONFLICT(minute) DO UPDATE SET n=excluded.n,data=excluded.data").bind(minute, kills.length, JSON.stringify(kills)));
   for (const c of late) { /* over a day old, or read at night: into the minute it happened, where the lists look for it; older than those lists go: not kept */
     const m = Math.floor(c[1] / 60); if (m <= minute - KEEP_MIN || m > minute) continue;
@@ -140,5 +135,5 @@ export async function collect(db, minute, env, o = {}) {
   if (minute % 15 === 0) stmts.push(stateStmt(db, "r2z2_status", JSON.stringify({ at: Date.now(), read, stored: kills.length, sequence: seq, aside: aside.reduce((n, x) => n + x.to - x.from + 1, 0) })));
   await db.batch(stmts);
   if (hits.length) await watchSend(env, hits);
-  return { read, stored: kills.length, ours: ours.length, sequence: seq, asks, back, aside, slow };
+  return { read, stored: kills.length, ours: ours.length, sequence: seq, asks, back, aside, edge, slow };
 }
