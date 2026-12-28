@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-build-version" content="0.17.110">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EC/yYEORhECwoMr9SwPP95yb8Y5ILaimWV/jSoyCXrY='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://go.northblackops.com https://intel.northblackops.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-build-version" content="0.17.111">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2sRZo1RRdaPSbPig+bHAqlcTrbDNXwSUo8w1qq3L1JA='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://go.northblackops.com https://intel.northblackops.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS · Our hunts</title>
 <!-- 0.17.45: link preview for Discord and others (the picture is a fixed drawing, build-card.jpg) -->
 <meta name="description" content="Pick a fight, check the systems and times, and get a battle report link: both sides, a minute-by-minute timeline and a replay.">
@@ -276,7 +276,7 @@ body.look-hunt main.wrap{max-width:1440px;padding-left:0;padding-right:0}body.lo
         <div class="hrow"><button class="hb pri" id="zkgo" type="button">Open</button></div>
         <div class="hnote">Links from br.evetools.org cannot be read: their site does not allow it.</div>
       </div>
-      <div class="hnote">v0.17.110</div>
+      <div class="hnote">v0.17.111</div>
     </div>
   </section>
 </div>
@@ -309,7 +309,7 @@ body.look-hunt main.wrap{max-width:1440px;padding-left:0;padding-right:0}body.lo
   <div class="row2" id="fmQuick" role="group" aria-label="Quick times"></div>
   <div class="found" id="fmFound" role="status"></div><div class="err" id="fmErr" hidden></div>
   <div class="hrow"><a class="hb pri" id="fmBuild" href="#" role="button" aria-disabled="true">Build the roam</a></div>
-  <div class="hnote">Only kills and losses with our alliance on them, of the last 90 days. At most 12 hours.</div>
+  <div class="hnote">Our corp's kills and losses of any day we have; the alliance's of the last 90 days. At most 12 hours.</div>
 </section>
 <section id="s2" class="f" aria-labelledby="s2H" hidden>
   <button class="hlink" id="back" type="button">Back</button>
@@ -597,7 +597,7 @@ async function klLoad() {
     const j = await jget(u + '/api/v1/ours/kills?ships=' + ids.join() + '&from=' + from + '&to=' + to + '&who=' + CP.who + '&loss=' + (KL.loss ? 1 : 0) + (KL.i === POD_I ? '&by=isk' : ''), { headers: await intelHead() }); if (my !== KL.seq) return; if (!Array.isArray(j.kills)) throw new Error('bad answer');
     KL.kills = j.kills.filter((k) => k[1] >= from && k[1] <= to); KL.cap = j.kills.length >= KILL_CAP;
   } catch (e) { if (my !== KL.seq) return; say.textContent = e && e.status === 429 ? 'Too many lists were asked for just now. Try again later.' : 'The kills could not be read from the intel server (' + (e && e.message || e) + ').'; return; }
-  const old = CP.per === 'c' && from < Date.now() / 1000 - 90 * DAY; say.textContent = !KL.kills.length ? 'Nothing here in this time.' : KL.cap ? (KL.i === POD_I ? 'The ' + KILL_CAP + ' dearest are listed.' : 'The newest ' + KILL_CAP + ' are listed.') : old ? 'Kills older than 90 days are counted, but no longer listed.' : ''; say.hidden = !say.textContent;
+  const old = CP.who === 'alli' && CP.per === 'c' && from < Date.now() / 1000 - 90 * DAY; say.textContent = !KL.kills.length ? 'Nothing here in this time.' : KL.cap ? (KL.i === POD_I ? 'The ' + KILL_CAP + ' dearest are listed.' : 'The newest ' + KILL_CAP + ' are listed.') : old ? 'Kills older than 90 days are counted, but no longer listed.' : ''; say.hidden = !say.textContent;
   klHead(); klDraw(); await namesFor(KL.kills.flatMap((k) => [k[5][0] || k[5][1]])); if (my === KL.seq) klNames();
 }
 function klNames() { for (const e of $('kl').querySelectorAll('[data-who]')) { const n = NAMES.get(+e.dataset.who); if (n) e.textContent = n; } } /* the list stands before the names come */

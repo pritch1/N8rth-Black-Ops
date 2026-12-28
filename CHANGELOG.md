@@ -1,5 +1,6 @@
 # NØRTH-BLACK-OPS changelog
 # Format: version | date | change   (newest first; read by tools/build.py)
+0.17.111 | 2026-12-28 | Our corp's kills and losses are kept for good from now on, no longer 90 days: battle reports, roams and campaign lists go on working for them. The rest of the alliance stays at 90 days.
 0.17.110 | 2026-12-28 | REPORT page, "What we killed": every ship type now, the most ISK destroyed first, with the ISK on each tile. Titans and supercarriers we killed always come first. "Show all" opens the rest as small tiles with their class symbols. Pods have a tile of their own: how many, the dearest one, and the golden ones; its list starts with the dearest.
 0.17.109 | 2026-12-28 | Safer: the page talks to our two servers at our own address, where rules can stand in front of them; no other website can show our page inside its own; the Discord webhook is kept encrypted; limits count a whole home connection as one; notes for a story are forgotten after 30 days. Nothing looks different.
 0.17.108 | 2026-12-28 | Battle reports: "Add context". A pilot of the corporation who is logged in can say what the night was about, a vigil, a brawl for fun, and pick a presenter. The story is written from that and from the kills, checked, and then stands in the report for everyone who opens that fight. Text only.

@@ -1,6 +1,6 @@
 /* The database (Cloudflare D1): small values by name, tables, clean-up, and how much of the free daily allowance is used. */
 export const SCHEMA = "3";
-export const OURS_DAYS = 90, OURS_ATT = 500; /* keep our kills 90 days; at most 500 attackers stored per kill */
+export const OURS_DAYS = 90; /* the alliance's kills are kept 90 days; our corporation's for good (0.17.23) */
 export const KEEP_MIN = 7 * 24 * 60;      /* keep 7 days of per-minute kill batches */
 export async function stateGet(db, key) { const r = await db.prepare("SELECT value FROM collector_state WHERE key=?").bind(key).first(); return r ? r.value : null; }
 export function stateStmt(db, key, value) { return db.prepare("INSERT INTO collector_state(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at WHERE collector_state.value IS NOT excluded.value").bind(key, String(value), Date.now()); }
@@ -20,9 +20,10 @@ export async function migrate(db) {
   ]);
   return true;
 }
-export async function prune(db, minute) {
+export async function prune(db, minute, corp) {
   await db.prepare("DELETE FROM kill_min WHERE minute<?").bind(minute - KEEP_MIN).run();
-  await db.prepare("DELETE FROM our_kill WHERE t<?").bind(Math.floor(Date.now() / 1000) - OURS_DAYS * 86400).run(); /* 0.17.1 */
+  const cut = Math.floor(Date.now() / 1000) - OURS_DAYS * 86400; /* only the last two weeks before the limit are looked through: this runs every hour, and older ones have been gone through */
+  await db.prepare("DELETE FROM our_kill WHERE t<? AND t>=? AND instr(data,?)=0").bind(cut, cut - 14 * 86400, "," + Number(corp) + ",").run(); /* 0.17.1; 0.17.23: our corporation's stay */
   await db.prepare("DELETE FROM collector_state WHERE key>='usage:' AND key<?").bind(usageKey(Date.now() - 14 * 86400000)).run(); /* keep 14 days */
   await db.prepare("DELETE FROM collector_state WHERE key>='ourskills:' AND key<'ourskills;' AND updated_at<?").bind(Date.now() - 3600000).run(); /* 0.17.17: the kill lists kept for everybody */
   await db.prepare("DELETE FROM collector_state WHERE key>='story-ask:' AND key<'story-ask;' AND updated_at<?").bind(Date.now() - 30 * 86400000).run(); /* 0.17.20: what pilots sent about a fight; forgotten ones may not fill the list */

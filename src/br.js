@@ -223,7 +223,7 @@ async function brOpen(f, sysIds) { /* f: a fight from the list, or { t0, t1 } pl
   const req = ++BR.req; BR.cur = { busy: true }; brShow(); renderBrWin();
   try {
     const r = await fetch(u + '/api/v1/ours/full?from=' + (f.t0 - 60) + '&to=' + (f.t1 + 60), { headers: { Accept: 'application/json' }, cache: 'no-store' });
-    if (!r.ok) throw new Error(r.status === 400 ? 'that fight is older than 90 days or longer than 12 hours' : 'HTTP ' + r.status);
+    if (!r.ok) throw new Error(r.status === 400 ? 'that fight is longer than 12 hours' : 'HTTP ' + r.status);
     const j = await r.json(); if (req !== BR.req) return;
     if (j.alliance) BR.alliance = +j.alliance;
     const ids = f.ids ? new Set(f.ids) : null, sysSet = sysIds ? new Set(sysIds.map(Number)) : null;
