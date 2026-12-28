@@ -52,13 +52,12 @@ export function buildIntel(rows, now) {
       attackers: k[7] || [], sides: k[8] || [], attacker_ships: k[12] || [], attacker_corps: k[13] || [] })),
   };
 }
-async function oldNote(db) { /* 0.17.23: how far the old kills of our corporation are */ try { const o = JSON.parse(await stateGet(db, "old-kills")); return o && { month: o.y + "-" + String(o.m).padStart(2, "0"), added: o.n, done: o.done, why: o.why, skipped: o.skipped.length, full: o.full.length }; } catch (_) { return null; } }
 export async function refreshIntel(db, minute) {
   const now = Date.now();
   const rows = (await db.prepare("SELECT data FROM kill_min WHERE minute>=? ORDER BY minute").bind(minute - INTEL_WINDOW_MIN).all()).results || [];
   const { intel, recent } = buildIntel(rows, now);
   const status = await stateGet(db, "r2z2_status"), esiAt = await stateGet(db, "esi_last_sample"), lastErr = await stateGet(db, "last_error"), use = await stateGet(db, usageKey(now));
-  const summary = { ok: true, version: VERSION, generatedAt: now, killsLastHour: intel.killsAnalysed, collector: { r2z2: status ? JSON.parse(status) : null, esiSampledAt: esiAt ? +esiAt : null, lastError: lastErr || null, old: await oldNote(db),
+  const summary = { ok: true, version: VERSION, generatedAt: now, killsLastHour: intel.killsAnalysed, collector: { r2z2: status ? JSON.parse(status) : null, esiSampledAt: esiAt ? +esiAt : null, lastError: lastErr || null,
     usageToday: use ? { day: new Date(now).toISOString().slice(0, 10), ...JSON.parse(use), freeReads: 5000000, freeWrites: 100000 } : null }, killmails: recent };
   await db.batch([stateStmt(db, "intel_cache", JSON.stringify(intel)), stateStmt(db, "summary_cache", JSON.stringify(summary))]);
 }
