@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-report-version" content="0.17.107">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3z88JmD7MO2lUwa8CMfC/m1jiykZ2FIfFrIl3G3HpzA='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; media-src https://north-black-ops-intel.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-report-version" content="0.17.108">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4ej6ldcAQXcch/Wn58YO1x9sSnZJtH5ZmDhdytDl5GE='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; media-src https://north-black-ops-intel.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -280,7 +280,7 @@ input,textarea,select,button{letter-spacing:inherit}
 .lookseg{vertical-align:middle}.lookseg button{min-height:38px;font-size:14px}
 @media (max-width:760px){header.top .wrap{flex-wrap:wrap;justify-content:flex-start}header.top .wrap>div:last-child{display:contents}header.top .lookseg{order:2;margin-left:auto}header.top .chip{order:3}.lookseg button{min-height:44px;padding:0 13px}}
 body.look-hunt{background:#0d0d0d}
-body.look-hunt nav.mini,body.look-hunt #hero,body.look-hunt #sides,body.look-hunt #trophies,body.look-hunt #roam,body.look-hunt #fight,body.look-hunt #ships,body.look-hunt #bridge,body.look-hunt #camp,body.look-hunt #share{display:none}
+body.look-hunt nav.mini,body.look-hunt #hero,body.look-hunt #tale,body.look-hunt #sides,body.look-hunt #trophies,body.look-hunt #roam,body.look-hunt #fight,body.look-hunt #ships,body.look-hunt #bridge,body.look-hunt #camp,body.look-hunt #share{display:none}
 body.look-hunt header.top{background:#0d0d0d;border-color:#23292d}
 body.look-hunt main.wrap{max-width:1440px;padding-left:0;padding-right:0}body.look-hunt main.wrap>:not(#hunt){margin-left:12px;margin-right:12px}
 #hunt{--us:#7cc6e4;--us2:#5fb4d6;--them:#ff8a80;--them2:#ff5146;--hi:#f1f5f7;--gold:#f0c14b;--cond:"NBO Saira","Arial Narrow",sans-serif;margin:12px 0 0;color:#d5dde2;font:500 17px/1.4 "NBO Barlow",system-ui,sans-serif}
@@ -444,12 +444,22 @@ body.look-hunt .vo,body.look-hunt .ksheet{font-family:"NBO Barlow",system-ui,san
 #hunt .hsides{padding:18px 14px 24px}#hunt .s3{flex:1 1 100%}
 #hunt .d2{grid-template-columns:minmax(0,1fr);gap:26px;margin-top:24px}#hunt .hfun{padding:34px 14px 14px}
 }
+#tale,#htale{--cx:#8fd0ea;overflow-wrap:anywhere}
+#htale{padding:26px 40px 30px;background:#12181a}#htale h2{margin:0;color:#f1f5f7;font:700 32px/1.1 var(--cond)}#htale h3{margin:26px 0 0;color:#f1f5f7;font:700 24px/1.1 var(--cond)}
+#tale h3{margin:18px 0 0}.cxby{margin-top:2px;color:var(--cx)}.cxt{max-width:68ch}.cxt p{margin:12px 0 0;color:#e8eef1;font-size:18px;line-height:1.55}
+.cxn{max-width:68ch;margin:10px 0 0;color:#b4c0c6;font-size:16px}.cxs:empty{display:none}.cxl{display:block;margin:16px 0 6px;color:#e8eef1;font-weight:700}
+.cxp,.cxr{display:flex;flex-wrap:wrap;gap:6px}.cxr{margin-top:14px}
+.cxp button,.cxb{min-height:46px;padding:0 16px;border:1px solid #4b5960;border-radius:0;background:#1f272b;color:#d5dde2;font-family:inherit;font-size:17px;font-weight:700;cursor:pointer}
+.cxb{margin-top:14px;border-color:#6b7a82;background:none;color:#e8eef1}.cxr .cxb{margin-top:0}.cxp [aria-pressed="true"],.cxb.pri{border-color:#e8eef1;background:#e8eef1;color:#0d0d0d}.cxb:disabled{opacity:.6}
+#tale textarea,#htale textarea{display:block;box-sizing:border-box;width:100%;max-width:68ch;padding:12px;border:1px solid #6b7a82;border-radius:0;background:#0b0f10;color:#f1f5f7;font-family:inherit;font-size:17px;line-height:1.45;resize:vertical}
+#tale :focus-visible,#htale :focus-visible{outline:2px solid var(--cx);outline-offset:2px}
+@media (max-width:760px){#htale{padding:20px 14px 24px}}
 </style>
 </head>
 <body>
 <header class="top"><div class="wrap">
   <div class="brand"><a class="home" href="index.html" title="Back to the map" aria-label="Back to the map"><img id="logo" alt="" width="32" height="32" decoding="async" referrerpolicy="no-referrer" src="https://images.evetech.net/corporations/98335809/logo?size=64" srcset="https://images.evetech.net/corporations/98335809/logo?size=64 1x, https://images.evetech.net/corporations/98335809/logo?size=128 2x"></a><div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div></div>
-  <div><a class="chip back" href="index.html">← Map</a> <button type="button" class="chip back" id="lsTop" data-listen>Listen</button> <a class="chip back" id="toBuild" href="build.html">＋ Build a report</a> <span class="seg lookseg" id="lookSeg" role="group" aria-label="How the report looks"><button type="button" data-look="classic" aria-pressed="true">Classic</button><button type="button" data-look="hunt" aria-pressed="false">The hunt</button></span> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.107</span></div>
+  <div><a class="chip back" href="index.html">← Map</a> <button type="button" class="chip back" id="lsTop" data-listen>Listen</button> <a class="chip back" id="toBuild" href="build.html">＋ Build a report</a> <span class="seg lookseg" id="lookSeg" role="group" aria-label="How the report looks"><button type="button" data-look="classic" aria-pressed="true">Classic</button><button type="button" data-look="hunt" aria-pressed="false">The hunt</button></span> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.108</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
   <a href="#hero">Result</a><a href="#sides">Sides</a><a href="#trophies">Trophies</a><a href="#roam" id="navRoam" hidden>Roam</a><a href="#fight">Fight</a><a href="#ships">Ships</a><a href="#bridge">Bridge</a><a href="#camp">Campaign</a><a href="#share">Share</a>
@@ -474,6 +484,8 @@ body.look-hunt .vo,body.look-hunt .ksheet{font-family:"NBO Barlow",system-ui,san
   
   <div class="sub warn" id="notes" hidden></div><div class="sub" id="keep" hidden></div>
 </section>
+
+<section id="tale" aria-label="The story" hidden></section>
 
 <section id="sides" aria-labelledby="sdH" hidden>
   <h2 id="sdH">Two sides</h2>
@@ -574,7 +586,7 @@ body.look-hunt .vo,body.look-hunt .ksheet{font-family:"NBO Barlow",system-ui,san
   <div class="sub warn" style="margin-top:6px">Pilots seen = in the fleet record or on a public killmail. A pilot who was OFF or HIDDEN shows only if a killmail names them.</div>
 </section>
 
-<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.107 · ship and pilot pictures © CCP Games.</footer>
+<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.108 · ship and pilot pictures © CCP Games.</footer>
 </main>
 <div class="ksheet" id="ksheet" role="dialog" aria-label="Kill card" hidden><button class="btn ksx" id="ksX" type="button" aria-label="Close the kill card">✕</button><div id="kcard"></div></div>
 <div class="vo" id="vo" role="region" aria-label="The report, read to you" hidden><div class="vwait" id="voWait" role="status" hidden><span class="vring"><svg viewBox="0 0 400 400" aria-hidden="true"></svg><img alt="" src="art/phoenix.webp"></span><span id="voWaitT"></span></div><p id="voText"></p>
@@ -1757,12 +1769,12 @@ function drawHunt(no, again) {
   const head = huntHead(us, them), win = / won the night$/.test(head) ? (N.eff >= 55 ? us : them) : null; /* the winner's own logo, faded behind the result */
   const none = !N.wins.length && !N.losses.length && D.K.length > 0; box.classList.toggle('none', none); /* a fight without us has no score */
   box.innerHTML = '<div class="htop">' + (win && win.id && !D.lite ? '<img class="wlogo" alt="" src="' + IMG + '/' + win.dir + '/' + (+win.id) + '/logo?size=512">' : '') + '<div class="stripe"></div><h2>' + E(head) + '</h2><div class="hwhen">' + E(D.sys.slice(0, 3).join(', ') + (D.sys.length > 3 ? ' and ' + (D.sys.length - 3) + ' more' : '') + ', ' + new Date(D.T0 * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ', ' + spanTxt(' to ') + ' EVE') + '</div><div class="hvs">' + side(us, 'a', N.iskK, 'destroyed') + '<div class="hsc"><div class="hscore' + (String(a).length + String(b).length > 3 ? ' long' : '') + '" role="img" aria-label="Ships: we killed ' + a + ', we lost ' + b + '"><span id="hsA">' + a + '</span><i></i><b id="hsB">' + b + '</b></div><div class="hsl">ships killed</div></div>' + side(them, 'b', N.iskL, them.name === 'Nobody' && N.losses.length ? 'we lost' : 'destroyed') + '</div>' + (none ? '<p class="hnone">None of our pilots are on these kills.</p>' : '') + (canSides() ? '<div class="hsgo">' + (D.canCorp ? '<div class="hswho" role="group" aria-label="Whose kills">' + [['corp', 'Our corp'], ['alli', 'Alliance']].map(([k, t]) => '<button type="button" id="hsw' + k + '" data-who="' + k + '" aria-pressed="' + ((k === 'corp') === !!D.corpView) + '">' + t + '</button>').join('') + '</div>' : '') + '<button type="button" class="hlink" id="hsGo" data-hs="go" aria-expanded="' + (HS.open && !D.corpView) + '" aria-controls="hsides">Change sides</button></div>' : '') + '</div>' + (canSides() ? '<section class="hsides dl" id="hsides" aria-label="Who is on which side"' + (HS.open && !D.corpView ? '' : ' hidden') + '>' + huntSides() + '</section>' : '') +
-    '<section class="hdeb" id="hdeb" aria-label="The debrief">' + debrief() + '</section>' +
+    '<section class="hdeb" id="hdeb" aria-label="The debrief">' + debrief() + '</section><section class="tale" id="htale" aria-label="The story" hidden></section>' +
     (D.K.length ? (none || a + b === 0 ? '' : '<div class="hfun"><h2>' + E($('heroH').textContent) + '</h2></div>') + '<ol class="hsteps" id="hsteps" aria-label="The hunt, step by step"></ol><section class="hplay" id="hplay" aria-label="The replay"></section>' : '') +
     (N.best || N.ouch ? '<div class="hs" id="hawards"><h2>Awards</h2>' + huntAwards() + '</div>' : '') +
     '<div class="hs" id="hbuilt"><div class="tabs" role="group" aria-label="Show"><button type="button" data-flew="0">What we killed</button><button type="button" data-flew="1">What we flew</button></div><div class="plates" id="hplates"></div></div>' +
     '<div class="hend"><div class="hrow"><button type="button" class="hb pri" data-do="cpDisc">Copy for Discord</button><button type="button" class="hb" data-do="cpLink">Copy the link</button></div><p class="hnote">' + E([$('notes').hidden ? '' : $('notes').textContent, $('keep').hidden ? '' : $('keep').textContent].filter(Boolean).join(' ')) + (D.demo ? '' : (D.kind === 'roam' ? ' <button type="button" class="hlink" data-classic="roam">See the route on the map, in Classic</button>' : canSides() ? ' <button type="button" class="hlink" data-hs="open">A group on the wrong side? Change it</button>' : '')) + '</p><div class="stripe"></div></div>';
-  huntPlates(); huntLane(); if (again) { S.P = at; huntDraw(); } if (hsAt !== null && $('hsides')) scrollBy({ top: $('hsides').getBoundingClientRect().top - hsAt, behavior: 'instant' }); /* the list stays under the finger when the heading above gets longer */
+  cxDraw(); huntPlates(); huntLane(); if (again) { S.P = at; huntDraw(); } if (hsAt !== null && $('hsides')) scrollBy({ top: $('hsides').getBoundingClientRect().top - hsAt, behavior: 'instant' }); /* the list stays under the finger when the heading above gets longer */
   { const f = /^hs/.test(foc) ? $(foc) || $('hsDone') || $('hsGo') : again && foc ? $(foc) : null; if (f) f.focus({ preventScroll: true }); }
   const w = won ? us : them; stripeOf(w.corp, !won).then((c) => { if (no === huntNo) box.style.setProperty('--win', c); });
 }
@@ -2156,6 +2168,46 @@ function bindVoice() {
   $('voSpeed').addEventListener('click', () => { VO.cfg.speed = VO_SPEEDS[(VO_SPEEDS.indexOf(VO.cfg.speed) + 1) % VO_SPEEDS.length]; voSave(); a.playbackRate = VO.cfg.speed; voDraw(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && VO.on) { voLock(); voTick(); } }); window.addEventListener('pagehide', () => { if (VO.on) voPause(); });
 }
+/* ---------- 0.17.108 ---------- */
+const CX = { no: 0, fight: null, story: null, asked: false, open: false, kind: '', who: 'correspondent', text: '', busy: false, say: '' }, CX_MAX = 600; /* fight: null = nothing to tell (demo, a roam) */
+const CX_KINDS = [['fight', 'A fight'], ['fun', 'For fun'], ['vigil', 'Vigil or memorial'], ['training', 'Training']], CX_SAY = { 401: 'Your EVE login has run out. Log in on the map and try again.', 403: 'Only pilots of The Northerners can add context.', 429: 'Too many at the moment. Try again in ten minutes.' };
+const cxUrl = () => (CFG.intelUrl || '').replace(/\/$/, '') + '/api/v1/story', cxHosts = () => [$('tale'), $('htale')].filter(Boolean);
+async function cxReady() { /* the report is on the page: is there a story of this fight? Without an answer there is none, and nothing else changes */
+  const no = ++CX.no, f = D.demo || !GOT || !D.K.length ? null : fightOf(GOT), was = CX.fight; CX.fight = f;
+  if (!f || !was || was.t0 !== f.t0 || was.t1 !== f.t1) Object.assign(CX, { story: null, asked: false, open: false, kind: '', text: '', say: '' }); cxDraw(); if (!f) return;
+  try { const j = await jget(cxUrl() + '?t0=' + f.t0 + '&t1=' + f.t1 + '&sys=' + f.sys.join('.'), {}, 8000); if (no !== CX.no) return; CX.story = j && j.story && PRESENTERS[j.story.who] && Array.isArray(j.story.text) ? j.story : null; CX.asked = !!(j && j.asked); cxDraw(); } catch (_) { /* an older server, or none */ }
+}
+function cxHtml(h) { /* h: the host's name, so that both looks can hold the form */
+  const s = CX.story, may = !!mapPilot(), pick = (name, l, on) => '<div class="cxp" role="group" aria-label="' + name + '">' + l.map(([k, t]) => '<button type="button" data-cx="' + (name === 'Presenter' ? 'who' : 'kind') + '" data-v="' + k + '" aria-pressed="' + (on === k) + '">' + E(t) + '</button>').join('') + '</div>';
+  let o = s ? '<h2>The story</h2><div class="cxby">Told by ' + E(PRESENTERS[s.who].name) + '</div><div class="cxt">' + s.text.map((p) => '<p>' + E(p) + '</p>').join('') + '</div>' : '';
+  if (may && CX.open) o += (s ? '<h3>Add context</h3>' : '<h2>Add context</h2>') + '<p class="cxn">Say what the killmails cannot. An AI writes the story from your words and the kills, and we check it before it shows here.</p>' +
+    '<div class="cxl">What was it?</div>' + pick('Occasion', CX_KINDS, CX.kind) + '<div class="cxl">Who tells it?</div>' + pick('Presenter', Object.entries(PRESENTERS).map(([k, p]) => [k, p.name]), CX.who) +
+    '<label class="cxl" for="' + h + 'T">What happened?</label><textarea id="' + h + 'T" data-cxt rows="5" maxlength="' + CX_MAX + '" placeholder="Why were you there, who was it for, what should be told?">' + E(CX.text) + '</textarea>' +
+    '<p class="cxn">Anyone with a link to this report can read the finished story. Leave out what should stay private.</p><div class="cxr"><button type="button" class="cxb pri" data-cx="send"' + (CX.busy ? ' disabled' : '') + '>' + (CX.busy ? 'Sending…' : 'Send') + '</button><button type="button" class="cxb" data-cx="close">Cancel</button></div>';
+  else if (CX.asked && !CX.say) o += '<p class="cxn">Context was added. The story shows here once it is written and checked.</p>';
+  if (may && !CX.open) o += '<button type="button" class="cxb" data-cx="open">Add context</button>';
+  return o + (o ? '<p class="cxn cxs" role="status">' + E(CX.say) + '</p>' : '');
+}
+function cxDraw(focus) { /* what is being typed is in CX.text, so drawing again loses nothing */
+  const a = document.activeElement, id = a && a.matches && a.matches('[data-cxt]') ? a.id : '', at = id ? [a.selectionStart, a.selectionEnd] : null;
+  for (const b of cxHosts()) { const x = CX.fight ? cxHtml(b.id) : ''; b.innerHTML = x; b.hidden = !x; } if (id && $(id)) { $(id).focus({ preventScroll: true }); $(id).setSelectionRange(...at); }
+  if (focus) { const b = $(LOOK.hunt ? 'htale' : 'tale'), x = b && b.querySelector(focus); if (x) x.focus({ preventScroll: true }); }
+}
+const cxSay = (t) => { CX.say = t; for (const b of cxHosts()) { const s = b.querySelector('.cxs'); if (s) s.textContent = t; } };
+async function cxSend() {
+  if (CX.busy) return; const text = CX.text.trim(), f = CX.fight; if (!CX.kind) { cxSay('Choose what it was first.'); return; } if (text.length < 10) { cxSay('Write a few words about what happened.'); return; }
+  CX.busy = true; CX.say = ''; cxDraw(); let say = '', ok = false;
+  try {
+    const h = await intelHead(); if (!h.Authorization) throw Object.assign(new Error('no login'), { status: 401 }); h['Content-Type'] = 'application/json';
+    await timed(cxUrl(), { method: 'POST', cache: 'no-store', headers: h, body: JSON.stringify({ ...f, kind: CX.kind, who: CX.who, text, r: CODE }) }, (r) => { if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status }); }, 15000); ok = true;
+  } catch (e) { say = CX_SAY[e && e.status] || 'Not sent: no answer. Your words are still here, press Send again.'; }
+  CX.busy = false; if (CX.fight !== f && (!CX.fight || CX.fight.t0 !== f.t0)) return; if (ok) Object.assign(CX, { open: false, asked: true, text: '', kind: '' }); CX.say = ok ? 'Sent. The story shows here once it is written and checked.' : say; cxDraw(ok ? '[data-cx="open"]' : '[data-cx="send"]');
+}
+function bindContext() {
+  document.addEventListener('input', (e) => { if (e.target.matches && e.target.matches('[data-cxt]')) CX.text = e.target.value; });
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-cx]'); if (!b) return; const d = b.dataset;
+    if (d.cx === 'send') cxSend(); else if (d.cx === 'open') { CX.open = true; CX.say = ''; cxDraw('[data-cx="kind"]'); } else if (d.cx === 'close') { CX.open = false; CX.say = ''; cxDraw('[data-cx="open"]'); } else { CX[d.cx] = d.v; CX.say = ''; cxDraw('[data-v="' + d.v + '"]'); } });
+}
 function setPlaying(on) { S.playing = on; S.last = performance.now(); const l = on ? '❚❚ Pause' : '▶ Replay'; $('play').textContent = l; document.querySelectorAll('.playbtn').forEach((b) => { b.textContent = l; }); }
 function toggle() { if (VO.on) voPause(); if (!S.playing && S.P >= Math.min(D.end, S.b)) S.P = S.a; else if (!S.playing && S.P < S.a) S.P = S.a; setPlaying(!S.playing); }
 function tick(now) { vStep(now); if (S.playing) { S.P = Math.min(D.end, S.P + (now - S.last) / 1000 * S.speed / 60); S.last = now; if (S.P >= Math.min(D.end, S.b)) setPlaying(false); syncSlider(); redrawViews(); } requestAnimationFrame(tick); }
@@ -2174,7 +2226,7 @@ function showData() {
   $('zall').hidden = S.a === 0 && S.b === D.end;
   if (D.notes && D.notes.length) { $('notes').hidden = false; $('notes').textContent = 'Note: ' + D.notes.join('; ') + '.'; } else $('notes').hidden = true;
   if (D.meta && D.meta.until) { $('keep').hidden = false; $('keep').textContent = 'Saved report: kept until ' + new Date(D.meta.until).toISOString().slice(0, 10) + '.'; } else $('keep').hidden = true;
-  voReady(); return renderHunt();
+  voReady(); cxReady(); return renderHunt();
 }
 function lootShow() { /* 0.17.100: the loot is here. Only what shows loot is written again */
   for (const k of D.K) if (k.v === 'A' && ((k.hull > 0 && k.fit - k.hull >= 1000) || (k.cls === 'Black Ops' && baitLine(k, D.K)))) SAID.delete(k); /* now a better line about this loss is possible */
@@ -2187,7 +2239,7 @@ function menuFor() { let n = 0; for (const a of document.querySelectorAll('#mini
 function showError(msg) {
   ldDone(true);
   if (VO.open) voClose(); document.body.classList.add('no-voice');
-  for (const id of ['hero', 'sides', 'trophies', 'roam', 'fight', 'bridge', 'ships', 'camp', 'share']) $(id).hidden = true; $('hunt').hidden = true; $('ksheet').hidden = true; menuFor(); $('banner').hidden = true; $('chipMode').hidden = true;
+  for (const id of ['hero', 'tale', 'sides', 'trophies', 'roam', 'fight', 'bridge', 'ships', 'camp', 'share']) $(id).hidden = true; $('hunt').hidden = true; $('ksheet').hidden = true; menuFor(); $('banner').hidden = true; $('chipMode').hidden = true;
   $('err').hidden = false; $('zkbox').hidden = false; $('errtxt').textContent = 'This report could not be opened: ' + msg + '.';
   $('again').hidden = !/could not be read|the relay answered/.test(msg); $('again').onclick = () => location.reload();
 }
@@ -2220,7 +2272,7 @@ async function start() {
   $('vSp').addEventListener('click', () => { const l = [1, 3, 10, 30]; V.sp = l[(l.indexOf(V.sp) + 1) % l.length]; $('vSp').textContent = V.sp + '×'; });
   $('vMore').addEventListener('click', () => { V.full = !V.full; drawVt(); });
   $('vl').addEventListener('click', (e) => { const b = e.target.closest('.k2'); if (!b) return; pick(+b.dataset.i); });
-  bindViews(); bindHunt(); bindVoice();
+  bindViews(); bindHunt(); bindVoice(); bindContext();
   $('zkgo').addEventListener('click', () => { const z = parseZk($('zkin').value); if (!z) { toast('Paste a zKillboard link: a related link (zkillboard.com/related/30003978/202612132000/) or a single kill link (zkillboard.com/kill/140467806/)'); return; } location.href = location.pathname + '?zk=' + (z.kill ? 'k' + z.kill : z.sys + '-' + new Date(z.t * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 12)); });
   $('zkin').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('zkgo').click(); });
   const code = new URLSearchParams(location.search).get('r');
