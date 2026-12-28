@@ -25,7 +25,7 @@ export async function prune(db, minute) {
   await db.prepare("DELETE FROM our_kill WHERE t<?").bind(Math.floor(Date.now() / 1000) - OURS_DAYS * 86400).run(); /* 0.17.1 */
   await db.prepare("DELETE FROM collector_state WHERE key>='usage:' AND key<?").bind(usageKey(Date.now() - 14 * 86400000)).run(); /* keep 14 days */
   await db.prepare("DELETE FROM collector_state WHERE key>='ourskills:' AND key<'ourskills;' AND updated_at<?").bind(Date.now() - 3600000).run(); /* 0.17.17: the kill lists kept for everybody */
-  await db.prepare("DELETE FROM collector_state WHERE key>='story-ask:' AND key<'story-ask;' AND updated_at<?").bind(Date.now() - 60 * 86400000).run(); /* 0.17.19: what pilots sent about a fight */
+  await db.prepare("DELETE FROM collector_state WHERE key>='story-ask:' AND key<'story-ask;' AND updated_at<?").bind(Date.now() - 30 * 86400000).run(); /* 0.17.20: what pilots sent about a fight; forgotten ones may not fill the list */
 }
 
 /* ---------- 0.16.0: count this collector's own D1 rows (D1 reports rows_read / rows_written per statement) ---------- */

@@ -73,4 +73,10 @@ await run([['a pilot of the alliance', 6, ROLES.ally.can.join(' ')], ['a pilot o
 delete env.MEMBER_ALLIANCES; await run([['switched off again: a pilot of the alliance', 6, '']]);
 check('every ability in the table is tried here', [...new Set(Object.values(ROLES).flatMap((r) => r.can))].every((a) => PROBE[a]));
 for (const r of rooms.values()) clearTimeout(r.keep);
+/* limits per address: one home is one asker */
+const { askerOf } = await import('./asker.js'), from = (ip) => askerOf(new Request('https://x', { headers: ip ? { 'CF-Connecting-IP': ip } : {} }));
+check('an IPv6 block counts as one address, however it is written', new Set(['2001:db8:1:2:3:4:5:6', '2001:0DB8:0001:0002::9', '2001:db8:1:2:ffff:ffff:ffff:ffff'].map(from)).size === 1 && from('2001:db8:1:2::9') === '2001:db8:1:2::/64', from('2001:db8:1:2::9'));
+check('...the block beside it does not, nor do short ones run together', new Set(['2001:db8:1:3::9', '2001:db8:1:2::9', '2001:db8::9', '2001:db8::1:0:0:9', '::1', '2001:db8:0:1::'].map(from)).size === 5, ['2001:db8::9', '::1', '2001:db8:0:1::'].map(from).join(' '));
+check('...an IPv4 address counts by itself; none is one group', from('203.0.113.7') === '203.0.113.7' && from('::ffff:203.0.113.7') === '203.0.113.7' && from('') === 'none');
+
 console.log('\n' + pass + ' passed, ' + fails + ' failed'); process.exit(fails ? 1 : 0);

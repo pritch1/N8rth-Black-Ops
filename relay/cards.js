@@ -1,5 +1,6 @@
 /* The "__cards" store: the small page and picture Discord shows for a report link. */
 import { isOwner } from "../server/access.js";
+import { askerOf } from "../server/asker.js";
 import { sha256 } from "../server/eve.js";
 import { pilotOf } from "./login.js";
 import { cardAllowed, esiNames, realSys } from "./names.js";
@@ -44,7 +45,7 @@ export async function card(request, env, fetcher) {
   const text = await request.text(); if (text.length > LIM) return json(request, { error: "too_big" }, 413);
   let c, raw = null; try { raw = JSON.parse(text); c = cleanCard(raw); } catch (_) { c = null; }
   if (!c) return json(request, { error: "bad_card" }, 400);
-  const ip = await sha256("nbo-card:" + (request.headers.get("CF-Connecting-IP") || "none"));
+  const ip = await sha256("nbo-card:" + askerOf(request));
   if (!cardAllowed(ip, Date.now())) return json(request, { error: "slow_down" }, 429); /* 0.17.13: counted before EVE is asked */
   let nm; try { nm = await esiNames([...c.sys, ...(c.best ? [c.best.type] : [])], fetcher); } catch (e) { return e && e.bad ? json(request, { error: "bad_card" }, 400) : e && e.busy ? json(request, { error: "slow_down" }, 429) : json(request, { error: "eve_unreachable" }, 503); }
   const sysN = c.sys.map((i) => nm(i)).filter((x) => x && x.cat === "solar_system").map((x) => x.name);
@@ -95,7 +96,7 @@ export async function cardImage(request, env, id) {
 export async function cardPage(request, env, id) {
   if (request.method !== "GET" && request.method !== "HEAD") return new Response("", { status: 405 });
   const r = await env.ROOMS.get(env.ROOMS.idFromName("__cards")).fetch(new Request("https://room/card-get?id=" + id));
-  const H = { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "default-src 'none'; img-src https:; style-src 'unsafe-inline'", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
+  const H = { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "default-src 'none'; img-src https:; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'", "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
   if (r.status !== 200) return new Response('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Report link expired · NØRTH-BLACK-OPS</title></head><body><p>This battle report link has expired or does not exist. <a href="' + reportPage() + '">Open the report page</a></p></body></html>', { status: 404, headers: { ...H, "Cache-Control": "no-store" } });
   const c = await r.json(), self = new URL(request.url).origin + "/b/" + id;
   return new Response(request.method === "HEAD" ? null : cardHtml(c, self, id), { status: 200, headers: { ...H, "Cache-Control": "public, max-age=3600" } });

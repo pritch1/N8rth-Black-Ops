@@ -743,7 +743,7 @@ console.log('0.17.12: Discord link cards');
   check('the picture is CCP\'s 512 px render of the kill of the night, shown large', og('image') === 'https://images.evetech.net/types/29988/render?size=512' && /summary_large_image/.test(pg.t));
   check('0.17.17: a person is sent on to the report page by the card ID; the page source shows no fight link', pg.t.includes('http-equiv="refresh" content="0;url=https://northblackops.com/report.html?r=' + id + '"') && !/30003978-202612132000|[?;](br|zk|roam)=/.test(pg.t));
   { const y = await call('/link/' + id); check('0.17.17: ...and the card ID opens the same fight', y.s === 200 && y.j.src === good.src, JSON.stringify(y.j)); }
-  check('the card page runs no script', !/<script/i.test(pg.t) && /default-src 'none'/.test(pg.h.get('content-security-policy')));
+  check('the card page runs no script', !/<script/i.test(pg.t) && /default-src 'none'/.test(pg.h.get('content-security-policy')) && /frame-ancestors 'none'/.test(pg.h.get('content-security-policy')) && pg.h.get('x-frame-options') === 'DENY');
   x = await call('/card', { body: { ...good, sys: [30003979] } });
   const pg2 = await page('/b/' + x.j.id);
   check('names from EVE are escaped in the page', x.s === 200 && pg2.t.includes('X&quot;&lt;b&gt;y') && !pg2.t.includes('<b>y'));

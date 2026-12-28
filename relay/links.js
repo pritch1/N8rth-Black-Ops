@@ -1,4 +1,5 @@
 /* The "__links" store: short codes that stand for a report link, so the address says nothing about the fight. */
+import { askerOf } from "../server/asker.js";
 import { sha256 } from "../server/eve.js";
 import { cardSrc } from "./cards.js";
 import { DAY_MS, json, nothing } from "./site.js";
@@ -11,7 +12,7 @@ export async function linkMake(request, env) { /* { src: "br=..." } -> { ok, id 
   const text = await request.text(); if (text.length > 3000) return json(request, { error: "too_big" }, 413);
   let src = null; try { src = cardSrc(JSON.parse(text).src); } catch (_) { src = null; }
   if (!src) return json(request, { error: "bad_link" }, 400);
-  const ip = await sha256("nbo-link:" + (request.headers.get("CF-Connecting-IP") || "none"));
+  const ip = await sha256("nbo-link:" + askerOf(request));
   const r = await env.ROOMS.get(env.ROOMS.idFromName("__links")).fetch(new Request("https://room/link-put", { method: "POST", headers: { "Content-Type": "application/json", "X-NBO-Link-Ip": ip }, body: JSON.stringify({ src }) }));
   return json(request, await r.json(), r.status);
 }

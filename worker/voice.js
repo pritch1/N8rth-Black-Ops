@@ -1,4 +1,5 @@
 /* The report read aloud: recordings that were made outside this server are kept here (Workers KV) and played by anybody who has the report. */
+import { askerOf } from "../server/asker.js";
 import { cors, reply } from "./site.js";
 
 /* In the store:  "v:<key>" = { jarvis: { m: made (ms), s: seconds, b: [[t, [[sentence, from s, to s], ...]], ...] }, ... }   t = minutes into the report
@@ -9,7 +10,7 @@ export const READERS = ["jarvis", "wednesday", "friday", "wizard", "corresponden
 const KEY = /^[0-9a-f]{32}$/, asks = new Map(), ASKS_10 = 120; /* questions of one address in ten minutes, per server copy: a listener needs two or three */
 
 export function tooMany(request) {
-  const t = Date.now(), ip = request.headers.get("CF-Connecting-IP") || "none"; if (asks.size > 2000) asks.clear();
+  const t = Date.now(), ip = askerOf(request); if (asks.size > 2000) asks.clear();
   const mine = (asks.get(ip) || []).filter((x) => t - x < 600000); if (mine.length >= ASKS_10) return true; mine.push(t); asks.set(ip, mine); return false;
 }
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");

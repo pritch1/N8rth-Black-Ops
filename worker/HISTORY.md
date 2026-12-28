@@ -29,3 +29,4 @@ recordings). Open to anyone with the report, like /ours/full; putting one in nee
   days), and /ours/kills, the kills behind one counter, put together by D1 as text. Rows of /ours end with the ship lost.
 - 0.17.18: answers northblackops.com, and for now the address of before.
 - 0.17.20: /api/v1/reports (camps sent by script, never used by the page) and its secret INTEL_REPORT_TOKEN are gone. Lives at intel.northblackops.com.
+  Limits per address count an IPv6 block (/64) as one. Pilots' notes for a story go after 30 days, and a full list still takes a pilot's first note.
