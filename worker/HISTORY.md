@@ -37,9 +37,6 @@ recordings). Open to anyone with the report, like /ours/full; putting one in nee
   At most 30 reads a run, 150 ms apart (zKillboard: 15 a second for one address, 403 or 429 above it). Told to slow down: what was read is kept, then
   a pause of 3 minutes, doubled up to 15 while nothing can be read, or what Retry-After asks. A run stops after 40 seconds, so two never overlap.
   Kills over a day old go into the minute they happened, by day too (before: the minute they were read).
-- 0.17.23: our corporation's kills are kept for good (the rest of the alliance's 90 days, as before), and those from before are fetched at night: one page of
-  zKillboard's history (200 kills) a minute (not in the minutes in which the camps are worked out), from this month back to August 2014, only when no live kill waits. The relay reads the page and makes it small
-  (a room may compute for 30 seconds, a run of this server 10 ms), the database takes the list apart. State row "old-kills": where it is, how many, per month.
-  Not after 60,000 rows written on a day: the free plan stops everything at 100,000. It stops by itself at 380 MB (free database: 500 MB). A page that cannot be read on three nights is
-  noted ("skipped") and passed over; Server status on the page shows how far it is. Of an old kill at most 200 attackers: ours, the final blow, then the most damage. The counters of 7, 30
-  and 90 days leave older kills out. /ours/full answers for any time; for an old fight "alliance" is the one our corporation was in then. Needs relay 0.17.35.
+- 0.17.23: our corporation's kills are kept for good (the rest of the alliance's 90 days, as before), also while it is in no alliance. Kills from before the ones
+  we have are NOT fetched (owner, 28 Dec 2026). The counters of 7, 30 and 90 days leave older kills out; a campaign's list goes back 500 days for our corporation.
+  /ours/full answers for any time; for a window older than 90 days "alliance" is the one our corporation was in then. Of a fight with over 500 attackers ours are kept first.

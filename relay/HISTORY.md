@@ -146,4 +146,3 @@ What each part does and why. Newest rules win over older lines.
   Going back to 0.17.33 or older: room alerts stop until an Admin saves the webhook again.
   Asks the intel server by its new name, intel.northblackops.com. Limits per address count an IPv6 block (/64) as one (server/asker.js). No other site may
   show the Discord card page inside its own.
-- 0.17.35: reads old kills of our corporation for the intel server (`old-page`, asked only over the private link); keeps nothing of them.
