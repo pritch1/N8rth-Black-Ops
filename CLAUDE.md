@@ -74,6 +74,7 @@ node tools/run_tests.js M12 M17o relay   # only these
 
 ## In front of the servers
 Live: relay `go.northblackops.com`, intel `intel.northblackops.com`. Test: `go-test.` and `intel-test.northblackops.com`. `tools/edge.py` prints the script that sets Cloudflare's rules for them, and says what each one does. Free plan: 5 custom rules, 1 rate limit (by path and address only, 10 seconds). A new server path that is opened without our page (like the Discord cards at `/b/`) needs a line there, or Cloudflare refuses it.
+The old addresses on `workers.dev` are still open for pages and Discord cards from before 28 Dec 2026, and no rule stands in front of them. Switching them off is the owner's choice; until then a flood can go around the rules.
 
 ## Things EVE taught us
 - Cloudflare refuses one of our workers asking another at its workers.dev address (404, `error code: 1042`; seen 26 Dec 2026). Use a private link (service binding), as the relay's `INTEL`.

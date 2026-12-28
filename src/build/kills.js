@@ -3,7 +3,7 @@ const KL = { i: 0, loss: false, sort: 'new', kills: [], cap: false, seq: 0 };
 const KILL_CAP = 400, mineOf = (k) => k[7] || [k[6].length, k[6].reduce((s, p) => s + p[2], 0)], /* how many of ours, and their damage */ share = (d, all) => (all > 0 ? (100 * d / all).toFixed(1) : '0') + '%', nameOr = (id, no) => NAMES.get(+id) || (id ? no : '');
 const sysOf = (id) => (byId.has(+id) ? nameOf[byId.get(+id)] : 'System ' + id), victim = (k) => nameOr(k[5][0], 'Pilot ' + k[5][0]) || nameOr(k[5][1], 'Corporation ' + k[5][1]) || 'Nobody';
 function klRange() { const now = Math.floor(Date.now() / 1000); if (CP.per !== 'c') return [Math.floor(CP.data.at / 1000) - CP.per * DAY, now]; const c = CP.camp; return [dayNo(c.from) * DAY, c.to ? Math.min(now, (dayNo(c.to) + 1) * DAY - 1) : now]; }
-function klOpen(i, loss) { KL.i = i; KL.loss = !!loss; KL.sort = 'new'; show('kl'); klLoad(); }
+function klOpen(i, loss) { KL.i = i; KL.loss = !!loss; KL.sort = i === POD_I ? 'isk' : 'new'; show('kl'); klLoad(); }
 function klHead() {
   const c = CLASSES[KL.i], s = campSum(CP.per, CP.who).cls[KL.i], l = KL.loss, whole = KL.kills.length && !KL.cap && klRange()[0] >= Date.now() / 1000 - 89 * DAY, n = whole ? KL.kills.length : s[l ? 1 : 0], isk = whole ? KL.kills.reduce((t, k) => t + k[3], 0) : s[l ? 3 : 2], other = s[l ? 0 : 1];
   $('klH').textContent = count(n) + ' ' + lower(c, n) + (l ? ' lost' : ''); $('klSum').textContent = n ? iskBig(isk) : ''; $('kl').classList.toggle('loss', l); $('klSub').textContent = perText() + (CP.who === 'alli' ? ', the whole alliance' : '');
@@ -13,10 +13,10 @@ async function klLoad() {
   const my = ++KL.seq, c = CLASSES[KL.i], [from, to] = klRange(), ids = [...SHIPS].filter(([, x]) => c.indexOf(x[1], 4) > 0).map(([id]) => id), say = $('klSay'), u = (CFG.intelUrl || '').replace(/\/$/, '');
   KL.kills = []; KL.cap = false; klHead(); $('klList').textContent = ''; $('klTop').hidden = true; say.hidden = false; say.textContent = 'Loading…';
   try {
-    const j = await jget(u + '/api/v1/ours/kills?ships=' + ids.join() + '&from=' + from + '&to=' + to + '&who=' + CP.who + '&loss=' + (KL.loss ? 1 : 0), { headers: await intelHead() }); if (my !== KL.seq) return; if (!Array.isArray(j.kills)) throw new Error('bad answer');
+    const j = await jget(u + '/api/v1/ours/kills?ships=' + ids.join() + '&from=' + from + '&to=' + to + '&who=' + CP.who + '&loss=' + (KL.loss ? 1 : 0) + (KL.i === POD_I ? '&by=isk' : ''), { headers: await intelHead() }); if (my !== KL.seq) return; if (!Array.isArray(j.kills)) throw new Error('bad answer');
     KL.kills = j.kills.filter((k) => k[1] >= from && k[1] <= to); KL.cap = j.kills.length >= KILL_CAP;
   } catch (e) { if (my !== KL.seq) return; say.textContent = e && e.status === 429 ? 'Too many lists were asked for just now. Try again later.' : 'The kills could not be read from the intel server (' + (e && e.message || e) + ').'; return; }
-  const old = CP.per === 'c' && from < Date.now() / 1000 - 90 * DAY; say.textContent = !KL.kills.length ? 'Nothing here in this time.' : KL.cap ? 'The newest ' + KILL_CAP + ' are listed.' : old ? 'Kills older than 90 days are counted, but no longer listed.' : ''; say.hidden = !say.textContent;
+  const old = CP.per === 'c' && from < Date.now() / 1000 - 90 * DAY; say.textContent = !KL.kills.length ? 'Nothing here in this time.' : KL.cap ? (KL.i === POD_I ? 'The ' + KILL_CAP + ' dearest are listed.' : 'The newest ' + KILL_CAP + ' are listed.') : old ? 'Kills older than 90 days are counted, but no longer listed.' : ''; say.hidden = !say.textContent;
   klHead(); klDraw(); await namesFor(KL.kills.flatMap((k) => [k[5][0] || k[5][1]])); if (my === KL.seq) klNames();
 }
 function klNames() { for (const e of $('kl').querySelectorAll('[data-who]')) { const n = NAMES.get(+e.dataset.who); if (n) e.textContent = n; } } /* the list stands before the names come */
