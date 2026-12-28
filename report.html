@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="nbo-report-version" content="0.17.108">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4ej6ldcAQXcch/Wn58YO1x9sSnZJtH5ZmDhdytDl5GE='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; media-src https://north-black-ops-intel.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-51ICYc9S1NnabAG2fo1ZgbvhknOy5RIpDDFyfmJ4dPY='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://north-black-ops-intel.northblackops.workers.dev https://north-black-ops-relay.northblackops.workers.dev; media-src https://north-black-ops-intel.northblackops.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -447,7 +447,7 @@ body.look-hunt .vo,body.look-hunt .ksheet{font-family:"NBO Barlow",system-ui,san
 #tale,#htale{--cx:#8fd0ea;overflow-wrap:anywhere}
 #htale{padding:26px 40px 30px;background:#12181a}#htale h2{margin:0;color:#f1f5f7;font:700 32px/1.1 var(--cond)}#htale h3{margin:26px 0 0;color:#f1f5f7;font:700 24px/1.1 var(--cond)}
 #tale h3{margin:18px 0 0}.cxby{margin-top:2px;color:var(--cx)}.cxt{max-width:68ch}.cxt p{margin:12px 0 0;color:#e8eef1;font-size:18px;line-height:1.55}
-.cxn{max-width:68ch;margin:10px 0 0;color:#b4c0c6;font-size:16px}.cxs:empty{display:none}.cxl{display:block;margin:16px 0 6px;color:#e8eef1;font-weight:700}
+.cxn{max-width:68ch;margin:10px 0 0;color:#b4c0c6;font-size:16px}.cxs:empty{margin:0}.cxl{display:block;margin:16px 0 6px;color:#e8eef1;font-weight:700}
 .cxp,.cxr{display:flex;flex-wrap:wrap;gap:6px}.cxr{margin-top:14px}
 .cxp button,.cxb{min-height:46px;padding:0 16px;border:1px solid #4b5960;border-radius:0;background:#1f272b;color:#d5dde2;font-family:inherit;font-size:17px;font-weight:700;cursor:pointer}
 .cxb{margin-top:14px;border-color:#6b7a82;background:none;color:#e8eef1}.cxr .cxb{margin-top:0}.cxp [aria-pressed="true"],.cxb.pri{border-color:#e8eef1;background:#e8eef1;color:#0d0d0d}.cxb:disabled{opacity:.6}
@@ -1763,7 +1763,7 @@ async function renderHunt() { /* it waits a moment for the emblems and names; wh
   await Promise.race([reads, new Promise((r) => { setTimeout(r, 1200); })]); if (here()) { drawn = true; drawHunt(no); }
 }
 function drawHunt(no, again) {
-  const box = $('hunt'), at = S.P, hs = HS.open && $('hsides'), hsAt = hs && !hs.hidden ? hs.getBoundingClientRect().top : null, foc = box.contains(document.activeElement) ? document.activeElement.id : '';
+  const box = $('hunt'), cx = cxFocus(), at = S.P, hs = HS.open && $('hsides'), hsAt = hs && !hs.hidden ? hs.getBoundingClientRect().top : null, foc = box.contains(document.activeElement) ? document.activeElement.id : '';
   const us = huntSide('A'), them = huntSide('B'), a = shipsOnly(N.wins), b = shipsOnly(N.losses), won = N.eff >= 45;
   const side = (s, c, isk, did) => '<div class="hside ' + c + '">' + crest(s) + '<div><div class="hname">' + E(s.name) + (s.more > 0 ? '<small>+' + s.more + (s.more === 1 ? ' group' : ' groups') + '</small>' : '') + '</div><div class="hisk" id="hisk' + c + '">' + iskZ(isk) + '</div><div>' + did + '</div></div></div>';
   const head = huntHead(us, them), win = / won the night$/.test(head) ? (N.eff >= 55 ? us : them) : null; /* the winner's own logo, faded behind the result */
@@ -1775,7 +1775,7 @@ function drawHunt(no, again) {
     '<div class="hs" id="hbuilt"><div class="tabs" role="group" aria-label="Show"><button type="button" data-flew="0">What we killed</button><button type="button" data-flew="1">What we flew</button></div><div class="plates" id="hplates"></div></div>' +
     '<div class="hend"><div class="hrow"><button type="button" class="hb pri" data-do="cpDisc">Copy for Discord</button><button type="button" class="hb" data-do="cpLink">Copy the link</button></div><p class="hnote">' + E([$('notes').hidden ? '' : $('notes').textContent, $('keep').hidden ? '' : $('keep').textContent].filter(Boolean).join(' ')) + (D.demo ? '' : (D.kind === 'roam' ? ' <button type="button" class="hlink" data-classic="roam">See the route on the map, in Classic</button>' : canSides() ? ' <button type="button" class="hlink" data-hs="open">A group on the wrong side? Change it</button>' : '')) + '</p><div class="stripe"></div></div>';
   cxDraw(); huntPlates(); huntLane(); if (again) { S.P = at; huntDraw(); } if (hsAt !== null && $('hsides')) scrollBy({ top: $('hsides').getBoundingClientRect().top - hsAt, behavior: 'instant' }); /* the list stays under the finger when the heading above gets longer */
-  { const f = /^hs/.test(foc) ? $(foc) || $('hsDone') || $('hsGo') : again && foc ? $(foc) : null; if (f) f.focus({ preventScroll: true }); }
+  { const f = /^hs/.test(foc) ? $(foc) || $('hsDone') || $('hsGo') : again && foc ? $(foc) : null; if (f) f.focus({ preventScroll: true }); } cxBack(cx);
   const w = won ? us : them; stripeOf(w.corp, !won).then((c) => { if (no === huntNo) box.style.setProperty('--win', c); });
 }
 function setLook(hunt, to) {
@@ -2170,7 +2170,7 @@ function bindVoice() {
 }
 /* ---------- 0.17.108 ---------- */
 const CX = { no: 0, fight: null, story: null, asked: false, open: false, kind: '', who: 'correspondent', text: '', busy: false, say: '' }, CX_MAX = 600; /* fight: null = nothing to tell (demo, a roam) */
-const CX_KINDS = [['fight', 'A fight'], ['fun', 'For fun'], ['vigil', 'Vigil or memorial'], ['training', 'Training']], CX_SAY = { 401: 'Your EVE login has run out. Log in on the map and try again.', 403: 'Only pilots of The Northerners can add context.', 429: 'Too many at the moment. Try again in ten minutes.' };
+const CX_KINDS = [['fight', 'A fight'], ['fun', 'For fun'], ['vigil', 'Vigil or memorial'], ['training', 'Training']], CX_SAY = { 401: 'Your EVE login has run out. Log in on the map and try again.', 403: 'Only pilots of The Northerners can add context.', 400: 'The server did not accept this. Reload the page and try again.', 409: 'Too many notes are waiting for their story. Tell the FC, or try again another day.', 429: 'Too many at the moment. Try again in ten minutes.', 503: 'EVE does not answer. Your words are still here, try again in a few minutes.' };
 const cxUrl = () => (CFG.intelUrl || '').replace(/\/$/, '') + '/api/v1/story', cxHosts = () => [$('tale'), $('htale')].filter(Boolean);
 async function cxReady() { /* the report is on the page: is there a story of this fight? Without an answer there is none, and nothing else changes */
   const no = ++CX.no, f = D.demo || !GOT || !D.K.length ? null : fightOf(GOT), was = CX.fight; CX.fight = f;
@@ -2182,18 +2182,23 @@ function cxHtml(h) { /* h: the host's name, so that both looks can hold the form
   let o = s ? '<h2>The story</h2><div class="cxby">Told by ' + E(PRESENTERS[s.who].name) + '</div><div class="cxt">' + s.text.map((p) => '<p>' + E(p) + '</p>').join('') + '</div>' : '';
   if (may && CX.open) o += (s ? '<h3>Add context</h3>' : '<h2>Add context</h2>') + '<p class="cxn">Say what the killmails cannot. An AI writes the story from your words and the kills, and we check it before it shows here.</p>' +
     '<div class="cxl">What was it?</div>' + pick('Occasion', CX_KINDS, CX.kind) + '<div class="cxl">Who tells it?</div>' + pick('Presenter', Object.entries(PRESENTERS).map(([k, p]) => [k, p.name]), CX.who) +
-    '<label class="cxl" for="' + h + 'T">What happened?</label><textarea id="' + h + 'T" data-cxt rows="5" maxlength="' + CX_MAX + '" placeholder="Why were you there, who was it for, what should be told?">' + E(CX.text) + '</textarea>' +
-    '<p class="cxn">Anyone with a link to this report can read the finished story. Leave out what should stay private.</p><div class="cxr"><button type="button" class="cxb pri" data-cx="send"' + (CX.busy ? ' disabled' : '') + '>' + (CX.busy ? 'Sending…' : 'Send') + '</button><button type="button" class="cxb" data-cx="close">Cancel</button></div>';
+    '<label class="cxl" for="' + h + 'T">What happened?</label><textarea id="' + h + 'T" data-cxt' + (CX.busy ? ' readonly' : '') + ' rows="5" maxlength="' + CX_MAX + '" placeholder="Why were you there, who was it for, what should be told?">' + E(CX.text) + '</textarea>' +
+    '<p class="cxn">Anyone who opens a report of this fight can read the finished story. Leave out what should stay private.</p><div class="cxr"><button type="button" class="cxb pri" data-cx="send"' + (CX.busy ? ' disabled' : '') + '>' + (CX.busy ? 'Sending…' : 'Send') + '</button><button type="button" class="cxb" data-cx="close">Cancel</button></div>';
   else if (CX.asked && !CX.say) o += '<p class="cxn">Context was added. The story shows here once it is written and checked.</p>';
   if (may && !CX.open) o += '<button type="button" class="cxb" data-cx="open">Add context</button>';
-  return o + (o ? '<p class="cxn cxs" role="status">' + E(CX.say) + '</p>' : '');
+  return o;
 }
+function cxFocus() { /* where the pilot is in the form, to put him back there after a redraw */
+  const a = document.activeElement, h = a && a.closest && a.closest('#tale,#htale'); if (!h) return null;
+  return a.matches('[data-cxt]') ? { q: '#' + a.id, at: [a.selectionStart, a.selectionEnd] } : a.dataset.cx ? { q: '#' + h.id + ' [data-cx="' + a.dataset.cx + '"]' + (a.dataset.v ? '[data-v="' + a.dataset.v + '"]' : '') } : null;
+}
+function cxBack(f) { const x = f && document.querySelector(f.q); if (!x) return; if (document.activeElement !== x) x.focus({ preventScroll: true }); if (f.at) x.setSelectionRange(...f.at); }
 function cxDraw(focus) { /* what is being typed is in CX.text, so drawing again loses nothing */
-  const a = document.activeElement, id = a && a.matches && a.matches('[data-cxt]') ? a.id : '', at = id ? [a.selectionStart, a.selectionEnd] : null;
-  for (const b of cxHosts()) { const x = CX.fight ? cxHtml(b.id) : ''; b.innerHTML = x; b.hidden = !x; } if (id && $(id)) { $(id).focus({ preventScroll: true }); $(id).setSelectionRange(...at); }
-  if (focus) { const b = $(LOOK.hunt ? 'htale' : 'tale'), x = b && b.querySelector(focus); if (x) x.focus({ preventScroll: true }); }
+  const f = cxFocus();
+  for (const b of cxHosts()) { if (!b.firstElementChild) b.innerHTML = '<div></div><p class="cxn cxs" role="status"></p>'; const x = CX.fight ? cxHtml(b.id) : ''; b.firstElementChild.innerHTML = x; b.hidden = !x; } /* the line that is read out stays the same element */
+  cxSay(CX.say); if (focus) cxBack({ q: (LOOK.hunt ? '#htale ' : '#tale ') + focus }); else cxBack(f);
 }
-const cxSay = (t) => { CX.say = t; for (const b of cxHosts()) { const s = b.querySelector('.cxs'); if (s) s.textContent = t; } };
+const cxSay = (t) => { CX.say = t; for (const b of cxHosts()) { const s = b.querySelector('.cxs'); if (s && s.textContent !== t) s.textContent = t; } };
 async function cxSend() {
   if (CX.busy) return; const text = CX.text.trim(), f = CX.fight; if (!CX.kind) { cxSay('Choose what it was first.'); return; } if (text.length < 10) { cxSay('Write a few words about what happened.'); return; }
   CX.busy = true; CX.say = ''; cxDraw(); let say = '', ok = false;
