@@ -30,7 +30,7 @@ nav.mini .wrap{display:flex;gap:6px;overflow-x:auto;padding-top:7px;padding-bott
 nav.mini a{flex:none;color:var(--text);text-decoration:none;font-size:14px;padding:5px 11px;border:1px solid var(--line2);border-radius:999px;background:#0a111b}
 nav.mini a:hover,nav.mini a.on{border-color:var(--accent);color:var(--accent)}
 section{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
-section>h2{margin:0 0 2px;font:400 17px/1.2 var(--nord);letter-spacing:.08em;text-transform:uppercase}
+section>h2,#tale h2{margin:0 0 2px;font:400 17px/1.2 var(--nord);letter-spacing:.08em;text-transform:uppercase}
 section>.sub{margin:0 0 10px}
 /* hero */
 #hero{background:linear-gradient(160deg,#0d1b2b,#0a1019 60%);border-color:var(--line2)}
