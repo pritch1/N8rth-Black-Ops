@@ -15,7 +15,6 @@ export async function migrate(db) {
   if (was === "2") { await db.batch([...ours, stateStmt(db, "schema", SCHEMA)]); return true; } /* 0.17.1: add our_kill only (keep the R2Z2 position) */
   await db.batch([...ours,
     db.prepare("CREATE TABLE IF NOT EXISTS kill_min (minute INTEGER PRIMARY KEY, n INTEGER NOT NULL, data TEXT NOT NULL)"),
-    db.prepare("CREATE TABLE IF NOT EXISTS intel_reports (id TEXT PRIMARY KEY, type TEXT, system_id INTEGER, system_name TEXT, source TEXT, confidence TEXT, notes TEXT, created_at INTEGER, expires_at INTEGER, visibility TEXT)"),
     db.prepare("DELETE FROM collector_state WHERE key IN ('r2z2_sequence','archive_next_date','archive_backoff_until')"), /* restart R2Z2 at the live edge; old archive back-fill is off */
     stateStmt(db, "schema", SCHEMA),
   ]);
@@ -24,10 +23,9 @@ export async function migrate(db) {
 export async function prune(db, minute) {
   await db.prepare("DELETE FROM kill_min WHERE minute<?").bind(minute - KEEP_MIN).run();
   await db.prepare("DELETE FROM our_kill WHERE t<?").bind(Math.floor(Date.now() / 1000) - OURS_DAYS * 86400).run(); /* 0.17.1 */
-  await db.prepare("DELETE FROM intel_reports WHERE expires_at<?").bind(Date.now() - 86400000).run();
   await db.prepare("DELETE FROM collector_state WHERE key>='usage:' AND key<?").bind(usageKey(Date.now() - 14 * 86400000)).run(); /* keep 14 days */
   await db.prepare("DELETE FROM collector_state WHERE key>='ourskills:' AND key<'ourskills;' AND updated_at<?").bind(Date.now() - 3600000).run(); /* 0.17.17: the kill lists kept for everybody */
-  await db.prepare("DELETE FROM collector_state WHERE key>='story-ask:' AND key<'story-ask;' AND updated_at<?").bind(Date.now() - 60 * 86400000).run(); /* 0.17.19: what pilots sent about a fight */
+  await db.prepare("DELETE FROM collector_state WHERE key>='story-ask:' AND key<'story-ask;' AND updated_at<?").bind(Date.now() - 30 * 86400000).run(); /* 0.17.20: what pilots sent about a fight; forgotten ones may not fill the list */
 }
 
 /* ---------- 0.16.0: count this collector's own D1 rows (D1 reports rows_read / rows_written per statement) ---------- */

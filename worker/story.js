@@ -8,7 +8,7 @@ import { READERS, tooMany } from "./voice.js";
                         "story:<first kill>:<anything>"     = { t0, t1, sys, who, text: [paragraphs], at }   the finished story, put there by the lead after the owner's yes
    A fight is known by its systems and its time, as the relay does it for the sides: every link to it shows the same story. A pilot's text is
    something to write about, never an instruction to whoever writes. */
-export const KINDS = ["fight", "fun", "vigil", "training"], TEXT_MAX = 600, ASKS_OPEN = 200, ASKS_PILOT = 10;
+export const KINDS = ["fight", "fun", "vigil", "training"], TEXT_MAX = 600, ASKS_OPEN = 200, ASKS_PILOT = 10; /* a full list still takes the first note of a pilot who has none there: nobody can shut the others out */
 const pad = (t) => String(Math.max(0, t)).padStart(10, "0"), LONG = 13 * 3600;
 export function fightOf(t0, t1, sys) { /* null if it makes no sense */
   const now = Math.floor(Date.now() / 1000), a = safeInt(t0, 1041379200, now + 3600), b = safeInt(t1, a || 0, (a || 0) + LONG), s = [...new Set((Array.isArray(sys) ? sys : []).slice(0, 60).map((x) => safeInt(x, 30000000, 39999999)))];
@@ -35,7 +35,7 @@ export async function story(request, env) {
   const f = fightOf(b.t0, b.t1, b.sys), text = (typeof b.text === "string" ? b.text : "").replace(/[\u0000-\u0009\u000b-\u001f\u007f\u2028\u2029]/g, " ").replace(/\p{Cf}/gu, "").trim();
   if (!f) return no("bad_fight", 400); if (!KINDS.includes(b.kind) || !READERS.includes(b.who)) return no("bad_choice", 400); if (text.length < 10 || text.length > TEXT_MAX) return no("bad_text", 400);
   const key = "story-ask:" + pad(f.t0) + ":" + p.who.id, open = await db.prepare("SELECT COUNT(*) AS n,SUM(key=?) AS mine,SUM(key LIKE ?) AS his FROM collector_state WHERE key>='story-ask:' AND key<'story-ask;'").bind(key, "%:" + p.who.id).first();
-  if (open && !open.mine && (open.n >= ASKS_OPEN || open.his >= ASKS_PILOT)) return no("full", 409); /* the lead takes them out when the story is written */
+  if (open && !open.mine && (open.n >= (open.his ? 1 : 2) * ASKS_OPEN || open.his >= ASKS_PILOT)) return no("full", 409); /* the lead takes them out when the story is written */
   await stateSet(db, key, JSON.stringify({ ...f, kind: b.kind, who: b.who, text, r: /^[A-Za-z0-9]{10}$/.test(b.r) ? b.r : "", by: { id: p.who.id, name: p.who.name }, at: Date.now() })); /* one per pilot and fight: a second one takes the place of the first */
   return reply(request, { ok: true });
 }

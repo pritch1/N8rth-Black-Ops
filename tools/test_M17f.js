@@ -36,11 +36,11 @@ R.roster.set(2, { id: 2, name: 'Hunter Two', role: 'hunter', sys: NEAR[0], at: D
 const brief = () => (R.fleet ? { t0: R.fleet.t0, t1: R.fleet.t1, byName: R.fleet.byName, n: R.fleet.pilots.length } : null);
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200) => route.fulfill({ status: s, headers: J, body: typeof b === 'string' ? b : JSON.stringify(b) });
-  if (/north-black-ops-relay\.northblackops\.workers\.dev\/shared(\?ping=1&role=\w+)?$/.test(u)) { await f({ error: 'not_found' }, 404); return true; }
-  if (/north-black-ops-relay\.northblackops\.workers\.dev\/rep\/ABCDEFGHIJKLMNOP$/.test(u)) { R.repRead = (R.repRead || 0) + 1; const b = R.saves[R.saves.length - 1]; await f({ ok: true, id: 'ABCDEFGHIJKLMNOP', ...b, kills: b.kills.concat([[ZK.id, ZK.h, 2e6]]), byName: 'Test Pilot', at: Date.now(), until: Date.now() + 90 * 86400000 }); return true; }
+  if (/go\.northblackops\.com\/shared(\?ping=1&role=\w+)?$/.test(u)) { await f({ error: 'not_found' }, 404); return true; }
+  if (/go\.northblackops\.com\/rep\/ABCDEFGHIJKLMNOP$/.test(u)) { R.repRead = (R.repRead || 0) + 1; const b = R.saves[R.saves.length - 1]; await f({ ok: true, id: 'ABCDEFGHIJKLMNOP', ...b, kills: b.kills.concat([[ZK.id, ZK.h, 2e6]]), byName: 'Test Pilot', at: Date.now(), until: Date.now() + 90 * 86400000 }); return true; }
   if (/zkillboard\.com\/api\/systemID\//.test(u)) { R.zk.push(u); await f([{ killmail_id: ZK.id, zkb: { hash: ZK.h, totalValue: 2e6 } }]); return true; }
   if (/esi\.evetech\.net\/.*killmails\/301\//.test(u)) { R.esiKm = (R.esiKm || 0) + 1; await f({ killmail_id: 301, killmail_time: new Date(ZK.t * 1000).toISOString(), solar_system_id: O[0], victim: { character_id: 5301, corporation_id: 6100, alliance_id: FRAT, ship_type_id: 587, damage_taken: 10 }, attackers: [{ character_id: 3, corporation_id: 98000001, alliance_id: OWN_ALLI, ship_type_id: 11957, damage_done: 10, final_blow: true }] }); return true; }
-  const m = /north-black-ops-relay\.northblackops\.workers\.dev\/r\/([^/]+)\/(\w+)/.exec(u);
+  const m = /go\.northblackops\.com\/r\/([^/]+)\/(\w+)/.exec(u);
   if (m) {
     if (rq.headers()['x-room-key'] !== undefined || !/\/r\/n8rth\//.test(u)) { /* 0.17.75: one room, no key */ await f({ error: 'not_found' }, 404); return true; }
     const body = rq.postData() ? JSON.parse(rq.postData()) : {};
@@ -65,9 +65,9 @@ const handle = async (route, rq) => {
     if (m[2] === 'admin') { await f({ ok: true, rules: [], admins: [], fcs: [], members: [], settings: { fcSeeAll: true, matrix: { hunter: { hunters: false, trouble: true }, trouble: { hunters: false, trouble: false } }, discord: {} }, hook: false, audit: [] }); return true; }
     await f({ error: 'not_found' }, 404); return true;
   }
-  if (/workers\.dev\/api\/v1\/ours\/full/.test(u) && R.down) { await f({ error: 'x' }, 500); return true; }
-  if (/workers\.dev\/api\/v1\/ours\/full/.test(u)) { R.fullUrl = u; const q = new URL(u).searchParams; await f({ alliance: OWN_ALLI, kills: KILLS.filter((k) => k.t >= +q.get('from') && k.t <= +q.get('to')) }); return true; }
-  if (/workers\.dev\/api\/v1\//.test(u)) { await f({}, 404); return true; }
+  if (/(?:go|intel)\.northblackops\.com\/api\/v1\/ours\/full/.test(u) && R.down) { await f({ error: 'x' }, 500); return true; }
+  if (/(?:go|intel)\.northblackops\.com\/api\/v1\/ours\/full/.test(u)) { R.fullUrl = u; const q = new URL(u).searchParams; await f({ alliance: OWN_ALLI, kills: KILLS.filter((k) => k.t >= +q.get('from') && k.t <= +q.get('to')) }); return true; }
+  if (/(?:go|intel)\.northblackops\.com\/api\/v1\//.test(u)) { await f({}, 404); return true; }
   if (/universe\/names/.test(u)) { R.names = (R.names || 0) + 1; const ids = JSON.parse(rq.postData()); await f(ids.map((id) => ({ id, name: id === 77 ? 'Line Pilot' : 'Pilot ' + id, category: 'character' }))); return true; }
   if (/characters\/90000001\/fleet/.test(u)) { R.esiFleet = (R.esiFleet || 0) + 1; if (!R.inFleet) await f({ error: 'not in fleet' }, 404); else await f({ fleet_id: 777, role: 'fleet_commander' }); return true; }
   if (/fleets\/777\/members/.test(u)) { if (!R.boss) await f({ error: 'not boss' }, 403); else await f(R.members); return true; }

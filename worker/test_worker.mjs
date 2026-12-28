@@ -11,7 +11,7 @@ class St { constructor(sql) { this.sql = sql; this.args = []; } bind(...a) { thi
   async first() { stmts++; return sq.prepare(this.sql).get(...this.args) ?? null; } async all() { stmts++; return { results: sq.prepare(this.sql).all(...this.args) }; }
   async run() { stmts++; const r = sq.prepare(this.sql).run(...this.args); return { meta: { changes: Number(r.changes) } }; } }
 const DB = { prepare: (s) => new St(s), batch: async (list) => { sq.exec('BEGIN'); try { for (const s of list) await s.run(); sq.exec('COMMIT'); } catch (e) { sq.exec('ROLLBACK'); throw e; } } };
-const env = { DB, INTEL_REPORT_TOKEN: 'secret-token' };
+const env = { DB };
 /* 0.17.6: real RS256 logins signed with a test key (served as CCP's keys), and a mocked affiliation list */
 const { subtle } = globalThis.crypto, RSA = { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' };
 const kp = await subtle.generateKey(RSA, true, ['sign', 'verify']), evil = await subtle.generateKey(RSA, true, ['sign', 'verify']), pub = await subtle.exportKey('jwk', kp.publicKey), b64 = (x) => Buffer.from(x).toString('base64url');
@@ -150,10 +150,7 @@ check('repeat API calls within 30 s hit memory, not D1 (at most 1 query for the 
 await W.collectEsi(DB);
 a = await call('/api/v1/esi'); check('hourly ESI snapshot stored and served', a.j.kills.length === 1 && a.j.sov[0].alliance_id === 99);
 a = await call('/api/v1/history'); check('history served (small top-150 rows), full snapshot kept for PULSE', a.j.history.length === 1 && !!sq.prepare("SELECT 1 FROM collector_state WHERE key LIKE 'esi_full:%'").get());
-a = await call('/api/v1/reports'); check('reports without token: 401', a.s === 401);
-a = await call('/api/v1/reports', { method: 'POST', headers: { Authorization: 'Bearer secret-token' }, body: JSON.stringify({ type: 'camp', systemId: 30002537, systemName: 'Amamake', expiresInMinutes: 60 }) });
-check('reports with token: saved', a.s === 200 && a.j.report.systemName === 'Amamake');
-a = await call('/api/v1/reports', { method: 'POST', headers: { Authorization: 'Bearer secret-token' }, body: 'nonsense' }); check('bad report body: 400, no crash', a.s === 400);
+env.INTEL_REPORT_TOKEN = 'secret-token'; a = await call('/api/v1/reports', { headers: { Authorization: 'Bearer secret-token' } }); delete env.INTEL_REPORT_TOKEN; check('0.17.20: the old address for reports by script is gone, even with its secret', a.s === 401 && a.j.error === 'login' && !sq.prepare("SELECT 1 FROM sqlite_master WHERE name='intel_reports'").get());
 a = await call('/api/v1/nope'); check('unknown path 404', a.s === 404);
 sq.prepare('INSERT INTO kill_min VALUES(?,?,?)').run(minute - 8 * 1440, 1, '[]');
 await W.prune(DB, minute); check('prune removes batches older than 7 days', sq.prepare('SELECT COUNT(*) n FROM kill_min').get().n === 2);
@@ -162,7 +159,6 @@ const big = []; for (let m = 0; m < 120; m++) { const l = []; for (let i = 0; i 
 let t = Infinity; for (let n = 0; n < 12; n++) { const s = performance.now(); W.buildIntel(big, Date.now()); t = Math.min(t, performance.now() - s); } // the best of twelve: other programs on this computer only ever make it slower
 check('intel build CPU for 3000 kills is small (target < 10 ms on Cloudflare)', t < 25, t.toFixed(1) + ' ms here');
 /* 0.16.0 (M16) */
-a = await call('/api/v1/reports', { headers: { Authorization: 'Bearer secret-tokeN' } }); check('a token that differs in one letter is refused', a.s === 401);
 const metaDB = { prepare: (q) => { const st = DB.prepare(q); const w = (x) => ({ bind: (...b) => w(x.bind(...b)), first: x.first.bind(x), run: async () => ({ ...(await x.run()), meta: { rows_read: 2, rows_written: 1 } }), all: async () => ({ ...(await x.all()), meta: { rows_read: 3, rows_written: 0 } }), _x: x }); return w(st); },
   batch: async (l) => { await DB.batch(l.map((x) => x._x || x)); return l.map(() => ({ meta: { rows_read: 1, rows_written: 1 } })); } };
 await W.cron({ DB: metaDB }, '*/1 * * * *'); await W.cron({ DB: metaDB }, '*/1 * * * *');
@@ -170,7 +166,7 @@ const use = JSON.parse(sq.prepare("SELECT value FROM collector_state WHERE key=?
 check('the collector counts its own D1 rows per day (one upsert per run)', use.runs === 2 && use.r > 2 && use.w > 2, JSON.stringify(use));
 await W.refreshIntel(DB, minute); const sumRow = JSON.parse(sq.prepare("SELECT value FROM collector_state WHERE key='summary_cache'").get().value);
 check('the summary carries today\'s collector use and the free-plan limits', sumRow.collector.usageToday && sumRow.collector.usageToday.runs === 2 && sumRow.collector.usageToday.freeReads === 5000000, JSON.stringify(sumRow.collector.usageToday));
-const bad = await W.default.fetch(new Request('https://x/api/v1/reports', { headers: { Authorization: 'Bearer secret-token' } }), { INTEL_REPORT_TOKEN: 'secret-token', DB: { prepare: () => { throw new Error('secret detail'); } } });
+const bad = await W.default.fetch(new Request('https://x/api/v1/story?t0=' + (Math.floor(Date.now() / 1000) - 600) + '&t1=' + Math.floor(Date.now() / 1000) + '&sys=30000142'), { DB: { prepare: () => { throw new Error('secret detail'); } } });
 const bj = await bad.json(); check('a server error does not echo its message', bad.status === 500 && !JSON.stringify(bj).includes('secret detail'), JSON.stringify(bj));
 { /* 0.17.6: corporation only (O-11) and the tighter read limit (S11) */
   const go = async (p, auth, ip) => { const r = await W.default.fetch(new Request('https://x' + p, { headers: { Origin: 'https://northblackops.com', ...(auth ? { Authorization: 'Bearer ' + auth } : {}), ...(ip ? { 'CF-Connecting-IP': ip } : {}) } }), env); return { s: r.status, j: await r.json(), h: r.headers }; };
@@ -258,6 +254,8 @@ const bj = await bad.json(); check('a server error does not echo its message', b
   for (let i = 0; i < 9; i++) await post({ ...good, t0: T - 200000 - i, t1: T - 199000 }); r = await post({ ...good, t0: T - 300000, t1: T - 299000 }); const again = await post(good); check('one pilot: ten waiting at most, and he may still correct one', r.s === 409 && again.s === 200 && asks().length === 10, r.s + ' ' + again.s + ' ' + asks().length); sq.prepare("DELETE FROM collector_state WHERE key>='story-ask:' AND key<'story-ask;' AND key<>?").run('story-ask:' + T + ':1');
   r = await go('?t0=1&t1=2&sys=3'); check('...a fight that makes no sense', r.s === 400); r = await go('', { method: 'DELETE' }); check('...no other way in', r.s === 405);
   for (let i = 0; i < 200; i++) sq.prepare('INSERT INTO collector_state VALUES(?,?,?)').run('story-ask:0000000001:' + (500 + i), '{}', 1); r = await post(good); const other = await post({ ...good, t0: T - 100000, t1: T - 99500 }); check('200 waiting: no new ones, but one that is there can be corrected', r.s === 200 && other.s === 409, r.s + ' ' + other.s);
-  await W.prune(DB, minute); check('what pilots sent goes away after 60 days; the story stays', asks().length === 1 && !!sq.prepare("SELECT 1 x FROM collector_state WHERE key='story:" + T + ":1'").get());
+  { W.corpCache.set(77, { at: Date.now(), v: { corp: CORP[1], alliance: 0 } }); const tok = 'Bearer ' + await login(77), x = await post({ ...good, t0: T - 100000, t1: T - 99500 }, tok), y = await post({ ...good, t0: T - 90000, t1: T - 89500 }, tok); check('...a pilot with nothing there may still send one, not two', x.s === 200 && y.s === 409, x.s + ' ' + y.s); sq.prepare("DELETE FROM collector_state WHERE key LIKE '%:77'").run(); }
+  await W.prune(DB, minute); sq.prepare("INSERT INTO collector_state VALUES('story-ask:0000000002:900','{}',?)").run(Date.now() - 31 * 86400000); sq.prepare("INSERT INTO collector_state VALUES('story-ask:0000000002:901','{}',?)").run(Date.now() - 29 * 86400000); await W.prune(DB, minute); const kept = asks().map((x) => x.key); sq.prepare("DELETE FROM collector_state WHERE key LIKE '%:901'").run(); check('...31 days old goes, 29 stays', !kept.some((k) => /:900$/.test(k)) && kept.some((k) => /:901$/.test(k)));
+  check('what pilots sent goes away; the story stays', asks().length === 1 && !!sq.prepare("SELECT 1 x FROM collector_state WHERE key='story:" + T + ":1'").get());
 }
 console.log('\n' + pass + ' passed, ' + fails + ' failed'); process.exit(fails ? 1 : 0);

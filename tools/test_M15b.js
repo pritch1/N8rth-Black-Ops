@@ -19,7 +19,7 @@ const ts = (d) => { const p = (n) => String(n).padStart(2, '0'); return d.getUTC
 (async () => {
   const { srv, url } = await serve((h) => asAdmin(ADMIN)(h));
   const browser = await chromium.launch();
-  const ACT_MOCKS = [{ match: /universe\/system_(jumps|kills)/, headers: J, body: [] }, { match: /workers\.dev\/api\/v1\/history/, headers: J, body: { hours: [] } }, { match: /sovereignty\/map/, headers: J, body: [] }, { match: /workers\.dev\/api\/v1\/(summary|intelligence)/, headers: J, body: {} }, { match: /r2z2\.zkillboard\.com/, status: 404, headers: J, body: {} }];
+  const ACT_MOCKS = [{ match: /universe\/system_(jumps|kills)/, headers: J, body: [] }, { match: /(?:go|intel)\.northblackops\.com\/api\/v1\/history/, headers: J, body: { hours: [] } }, { match: /sovereignty\/map/, headers: J, body: [] }, { match: /(?:go|intel)\.northblackops\.com\/api\/v1\/(summary|intelligence)/, headers: J, body: {} }, { match: /r2z2\.zkillboard\.com/, status: 404, headers: J, body: {} }];
   let c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK, ...ACT_MOCKS] }), page = c.page;
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await sleep(300);
 

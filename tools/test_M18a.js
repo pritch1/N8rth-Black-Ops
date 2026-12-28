@@ -14,7 +14,7 @@ const camp = (n) => ({ systemId: S(n), killmails: 5, attackers: 6, repeatedAttac
   const { srv, url } = await serve(), browser = await chromium.launch();
   const client = async (u, route, rq) => {
     const f = async (d, s = 200) => { await route.fulfill({ status: s, headers: J, body: JSON.stringify(d) }); return true; };
-    const m = /north-black-ops-intel[^/]*(\/[^?]*)/.exec(u);
+    const m = /intel\.northblackops\.com[^/]*(\/[^?]*)/.exec(u);
     if (m) {
       if (rq.method() === 'OPTIONS') return f({}, 204);
       const k = m[1].split('/').pop(); F.n[k] = (F.n[k] || 0) + 1;
@@ -70,11 +70,11 @@ const camp = (n) => ({ systemId: S(n), killmails: 5, attackers: 6, repeatedAttac
   F.camps = [camp(A)];
   const c2 = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], home: true, handle: async (route, rq) => {
     const u = rq.url(), f = async (d, s = 200) => { await route.fulfill({ status: s, headers: J, body: JSON.stringify(d) }); return true; };
-    if (/north-black-ops-relay/.test(u)) { if (rq.method() === 'OPTIONS') return f({}, 204); if (F.hang) await sleep(20000); return f({ error: 'x' }, 503).catch(() => true); }
+    if (/go\.northblackops\.com/.test(u)) { if (rq.method() === 'OPTIONS') return f({}, 204); if (F.hang) await sleep(20000); return f({ error: 'x' }, 503).catch(() => true); }
     if (await client(u, route, rq)) return true;
     if (/oauth\/token/.test(u)) return f({ access_token: 'h.' + Buffer.from(JSON.stringify({ sub: 'CHARACTER:EVE:302', name: 'Fern Pilot', exp: Math.floor(Date.now() / 1000) + 1199, iss: 'https://login.eveonline.com', aud: [CFG.clientId, 'EVE Online'], azp: CFG.clientId, scp: [] })).toString('base64url') + '.s', refresh_token: 'rt', expires_in: 1199 });
     if (/location/.test(u)) return f({ solar_system_id: LOC[302] });
-    if (/workers\.dev/.test(u)) return f({}, 404);
+    if (/(?:go|intel)\.northblackops\.com/.test(u)) return f({}, 404);
     return false;
   } });
   const login = (cid) => { if (sessionStorage.getItem('x')) return; sessionStorage.setItem('x', '1'); localStorage.setItem('nbo.landed', '1'); localStorage.setItem('nbo.auth', JSON.stringify({ rt: 'rt', id: 302, name: 'Fern Pilot', cid })); };

@@ -50,9 +50,9 @@ async function open(browser, opts = {}) {
     if (opts.handle && await opts.handle(route, rq, log)) { log.mocked.push(u); return; }
     const m = (opts.mocks || []).find((x) => x.match.test(u));
     if (m) { log.mocked.push(u); return route.fulfill({ status: m.status || 200, headers: m.headers || { 'access-control-allow-origin': '*' }, body: (typeof m.body === 'string' || Buffer.isBuffer(m.body)) ? m.body : JSON.stringify(m.body) }); }
-    if (/workers\.dev\/shared(\?ping=1&role=(trouble|fleet))?$/.test(u)) { log.mocked.push(u); return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: '{"ok":true,"admin":false,"ansi":"","harb":[],"at":0}' }); } /* v0.17.2: an empty alliance list unless a test answers it */
+    if (/(?:go|intel)\.northblackops\.com\/shared(\?ping=1&role=(trouble|fleet))?$/.test(u)) { log.mocked.push(u); return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: '{"ok":true,"admin":false,"ansi":"","harb":[],"at":0}' }); } /* v0.17.2: an empty alliance list unless a test answers it */
     if (/login\.eveonline\.com\/v2\/oauth\/revoke/.test(u)) { log.mocked.push(u); return route.fulfill({ status: 200, body: '' }); } /* 0.17.74: log out cancels the login */
-    if (/north-black-ops-relay\.northblackops\.workers\.dev\/r\/n8rth\/(sync|leave)/.test(u)) { log.mocked.push(u); return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: JSON.stringify({ ok: true, now: Date.now(), op: null, fleet: null, me: { id: 0, name: 'Nobody', admin: false, fc: false, role: 'fleet', view: {} }, roster: [] }) }); } /* 0.17.76: every login is in HUNTERS; for tests about something else */
+    if (/go\.northblackops\.com\/r\/n8rth\/(sync|leave)/.test(u)) { log.mocked.push(u); return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: JSON.stringify({ ok: true, now: Date.now(), op: null, fleet: null, me: { id: 0, name: 'Nobody', admin: false, fc: false, role: 'fleet', view: {} }, roster: [] }) }); } /* 0.17.76: every login is in HUNTERS; for tests about something else */
     log.external.push(u); return route.abort();
   });
   const page = await ctx.newPage();

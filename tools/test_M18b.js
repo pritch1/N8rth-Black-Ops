@@ -22,7 +22,7 @@ const handle = async (route, rq) => {
     const bad = S.fail.get(id); if (bad && bad[1]-- > 0) { await f({ error: 'x' }, bad[0]); return true; }
     await f({ killmail_id: id, killmail_time: new Date(k.t * 1000).toISOString(), solar_system_id: SYS, victim: { character_id: k.v[0], corporation_id: k.v[1], alliance_id: k.v[2], ship_type_id: k.v[3], damage_taken: 90, items: [{ item_type_id: 2048, flag: 11, quantity_dropped: 1, singleton: 0 }] }, attackers: [] }); return true; }
   if (/\/corporations\/\d+/.test(u)) { await f({ palette: {} }); return true; }
-  if (/workers\.dev\/(link|card)$/.test(u)) { await f({ ok: true, id: 'Code123456' }); return true; }
+  if (/(?:go|intel)\.northblackops\.com\/(link|card)$/.test(u)) { await f({ ok: true, id: 'Code123456' }); return true; }
   if (/zkillboard|universe\/types/.test(u)) { await f({}, 404); return true; } return false;
 };
 const reset = (hold) => { S.hold = hold; S.asked = []; S.most = 0; };

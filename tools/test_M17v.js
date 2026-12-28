@@ -25,8 +25,8 @@ const handle = async (route, rq) => {
   if (S.hang && /universe\/names/.test(u) && !JSON.parse(rq.postData()).includes(FOE)) await new Promise((r) => { S.held.push(r); });
   if (/images\.evetech\.net\//.test(u)) { await f(PNG, 200, { 'content-type': 'image/png' }); return true; }
   if (/\/rep\/ABCDEFGHIJKLMNOP$/.test(u)) { await f({ ok: true, id: 'ABCDEFGHIJKLMNOP', t0: T0 - 300, t1: T0 + 1100, byName: 'FC Test', at: Date.now(), until: Date.now() + 9e9, kills: S.kills.map((x) => [x.id, x.h, x.isk]), sys: [SYS], fleet: FLEET() }); return true; }
-  if (/relay\.northblackops\.workers\.dev\/link$/.test(u)) { await f({ ok: true, id: 'Code123456' }); return true; }
-  if (/relay\.northblackops\.workers\.dev\/card$/.test(u)) { await f({ ok: true, id: 'CardIdCardId0123', url: 'https://north-black-ops-relay.northblackops.workers.dev/b/CardIdCardId0123' }); return true; }
+  if (/go\.northblackops\.com\/link$/.test(u)) { await f({ ok: true, id: 'Code123456' }); return true; }
+  if (/go\.northblackops\.com\/card$/.test(u)) { await f({ ok: true, id: 'CardIdCardId0123', url: 'https://go.northblackops.com/b/CardIdCardId0123' }); return true; }
   if (/\/api\/v1\/ours\/full/.test(u)) { await f({ alliance: OWN, kills: S.kills }); return true; }
   if (/\/universe\/names\//.test(u)) { const ids = JSON.parse(rq.postData() || '[]'); await f(ids.filter((i) => NAMES[i]).map((i) => ({ id: i, name: NAMES[i], category: 'x' }))); return true; }
   if (/\/markets\/prices\//.test(u)) { await f([{ type_id: 3074, average_price: 4e6 }, { type_id: 2977, average_price: 5e6 }, { type_id: 2048, average_price: 7e5 }, { type_id: 12, average_price: 900 }, { type_id: 98, average_price: 3e5 }]); return true; }
@@ -154,7 +154,7 @@ const handle = async (route, rq) => {
   S.kills = []; await p.goto(base + '?look=hunt&rep=ABCDEFGHIJKLMNOP', { waitUntil: 'load' }); check('a quiet night is still a page', await until(async () => /A quiet night/.test(await txt(p, '#hunt'))) && !(await p.$('#hplay')) && /3 of 3 came home/.test(await txt(p, '#hdeb')) && !/ISK efficiency/.test(await txt(p, '#hdeb')), await txt(p, '#hunt'));
   await p.goto(base + '?look=hunt&rep=nonsense', { waitUntil: 'load' }); check('a wrong link says so in this look too', await until(() => p.isVisible('#err')) && !(await p.isVisible('#hunt')));
   await p.goto(base + '?look=hunt', { waitUntil: 'load' }); check('the demo has the look as well', await until(() => p.isVisible('#hplates .plate')) && /Demo Alliance B/.test(await txt(p, '#hunt')) && await p.isVisible('#banner'));
-  check('no page errors', realErrors(c.log).length === 0, realErrors(c.log).slice(0, 4).join(' | ')); check('nothing unexpected was contacted', c.log.external.filter((u) => !/images\.evetech|esi\.evetech|workers\.dev|zkillboard/.test(u)).length === 0, c.log.external.slice(0, 3).join(' ')); await c.ctx.close();
+  check('no page errors', realErrors(c.log).length === 0, realErrors(c.log).slice(0, 4).join(' | ')); check('nothing unexpected was contacted', c.log.external.filter((u) => !/images\.evetech|esi\.evetech|(?:go|intel)\.northblackops\.com|zkillboard/.test(u)).length === 0, c.log.external.slice(0, 3).join(' ')); await c.ctx.close();
 
   { /* what the real fight of 17 December showed */ const z = await open(browser, { viewport: { width: 1300, height: 900 }, handle }), y = z.page, keep = { ...NAMES }; NAMES[1] = 'PackSacksProtection'; NAMES[2] = 'angiotensin'; NAMES[OWN] = 'Weapons Of Mass Production.'; NAMES[OURS] = 'Weapons Of Mass Production.';
     S.kills = [k(31, 60, foe(11, 47466, 9), [us(2, 12034, 9, 1)], 320e6), k(32, 900, [3, OURS, OWN, 19722, 9], [[11, FCORP, FOE, 12015, 9, 1]], 7130e6), ...Array.from({ length: 9 }, (_, i) => k(40 + i, 1000 + i * 1500, foe(12, [12015, 12005, 22442, 29990, 19724, 17715, 12003, 11985, 34828][i], 9), [us(1, 22428, 9, 1)], 900e6))];

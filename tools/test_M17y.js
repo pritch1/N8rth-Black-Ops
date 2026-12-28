@@ -35,7 +35,7 @@ const LOC = { [OWN]: D, 301: D, 302: D, 303: D, 304: D, 305: D }, WP = 'esi-ui.w
       if (/universe\/system_jumps/.test(u)) { await route.fulfill({ status: 200, headers: H, body: '[]' }); return true; }
       return false;
     } });
-  const as = async (id, body, m) => { for (const r of rooms.values()) r.rate.clear(); const r = await relay(new Request('https://north-black-ops-relay.northblackops.workers.dev/r/n8rth/send', { method: m || 'POST', headers: { Origin: 'https://northblackops.com', Authorization: 'Bearer ' + await token(id) }, body: m === 'GET' ? undefined : JSON.stringify(body) }), env); return { s: r.status, j: await r.json() }; };
+  const as = async (id, body, m) => { for (const r of rooms.values()) r.rate.clear(); const r = await relay(new Request('https://go.northblackops.com/r/n8rth/send', { method: m || 'POST', headers: { Origin: 'https://northblackops.com', Authorization: 'Bearer ' + await token(id) }, body: m === 'GET' ? undefined : JSON.stringify(body) }), env); return { s: r.status, j: await r.json() }; };
   const role = async (op, id) => relay(new Request('https://x.example/roles', { method: 'POST', headers: { Origin: 'https://northblackops.com', Authorization: 'Bearer ' + await token(OWN) }, body: JSON.stringify({ op, id, name: P[id] }) }), env);
   const text = (c, s) => c.page.$eval(s, (e) => e.innerText.replace(/\s+/g, ' ').trim()).catch(() => ''), shot = async (c, n) => { if (SHOT) await c.page.screenshot({ path: path.join(SHOT, n + '.png') }); };
   const room = () => stores.get('n8rth');

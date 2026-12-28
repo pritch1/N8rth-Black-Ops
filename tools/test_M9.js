@@ -26,7 +26,7 @@ for (let n = 1; n <= 3; n++) R.kills.set(500 - 5 + n, { killmail_id: n, killmail
 const calls = [];
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200) => route.fulfill({ status: s, headers: J, body: typeof b === 'string' ? b : JSON.stringify(b) });
-  if (/esi\.evetech\.net|workers\.dev|r2z2\.zkillboard/.test(u)) calls.push(u);
+  if (/esi\.evetech\.net|(?:go|intel)\.northblackops\.com|r2z2\.zkillboard/.test(u)) calls.push(u);
   if (/sovereignty\/map/.test(u)) { await f([{ system_id: E[0], alliance_id: 99001 }, { system_id: FAR[0], alliance_id: 555 }]); return true; }
   if (/universe\/system_kills/.test(u)) { await f(KILLS); return true; }
   if (/universe\/system_jumps/.test(u)) { await f([{ system_id: A[0], ship_jumps: 30 }]); return true; }
@@ -142,7 +142,7 @@ const flagsOf = (page) => page.evaluate(() => Object.fromEntries(__nbo.intel.fla
   await c.ctx.close();
 
   console.log('Everything failing, storage blocked, phone');
-  c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], blockStorage: true, handle: async (route, rq) => { const u = rq.url(); if (/esi\.evetech|workers\.dev|r2z2/.test(u)) { await route.fulfill({ status: 503, headers: J, body: '{}' }); return true; } return false; } }); page = c.page;
+  c = await open(browser, { mocks: [LOGO_MOCK, PRICES_MOCK], blockStorage: true, handle: async (route, rq) => { const u = rq.url(); if (/esi\.evetech|(?:go|intel)\.northblackops\.com|r2z2/.test(u)) { await route.fulfill({ status: 503, headers: J, body: '{}' }); return true; } return false; } }); page = c.page;
   await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__nbo); await page.evaluate(() => { for (const k of ['mkBox', 'inSet', 'blWrap']) document.getElementById(k).open = true; });
   await page.click('#subtabs [data-sub="intel"]'); await until(async () => /could not be loaded/.test(await page.textContent('#inStat')) && /unavailable/.test(await page.textContent('#inStat')));
   check('ESI and feeds all down, storage blocked: messages, no crash', /Kills\/jumps: could not be loaded/.test(await page.textContent('#inStat')) && /Sov: could not be loaded/.test(await page.textContent('#inStat')) && !realErrors(c.log).length, (await page.textContent('#inStat')) + realErrors(c.log).join(' | '));

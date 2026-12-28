@@ -14,7 +14,7 @@ const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200, h = J) => route.fulfill({ status: s, headers: h, body: Buffer.isBuffer(b) ? b : JSON.stringify(b) }).catch(() => {}); if (rq.method() === 'OPTIONS') { await f({}); return true; }
   if (/images\.evetech\.net\//.test(u)) { await f(PNG, 200, { 'content-type': 'image/png', 'access-control-allow-origin': '*' }); return true; }
   if (/\/api\/v1\/ours\/full/.test(u)) { await f({ alliance: OWN, kills: KILLS }); return true; } if (/\/api\/v1\/voice\//.test(u)) { await f({ voices: {} }); return true; }
-  if (/workers\.dev\/sides\?/.test(u)) { S.asks++; S.ask = u; if (S.slow) await sleep(S.slow); S.late = S.sides; await f(S.status === 200 ? { ok: true, sides: S.sides, at: 1 } : { error: 'not_found' }, S.status); return true; }
+  if (/(?:go|intel)\.northblackops\.com\/sides\?/.test(u)) { S.asks++; S.ask = u; if (S.slow) await sleep(S.slow); S.late = S.sides; await f(S.status === 200 ? { ok: true, sides: S.sides, at: 1 } : { error: 'not_found' }, S.status); return true; }
   if (/\/r\/n8rth\/sides$/.test(u)) { if (rq.method() === 'POST') { const b = JSON.parse(rq.postData()); S.posts.push({ b, auth: rq.headers().authorization }); if (S.bad) { await f({ error: 'x' }, 500); return true; } if (S.first && S.posts.length === 1) await sleep(900); S.done = (S.done || 0) + 1; S.sides = b.clear ? {} : { ...(S.sides || b.base || {}), ...b.set }; await f({ ok: true, sides: S.sides }); } else { S.mays++; if (S.mayBad-- > 0) { await f({ error: 'x' }, 503); return true; } await f({ ok: true, edit: S.edit }); } return true; }
   if (/oauth\/token/.test(u)) { S.pass++; await f({ access_token: 'pass-1', expires_in: 1199, refresh_token: 'rt-1' }); return true; }
   if (/characters\/affiliation/.test(u)) { if (S.silent) return true; await f(JSON.parse(rq.postData()).map((id) => ({ character_id: id, corporation_id: id === 6 ? MATE : OURS }))); return true; }
@@ -22,9 +22,9 @@ const handle = async (route, rq) => {
   if (/\/markets\/prices\//.test(u)) { await f([]); return true; } if (/\/corporations\/\d+/.test(u)) { await f({ palette: {} }); return true; }
   const m = /\/killmails\/(\d+)\//.exec(u); if (m) { const x = KILLS.find((y) => y.id === +m[1]); await f({ killmail_id: x.id, killmail_time: new Date(x.t * 1000).toISOString(), solar_system_id: SYS, victim: { character_id: x.v[0], corporation_id: x.v[1], alliance_id: x.v[2], ship_type_id: x.v[3], damage_taken: x.v[4], items: [] }, attackers: [] }); return true; }
   if (new RegExp('/rep/' + REP).test(u)) { await f({ ok: true, id: REP, t0: T0 - 60, t1: T0 + 400, sys: [SYS], kills: KILLS.map((x) => [x.id, x.h, x.isk]), fleet: { byName: 'FC', sys: [SYS], peak: 4, pilots: [[1, 'Bridger One', 22428], [2, 'Bomber Two', 12034], [5, 'Mate Five', 24698], [6, 'Mate Six', 24698], [3, 'Bomber Three', 12034]].map(([id, name, sh]) => ({ id, name, ships: [sh], first: (T0 - 60) * 1000, last: (T0 + 400) * 1000, jumps: [] })) }, at: Date.now(), until: Date.now() + 9e8, byName: 'FC' }); return true; }
-  if (/workers\.dev\/link$/.test(u)) { const src = JSON.parse(rq.postData()).src; if (!S.links.includes(src)) S.links.push(src); await f({ ok: true, id: 'Code00000' + S.links.indexOf(src) }); return true; }
-  const l = /workers\.dev\/link\/Code00000(\d)$/.exec(u); if (l) { await f({ ok: true, src: S.links[+l[1]] }); return true; }
-  if (/workers\.dev\/card$/.test(u)) { S.card = JSON.parse(rq.postData()); await f({ ok: true, id: 'CardIdCardId0123' }); return true; }
+  if (/(?:go|intel)\.northblackops\.com\/link$/.test(u)) { const src = JSON.parse(rq.postData()).src; if (!S.links.includes(src)) S.links.push(src); await f({ ok: true, id: 'Code00000' + S.links.indexOf(src) }); return true; }
+  const l = /(?:go|intel)\.northblackops\.com\/link\/Code00000(\d)$/.exec(u); if (l) { await f({ ok: true, src: S.links[+l[1]] }); return true; }
+  if (/(?:go|intel)\.northblackops\.com\/card$/.test(u)) { S.card = JSON.parse(rq.postData()); await f({ ok: true, id: 'CardIdCardId0123' }); return true; }
   if (/zkillboard|universe\/types/.test(u)) { await f({}, 404); return true; } return false;
 };
 (async () => {

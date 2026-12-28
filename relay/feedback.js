@@ -1,5 +1,6 @@
 /* The "__feedback" store: notes from pilots. */
 import { isOwner } from "../server/access.js";
+import { askerOf } from "../server/asker.js";
 import { sha256 } from "../server/eve.js";
 import { pilotOf } from "./login.js";
 import { repId } from "./reports.js";
@@ -15,7 +16,7 @@ export async function feedback(request, env, fetcher) {
   if (request.method === "GET" || del) { if (!admin) return nothing(request); }
   else if (request.method !== "POST") return nothing(request);
   const body = await bodyOf(request, 4000); if (body === null) return tooBig(request);
-  const ip = await sha256("nbo-fb:" + (request.headers.get("CF-Connecting-IP") || "none"));
+  const ip = await sha256("nbo-fb:" + askerOf(request));
   const path = request.method === "GET" ? "fb-list" : del ? "fb-del?id=" + encodeURIComponent(del) : "fb-add";
   const stub = env.ROOMS.get(env.ROOMS.idFromName("__feedback"));
   const r = await stub.fetch(new Request("https://room/" + path, { method: request.method, headers: { "Content-Type": "application/json", "X-NBO-Fb-Who": who ? JSON.stringify(who) : "", "X-NBO-Fb-Ip": ip }, body: request.method === "POST" ? body : undefined }));

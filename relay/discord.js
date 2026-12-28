@@ -1,4 +1,5 @@
-/* Room alerts to a Discord webhook. The address never leaves the server. */
+/* Room alerts to a Discord webhook. The address is kept encrypted and never leaves the server. */
+import { fkOpen } from "./keys.js";
 import { UA } from "./site.js";
 
 export const HOOK_RE = /^https:\/\/(discord\.com|discordapp\.com|ptb\.discord\.com|canary\.discord\.com)\/api\/webhooks\/\d{5,25}\/[\w-]{20,100}$/;
@@ -14,7 +15,8 @@ export const Discord = (Base) => class extends Base {
     const now = Date.now(); this.posts = this.posts.filter((t) => now - t < 3600000);
     if (this.posts.length >= ALERT_HOUR_MAX) return { sent: false, why: "hourly_limit" };
     const content = "**NØRTH-BLACK-OPS** · " + ALERT_KINDS[kind] + ": " + alertText(text) + " (" + alertText(who.name) + (room ? ", room " + room : "") + ")";
-    let r; try { r = await fetch(this.cfg.hook, { method: "POST", headers: { "Content-Type": "application/json", "User-Agent": UA }, body: JSON.stringify({ username: "NØRTH-BLACK-OPS", content: content.slice(0, 400), allowed_mentions: { parse: [] } }) }); } catch (_) { return { sent: false, why: "discord_unreachable" }; }
+    let to; try { to = typeof this.cfg.hook === "string" ? this.cfg.hook : await fkOpen(this.env, "room-hook", this.cfg.hook); } catch (_) { return { sent: false, why: "webhook_unreadable" }; } /* 0.17.34: encrypted at rest; the secret was changed: an Admin sets it again */
+    let r; try { r = await fetch(to, { method: "POST", headers: { "Content-Type": "application/json", "User-Agent": UA }, body: JSON.stringify({ username: "NØRTH-BLACK-OPS", content: content.slice(0, 400), allowed_mentions: { parse: [] } }) }); } catch (_) { return { sent: false, why: "discord_unreachable" }; }
     this.posts.push(now);
     if (r.status === 404 || r.status === 401) { this.audit(who, "Discord refused the webhook (deleted?)"); await this.save(); return { sent: false, why: "webhook_refused" }; }
     if (!r.ok) return { sent: false, why: "discord_" + r.status };

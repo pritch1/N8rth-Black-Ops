@@ -12,9 +12,9 @@ const jwt = () => b64({ alg: 'RS256' }) + '.' + b64({ scp: ['esi-location.read_l
 const R = { calls: [] };
 const handle = async (route, rq) => {
   const u = rq.url(), f = (b, s = 200) => route.fulfill({ status: s, headers: J, body: JSON.stringify(b) });
-  const m = /workers\.dev\/r\/([^/]+)\/(\w+)/.exec(u);
+  const m = /(?:go|intel)\.northblackops\.com\/r\/([^/]+)\/(\w+)/.exec(u);
   if (m) { R.calls.push({ room: m[1], path: m[2], key: rq.headers()['x-room-key'] || '' }); await f({ ok: true, now: Date.now(), op: null, fleet: null, me: { id: 90000001, name: 'Test Pilot', admin: false, fc: false, sharing: true, role: 'hunter', view: { hunters: false, trouble: 'own', all: false } }, whoSees: { count: 0, kinds: [], fcView: true }, roster: [] }); return true; }
-  if (/workers\.dev\/shared/.test(u)) { await f({ ok: true, admin: false, ansi: '', harb: [], at: 0 }); return true; }
+  if (/(?:go|intel)\.northblackops\.com\/shared/.test(u)) { await f({ ok: true, admin: false, ansi: '', harb: [], at: 0 }); return true; }
   if (/login\.eveonline\.com\/v2\/oauth\/token/.test(u)) { await f({ access_token: jwt(), refresh_token: 'r', expires_in: 1199 }); return true; }
   if (/characters\/90000001\/location/.test(u)) { await f({ solar_system_id: 30004759 }); return true; }
   if (/characters\/90000001\/?(\?|$)/.test(u)) { await f({ alliance_id: 99001, corporation_id: 98000001, name: 'Test Pilot' }); return true; }
