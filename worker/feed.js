@@ -1,6 +1,6 @@
 /* The live kill feed (zKillboard R2Z2), read every minute: one compact row per minute, and our own kills in full. */
 import { USER_AGENT } from "./site.js";
-import { fullKill } from "../server/killmail.js";
+import { OURS_ATT, fullKill, pickAtt } from "../server/killmail.js";
 import { KEEP_MIN, OURS_DAYS, stateGet, stateSet, stateStmt } from "./store.js";
 
 export const TRACK_CORP = 98335809;       /* The Northerners; "ours" = its alliance (WOMP). Override with the TRACK_CORP variable. */
@@ -93,7 +93,7 @@ export async function collect(db, minute, env, o = {}) {
   const take = (doc, to) => {
     const c = compact(doc); if (c) to.push(c);
     hits.push(...watchHits(doc, ids));
-    if (c && ally) { const f = fullKill(doc); const own = f && (f.v[1] === corp || f.a.some((x) => x[1] === corp)); if (own || (f && f.t > now / 1000 - OURS_DAYS * 86400 && (f.v[2] === ally || f.a.some((x) => x[2] === ally)))) ours.push(f); } /* 0.17.1. 0.17.23: our corporation's of any age, from any alliance */
+    if (c) { const f = fullKill(doc, pickAtt(corp, OURS_ATT)), own = f && (f.v[1] === corp || f.a.some((x) => x[1] === corp)); if (own || (f && ally && f.t > now / 1000 - OURS_DAYS * 86400 && (f.v[2] === ally || f.a.some((x) => x[2] === ally)))) ours.push(f); } /* 0.17.1. 0.17.23: our corporation's of any age, from any alliance */
   };
   let aside = await asideGet(db), read = 0, back = 0, old = 0, edge = false, moved = false;
   for (;;) {
@@ -126,7 +126,7 @@ export async function collect(db, minute, env, o = {}) {
   }
   const stmts = [stateStmt(db, "r2z2_sequence", seq)];
   if (moved) stmts.push(stateStmt(db, "r2z2_backlog", JSON.stringify(aside)));
-  for (const f of ours) stmts.push(db.prepare("INSERT OR IGNORE INTO our_kill(id,t,sys,isk,loss,data) VALUES(?,?,?,?,?,?)").bind(f.id, f.t, f.s, f.isk, f.v[2] === ally || f.v[1] === corp ? 1 : 0, JSON.stringify(f)));
+  for (const f of ours) stmts.push(db.prepare("INSERT OR IGNORE INTO our_kill(id,t,sys,isk,loss,data) VALUES(?,?,?,?,?,?)").bind(f.id, f.t, f.s, f.isk, (ally && f.v[2] === ally) || f.v[1] === corp ? 1 : 0, JSON.stringify(f)));
   if (kills.length) stmts.push(db.prepare("INSERT INTO kill_min(minute,n,data) VALUES(?,?,?) ON CONFLICT(minute) DO UPDATE SET n=excluded.n,data=excluded.data").bind(minute, kills.length, JSON.stringify(kills)));
   for (const c of late) { /* over a day old, or read at night: into the minute it happened, where the lists look for it; older than those lists go: not kept */
     const m = Math.floor(c[1] / 60); if (m <= minute - KEEP_MIN || m > minute) continue;

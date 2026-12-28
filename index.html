@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DbPZZqRofWsvq3eIhgO43nIxE5Dx24BnH+Yr/0c7frI='; style-src 'unsafe-inline'; img-src 'self' data: blob: https://images.evetech.net https://go.northblackops.com; font-src data:; connect-src 'self' https://esi.evetech.net https://login.eveonline.com https://zkillboard.com https://r2z2.zkillboard.com https://go.northblackops.com https://intel.northblackops.com; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FQsu4kFLAElhCVTgCQ1LLq1OF1Wk/oh2+oVswtGTwGU='; style-src 'unsafe-inline'; img-src 'self' data: blob: https://images.evetech.net https://go.northblackops.com; font-src data:; connect-src 'self' https://esi.evetech.net https://login.eveonline.com https://zkillboard.com https://r2z2.zkillboard.com https://go.northblackops.com https://intel.northblackops.com; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#05080d">
@@ -1071,7 +1071,7 @@ h3.sh{margin:8px 0 2px;font:600 11.5px var(--mono);letter-spacing:.06em;text-tra
         <li><b>Audit trail:</b> the last 200 admin actions and lock-outs, with names. No locations.</li>
         <li><b>Corp bridges and structures:</b> the Ansiblex bridges (ours, and enemy ones) and Keepstars/Fortizars the page Admin pins are kept on our relay and shown to logged-in pilots of the corporation. No pilot locations.</li>
         <li><b>Blues:</b> one list for every pilot, kept on our relay: the names of friendly alliances and corporations, typed by the page Admin or read from the alliance contacts in EVE. That reading uses a login of its own in the Admin's browser, for that one permission; it is given back to EVE right after. Pilots in the contacts are not kept.</li>
-        <li><b>Intel server:</b> public EVE data only. Every public kill by or against our corporation in full (pilots, ships, corporations), kept for good, also those from before the tool, and every one by or against the rest of our alliance for 90 days. They are used for battle reports and campaigns. Other kill reports for 7 days, hourly system numbers and its own usage counts for 14 days. Older public kill data from an earlier version is still stored and not used. This page sends it the same short-lived login pass, so it can check that you are in the corporation. The pass is not stored. Battle reports opened from a link need no login.</li>
+        <li><b>Intel server:</b> public EVE data only. Every public kill by or against our corporation in full (pilots, ships, corporations), kept for good, also those from before the tool (of those at most 200 attackers each), and every one by or against the rest of our alliance for 90 days. They are used for battle reports and campaigns. Other kill reports for 7 days, hourly system numbers and its own usage counts for 14 days. Older public kill data from an earlier version is still stored and not used. This page sends it the same short-lived login pass, so it can check that you are in the corporation. The pass is not stored. Battle reports opened from a link need no login.</li>
         <li>We have not switched on request logging on either server.</li>
       </ul>
 
@@ -7064,6 +7064,7 @@ function renderStatus() { if (typeof fbRender === 'function') fbRender(); urShow
       const m = c && c.lastError ? /^(\d{4}-\d\d-\d\dT[\d:.]+Z)\s+(.*)$/.exec(c.lastError) : null, at = m ? Date.parse(m[1]) : 0;
       if (at && Date.now() - at < 86400000) { const fixed = c.r2z2 && c.r2z2.at > at; stRow(box, 'Collector error', stAge(at) + (fixed ? ' (fixed since: the feed read after it)' : '') + ': ' + m[2], fixed ? 'warn' : 'bad'); }
       else stRow(box, 'Collector error', 'none in the last 24 h');
+      if (c && c.old) stRow(box, 'Old corp kills', c.old.added + ' added, ' + (c.old.why === 'database_full' ? 'stopped: the database is nearly full' : c.old.done ? 'all read' : 'now at ' + c.old.month + (c.old.why ? ' (' + c.old.why + ')' : '')) + (c.old.skipped ? ', ' + c.old.skipped + ' pages skipped' : ''), c.old.why || c.old.skipped ? 'warn' : '');
       const u = c && c.usageToday;
       if (u) { stBar(box, 'Database reads today (UTC)', +u.r || 0, +u.freeReads || 5000000); stBar(box, 'Database writes today (UTC)', +u.w || 0, +u.freeWrites || 100000); }
       else stRow(box, 'Database use today', 'not counted yet (needs intel server 0.16.0)', 'warn');

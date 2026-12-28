@@ -1,12 +1,10 @@
 /* Reads one page of a corporation's old kills at zKillboard (200 of them) and makes them small, for the intel server (worker/oldkills.js), which stores them.
    It is done here because a room may compute for 30 seconds, and a run of the intel server for 10 milliseconds (Cloudflare's free plan). Nothing is kept here. */
-import { fullKill } from "../server/killmail.js";
+import { fullKill, pickAtt } from "../server/killmail.js";
 import { UA, okInt } from "./site.js";
 
 export const OLD_ATT = 200;      /* attackers kept of an old kill: ours, the final blow, then the most damage; "n" is the true number */
 export const OLD_PIECE = 900000; /* letters in one piece of the answer: the database takes 2 MB at most in one value */
-
-export const pickAtt = (corp) => (A) => (A.length <= OLD_ATT ? A : A.map((x, i) => [+x.corporation_id === corp ? 0 : x.final_blow ? 1 : 2, -(+x.damage_done || 0), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).slice(0, OLD_ATT).map((x) => x[3]));
 
 /* The killmails of a JSON list, one by one, while it comes in: a page of big fights is far too large to read in one go. */
 export async function* each(body) {
@@ -35,7 +33,7 @@ export async function oldPage(request) {
   const pieces = []; let n = 0, thin = 0, now = [], size = 0;
   try {
     for await (const k of each(r.body)) {
-      n++; const f = Array.isArray(k.attackers) || k.esi || k.killmail ? fullKill(k, pickAtt(corp)) : null;
+      n++; const f = Array.isArray(k.attackers) || k.esi || k.killmail ? fullKill(k, pickAtt(corp, OLD_ATT)) : null;
       if (!f || !(f.t > 0) || !(f.v[1] === corp || f.a.some((x) => x[1] === corp))) { thin++; continue; } /* not a whole killmail, or not theirs */
       const t = JSON.stringify(f); if (size + t.length > OLD_PIECE && now.length) { pieces.push("[" + now.join() + "]"); now = []; size = 0; } now.push(t); size += t.length + 1;
     }

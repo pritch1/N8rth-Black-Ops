@@ -120,8 +120,8 @@ export async function route0(request, env) {
     if (!fresh(k, 300000) && busy(request)) return reply(request, { error: "busy", retry: 60 }, 429);
     const body = await cached(k, 300000, async () => {
       const rows = spent(await db.prepare("SELECT data FROM our_kill WHERE t>=? AND t<=? ORDER BY t LIMIT 2000").bind(from, to).all());
-      let side = await trackAlliance(db); /* 0.17.23: in an old fight our corporation may have been in another alliance: that one is "us" there */
-      if (from < now - OURS_DAYS * 86400 && rows.length) { const own = Number(env.TRACK_CORP || TRACK_CORP), x = await db.prepare("SELECT CASE WHEN json_extract(data,'$.v[1]')=?1 THEN json_extract(data,'$.v[2]') ELSE (SELECT json_extract(value,'$[2]') FROM json_each(our_kill.data,'$.a') WHERE json_extract(value,'$[1]')=?1 LIMIT 1) END AS a FROM our_kill WHERE t>=?2 AND t<=?3 AND instr(data,?4)>0 LIMIT 1").bind(own, from, to, "," + own + ",").first(); if (x && x.a) side = x.a; }
+      let side = await trackAlliance(db); /* 0.17.23: in an old fight our corporation may have been in another alliance: that one is "us" there; in none: the corporation itself, as the report page does */
+      if (from < now - OURS_DAYS * 86400 && rows.length) { const own = Number(env.TRACK_CORP || TRACK_CORP), x = await db.prepare("SELECT CASE WHEN json_extract(data,'$.v[1]')=?1 THEN json_extract(data,'$.v[2]') ELSE (SELECT json_extract(value,'$[2]') FROM json_each(our_kill.data,'$.a') WHERE json_extract(value,'$[1]')=?1 LIMIT 1) END AS a FROM our_kill WHERE t>=?2 AND t<=?3 AND instr(data,?4)>0 LIMIT 1").bind(own, from, to, "," + own + ",").first(); if (x) side = x.a || own; }
       return '{"from":' + from + ',"to":' + to + ',"alliance":' + side + ',"kills":[' + rows.map((r) => r.data).join(",") + "]}"; /* no JSON.parse: cheap on CPU */
     });
     return new Response(body, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=300", ...cors(request) } });

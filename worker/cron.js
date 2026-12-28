@@ -26,7 +26,7 @@ async function cron0(db, cronText, minute, env) {
       if (e && e.slow) { await stateSet(db, "r2z2_slow", n + 1); await stateSet(db, "r2z2_pause_until", Date.now() + Math.max(slowWait(n), (e.wait || 0) * 1000)); }
       else if (was && !e) await stateSet(db, "r2z2_slow", 0);
       if (e) fault = e;
-      if (idle && isNight(begun) && Date.now() - begun < 15000) await oldKills(db, env); /* 0.17.23: the live kills are all in, and it is night */
+      if (idle && isNight(begun) && Date.now() - begun < 15000) try { await oldKills(db, env); } catch (x) { fault = fault || x; } /* 0.17.23: the live kills are all in, and it is night */
     }
     if (minute % 5 === 0) await refreshIntel(db, minute); /* 0.17.22: also when the feed had a fault */
     if (fault) throw fault;

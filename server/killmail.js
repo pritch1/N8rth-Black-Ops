@@ -1,5 +1,7 @@
 /* One killmail as we keep it, for both servers: { id, t (s), s, isk, h, v: [char, corp, alliance, ship, damage], a: [[char, corp, alliance, ship, damage, finalBlow]], n } */
 export const OURS_ATT = 500; /* at most 500 attackers stored per kill; n is the true number */
+/* of a fight with more: those of our corporation first, the final blow, then the most damage */
+export const pickAtt = (corp, most) => (A) => (A.length <= most ? A : A.map((x, i) => [+x.corporation_id === corp ? 0 : x.final_blow ? 1 : 2, -(+x.damage_done || 0), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).slice(0, most).map((x) => x[3]));
 export function fullKill(doc, pick) { /* pick: which attackers, when not simply the first 500 */
   const k = doc && (doc.killmail || doc.esi || doc); if (!k || !k.killmail_id || !k.killmail_time || !k.solar_system_id) return null;
   const v = k.victim || {}, z = doc.zkb || k.zkb || {}, att = Array.isArray(k.attackers) ? k.attackers : [];

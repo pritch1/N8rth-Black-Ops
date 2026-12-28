@@ -40,5 +40,6 @@ recordings). Open to anyone with the report, like /ours/full; putting one in nee
 - 0.17.23: our corporation's kills are kept for good (the rest of the alliance's 90 days, as before), and those from before are fetched at night: one page of
   zKillboard's history (200 kills) a minute, from this month back to August 2014, only when no live kill waits. The relay reads the page and makes it small
   (a room may compute for 30 seconds, a run of this server 10 ms), the database takes the list apart. State row "old-kills": where it is, how many, per month.
-  It stops by itself at 380 MB (free database: 500 MB). Of an old kill at most 200 attackers: ours, the final blow, then the most damage. The counters of 7, 30
+  Not after 60,000 rows written on a day: the free plan stops everything at 100,000. It stops by itself at 380 MB (free database: 500 MB). A page that cannot be read on three nights is
+  noted ("skipped") and passed over; Server status on the page shows how far it is. Of an old kill at most 200 attackers: ours, the final blow, then the most damage. The counters of 7, 30
   and 90 days leave older kills out. /ours/full answers for any time; for an old fight "alliance" is the one our corporation was in then. Needs relay 0.17.35.
