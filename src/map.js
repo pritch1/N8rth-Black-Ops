@@ -1,4 +1,4 @@
-/* offers: stage, ctx, fxc, M, LABEL_MIN, FONT, LY, curX, curY, setBlend, buildGrid, toScreenX, toScreenY, widthCache, draw, pulses, mePulses, ring, mapSettled, invalidate, invalidateFx, animateTo, finishAnims, setMode, fitView, focusSystem, clearMarker, resize, bindInput */
+/* offers: stage, ctx, fxc, M, LABEL_MIN, FONT, LY, curX, curY, setBlend, buildGrid, toScreenX, toScreenY, widthCache, draw, pulses, mePulses, ring, mapSettled, invalidate, invalidateFx, animateTo, finishAnims, updateMinScale, REDUCED, cMain, cFx, setMode, fitView, focusSystem, clearMarker, resize, bindInput */
 /* map: camera, rendering (3 canvas layers), pan / zoom / pinch, hover (M1) */
 const stage = $('stage');
 const cMain = $('cMain'), cFx = $('cFx'); /* M14: no background canvas; the dark backdrop is plain CSS in the same colours */
@@ -17,7 +17,7 @@ const FONT = '11px Bahnschrift,"Segoe UI",system-ui,-apple-system,Roboto,Arial,s
 const REGION_FONT_PX = (px) => px + 'px "NBO Nord",Bahnschrift,"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif';
 
 /* ---------- layers (switched in the Layers tool) ---------- */
-const LY = { gates: true, labels: true, glow: true, regions: true, pins: true, camps: true, harbours: true, zones: true, kills: true, hunters: true, huLines: true, op: true, ansiblex: true, foe: true, chat: true };
+const LY = { gates: true, labels: true, glow: true, regions: true, pins: true, camps: true, harbours: true, zones: true, kills: true, hunters: true, huLines: true, op: true, holes: true, ansiblex: true, foe: true, chat: true };
 
 /* ---------- positions (blend t: 0 = 2D schematic, 1 = true space) ---------- */
 const curX = new Float32Array(N), curY = new Float32Array(N);
@@ -38,10 +38,12 @@ function setBlend(t) {
   else { const u = 1 - t; for (let i = 0; i < N; i++) { curX[i] = P2x[i] * u + P3x[i] * t; curY[i] = P2y[i] * u + P3y[i] * t; } }
 }
 function blendBounds(t) {
+  if (WH.on) { const b = WH.box, m = WH_MARGIN; return { minx: b.minx - m, maxx: b.maxx + m, miny: b.miny - m, maxy: b.maxy + m }; } /* 0.17.112: wormhole space is on the canvas */
   if (t <= 0) return B2; if (t >= 1) return B3;
   return { minx: lerp(B2.minx, B3.minx, t), maxx: lerp(B2.maxx, B3.maxx, t), miny: lerp(B2.miny, B3.miny, t), maxy: lerp(B2.maxy, B3.maxy, t) };
 }
 function fitTarget(t) {
+  if (WH.on) return whFit();
   const b = blendBounds(t), pad = Math.min(32, Math.min(M.W, M.H) * 0.06);
   const s = Math.min((M.W - 2 * pad) / (b.maxx - b.minx), (M.H - 2 * pad) / (b.maxy - b.miny));
   return { cx: (b.minx + b.maxx) / 2, cy: (b.miny + b.maxy) / 2, scale: s };
@@ -120,6 +122,7 @@ function draw() {
   const W = M.W, H = M.H, s = M.scale, ox = W / 2 - M.cx * s, oy = H / 2 + M.cy * s;
   ctx.setTransform(M.dpr, 0, 0, M.dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
+  if (WH.on) { whDraw(); M.lastDrawMs = performance.now() - t0; M.draws++; return; }
   for (let i = 0; i < N; i++) { SX[i] = curX[i] * s + ox; SY[i] = oy - curY[i] * s; }
 
   /* M2 setup: origin / hide-out-of-range flags */
@@ -254,6 +257,7 @@ function ring(x, y, rad, color, w) { fxc.beginPath(); fxc.arc(x, y, rad, 0, 6.28
 function drawFx(now) {
   fxc.setTransform(M.dpr, 0, 0, M.dpr, 0, 0);
   fxc.clearRect(0, 0, M.W, M.H);
+  if (WH.on) { whFx(); drawHoles(now); drawMe(now); return; }
   const r = Math.min(7, 1 + M.scale * 0.05);
   if (M.hover >= 0 && M.hover !== M.marker) ring(toScreenX(curX[M.hover]), toScreenY(curY[M.hover]), r + 4, 'rgba(120,225,255,0.95)', 1.5);
   if (RG.origin >= 0) { /* origin marker: ring with four ticks */
@@ -287,11 +291,13 @@ function drawFx(now) {
   drawHunters(now); /* M12: hunter -> trouble maker link lines (hunters.js) */
   drawLocator(); /* 0.17.70 */
   drawPins(); /* pinned systems as stars (shell.js) */
+  drawHoles(now); /* 0.17.112: open Thera and Turnur holes (holes.js) */
   drawMe(now); /* M3: my location ring, pulses, portrait pin / edge arrow (me.js) */
 }
 
 /* ---------- frame scheduling ---------- */
 const mapSettled = () => !cam && !modeAnim; /* no camera move or 2D/3D change under way */
+let slow = 0; /* 0.17.112: the holes' pulse alone redraws the top layer 14 times a second, not 30, and does not count as busy */
 let raf = 0, dirty = true, fxDirty = true, lastFx = 0, cam = null, modeAnim = null;
 function kick() { if (!raf) raf = requestAnimationFrame(frame); }
 function invalidate() { dirty = true; fxDirty = true; kick(); }
@@ -304,6 +310,7 @@ function frame(now) {
   if (fxDirty || (fxAnim && now - lastFx >= 32)) { drawFx(now); lastFx = now; fxDirty = false; }
   M.busy = !!(cam || modeAnim || pulses.length || mePulses.length || huAnim() || brAnim());
   if (M.busy) { dirty = !!(cam || modeAnim) || dirty; kick(); }
+  else if (hoAnim() && !slow) slow = setTimeout(() => { slow = 0; invalidateFx(); }, 70);
 }
 
 /* ---------- camera animation ---------- */
@@ -333,6 +340,7 @@ function finishAnims() {
 
 /* ---------- public map actions ---------- */
 function setMode(mode) {
+  if (WH.on) whShow(false);
   if (mode === M.mode) return;
   finishAnims();
   const { padL, padB } = viewPads(), f = nearestAny(M.cx + padL / (2 * M.scale), M.cy + padB / (2 * M.scale)), wasFit = M.fitted, t1v = mode === '3d' ? 1 : 0;
@@ -349,6 +357,7 @@ function zoomAt(px, py, factor) {
   M.scale = s2; M.cx = wx - (px - M.W / 2) / s2; M.cy = wy + (py - M.H / 2) / s2; M.fitted = false; clampCam(); invalidate();
 }
 function focusSystem(i, keepPanel) {
+  if (WH.on) whShow(false); /* it is on the other map */
   if (tipOpen()) hideTip();
   if (!keepPanel && window.innerWidth <= 700 && !rpEl.body.hidden) setPanelOpen(false); /* 0.17.98: on a phone the panel hid the very system you pressed */
   select(i); finishAnims(); M.fitted = false; M.marker = i; pulses.length = 0; if (!REDUCED) pulses.push(performance.now());
@@ -373,6 +382,8 @@ let gest = null, pressTimer = 0;
 const rel = (e) => { const rc = stage.getBoundingClientRect(); return { x: e.clientX - rc.left, y: e.clientY - rc.top }; };
 function hitRadius(e) { return e.pointerType === 'touch' ? 22 : 11; }
 function hitTest(p, e) {
+  if (WH.on) return -1; /* wh.js has its own */
+  const b = hoHit(p, hitRadius(e)); if (b >= 0) return b;
   return nearest(toWorldX(p.x), toWorldY(p.y), hitRadius(e) / M.scale); /* greyed-out systems stay clickable */
 }
 function setHover(i, p) {
@@ -406,7 +417,7 @@ function bindInput() {
   });
   stage.addEventListener('pointermove', (e) => {
     const p = rel(e);
-    if (!ptrs.has(e.pointerId)) { if (e.pointerType === 'mouse' && !modeAnim) setHover(hitTest(p, e), p); return; }
+    if (!ptrs.has(e.pointerId)) { if (e.pointerType === 'mouse' && !modeAnim) { if (WH.on) whHover(p, 11); else setHover(hitTest(p, e), p); } return; }
     ptrs.set(e.pointerId, p);
     if (!gest) return;
     if (gest.type === 'pan' && ptrs.size === 1) {
@@ -431,7 +442,8 @@ function bindInput() {
     if (g && g.type === 'pan' && !g.moved && e.type === 'pointerup' && performance.now() - g.t0 < 600) {
       const i = hitTest(p, e);
       onMapClick();
-      if (RG.pick) pickAt(i);
+      if (WH.on) whTap(p, hitRadius(e));
+      else if (RG.pick) pickAt(i);
       else if (TG.pick) pickTargetAt(i);
       else if (i >= 0) { M.hover = i; stage.classList.add('over'); showTip(i, toScreenX(curX[i]), toScreenY(curY[i]), true); invalidateFx(); } /* click or tap: system card with "Set as origin" */
       else { M.hover = -1; hideTip(); invalidateFx(); }
@@ -441,7 +453,7 @@ function bindInput() {
   };
   stage.addEventListener('pointerup', end);
   stage.addEventListener('pointercancel', end);
-  stage.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !ptrs.size) setHover(-1, { x: 0, y: 0 }); });
+  stage.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !ptrs.size) { if (WH.on) whHover(null, 0); else setHover(-1, { x: 0, y: 0 }); } });
   /* M14: keyboard on the map (click it or Tab to it): arrows pan, + and - zoom, 0 fits the universe */
   stage.addEventListener('keydown', (e) => {
     if (e.target !== stage || e.altKey || e.ctrlKey || e.metaKey) return;

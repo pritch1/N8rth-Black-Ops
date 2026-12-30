@@ -40,3 +40,5 @@ recordings). Open to anyone with the report, like /ours/full; putting one in nee
 - 0.17.23: our corporation's kills are kept for good (the rest of the alliance's 90 days, as before), also while it is in no alliance. Kills from before the ones
   we have are NOT fetched (owner, 28 Dec 2026). The counters of 7, 30 and 90 days leave older kills out; a campaign's list goes back 500 days for our corporation.
   /ours/full answers for any time; for a window older than 90 days "alliance" is the one our corporation was in then. Of a fight with over 500 attackers ours are kept first.
+- 0.17.24: /api/v1/holes, the open Thera and Turnur holes, for pilots of the corporation. EVE-Scout's public list is read when a map asks and ours is 5 minutes old
+  (no timer, so the test copy has it too), kept as one row "holes". Cannot be read: the last list stays, with its time.

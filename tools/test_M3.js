@@ -235,9 +235,10 @@ async function dragMap(page, dx, dy) {
   console.log('Wormhole, abyss, unknown');
   S.sys = 31000005; await until(page, () => window.__nbo.me().kind === 'wh'); await sleep(200);
   m = await me(page);
-  check('wormhole system: plain message, pin gone, button dimmed', m.kind === 'wh' && /wormhole/i.test(m.msg.text) && !(await rect(page, '#mePin')) && (await page.evaluate(() => document.getElementById('locBtn').classList.contains('nofix'))), m.msg && m.msg.text);
+  await settle(page); await sleep(250);
+  check('wormhole system (0.17.112): its own map opens with your pin on it, no message', m.kind === 'wh' && !m.msg && !!(await rect(page, '#mePin')) && (await page.evaluate(() => window.__nbo.wh.WH.on && !document.getElementById('locBtn').classList.contains('nofix'))), m.msg && m.msg.text);
   await page.click('#locBtn');
-  check('pressing the button then explains instead of moving', /wormhole/i.test(await page.textContent('#msg')));
+  check('pressing the button stays there and shows the system', await page.evaluate(() => window.__nbo.wh.WH.on && document.getElementById('whSel').textContent.startsWith('Thera')));
   S.sys = 32000007; await until(page, () => window.__nbo.me().kind === 'abyss');
   check('abyssal space: plain message', /abyssal/i.test(await msgText(page)));
   S.sys = 30999999; await until(page, () => window.__nbo.me().kind === 'other');

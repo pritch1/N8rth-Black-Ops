@@ -363,11 +363,11 @@ function onLocation(j) {
   if (LG.hasShip && LG.shipGen !== LG.gen) { LG.shipGen = LG.gen; shipRead(); } /* M15: start reading the ship you fly */
   const id = j && +j.solar_system_id;
   if (!id) { setStatus('warn', 'EVE sent a location this tool did not understand.', 'Retrying automatically.', 'poll'); return; }
-  const idx = idById.get(id), prev = LG.loc.sys, now = Date.now();
+  const idx = idById.get(id), prev = LG.loc.sys, now = Date.now(), was = LG.loc.kind === 'wh' ? LG.loc.id : 0, fresh = LG.first; /* 0.17.112 */
   LG.loc.at = now; LG.loc.id = id;
   if (idx !== undefined) {
     LG.loc.kind = 'ok'; LG.loc.sys = idx; clearPollStatus();
-    const first = LG.first; LG.first = false;
+    const first = LG.first; LG.first = false; if (was || WH.byItself) whLeave(id); /* also by way of abyssal space */
     if (first || idx !== prev) {
       if (!first && prev >= 0 && idx !== prev) onJumpDetected(idx, prev); /* timers.js */
       if (LG.follow) setOrigin(idx, 'follow');
@@ -375,7 +375,8 @@ function onLocation(j) {
     }
   } else {
     LG.loc.sys = -1; LG.first = false;
-    if (id >= 31000000 && id < 32000000) { LG.loc.kind = 'wh'; setStatus('info', 'You are in a wormhole system.', 'Wormhole space is not on this map. Your marker returns when you are back in known space.', 'poll'); }
+    if (WH.byId.has(id)) { LG.loc.kind = 'wh'; clearPollStatus(); if (id !== was) whEnter(id, prev >= 0 ? DATA.systems[prev][0] : 0, fresh); }
+    else if (id >= 31000000 && id < 32000000) { LG.loc.kind = 'wh'; setStatus('info', 'You are in a wormhole system.', 'Wormhole space is not on this map. Your marker returns when you are back in known space.', 'poll'); }
     else if (id >= 32000000 && id < 33000000) { LG.loc.kind = 'abyss'; setStatus('info', 'You are in abyssal space.', 'Abyssal pockets are not on this map. Your marker returns when you are back in known space.', 'poll'); }
     else { LG.loc.kind = 'other'; setStatus('info', 'Your system (' + id + ') is not on this map.', 'Your marker returns when you are in a system this map knows.', 'poll'); }
   }

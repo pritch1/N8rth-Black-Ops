@@ -3,6 +3,7 @@
    "1dq" and "1dq1a" both find 1DQ1-A. A pick is told to the box as an 'input' event of the kind the browser's own lists send, so each box does what it always did.
    Boxes: input[data-sys]; data-sys="fill" only fills in the name. */
 const SB = { box: null, inp: null, l: [], at: -1 };
+const sbName = (i) => i.n || sName[i];
 function sbClose() { if (!SB.box) return; SB.box.hidden = true; if (SB.inp) { SB.inp.setAttribute('aria-expanded', 'false'); SB.inp.removeAttribute('aria-activedescendant'); } SB.l = []; SB.at = -1; }
 function sbPlace() {
   SB.box.style.maxHeight = ''; const r = SB.inp.getBoundingClientRect(), h = SB.box.offsetHeight, vh = window.visualViewport ? window.visualViewport.height : innerHeight, below = vh - r.bottom - 8, w = Math.min(Math.max(r.width, 230), innerWidth - 12);
@@ -15,17 +16,17 @@ function sbMark(k) {
   if (k >= 0) SB.inp.setAttribute('aria-activedescendant', 'sb' + k); else SB.inp.removeAttribute('aria-activedescendant');
 }
 function sbShow(inp) {
-  SB.inp = inp; const q = inp.value.trim(), l = sysMatches(q, 8);
-  if (!q || !l.length || (l.length === 1 && sName[l[0]].toLowerCase() === q.toLowerCase())) { sbClose(); return; }
+  SB.inp = inp; const q = inp.value.trim(), j = inp.dataset.sys === 'all' ? whMatches(q, 8) : [], k = sysMatches(q, 8), l = (/^j?\d{2}/i.test(q) ? j.concat(k) : k.concat(j)).slice(0, 8); /* 0.17.112: the box on top knows wormhole systems too; those are objects, the others numbers */
+  if (!q || !l.length || (l.length === 1 && sbName(l[0]).toLowerCase() === q.toLowerCase())) { sbClose(); return; }
   SB.l = l; SB.box.textContent = '';
   l.forEach((i, k) => {
-    const o = el('div', 'sbo'); o.id = 'sb' + k; o.setAttribute('role', 'option'); const s = el('i', '', secText(sSec[i])); s.style.color = SEC_COLORS[sBand[i]];
-    o.append(el('b', '', sName[i]), s, el('span', '', REGIONS[sReg[i]])); SB.box.append(o);
+    const o = el('div', 'sbo'); o.id = 'sb' + k; o.setAttribute('role', 'option'); const s = el('i', '', i.id ? i.cls : secText(sSec[i])); s.style.color = i.id ? WH_COL[i.cls] : SEC_COLORS[sBand[i]];
+    o.append(el('b', '', sbName(i)), s, el('span', '', i.id ? i.fx || 'Wormhole space' : REGIONS[sReg[i]])); SB.box.append(o);
   });
   SB.box.hidden = false; inp.setAttribute('aria-expanded', 'true'); sbMark(-1); sbPlace();
 }
 function sbPick(k) {
-  const inp = SB.inp, i = SB.l[k]; if (i === undefined) return; sbClose(); inp.value = sName[i];
+  const inp = SB.inp, i = SB.l[k]; if (i === undefined) return; sbClose(); inp.value = sbName(i);
   inp.dispatchEvent(new window.InputEvent('input', { bubbles: true, inputType: 'insertReplacementText' }));
 }
 function bindSysBox(inp) { /* also for boxes made later (Send out) */
