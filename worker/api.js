@@ -1,5 +1,6 @@
 /* What the page can ask for. */
 import { TRACK_CORP, trackAlliance } from "./feed.js";
+import { holes } from "./holes.js";
 import { LIST_GUESS, LIST_ROWS_DAY, busy, busyList, listRows, priv, refused, spent } from "./lock.js";
 import { VERSION, cors, fault, reply, safeInt, useSite } from "./site.js";
 import { OURS_DAYS, stateGet, stateSet } from "./store.js";
@@ -82,6 +83,7 @@ export async function route0(request, env) {
     const s = JSON.parse(raw);
     return { sampledAt: s.sampledAt, kills: s.kills.map((r) => ({ system_id: r[0], npc_kills: r[1], ship_kills: r[2], pod_kills: r[3] })), jumps: s.jumps.map((r) => ({ system_id: r[0], ship_jumps: r[1] })), sov: s.sov.filter((r) => r[1]).map((r) => ({ system_id: r[0], alliance_id: r[1] })) };
   }), 200, 60);
+  if (path === "/api/v1/holes") return reply(request, await cached("holes", 60000, () => holes(env)), 200, 60); /* 0.17.24: open Thera and Turnur holes */
   if (path === "/api/v1/history") return reply(request, await cached("history", 300000, async () => {
     const rows = (await db.prepare("SELECT value FROM collector_state WHERE key>='esi_history:' AND key<'esi_history;' ORDER BY key DESC LIMIT 168").all()).results || [];
     return { history: rows.map((r) => { const s = JSON.parse(r.value); return { hour: new Date(s.sampledAt).toISOString().slice(0, 13), recordedAt: s.sampledAt, kills: s.kills, jumps: s.jumps }; }).reverse() };

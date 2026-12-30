@@ -17,7 +17,7 @@ function gateStart() {
 function gateOpen(member) {
   clearTimeout(GATE.t); if (member) store.set('nbo.member', String(LG.id));
   if (GATE.st !== 'open') { GATE.st = 'open'; landSync(); huAskInvite(); }
-  if (LG.state === 'in') { startIntel(false); kbStart(); } /* 0.17.98: a map without camp signs looks safe: intel starts with the login; 0.17.99: also when the relay cannot be reached */
+  if (LG.state === 'in') { startIntel(false); kbStart(); hoStart(); } /* 0.17.98: a map without camp signs looks safe: intel starts with the login; 0.17.99: also when the relay cannot be reached */
 }
 function notCorp() { /* the relay answered "not_corp" for the main login: back to the landing page */
   if (LG.state !== 'in') return;

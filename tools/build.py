@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 CSS = ["core.css"]
-JS = ["core.js", "map.js", "range.js", "fuel.js","target.js", "login.js", "land.js", "me.js", "shell.js", "sysbox.js", "fleet.js", "timers.js", "intel.js", "chat.js", "plan.js", "gates.js", "kills.js", "hunters.js", "send.js", "ops.js", "attend.js", "br.js", "status.js", "pulse.js", "foe.js", "shared.js", "roles.js", "locator.js", "feedback.js", "ui.js", "main.js"]
+JS = ["core.js", "map.js", "range.js", "fuel.js","target.js", "login.js", "land.js", "me.js", "shell.js", "sysbox.js", "fleet.js", "timers.js", "intel.js", "chat.js", "plan.js", "gates.js", "kills.js", "hunters.js", "send.js", "ops.js", "attend.js", "br.js", "status.js", "pulse.js", "foe.js", "shared.js", "roles.js", "locator.js", "wh.js", "holes.js", "whwin.js", "feedback.js", "ui.js", "main.js"]
 BUILD_JS = ["base.js", "fights.js", "campaign.js", "kills.js", "roam.js", "check.js", "start.js"]  # the hunts page (build.html), in this order
 REPORT_CSS = ["top-cards.css", "sections.css", "roam-sides.css", "phone.css", "hunt.css", "voice.css", "load-screen.css", "debrief.css", "context.css"]  # src/report/
 REPORT_JS = ["banter.js", "ship-marks.js", "basics.js", "load-screen.js", "demo.js", "links.js", "pass.js", "kill-data.js", "zkill.js", "load.js", "build-fight.js", "numbers-hero.js", "kill-card.js", "trophies.js", "timeline.js", "bridge-ships-route.js", "share.js", "sides.js", "roam-map.js", "move-commentary.js", "sides-saved.js", "story.js", "minute-timeline.js", "views.js", "hunt.js", "debrief.js", "hunt-play.js", "voice-lines.js", "voice.js", "context.js", "page.js"]
@@ -154,6 +154,7 @@ def main():
                            ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c"),
         "CHANGELOG": safe_json(log),
         "SHIPS": json.dumps(json.load(open(os.path.join(ROOT, "data", "ships.json"), encoding="utf-8")), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c"),
+        "JSPACE": json.dumps(json.load(open(os.path.join(ROOT, "data", "jspace.json"), encoding="utf-8")), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c"),
         "CONFIG": safe_json(json.load(open(os.path.join(ROOT, "data", "config.json"), encoding="utf-8"))),
     }
     parts["CSS"] = parts["CSS"].replace("{{FONT_NORD}}", parts["FONT_NORD"]).replace("{{FONT_RUNIC}}", parts["FONT_RUNIC"]).replace("{{PHOENIX}}", parts["PHOENIX"])

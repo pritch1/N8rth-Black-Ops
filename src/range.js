@@ -123,6 +123,7 @@ function viewPads() {
 }
 function fitToRange() {
   const o = RG.origin; if (o < 0) return;
+  if (WH.on) whShow(false);
   finishAnims();
   let a = curX[o], b = a, c = curY[o], d = c;
   const add = (i) => { if (curX[i] < a) a = curX[i]; if (curX[i] > b) b = curX[i]; if (curY[i] < c) c = curY[i]; if (curY[i] > d) d = curY[i]; };

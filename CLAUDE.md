@@ -77,6 +77,7 @@ Live: relay `go.northblackops.com`, intel `intel.northblackops.com`. Test: `go-t
 The old addresses on `workers.dev` are still open for pages and Discord cards from before 28 Dec 2026, and no rule stands in front of them. Switching them off is the owner's choice; until then a flood can go around the rules.
 
 ## Things EVE taught us
+- Of a hole type EVE's own data knows the mass and the time; player lists have them wrong for a quarter of the types (30 Dec 2026). Statics and effects are in no EVE data: players gathered them.
 - Cloudflare refuses one of our workers asking another at its workers.dev address (404, `error code: 1042`; seen 26 Dec 2026). Use a private link (service binding), as the relay's `INTEL`.
 - Cloudflare puts an idle Durable Object to sleep after 10 s and its memory is lost. Rooms keep themselves awake (`KEEP_MS`).
 - EVE blocks a server that makes too many failed requests. Check IDs before asking, and count limits before the request.

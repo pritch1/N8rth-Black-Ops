@@ -15,7 +15,7 @@ const act = (p, rows) => ({ match: new RegExp('esi\\.evetech\\.net/universe/' + 
 const ACT = [act('system_jumps', [{ system_id: ID.Amamake, ship_jumps: 41 }, { system_id: ID.Jita, ship_jumps: 999 }]),
   act('system_kills', [{ system_id: ID.Amamake, ship_kills: 7, pod_kills: 3, npc_kills: 12 }])];
 const MOCKS = [LOGO_MOCK, PRICES_MOCK, ...ACT, { match: /(?:go|intel)\.northblackops\.com\/api\/v1\/intelligence|r2z2\.zkillboard\.com/, status: 503, headers: J, body: '{}' }, { match: /(?:go|intel)\.northblackops\.com\/api\/v1\/summary/, headers: J, body: { ok: true, killmails: [] } }, { match: /(?:go|intel)\.northblackops\.com\/api\/v1\/history/, headers: J, body: { history: [] } }, { match: /sovereignty\/map/, headers: J, body: [] }, { match: /(?:go|intel)\.northblackops\.com\/(api\/v1\/)?health/, headers: J, body: { ok: true, version: "0.16.0" } }]; /* M16: Settings checks the servers */ /* v0.15.1: PULSE reads the sov map to leave blue space out */ /* M11: opening the Kills window reads live killmails */
-const TOOLS = ['layers', 'kills', 'system', 'pin', 'settings'];
+const TOOLS = ['wh', 'layers', 'kills', 'system', 'pin', 'settings'];
 const settle = async (page) => { for (let n = 0; n < 100; n++) { if (await page.evaluate(() => __nbo.settled())) break; await sleep(50); } await sleep(120); };
 const goTo = async (page, name) => { await page.fill('#q', name); await page.press('#q', 'Enter'); await settle(page); };
 const at = async (page, name) => { const p = await page.evaluate((n) => __nbo.screen(__nbo.idx(n)), name), b = await page.locator('#stage').boundingBox(); return { x: p.x + b.x, y: p.y + b.y }; };
@@ -46,8 +46,8 @@ const inkCount = (page) => page.evaluate(() => { const c = document.getElementBy
   await page.click('[data-sub="range"]');
 
   console.log('The five map tools');
-  check('five tools in order (0.17.81)', (await page.$$eval('#tools .tool', (t) => t.map((x) => x.dataset.tool).join())) === TOOLS.join());
-  check('...with plain names and a picture each', (await page.$$eval('#tools .tool', (t) => t.map((x) => x.textContent.trim()).join())) === 'Map,Kills,System,Pins,Settings' && (await page.$$('#tools .tool svg')).length === 5);
+  check('six tools in order (0.17.81, WH 0.17.112)', (await page.$$eval('#tools .tool', (t) => t.map((x) => x.dataset.tool).join())) === TOOLS.join());
+  check('...with plain names and a picture each', (await page.$$eval('#tools .tool', (t) => t.map((x) => x.textContent.trim()).join())) === 'WH,Map,Kills,System,Pins,Settings' && (await page.$$('#tools .tool svg')).length === 6);
   await goTo(page, 'Amamake');
   const empty = await emptySpot(page);
   const mapClick = async () => { await page.mouse.click(empty.x, empty.y); await sleep(80); };

@@ -176,11 +176,11 @@ const bad = await W.default.fetch(new Request('https://x/api/v1/story?t0=' + (Ma
 const bj = await bad.json(); check('a server error does not echo its message', bad.status === 500 && !JSON.stringify(bj).includes('secret detail'), JSON.stringify(bj));
 { /* 0.17.6: corporation only (O-11) and the tighter read limit (S11) */
   const go = async (p, auth, ip) => { const r = await W.default.fetch(new Request('https://x' + p, { headers: { Origin: 'https://northblackops.com', ...(auth ? { Authorization: 'Bearer ' + auth } : {}), ...(ip ? { 'CF-Connecting-IP': ip } : {}) } }), env); return { s: r.status, j: await r.json(), h: r.headers }; };
-  const n = Math.floor(Date.now() / 1000), full = (k) => '/api/v1/ours/full?from=' + (n - 7200 - k * 60) + '&to=' + (n - 3600 - k * 60), locked = ['summary', 'intelligence', 'esi', 'history', 'ours?days=3', 'kills'];
+  const n = Math.floor(Date.now() / 1000), full = (k) => '/api/v1/ours/full?from=' + (n - 7200 - k * 60) + '&to=' + (n - 3600 - k * 60), locked = ['summary', 'intelligence', 'esi', 'history', 'ours?days=3', 'kills', 'holes'];
   const st = async (auth) => { const o = []; for (const p of locked) o.push((await go('/api/v1/' + p, auth)).s); return o.join(); };
-  check('no login: every feed but the shared reports answers 401', await st() === '401,401,401,401,401,401');
-  check('a pilot of another corporation: 403 not_corp', await st(await login(2)) === '403,403,403,403,403,403' && (await go('/api/v1/summary', await login(2))).j.error === 'not_corp');
-  check('a corporation pilot reads them all', await st(await login(1)) === '200,200,200,200,200,200');
+  check('no login: every feed but the shared reports answers 401', await st() === '401,401,401,401,401,401,401');
+  check('a pilot of another corporation: 403 not_corp', await st(await login(2)) === '403,403,403,403,403,403,403' && (await go('/api/v1/summary', await login(2))).j.error === 'not_corp');
+  check('a corporation pilot reads them all', await st(await login(1)) === '200,200,200,200,200,200,200');
   check('a login signed by someone else, expired, for another app or garbage: 401', (await go('/api/v1/summary', await login(1, { key: evil }))).s === 401 && (await go('/api/v1/summary', await login(1, { exp: -120 }))).s === 401 && (await go('/api/v1/summary', await login(1, { app: 'someoneelse' }))).s === 401 && (await go('/api/v1/summary', 'a.b.c')).s === 401);
   let x = await go('/api/v1/summary', await login(1));
   check('locked answers may not be kept by a shared cache; the refusal can be read by our page', /^private/.test(x.h.get('cache-control')) && (await go('/api/v1/summary')).h.get('access-control-allow-origin') === 'https://northblackops.com');
@@ -328,5 +328,18 @@ const bj = await bad.json(); check('a server error does not echo its message', b
     { const F0 = global.fetch; sq.prepare("INSERT OR REPLACE INTO collector_state VALUES('track_alliance','0',1)").run(); W.trackMemo.at = 0; feed.clear(); sq.prepare("INSERT OR REPLACE INTO collector_state VALUES('r2z2_sequence','950000',1)").run(); sq.prepare("INSERT OR REPLACE INTO collector_state VALUES('r2z2_backlog','[]',1)").run();
       const big = km(990001, 30002537, Array.from({ length: 600 }, (_, i) => 5000 + i), 55); big.killmail.attackers.push({ character_id: 1, corporation_id: C, damage_done: 0 }); feed.set(950001, esiShape(big)); feed.set(950002, esiShape(km(990002, 30002537, [5], 0))); await W.collect(DB, Math.floor(Date.now() / 60000), { DB }, { gap: 0 });
       const d = JSON.parse((sq.prepare('SELECT data v FROM our_kill WHERE id=990001').get() || { v: '{}' }).v); check('in no alliance, and one of ours last of 601 attackers: the kill is still ours', d.n === 601 && d.a.length === 500 && d.a[0][1] === C && !has(990002)); global.fetch = F0; } }
+}
+{ /* 0.17.24: open Thera and Turnur holes */
+  const H = await import('./holes.js'), T = Date.now(), get = () => JSON.parse(sq.prepare("SELECT value v FROM collector_state WHERE key='holes'").get().v), F0 = global.fetch, dn = Date.now;
+  const raw = (o = {}) => ({ id: '1', signature_type: 'wormhole', wh_type: 'V898', max_ship_size: 'xlarge', expires_at: new Date(T + 3 * 3600000).toISOString(), out_system_id: 31000005, out_signature: 'JGG-365', in_system_id: 30005224, in_signature: 'GVB-240', created_by_name: 'A Scout', ...o });
+  const l = H.readHoles([raw(), raw({ out_system_id: 30002086, wh_type: null, in_signature: '<b>x</b>', max_ship_size: 'huge' }), raw({ expires_at: new Date(T - 1000).toISOString() }), raw({ expires_at: 'soon' }), raw({ in_system_id: null }), raw({ in_system_id: 32000001 }), raw({ out_system_id: 30000142 }), raw({ signature_type: 'combat' }), null, 'x'], T);
+  check('holes: kept as numbers and codes; closed, half-known, foreign and spoilt ones are left out', JSON.stringify(l) === JSON.stringify([[31000005, 'V898', 'JGG-365', 30005224, 'GVB-240', T + 3 * 3600000 - T % 1, 'x'], [30002086, '', 'JGG-365', 30005224, '', T + 3 * 3600000, '']]), JSON.stringify(l));
+  let asked = 0, mode = 'ok', agent = ''; global.fetch = async (u, o) => { if (!String(u).startsWith('https://api.eve-scout.com/')) return F0(u, o); asked++; agent = o.headers['User-Agent']; if (mode === 'down') throw new Error('no answer'); if (mode === '500') return new Response('', { status: 500 }); if (mode === 'html') return new Response('<html>'); return new Response(JSON.stringify([raw()])); };
+  const at = async (ms) => { Date.now = () => T + ms; try { return await H.holes(env); } finally { Date.now = dn; } };
+  sq.prepare("DELETE FROM collector_state WHERE key='holes'").run(); mode = 'down'; let v = await at(0); check('never read and out of reach: an empty list that says so', v.at === 0 && v.holes.length === 0 && asked === 1); await at(30000); check('...and not asked again within a minute', asked === 1);
+  mode = 'ok'; v = await at(61000); check('a minute later it is read, once, by our name', v.at === T + 61000 && v.holes.length === 1 && asked === 2 && /NORTH-BLACK-OPS/.test(agent)); await at(200000); await at(360000); check('five minutes long nobody asks EVE-Scout again', asked === 2);
+  for (const m of ['500', 'html', 'down']) { mode = m; sq.prepare("UPDATE collector_state SET value=json_remove(value,'$.tried') WHERE key='holes'").run(); v = await at(400000); check('EVE-Scout answers ' + m + ': the last list stays, with its own time', v.at === T + 61000 && v.holes.length === 1 && get().tried === T + 400000); }
+  v = await at(3 * 3600000 + 5000); check('a hole whose time is up is not told any more, also from an old list', v.holes.length === 0 && get().holes.length === 1);
+  check('no names of scouts are kept', !/Scout/.test(JSON.stringify(get()))); global.fetch = F0;
 }
 console.log('\n' + pass + ' passed, ' + fails + ' failed'); process.exit(fails ? 1 : 0);

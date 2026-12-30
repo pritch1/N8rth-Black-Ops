@@ -45,6 +45,7 @@ function renderAgo() {
 }
 function whereText() {
   if (LG.loc.sys >= 0) { const i = LG.loc.sys; return sName[i] + ' · ' + REGIONS[sReg[i]] + ' · ' + secText(sSec[i]); }
+  if (whHere()) return whHere().n + ' · wormhole space, ' + whHere().cls;
   if (LG.loc.kind === 'wh') return 'Wormhole space (not on this map)';
   if (LG.loc.kind === 'abyss') return 'Abyssal space (not on this map)';
   if (LG.loc.kind === 'other') return 'Not on this map';
@@ -73,10 +74,10 @@ function renderAcct() {
   if (inn) { meEl.who.textContent = LG.name; meEl.where.textContent = whereText(); renderAgo(); }
   /* map-side bits */
   meEl.fab.hidden = !inn;
-  meEl.fab.classList.toggle('nofix', LG.loc.sys < 0);
+  meEl.fab.classList.toggle('nofix', LG.loc.sys < 0 && !whHere());
   meEl.followRow.hidden = !inn; meEl.follow.checked = LG.follow;
   renderPerms(); renderShipFollow();
-  if (meEl.lastState !== LG.state + LG.verified) { meEl.lastState = LG.state + LG.verified; renderHunters(); renderIntel(); huLoginChanged(); if (LG.state !== 'in') lcOff(); if (LG.state === 'in') { shLoad(); chResume(); } else if (SH.loaded || SH.gen !== -1) { SH.loaded = false; SH.gen = -1; SH.admin = false; shApply(); } renderStatus(); } /* 0.17.16: Admin parts of Settings follow the login */ /* v0.15.1: HUNTERS showed "log in first" (fields locked) after you had logged in */
+  if (meEl.lastState !== LG.state + LG.verified) { meEl.lastState = LG.state + LG.verified; renderHunters(); renderIntel(); huLoginChanged(); if (LG.state !== 'in') { lcOff(); hoStop(); } if (LG.state === 'in') { shLoad(); chResume(); } else if (SH.loaded || SH.gen !== -1) { SH.loaded = false; SH.gen = -1; SH.admin = false; shApply(); } renderStatus(); } /* 0.17.16: Admin parts of Settings follow the login */ /* v0.15.1: HUNTERS showed "log in first" (fields locked) after you had logged in */
   if (!inn) { meHide(); meEl.fab.classList.remove('pulse'); LG.off = false; }
   landSync(); renderShell();
   invalidateFx();
@@ -98,10 +99,12 @@ function renderPerms() {
 /* ---------- Back to my location ---------- */
 function locateMe() {
   if (LG.state !== 'in') return;
+  if (whHere()) { whPick(whHere().id); mePulses.push(performance.now()); return; }
   if (LG.loc.sys < 0) {
     flash(LG.loc.kind === 'none' ? (LG.msg && LG.msg.src === 'poll' ? LG.msg.text : 'Still waiting for your location from EVE.') : (LG.msg ? LG.msg.text : 'Your location is not on this map.'));
     return;
   }
+  if (WH.on) whShow(false);
   const i = LG.loc.sys;
   finishAnims(); hideTip(); M.hover = -1; M.fitted = false;
   const { padL, padB } = viewPads(), sc = clamp(Math.max(M.scale, 60), M.minScale, 200);
@@ -126,8 +129,9 @@ function setOff(off) {
 }
 function drawMe(now) {
   while (mePulses.length && now - mePulses[0] > 3600) mePulses.shift();
-  if (LG.state !== 'in' || LG.loc.sys < 0) { meHide(); setOff(false); return; }
-  const i = LG.loc.sys, x = toScreenX(curX[i]), y = toScreenY(curY[i]), v = { l: 0, t: 0, r: M.W, b: M.H }, p = viewPads();
+  const h = whHere(), i = WH.on ? -2 : LG.loc.sys; /* -2: your place on the map of wormhole space */
+  if (LG.state !== 'in' || (WH.on ? !h : i < 0)) { meHide(); setOff(false); return; }
+  const x = toScreenX(WH.on ? h.x : curX[i]), y = toScreenY(WH.on ? h.y : curY[i]), v = { l: 0, t: 0, r: M.W, b: M.H }, p = viewPads();
   v.l = p.padL; v.b = M.H - p.padB;
   const on = x >= v.l + 6 && x <= v.r - 6 && y >= v.t + 6 && y <= v.b - 6;
   setOff(!on);

@@ -1,4 +1,4 @@
-/* offers: tipOpen, showTip, hideTip, maskField, flash, updateModeUi, bindUi */
+/* offers: tipOpen, showTip, showTipText, hideTip, maskField, flash, updateModeUi, bindUi */
 /* ui: header, search, tooltip, version history (M1) */
 const tip = $('tip'), msgEl = $('msg'), qEl = $('q');
 const tipOpen = () => tipSticky;
@@ -9,7 +9,7 @@ function showTip(i, x, y, sticky) {
   const ta = tip.querySelector('.ta'); ta.hidden = !tipSticky || (RG.origin === i && TG.t !== i);
   $('tipOrigin').hidden = RG.origin === i; $('tipTarget').hidden = RG.origin === i; $('tipTarget').textContent = TG.t === i ? 'Clear target' : 'Set as target';
   tip.querySelector('.tn').textContent = sName[i];
-  tip.querySelector('.tr').textContent = REGIONS[sReg[i]];
+  tip.querySelector('.tr').textContent = REGIONS[sReg[i]]; tip.querySelector('.ts').hidden = false;
   tip.querySelector('.ts i').style.background = SEC_COLORS[sBand[i]];
   tip.querySelector('.ts span').textContent = 'Security ' + secText(sSec[i]) + ' · ' + secClass(sSec[i]);
   const td = tip.querySelector('.td'), tf = tip.querySelector('.tf');
@@ -21,6 +21,14 @@ function showTip(i, x, y, sticky) {
     td.hidden = false;
   } else td.hidden = true;
   const w8 = dangerOf(i), wl = tip.querySelector('.tw'); wl.hidden = !w8; wl.textContent = w8 ? FLAG_NAME[w8.type] + ' · ' + w8.text : '';
+  const hl = hoLine(DATA.systems[i][0]), th = tip.querySelector('.th'); th.hidden = !hl; th.textContent = hl; $('tipHole').hidden = !hl; if (hl && tipSticky) ta.hidden = false; /* 0.17.112 */
+  tipPlace(x, y, sticky);
+}
+function showTipText(name, line, more, x, y) { /* the same card with other words: a system of wormhole space */
+  tipSticky = false; tip.classList.remove('sticky'); tip.dataset.i = -1; for (const c of ['.ta', '.ts', '.tf', '.tw', '.th']) tip.querySelector(c).hidden = true;
+  tip.querySelector('.tn').textContent = name; tip.querySelector('.tr').textContent = line; const td = tip.querySelector('.td'); td.textContent = more; td.hidden = !more; tipPlace(x, y, false); stage.classList.add('over');
+}
+function tipPlace(x, y, sticky) {
   tip.hidden = false;
   const w = tip.offsetWidth, h = tip.offsetHeight;
   let tx = sticky ? x - w / 2 : x + 14, ty = sticky ? y - h - 14 : y + 16;
@@ -50,7 +58,7 @@ function updateModeUi() {
   const is2d = M.mode === '2d';
   $('m2d').setAttribute('aria-pressed', String(is2d));
   $('m3d').setAttribute('aria-pressed', String(!is2d));
-  $('note').textContent = is2d ? '2D schematic · layout is not to scale' : 'True space · real positions seen from above';
+  $('note').textContent = WH.on ? 'Wormhole space · real positions, no gates' : is2d ? '2D schematic · layout is not to scale' : 'True space · real positions seen from above';
   renderLegend();
 }
 
@@ -59,9 +67,11 @@ function goTo(i) {
   hideTip(); M.hover = -1;
   focusSystem(i);
 }
+function goToHole(j) { qEl.value = j.n; hideTip(); qEl.blur(); whPick(j.id); }
 function searchFromInput() {
   const text = qEl.value;
   if (!text.trim()) return;
+  const j = whExact(text) || (/^j?\d{3,6}$/i.test(text.trim()) && whMatches(text, 1)[0]); if (j) { goToHole(j); return; } /* 0.17.112 */
   const i = findSystem(text);
   if (i < 0) { flash('No system found for "' + text.trim() + '"'); return; }
   goTo(i);
@@ -98,7 +108,7 @@ function bindUi() {
   qEl.addEventListener('input', (e) => {
     if (e.inputType && e.inputType !== 'insertReplacementText') return;
     const i = nameIdx.get(qEl.value.trim().toLowerCase());
-    if (i !== undefined) { goTo(i); qEl.blur(); }
+    if (i !== undefined) { goTo(i); qEl.blur(); } else { const j = whExact(qEl.value); if (j) goToHole(j); }
   });
   /* system card: stop pointer events reaching the map so its button gets a normal click */
   tip.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -107,14 +117,15 @@ function bindUi() {
     const i = +tip.dataset.i; hideTip(); M.hover = -1;
     setOrigin(i, 'pick'); invalidateFx();
   });
+  $('tipHole').addEventListener('click', () => { const i = +tip.dataset.i; hideTip(); M.hover = -1; whPick(DATA.systems[i][0]); });
   $('tipTarget').addEventListener('click', () => {
     const i = +tip.dataset.i; hideTip(); M.hover = -1;
     setTarget(TG.t === i ? -1 : i, 'card'); invalidateFx();
   });
   $('m2d').addEventListener('click', () => setMode('2d'));
   $('m3d').addEventListener('click', () => setMode('3d'));
-  const goHome = () => { hideTip(); clearMarker(); fitView(true); };
-  $('fitBtn').addEventListener('click', goHome);
+  const goFit = () => { hideTip(); clearMarker(); fitView(true); }, goHome = () => { if (WH.on) whShow(false); goFit(); };
+  $('fitBtn').addEventListener('click', goFit);
   $('homeBtn').addEventListener('click', goHome);
   /* The Northerners logo comes from CCP's image server; if it cannot load, the small route icon is shown instead */
   const logo = $('logo'), logoFail = () => $('homeBtn').classList.add('nologo');

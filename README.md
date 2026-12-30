@@ -32,6 +32,8 @@ It is one HTML file (`index.html`). The map works on its own; login and the two 
 3. Sharing is now **ON**. Press **Share my location** to switch it **OFF**.
 4. **Switch to OFF (or log out) before you close the page.** Closing the page alone leaves your last position in the room.
 
+- **Wormholes (WH):** the map of all 2,604 wormhole systems opens by itself when you fly into one (switch in the WH window). Per system: class, effect, where the statics lead, which ships fit, how long a hole lasts, how much mass it takes and how to close it. Open Thera and Turnur holes, found by [EVE-Scout](https://www.eve-scout.com/) (Signal Cartel), show on both maps; switch them off or choose Pulse, Ring or Dot in the WH window. The data and its sources: `tools/mkjspace.py`, `data/NOTICE-jspace.txt`.
+
 ### EVE permissions
 
 Each extra permission must be ticked on the EVE app first. Then tick it in the login box and log in again.

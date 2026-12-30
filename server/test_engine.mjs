@@ -26,6 +26,7 @@ async function eve(request) { /* everything the servers ask outside comes here: 
   if (/characters\/\d+\/fleet\//.test(u)) { if (S.slow) { S.asked = true; await wait(S.slow); } return S.fleet ? Response.json({ fleet_id: 900, fleet_boss_id: 2 }) : new Response('', { status: 404 }); }
   if (/characters\/\d+\/online\//.test(u)) return Response.json({ online: true });
   if (/characters\/\d+\/location\//.test(u)) return Response.json({ solar_system_id: 30000142 });
+  if (u.startsWith('https://api.eve-scout.com/')) return Response.json([{ signature_type: 'wormhole', wh_type: 'E587', max_ship_size: 'xlarge', expires_at: new Date(Date.now() + 7200000).toISOString(), out_system_id: 31000005, out_signature: 'ABC-123', in_system_id: 30000142, in_signature: 'DEF-456' }]);
   if (/autopilot\/waypoint/.test(u)) return new Response(null, { status: 204 });
   return new Response('', { status: 404 });
 }
@@ -74,6 +75,7 @@ try {
     check('a recording of the report read aloud goes in and comes out, in pieces too', a.status === 200 && b.status === 200 && (await c.json()).voices.friday.s === 9 && d.status === 206 && (await d.arrayBuffer()).byteLength === 2, [a.status, b.status, c.status, d.status].join()); }
   { const n = Math.floor(Date.now() / 1000) - 5000, u = '/api/v1/story?t0=' + n + '&t1=' + (n + 900) + '&sys=30000207', send = (tok) => mf.dispatchFetch('https://server.example/api/v1/story', { method: 'POST', headers: { 'X-To': 'intel', ...(tok ? { Authorization: 'Bearer ' + tok } : {}) }, body: JSON.stringify({ t0: n, t1: n + 900, sys: [30000207], kind: 'vigil', who: 'correspondent', text: 'For a friend of ours.' }) }).then((x) => x.status);
     const no = await send(''), out0 = await send(T.out), yes = await send(T.pilot); r = await ask('intel', u); check('context for a report: on the real engine only a pilot of ours may send it, and it is kept', no === 401 && out0 === 403 && yes === 200 && r.s === 200 && r.j.asked === true && r.j.story === null, [no, out0, yes, say(r)].join(' ')); }
+  r = await ask('intel', '/api/v1/holes', T.pilot); check('0.17.24: open holes: the real engine reads them outside, once, and keeps them', r.s === 200 && r.j.holes.length === 1 && r.j.holes[0][3] === 30000142 && (await ask('intel', '/api/v1/holes', T.admin)).s === 200 && out.filter((u) => u.includes('eve-scout')).length === 1, say(r)); r = await ask('intel', '/api/v1/holes', T.out); check('...another corporation does not get them', r.s === 403, say(r));
   r = await ask('intel', '/api/v1/summary', T.pilot); check('a pilot of the corporation may read the intel', r.s === 200, say(r));
   await db.exec('CREATE TABLE our_kill (id INTEGER PRIMARY KEY, t INTEGER NOT NULL, sys INTEGER NOT NULL, isk REAL NOT NULL, loss INTEGER NOT NULL, data TEXT NOT NULL)');
   for (const [id, loss, corp] of [[1, 0, 98335809], [2, 0, 5], [3, 1, 98335809]]) await db.prepare('INSERT INTO our_kill VALUES(?,?,?,?,?,?)').bind(id, Math.floor(Date.now() / 1000) - 3600, 30002537, 5e9, loss, JSON.stringify({ v: [1, loss ? corp : 77, 99, 11567, 0], a: [[2, loss ? 77 : corp, 99, 587, 1, 1]] })).run();
@@ -101,6 +103,6 @@ try {
   r = await ask('intel', '/api/v1/summary', T.pilot); check('...the intel server says the same', r.s === 503, say(r));
   await wait(3000); S.keys = true;
   r = await ask('relay', '/r/n8rth/sync', T.pilot, {}); check('...and when CCP is back, the FC\'s fleet key is still there', r.s === 200 && r.j.fk.mine === true, say(r));
-  check('the servers asked only the pretend EVE', out.length > 0 && out.every((u) => /^https:\/\/(login\.eveonline\.com|esi\.evetech\.net)\//.test(u)), [...new Set(out)].join(' '));
+  check('the servers asked only EVE and EVE-Scout (pretend ones)', out.length > 0 && out.every((u) => /^https:\/\/(login\.eveonline\.com|esi\.evetech\.net|api\.eve-scout\.com)\//.test(u)), [...new Set(out)].join(' '));
 } finally { await mf.dispose(); fs.rmSync(STORE, { recursive: true, force: true }); }
 console.log('\n' + pass + ' passed, ' + fails + ' failed'); process.exit(fails ? 1 : 0);
