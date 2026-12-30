@@ -42,3 +42,6 @@ recordings). Open to anyone with the report, like /ours/full; putting one in nee
   /ours/full answers for any time; for a window older than 90 days "alliance" is the one our corporation was in then. Of a fight with over 500 attackers ours are kept first.
 - 0.17.24: /api/v1/holes, the open Thera and Turnur holes, for pilots of the corporation. EVE-Scout's public list is read when a map asks and ours is 5 minutes old
   (no timer, so the test copy has it too), kept as one row "holes". Cannot be read: the last list stays, with its time.
+- 0.17.25: for the ROAM view of the map. /api/v1/capitals (Hunters, FCs and Admins; the room that keeps the roles is asked through ROOMS): pilots, and EVE's own capitals, who
+  killed somebody with a capital ship, in gangs of up to 15, without our own; one row of text a day in the new table cap_day, 90 days. Schema 4 adds only that table.
+  /api/v1/recent: every kill of the last 70 minutes. /api/v1/hours: EVE's numbers of this hour and the last; with ?sys= the last 48 of one system.

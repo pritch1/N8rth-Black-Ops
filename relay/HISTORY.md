@@ -146,3 +146,5 @@ What each part does and why. Newest rules win over older lines.
   Going back to 0.17.33 or older: room alerts stop until an Admin saves the webhook again.
   Asks the intel server by its new name, intel.northblackops.com. Limits per address count an IPv6 block (/64) as one (server/asker.js). No other site may
   show the Discord card page inside its own.
+- 0.17.35: the role table has a row for Hunter ("capitals", used by the intel server only). The answer other rooms get about the roles now names the owner too, so that
+  the intel server can ask it through its private link. Nothing else changes. Must go up before or together with intel 0.17.25.

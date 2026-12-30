@@ -3,6 +3,7 @@
 import { createRequire } from 'node:module';
 import { ROLES } from './access.js';
 import W from '../worker/index.js';
+import { roleMemo } from '../worker/lock.js';
 const { e2e } = createRequire(import.meta.url)('../tools/e2e.js');
 let pass = 0, fails = 0; const check = (n, ok, d = '') => { console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (d ? '  (' + d + ')' : '')); ok ? pass++ : fails++; };
 const OWN = 1086224349, OURS = 98335809, ALLY = 99010468, WHERE = { 9: [555, 1], 8: [555, 1], 7: [556, ALLY], 6: [557, ALLY] }; /* the rest fly for the corporation */
@@ -14,7 +15,7 @@ const ask = async (id, path, body, key) => { const r = await relay(new Request('
 
 /* the intel server */
 const db = { prepare: () => ({ bind() { return this; }, first: async () => null, all: async () => ({ results: [] }), run: async () => ({ meta: {} }) }), batch: async () => [] };
-const intel = async (id, path) => (await W.fetch(new Request('https://intel.example' + path, { headers: { Authorization: 'Bearer ' + T[id] } }), { DB: db, CLIENT_IDS: env.CLIENT_IDS, ...(env.MEMBER_ALLIANCES ? { MEMBER_ALLIANCES: env.MEMBER_ALLIANCES } : {}) })).status === 200;
+const intel = async (id, path) => { roleMemo.at = 0; return (await W.fetch(new Request('https://intel.example' + path, { headers: { Authorization: 'Bearer ' + T[id] } }), { DB: db, ROOMS: env.ROOMS, CLIENT_IDS: env.CLIENT_IDS, ...(env.MEMBER_ALLIANCES ? { MEMBER_ALLIANCES: env.MEMBER_ALLIANCES } : {}) })).status === 200; };
 
 /* the scene: roles given by the owner through the real "Users and roles", two pilots in the home room, a private room with a key */
 const setup = [];
@@ -31,6 +32,7 @@ const PROBE = {
   bridges: async (id) => /Jita/.test(((await ask(id, '/shared')).j || {}).ansi || ''),
   intel: (id) => intel(id, '/api/v1/summary'),
   fights: async (id) => { const a = await intel(id, '/api/v1/ours?days=1'), b = await intel(id, '/api/v1/ours/classes'), c = await intel(id, '/api/v1/ours/kills?ships=11567&from=1&to=' + Math.floor(Date.now() / 1000)); return a === b && b === c ? a : 'differs: ' + a + ' ' + b; },
+  capitals: (id) => intel(id, '/api/v1/capitals'),
   'see.all': async (id) => names(await ask(id, '/r/n8rth/roster')).includes(11),
   'see.hidden': async (id) => names(await ask(id, '/r/n8rth/roster?force=1')).includes(10),
   'op.set': async (id) => ok(await ask(id, '/r/n8rth/op', { target: 30000142, route: [] })),
@@ -48,10 +50,10 @@ const PROBE = {
   'locator.alerts': async (id) => { const r = await ask(id, '/loc'); return ok(r) && Array.isArray(r.j.alerts); },
   owner: async (id) => { const a = ok(await ask(id, '/shared', { ansi: 'Jita » Perimeter', harb: [] })), b = (await ask(id, '/feedback')).s === 200, c = (await ask(id, '/card')).s === 200; return a && b && c ? true : a || b || c ? 'PARTLY' : false; },
 };
-const BASE = 'home bridges intel fights', LEAD = BASE + ' see.all op.set fleet.run fleet.key report.save alert.send send.out users.read roles.hunter', BOSS = LEAD + ' see.hidden room.admin roles.staff';
+const BASE = 'home bridges intel fights', LEAD = BASE + ' capitals see.all op.set fleet.run fleet.key report.save alert.send send.out users.read roles.hunter', BOSS = LEAD + ' see.hidden room.admin roles.staff';
 const EXPECT = [
   ['a pilot of another corporation', 9, ''], ['a former FC, Admin and Locator who left the corporation', 8, ''], ['a pilot of the alliance (not open to them today)', 6, ''], ['an alliance pilot who was given FC (not open today)', 7, ''],
-  ['a pilot of the corporation', 1, BASE], ['a hunter', 2, BASE], ['a Locator', 5, BASE + ' locator'],
+  ['a pilot of the corporation', 1, BASE], ['a hunter', 2, BASE + ' capitals'], ['a Locator', 5, BASE + ' locator'],
   ['an FC', 3, LEAD], ['an Admin', 4, BOSS], ['the owner', OWN, BOSS + ' roles.locator locator locator.alerts owner'],
 ];
 async function run(list) {

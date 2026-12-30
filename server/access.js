@@ -15,16 +15,18 @@
      fleet.key       let the server read their EVE fleet           report.save    save a battle report
      alert.send      send room alerts to Discord                   room.admin     audit trail, Discord address and alerts
      users.read      the list "Users and roles"                    roles.hunter   give Hunter and "approved"
+     capitals        pilots who kill with capital ships, on the intel server
      roles.staff     give FC and Admin                             roles.locator  give Locator
      send.out        give hunters and trouble makers a destination
      locator         the Locator section                           locator.alerts its alerts (with "locator")
      owner           the page's own upkeep: write bridges, feedback, card pictures, Locator Discord
    What hunters and trouble makers see of each other is not here: see sees() in the relay. */
-const FC = ["see.all", "op.set", "fleet.run", "fleet.key", "report.save", "alert.send", "send.out", "users.read", "roles.hunter", "locator.alerts"];
+const FC = ["see.all", "op.set", "fleet.run", "fleet.key", "report.save", "alert.send", "send.out", "users.read", "roles.hunter", "locator.alerts", "capitals"];
 const ADMIN = [...FC, "see.hidden", "room.admin", "roles.staff"];
 export const ROLES = {
   member: { fits: "corp", can: ["home", "bridges", "intel", "fights"] },
   ally: { fits: "alliance", can: ["home"] }, /* nobody today: MEMBER_ALLIANCES is not set. Agree this row with the owner before setting it */
+  hunter: { fits: "given", list: "hunters", can: ["capitals"] }, /* 0.17.25 of the intel server. Whom a hunter sees on the map is not here: sees() */
   fc: { fits: "given", list: "fcs", can: FC },
   admin: { fits: "given", list: "admins", can: ADMIN },
   locator: { fits: "given", list: "locators", can: ["locator"] },

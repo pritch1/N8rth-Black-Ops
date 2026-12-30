@@ -60,7 +60,7 @@ class Core {
     if (path === "side-get" || path === "side-put") return this.sideStore(request, path); /* 0.17.32: only in "__sides" */
     if (path === "loc" || path.startsWith("loc-")) return this.locatorStore(request, path); /* 0.17.20: only in "__locator" */
     if (path === "seen-list") return this.out({ ok: true, ...(await this.seenList()) }); /* only asked by roles() above, after N8RTH said yes */
-    if (path === "role-snap") { await this.load(); return this.out(this.roles()); } /* 0.17.19: only asked by other rooms (syncRoles), never from outside */
+    if (path === "role-snap") { await this.load(); return this.out({ ...this.roles(), owners: this.ownerIds() }); } /* 0.17.19: only asked by other rooms (syncRoles), never from outside. 0.17.35: and by our intel server, through its private link */
     this.keepAwake();
     let who; try { who = JSON.parse(request.headers.get("X-NBO-Who") || "null"); } catch (_) { who = null; }
     if (!who || !who.id) return this.out({ error: "not_found" }, 404);

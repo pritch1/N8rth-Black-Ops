@@ -1,9 +1,9 @@
 /* Local test: worker against an in-memory SQLite that mimics D1, with mocked R2Z2 and ESI. Counts rows read/written roughly via changes. */
 import { DatabaseSync } from 'node:sqlite';
 import main from './index.js';
-import * as api from './api.js'; import * as cronJs from './cron.js'; import * as feed0 from './feed.js'; import * as hourly from './hourly.js'; import * as intel0 from './intel.js'; import * as lock from './lock.js'; import * as store from './store.js';
+import * as api from './api.js'; import * as caps from './capitals.js'; import * as cronJs from './cron.js'; import * as feed0 from './feed.js'; import * as hourly from './hourly.js'; import * as intel0 from './intel.js'; import * as lock from './lock.js'; import * as store from './store.js';
 import { whereCache } from '../server/eve.js';
-const W = { ...api, ...cronJs, ...feed0, ...hourly, ...intel0, ...lock, ...store, default: main, corpCache: whereCache };
+const W = { ...api, ...caps, ...cronJs, ...feed0, ...hourly, ...intel0, ...lock, ...store, default: main, corpCache: whereCache };
 const sq = new DatabaseSync(':memory:');
 sq.exec("CREATE TABLE collector_state(key TEXT PRIMARY KEY, value TEXT, updated_at INTEGER); CREATE TABLE killmails(killmail_id INTEGER PRIMARY KEY, raw_json TEXT); INSERT INTO killmails VALUES(1,'old');");
 let stmts = 0;
@@ -41,7 +41,7 @@ global.fetch = async (u, opt = {}) => {
 /* the after-action window rounds up to 10 minutes, so a clock minute ending in 9 would leave out the next-minute row */
 const nowM = Math.floor(Date.now() / 60000), minute = nowM % 10 === 9 ? nowM - 1 : nowM;
 await W.migrate(DB);
-check('migration creates kill_min, our_kill and sets schema 3, old table untouched', sq.prepare("SELECT value FROM collector_state WHERE key='schema'").get().value === '3' && !!sq.prepare("SELECT name FROM sqlite_master WHERE name='our_kill'").get() && sq.prepare('SELECT COUNT(*) n FROM killmails').get().n === 1);
+check('migration creates kill_min, our_kill and sets schema 4, old table untouched', sq.prepare("SELECT value FROM collector_state WHERE key='schema'").get().value === '4' && !!sq.prepare("SELECT name FROM sqlite_master WHERE name='our_kill'").get() && sq.prepare('SELECT COUNT(*) n FROM killmails').get().n === 1);
 check('migration runs once', (await W.migrate(DB)) === false);
 edge = 1000 + 5; /* pointer says 1005; collector starts 5 behind = 1000 */
 const r = await W.collect(DB, minute);
@@ -341,5 +341,40 @@ const bj = await bad.json(); check('a server error does not echo its message', b
   for (const m of ['500', 'html', 'down']) { mode = m; sq.prepare("UPDATE collector_state SET value=json_remove(value,'$.tried') WHERE key='holes'").run(); v = await at(400000); check('EVE-Scout answers ' + m + ': the last list stays, with its own time', v.at === T + 61000 && v.holes.length === 1 && get().tried === T + 400000); }
   v = await at(3 * 3600000 + 5000); check('a hole whose time is up is not told any more, also from an old list', v.holes.length === 0 && get().holes.length === 1);
   check('no names of scouts are kept', !/Scout/.test(JSON.stringify(get()))); global.fetch = F0;
+}
+{ /* 0.17.25: pilots who kill with capitals; every kill of the last hour; EVE's numbers by the hour */
+  const fs = await import('node:fs'), S = JSON.parse(fs.readFileSync(new URL('../data/ships.json', import.meta.url))), KIND = new Set(['Carrier', 'Dreadnought', 'Lancer Dreadnought', 'Force Auxiliary', 'Supercarrier', 'Titan']);
+  const want = S.ships.filter((s) => KIND.has(S.groups[s[3]])).map((s) => s[0]).sort((a, b) => a - b);
+  check('the capital ships are those of data/ships.json', JSON.stringify([...W.CAPS].sort((a, b) => a - b)) === JSON.stringify(want), want.filter((x) => !W.CAPS.has(x)).join() + ' / ' + [...W.CAPS].filter((x) => !want.includes(x)).join());
+  const T0 = Math.floor(Date.now() / 1000) - 600, doc = (id, att, o = {}) => ({ zkb: { totalValue: 312.44e6 }, esi: { killmail_id: id, killmail_time: new Date((o.t || T0) * 1000).toISOString(), solar_system_id: 30004046, victim: { character_id: o.vc ?? 500, ship_type_id: o.ship || 22430 }, attackers: att } });
+  const A = (c, ship, corp = 5, ally = 55) => ({ ...(c ? { character_id: c, corporation_id: corp, alliance_id: ally } : {}), ship_type_id: ship }), own = { corp: 98335809, ally: 99 };
+  check('a pilot alone in a dreadnought', JSON.stringify(W.capRows(doc(1, [A(7, 19722)]), own)) === JSON.stringify([[1, T0, 30004046, 7, 19722, 22430, 312.4, 1, 5, 55]]), JSON.stringify(W.capRows(doc(1, [A(7, 19722)]), own)));
+  check('...of a gang only those in capitals, with the size of the gang', JSON.stringify(W.capRows(doc(2, [A(7, 19722), A(8, 587), A(9, 23911), A(0, 19722)]), own).map((r) => [r[3], r[4], r[7]])) === '[[7,19722,3],[9,23911,3]]');
+  check('...not from 16 pilots on, not our own, not a structure or a pod', !W.capRows(doc(3, Array.from({ length: 16 }, (_, i) => A(10 + i, 19722))), own).length && W.capRows(doc(3, Array.from({ length: 15 }, (_, i) => A(10 + i, 19722))), own).length === 15 && !W.capRows(doc(4, [A(7, 19722, 98335809)]), own).length && !W.capRows(doc(4, [A(7, 19722, 5, 99)]), own).length && !W.capRows(doc(5, [A(7, 19722)], { vc: 0 }), own).length && !W.capRows(doc(6, [A(7, 19722)], { ship: 670 }), own).length);
+  check("EVE's own dreadnought: no pilot (0), once", JSON.stringify(W.capRows(doc(7, [A(0, 87244), A(0, 87244), A(0, 24690)]), own)) === JSON.stringify([[7, T0, 30004046, 0, 87244, 22430, 312.4, 0, 0, 0]]));
+  sq.exec('DELETE FROM cap_day'); const put = (rows) => { const s = W.capStmt(DB, rows, Date.now()); return s ? s.run() : null; }, r1 = (id, t) => [id, t, 30004046, 7, 19722, 22430, 312.4, 1, 5, 55];
+  await put([r1(1, T0), r1(2, T0 - 86400 * 3)]); await put([r1(3, T0)]); await put([r1(4, T0 - 86400 * 95)]);
+  check('kept by the day it happened, one row of text a day; over 90 days old: not kept', sq.prepare('SELECT COUNT(*) n FROM cap_day').get().n === 2 && JSON.stringify(sq.prepare('SELECT n, data FROM cap_day ORDER BY day DESC').all().map((x) => [x.n, JSON.parse(x.data).map((y) => y[0])])) === '[[2,[1,3]],[1,[2]]]', JSON.stringify(sq.prepare('SELECT * FROM cap_day').all()));
+  { const at = Number(sq.prepare("SELECT value FROM collector_state WHERE key='r2z2_sequence'").get().value); let k = at; while (feed.has(k + 1)) k++; feed.set(k + 1, doc(8001, [A(7, 19722)])); feed.set(k + 2, doc(8002, [A(7, 587)]));
+    const r = await W.collect(DB, minute + 900, { DB }); check('the live feed writes them as it reads', r.read >= 2 && /8001/.test(sq.prepare('SELECT data FROM cap_day ORDER BY day DESC').get().data) && !/8002/.test(sq.prepare('SELECT data FROM cap_day ORDER BY day DESC').get().data), JSON.stringify(r)); }
+  let L = { admins: [], fcs: [], hunters: [], approved: [], locators: [], owners: [] }, down = false, asks = 0; const E = { DB, ROOMS: { idFromName: (n) => n, get: (n) => ({ fetch: async (q) => { asks++; if (down) throw new Error('down'); if (n !== 'n8rth' || new URL(q.url).pathname !== '/role-snap') throw new Error('wrong door ' + n); return new Response(JSON.stringify(L)); } }) } };
+  const go = async (p, id = 1, e = E) => { const r = await W.route(new Request('https://w.example' + p, { headers: { Origin: 'https://northblackops.com', ...(id ? { Authorization: 'Bearer ' + await login(id) } : {}) } }), e), t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (_) { /* told by the check */ } return { s: r.status, j, h: r.headers }; };
+  for (const [i, corp] of [[1, 98335809], [2, 555]]) W.corpCache.set(i, { at: Date.now(), v: { corp, alliance: 0 } }); W.memo.clear(); const again = () => { W.roleMemo.at = 0; };
+  let x = await go('/api/v1/capitals'); check('capital pilots: a plain pilot of ours is refused', x.s === 403 && x.j.error === 'not_allowed', JSON.stringify(x)); const seen = [];
+  for (const k of ['hunters', 'fcs', 'admins', 'owners']) { L = { ...L, hunters: [], fcs: [], admins: [], owners: [], [k]: [1] }; again(); seen.push((await go('/api/v1/capitals')).s); } check('...a Hunter, an FC, an Admin and the owner are let in', seen.join() === '200,200,200,200', seen.join());
+  L = { ...L, owners: [], locators: [1], approved: [1] }; again(); check('...a Locator or an approved pilot is not', (await go('/api/v1/capitals')).s === 403);
+  L = { ...L, hunters: [1, 2] }; again(); check('...nor a Hunter who flies for others, nor somebody without a login', (await go('/api/v1/capitals', 2)).s === 403 && (await go('/api/v1/capitals', 0)).s === 401);
+  x = await go('/api/v1/capitals?days=5'); check('the list: every row of these days, private to the reader', x.s === 200 && x.j.days === 5 && x.j.rows.length >= 4 && x.j.rows.every((r) => r.length === 10) && /private/.test(x.h.get('Cache-Control')), JSON.stringify(x.j).slice(0, 200)); check('...days are checked', (await go('/api/v1/capitals?days=31')).s === 400 && (await go('/api/v1/capitals?days=x')).s === 400);
+  { const n = asks; await go('/api/v1/capitals'); await go('/api/v1/summary'); check('the roles are asked at most every 20 seconds, and not at all for what every pilot of ours may see', asks === n); }
+  down = true; W.roleMemo.at = Date.now() - 200000; const a2 = (await go('/api/v1/capitals')).s; W.roleMemo.at = Date.now() - 400000; const a3 = (await go('/api/v1/capitals')).s, a4 = (await go('/api/v1/capitals', 1, { DB })).s; check('the room does not answer: the last roles count for five minutes, then nobody has one; the same without the private link', a2 === 200 && a3 === 403 && a4 === 403, [a2, a3, a4].join());
+  sq.exec('DELETE FROM kill_min'); const nm = Math.floor(Date.now() / 60000), km1 = (id, m) => sq.prepare('INSERT INTO kill_min VALUES(?,?,?)').run(m, 1, JSON.stringify([[id, m * 60, 30004046, 1, 587, 1, 1, [2], [], 0, 0, 0, [587], []]])); km1(1, nm); km1(2, nm - 30); km1(3, nm - 90); sq.prepare('INSERT INTO kill_min VALUES(?,?,?)').run(nm - 5, 0, '[]'); W.memo.clear();
+  x = await go('/api/v1/recent'); check('every kill of the last 70 minutes', x.s === 200 && x.j.kills.map((k) => k[0]).sort().join() === '1,2', JSON.stringify(x.j)); check('...for our corporation only', (await go('/api/v1/recent', 2)).s === 403);
+  sq.exec("DELETE FROM collector_state WHERE key>='esi_full:' AND key<'esi_full;'"); const H = (h, k, j) => sq.prepare('INSERT INTO collector_state VALUES(?,?,?)').run('esi_full:' + new Date(h).toISOString().slice(0, 13), JSON.stringify({ sampledAt: h, kills: k, jumps: j }), 1), h0 = Date.now();
+  check('no hours yet: empty, no fault', JSON.stringify((await go('/api/v1/hours')).j) === '{"now":null,"was":null}'); W.memo.clear();
+  H(h0, [[30000001, 3, 0, 0], [30004046, 235, 2, 1]], [[30004046, 153], [30000001, 9]]); H(h0 - 3600000, [[30004046, 120, 0, 0]], [[30000001, 4]]); H(h0 - 7200000, [[130004046, 7, 7, 7]], [[30004046, 60]]);
+  x = await go('/api/v1/hours'); check("EVE's numbers of this hour and the last", x.j.now.sampledAt === h0 && x.j.was.sampledAt === h0 - 3600000 && x.j.was.kills[0][1] === 120);
+  x = await go('/api/v1/hours?sys=30004046'); check('...48 hours of one system, oldest first; what EVE does not list is 0', JSON.stringify(x.j.hours) === JSON.stringify([[h0 - 7200000, 60, 0, 0], [h0 - 3600000, 0, 120, 0], [h0, 153, 235, 3]]), JSON.stringify(x.j)); check('...a number that is no system is refused', (await go('/api/v1/hours?sys=5')).s === 400 && (await go("/api/v1/hours?sys=30004046'")).s === 400);
+  sq.prepare("UPDATE collector_state SET value='3' WHERE key='schema'").run(); sq.exec('DROP TABLE cap_day'); const sq0 = sq.prepare("SELECT value FROM collector_state WHERE key='r2z2_sequence'").get().value, ok0 = sq.prepare('SELECT COUNT(*) n FROM our_kill').get().n; await W.migrate(DB);
+  check('upgrading from schema 3 adds cap_day and nothing else', !!sq.prepare("SELECT name FROM sqlite_master WHERE name='cap_day'").get() && sq.prepare("SELECT value FROM collector_state WHERE key='r2z2_sequence'").get().value === sq0 && sq.prepare('SELECT COUNT(*) n FROM our_kill').get().n === ok0);
 }
 console.log('\n' + pass + ' passed, ' + fails + ' failed'); process.exit(fails ? 1 : 0);

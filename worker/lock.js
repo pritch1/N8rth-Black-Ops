@@ -1,5 +1,5 @@
 /* Who may read: the login is checked and the role table asked. Also the limits on how much one reader may load. */
-import { allows, csv, groupsOf } from "../server/access.js";
+import { allows, csv, givenRoles, groupsOf } from "../server/access.js";
 import { askerOf } from "../server/asker.js";
 import { checkLogin, whereIs } from "../server/eve.js";
 import { TRACK_CORP } from "./feed.js";
@@ -13,8 +13,19 @@ export async function allowed(request, env, what) { /* { who } = this pilot may 
   try {
     const who = await checkLogin(tok, csv(env.CLIENT_IDS || CLIENT_IDS), o); if (!who) return { no: [401, "login"] };
     const rows = groupsOf(await whereIs(who.id, who.iat, o), { TRACK_CORP, ...env });
+    if (rows.length && !allows(rows, what)) rows.push(...await given(who.id, env)); /* 0.17.25: only what flying with us does not give is asked of the room that keeps the roles */
     return !rows.length ? { no: [403, "not_corp"] } : allows(rows, what) ? { who } : { no: [403, "not_allowed"] };
   } catch (e) { fault("login", e); return { no: [503, "eve_unreachable"] }; }
+}
+/* 0.17.25: the roles somebody was given (Hunter, FC, Admin), and the owner. Room N8RTH on the relay keeps them; it is asked through the private link ROOMS, at most every 20 seconds.
+   No answer: the last one counts for five minutes. After that, or without the link, nobody has a role. */
+export const roleMemo = { at: 0, v: null }; const ROLE_MS = 20000, ROLE_GRACE = 300000;
+async function given(id, env) {
+  if (Date.now() - roleMemo.at >= ROLE_MS) try {
+    const r = await env.ROOMS.get(env.ROOMS.idFromName("n8rth")).fetch(new Request("https://room/role-snap", { signal: AbortSignal.timeout(5000) })); if (!r.ok) throw new Error("HTTP " + r.status);
+    roleMemo.v = await r.json(); roleMemo.at = Date.now();
+  } catch (e) { fault("roles", e); if (Date.now() - roleMemo.at >= ROLE_GRACE) roleMemo.v = null; }
+  const l = roleMemo.v; return !l ? [] : [...givenRoles(id, l), ...((l.owners || []).includes(id) ? ["owner"] : [])];
 }
 export const priv = (r) => { if (r.headers.get("Cache-Control") !== "no-store") r.headers.set("Cache-Control", "private, " + r.headers.get("Cache-Control").replace("public, ", "")); return r; };
 
