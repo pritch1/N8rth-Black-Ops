@@ -1,6 +1,8 @@
 /* What the page can ask for. */
+import { capitals } from "./capitals.js";
 import { TRACK_CORP, trackAlliance } from "./feed.js";
 import { holes } from "./holes.js";
+import { hours, systemHours } from "./hourly.js";
 import { LIST_GUESS, LIST_ROWS_DAY, busy, busyList, listRows, priv, refused, spent } from "./lock.js";
 import { VERSION, cors, fault, reply, safeInt, useSite } from "./site.js";
 import { OURS_DAYS, stateGet, stateSet } from "./store.js";
@@ -66,7 +68,7 @@ export async function route(request, env) { /* 0.17.6: the corporation lock in f
   useSite(env);
   const path = new URL(request.url).pathname;
   if (request.method === "OPTIONS" || path === "/api/v1/health" || path === "/api/v1/ours/full" || path === "/api/v1/story" || path.startsWith("/api/v1/voice/")) return route0(request, env);
-  const no = await refused(request, env, path === "/api/v1/ours" || path === "/api/v1/ours/classes" || path === "/api/v1/ours/kills" ? "fights" : "intel");
+  const no = await refused(request, env, path === "/api/v1/ours" || path === "/api/v1/ours/classes" || path === "/api/v1/ours/kills" ? "fights" : path === "/api/v1/capitals" ? "capitals" : "intel");
   return no ? reply(request, { error: no[1] }, no[0]) : priv(await route0(request, env));
 }
 export async function route0(request, env) {
@@ -84,6 +86,21 @@ export async function route0(request, env) {
     return { sampledAt: s.sampledAt, kills: s.kills.map((r) => ({ system_id: r[0], npc_kills: r[1], ship_kills: r[2], pod_kills: r[3] })), jumps: s.jumps.map((r) => ({ system_id: r[0], ship_jumps: r[1] })), sov: s.sov.filter((r) => r[1]).map((r) => ({ system_id: r[0], alliance_id: r[1] })) };
   }), 200, 60);
   if (path === "/api/v1/holes") return reply(request, await cached("holes", 60000, () => holes(env)), 200, 60); /* 0.17.24: open Thera and Turnur holes */
+  /* 0.17.25: for the ROAM view of the map. Each answer is put together as text, so nothing is taken apart here */
+  const text = (body, age) => new Response(body, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=" + age, ...cors(request) } });
+  if (path === "/api/v1/recent") return text(await cached("recent", 25000, async () => { /* every kill of the last 70 minutes, as in /api/v1/kills */
+    const l = (await db.prepare("SELECT data FROM kill_min WHERE minute>? ORDER BY minute").bind(Math.floor(Date.now() / 60000) - 70).all()).results || [];
+    return '{"at":' + Date.now() + ',"kills":[' + l.map((r) => r.data.slice(1, -1)).filter(Boolean).join(",") + "]}";
+  }), 20);
+  if (path === "/api/v1/hours") { /* EVE's numbers of this hour and the one before, for every system; with ?sys= the last 48 hours of one */
+    const q = new URL(request.url).searchParams; if (!q.has("sys")) return text(await cached("hours", 120000, () => hours(db)), 120);
+    const s = safeInt(q.get("sys"), 30000000, 32999999); if (s === null) return reply(request, { error: "bad_system" }, 400);
+    return reply(request, await cached("hours:" + s, 600000, () => systemHours(db, s)), 200, 600);
+  }
+  if (path === "/api/v1/capitals") { /* Hunters, FCs and Admins only: see route() */
+    const d = safeInt(new URL(request.url).searchParams.get("days") || 30, 1, 30); if (d === null) return reply(request, { error: "bad_days", max: 30 }, 400);
+    return text(await cached("capitals:" + d, 60000, () => capitals(db, d)), 60);
+  }
   if (path === "/api/v1/history") return reply(request, await cached("history", 300000, async () => {
     const rows = (await db.prepare("SELECT value FROM collector_state WHERE key>='esi_history:' AND key<'esi_history;' ORDER BY key DESC LIMIT 168").all()).results || [];
     return { history: rows.map((r) => { const s = JSON.parse(r.value); return { hour: new Date(s.sampledAt).toISOString().slice(0, 13), recordedAt: s.sampledAt, kills: s.kills, jumps: s.jumps }; }).reverse() };

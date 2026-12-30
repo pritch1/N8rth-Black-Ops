@@ -1,6 +1,7 @@
-/* offers: UI, PINS, readJson, el, btn, TITLES, renderTabs, showSub, setPanelOpen, openTool, closeTop, onMapClick, ACT, loadActivity, hereSys, hudSys, select, openSystem, renderSystem, drawPins, ctxOpen, closeCtx, openCtx, renderHud, renderShell, bindShell */
+/* offers: UI, PINS, readJson, el, btn, TITLES, renderTabs, showSub, setPanelOpen, openTool, renderTools, closeTool, closeTop, onMapClick, ACT, loadActivity, hereSys, hudSys, select, openSystem, renderSystem, drawPins, ctxOpen, closeCtx, openCtx, renderHud, renderShell, bindShell */
 /* shell: tabs, map tools, layers, HUD, System panel, pins, right-click menu (M6) */
 const ICON = {
+  roam: '<circle cx="12" cy="12" r="8.500"/><path d="M12 1.800v5M12 17.200v5M1.800 12h5M17.200 12h5"/><circle cx="12" cy="12" r="2" fill="currentColor"/>',
   wh: '<circle cx="12" cy="12" r="9.500"/><path d="M12 6.500a5.500 5.500 0 1 1-5.500 5.500"/><circle cx="12" cy="12" r="1.800" fill="currentColor"/>',
   layers: '<path d="M3 6l6-2.5 6 2.5 6-2.5v14.5L15 20.5 9 18l-6 2.5z"/><path d="M9 3.5V18M15 6v14.5"/>',
   kills: '<path d="M12 3c-4.7 0-8 3.2-8 7.4 0 2.6 1.3 4.6 3.2 5.8V20h9.6v-3.8c1.9-1.2 3.2-3.2 3.2-5.8C20 6.2 16.7 3 12 3z"/><circle cx="9" cy="11" r="1.7"/><circle cx="15" cy="11" r="1.7"/><path d="M10.6 20v-2.4M13.4 20v-2.4"/>',
@@ -8,8 +9,8 @@ const ICON = {
   pin: '<path d="M12 21.500s7-6.400 7-11.700A7 7 0 0 0 5 9.800c0 5.300 7 11.700 7 11.700z"/><circle cx="12" cy="9.800" r="2.500"/>',
   settings: '<circle cx="12" cy="12" r="3.200"/><path d="M12 2.800l1.200 2.900 3-1.100 1 3.100 3.100 1-1.100 3 2.900 1.200-2.900 1.200 1.100 3-3.100 1-1 3.100-3-1.100-1.200 2.900-1.200-2.900-3 1.100-1-3.100-3.100-1 1.100-3L1.900 12.900l2.900-1.200-1.100-3 3.100-1 1-3.100 3 1.100z" transform="translate(0 -.9)"/>',
 };
-/* 0.17.81: five tools, with WH six (they were eight; 2D/3D, Layers and Links are one window, "Me" is the round portrait button). Each closes when pressed again */
-const TOOLS = [['wh', 'WH'], ['layers', 'Map'], ['kills', 'Kills'], ['system', 'System'], ['pin', 'Pins'], ['settings', 'Settings']];
+/* 0.17.114: Roam is a view of the map, not a window. 0.17.81: five tools, with WH six (they were eight; 2D/3D, Layers and Links are one window, "Me" is the round portrait button). Each closes when pressed again */
+const TOOLS = [['roam', 'Roam'], ['wh', 'WH'], ['layers', 'Map'], ['kills', 'Kills'], ['system', 'System'], ['pin', 'Pins'], ['settings', 'Settings']];
 const UI = { open: new Set(), tab: 'blops', sub: 'range', sel: -1, sys: -1 };
 const PINS = [];
 const toolEl = {};
@@ -18,7 +19,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const btn = (cls, text, fn) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', fn); return b; };
 
 /* ---------- tabs ---------- */
-const TITLES = { range: 'Jump range', route: 'Jump route', fleet: 'Fleet', intel: 'Intel', hunters: 'Hunters', pulse: 'Pulse' };
+const TITLES = { range: 'Jump range', route: 'Jump route', fleet: 'Fleet', intel: 'Intel', hunters: 'Hunters', pulse: 'Pulse', roam: 'Roam' };
 function renderTabs() {
   const page = UI.tab === 'blops' ? UI.sub : UI.tab;
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', String(b.dataset.tab === UI.tab));
@@ -29,19 +30,20 @@ function renderTabs() {
   rpEl.sum.hidden = UI.tab !== 'blops';
   if ((page === 'fleet' || page === 'intel') && typeof OP !== 'undefined' && OP.bound) renderOps(); /* M17 */
 }
-function showSub(sub) { UI.tab = 'blops'; UI.sub = sub; renderTabs(); }
+function showSub(sub) { if (RO.on) roShow(false); UI.tab = 'blops'; UI.sub = sub; renderTabs(); }
 function setPanelOpen(open) { rpEl.body.hidden = !open; rpEl.head.setAttribute('aria-expanded', String(open)); invalidateFx(); }
 
 /* ---------- tools ---------- */
 function renderTools() {
   for (const [id] of TOOLS) {
-    const t = toolEl[id], on = UI.open.has(id);
+    const t = toolEl[id], on = id === 'roam' ? RO.on : UI.open.has(id);
     t.box.classList.toggle('open', on);
     t.main.setAttribute('aria-expanded', String(on));
-    $('win-' + id).hidden = !on;
+    if (id !== 'roam') $('win-' + id).hidden = !on;
   }
 }
 function openTool(id) {
+  if (id === 'wh' && RO.on) roShow(false);
   UI.open.add(id);
   if (innerWidth <= 700) { setPanelOpen(false); for (const x of [...UI.open]) if (x !== id) UI.open.delete(x); } /* 0.17.80: on a phone one thing at a time */
   $('wins').append($('win-' + id)); /* newest at the bottom of the stack */
@@ -52,6 +54,7 @@ function openTool(id) {
 }
 function closeTool(id) { UI.open.delete(id); renderTools(); if (id === 'wh') whClosed(); }
 function pressTool(id) {
+  if (id === 'roam') { if (!RO.on && LG.state !== 'in') { flash('Log in first: the Roam view shows what is around you.'); return; } roShow(!RO.on); return; }
   if (UI.open.has(id)) { closeTool(id); return; }
   if (id === 'system') UI.sys = UI.sel >= 0 ? UI.sel : hudSys(); /* 0.17.98: the system you tapped comes first */
   openTool(id);
@@ -215,13 +218,13 @@ function bindShell() {
     main.append(el('span', '', label));
     box.append(main); $('tools').append(box);
     toolEl[id] = { box, main };
-    $('win-' + id).querySelector('.wx').addEventListener('click', () => closeTool(id));
+    if (id !== 'roam') $('win-' + id).querySelector('.wx').addEventListener('click', () => closeTool(id));
   }
   for (const c of document.querySelectorAll('[data-layer]')) {
     c.checked = LY[c.dataset.layer];
     c.addEventListener('change', () => { LY[c.dataset.layer] = c.checked; for (const x of document.querySelectorAll('[data-layer="' + c.dataset.layer + '"]')) x.checked = c.checked; store.set('nbo.layers', JSON.stringify(LY)); invalidate(); });
   }
-  $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; const same = UI.tab === b.dataset.tab && !rpEl.body.hidden; UI.tab = b.dataset.tab; setPanelOpen(!same); renderTabs(); }); /* 0.17.81: the same button folds the panel away again */
+  $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; if (RO.on) roShow(false); const same = UI.tab === b.dataset.tab && !rpEl.body.hidden; UI.tab = b.dataset.tab; setPanelOpen(!same); renderTabs(); }); /* 0.17.81: the same button folds the panel away again */
   $('subtabs').addEventListener('click', (e) => { const b = e.target.closest('[data-sub]'); if (!b) return; const same = UI.sub === b.dataset.sub && !rpEl.body.hidden; setPanelOpen(!same); showSub(b.dataset.sub); });
   $('routeEdit').addEventListener('click', () => showSub('range'));
   $('hud').addEventListener('click', () => { if (whHere()) locateMe(); else if (UI.open.has('system')) closeTool('system'); else openSystem(hudSys()); });

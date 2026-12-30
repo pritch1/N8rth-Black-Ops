@@ -34,6 +34,7 @@ export const Roles = (Base) => class extends Base {
       this.site = await r.json(); this.siteAt = now; return true;
     } catch (_) { return !!this.site && now - this.siteAt < ROLES_GRACE_MS; }
   }
+  ownerIds() { return [...new Set([...csv(this.env.SHARED_ADMINS).filter((x) => /^\d+$/.test(x)).map(Number), ...(this.owners || [])])]; }
   isOwner(who) { /* an old setting with names is matched at that pilot's own request and then known by ID */
     if (isOwner(who, this.env)) { (this.owners = this.owners || new Set()).add(who.id); return true; }
     return !!this.owners && this.owners.has(who.id);
@@ -78,7 +79,7 @@ export const Roles = (Base) => class extends Base {
       if (err) return this.out({ error: err }, err === "not_allowed" || err === "owner" ? 403 : 400);
       await this.save(); await this.sendRoleChanged(String(body.op || ""), +body.id || 0); /* 0.17.29 */
     }
-    const R = this.roles(), owners = [...new Set([...csv(this.env.SHARED_ADMINS).filter((x) => /^\d+$/.test(x)).map(Number), ...(this.owners || [])])], names = {};
+    const R = this.roles(), owners = this.ownerIds(), names = {};
     for (const id of [...owners, ...R.admins, ...R.fcs, ...R.hunters, ...R.approved, ...R.locators]) if (this.cfg.names[id]) names[id] = this.cfg.names[id];
     return this.out({ ok: true, me: { id: who.id, owner: this.isOwner(who), admin: this.isAdmin(who), fc: this.isFc(who) }, owners, ...R, names });
 

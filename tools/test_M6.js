@@ -46,8 +46,8 @@ const inkCount = (page) => page.evaluate(() => { const c = document.getElementBy
   await page.click('[data-sub="range"]');
 
   console.log('The five map tools');
-  check('six tools in order (0.17.81, WH 0.17.112)', (await page.$$eval('#tools .tool', (t) => t.map((x) => x.dataset.tool).join())) === TOOLS.join());
-  check('...with plain names and a picture each', (await page.$$eval('#tools .tool', (t) => t.map((x) => x.textContent.trim()).join())) === 'WH,Map,Kills,System,Pins,Settings' && (await page.$$('#tools .tool svg')).length === 6);
+  check('seven tools in order (0.17.81, WH 0.17.112, Roam 0.17.114)', (await page.$$eval('#tools .tool', (t) => t.map((x) => x.dataset.tool).join())) === 'roam,' + TOOLS.join());
+  check('...with plain names and a picture each', (await page.$$eval('#tools .tool', (t) => t.map((x) => x.textContent.trim()).join())) === 'Roam,WH,Map,Kills,System,Pins,Settings' && (await page.$$('#tools .tool svg')).length === 7);
   await goTo(page, 'Amamake');
   const empty = await emptySpot(page);
   const mapClick = async () => { await page.mouse.click(empty.x, empty.y); await sleep(80); };

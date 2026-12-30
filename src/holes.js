@@ -10,7 +10,7 @@ const holeLeft = (end) => { const m = Math.max(0, Math.round((end - Date.now()) 
 
 /* ---------- the list ---------- */
 const HO = { l: [], at: 0, tried: 0, err: '', t: 0, busy: false, from: -1, hops: null, anim: false, spots: [], everyMs: 180000 };
-const hoWanted = () => LG.state === 'in' && !!CONFIG.intelUrl && (LY.holes || UI.open.has('wh'));
+const hoWanted = () => LG.state === 'in' && !!CONFIG.intelUrl && (LY.holes || UI.open.has('wh') || roNeed());
 function hoRead(j) {
   if (!j || !Array.isArray(j.holes) || !Number.isFinite(j.at)) throw new Error('no list');
   HO.at = j.at; HO.err = j.at ? '' : 'The list could not be read yet.';
@@ -24,7 +24,7 @@ async function hoLoad() {
   } catch (_) { HO.err = 'Our server could not be reached.'; }
   HO.busy = false; hoSweep();
 }
-function hoSweep() { const n = HO.l.length; HO.l = HO.l.filter((o) => o.end > Date.now()); if (n !== HO.l.length || UI.open.has('wh')) renderWh(true); invalidateFx(); }
+function hoSweep() { const n = HO.l.length; HO.l = HO.l.filter((o) => o.end > Date.now()); if (n !== HO.l.length || UI.open.has('wh')) renderWh(true); if (RO.on) { roWalk(); roAll(); invalidate(); } invalidateFx(); }
 function hoStart() { /* once a minute: closed ones go; the list is asked for again when it is time */
   clearTimeout(HO.t); if (!hoWanted()) return;
   HO.t = setTimeout(hoStart, 60000); if (document.hidden) return;

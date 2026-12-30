@@ -1,4 +1,4 @@
-/* offers: stage, ctx, fxc, M, LABEL_MIN, FONT, LY, curX, curY, setBlend, buildGrid, toScreenX, toScreenY, widthCache, draw, pulses, mePulses, ring, mapSettled, invalidate, invalidateFx, animateTo, finishAnims, updateMinScale, REDUCED, cMain, cFx, setMode, fitView, focusSystem, clearMarker, resize, bindInput */
+/* offers: glowSprite, regionSpot, stage, ctx, fxc, M, LABEL_MIN, FONT, LY, curX, curY, setBlend, buildGrid, toScreenX, toScreenY, widthCache, draw, pulses, mePulses, ring, mapSettled, invalidate, invalidateFx, animateTo, finishAnims, updateMinScale, REDUCED, cMain, cFx, setMode, fitView, focusSystem, clearMarker, resize, bindInput */
 /* map: camera, rendering (3 canvas layers), pan / zoom / pinch, hover (M1) */
 const stage = $('stage');
 const cMain = $('cMain'), cFx = $('cFx'); /* M14: no background canvas; the dark backdrop is plain CSS in the same colours */
@@ -44,6 +44,7 @@ function blendBounds(t) {
 }
 function fitTarget(t) {
   if (WH.on) return whFit();
+  if (RO.on) return roFitCam();
   const b = blendBounds(t), pad = Math.min(32, Math.min(M.W, M.H) * 0.06);
   const s = Math.min((M.W - 2 * pad) / (b.maxx - b.minx), (M.H - 2 * pad) / (b.maxy - b.miny));
   return { cx: (b.minx + b.maxx) / 2, cy: (b.miny + b.maxy) / 2, scale: s };
@@ -117,12 +118,14 @@ function glowSprite(col) {
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64); glowSprites.set(col, c); return c;
 }
 
+const regionSpot = (rg) => [toScreenX(lerp(cen2x[rg], cen3x[rg], M.t)), toScreenY(lerp(cen2y[rg], cen3y[rg], M.t))];
 function draw() {
   const t0 = performance.now();
   const W = M.W, H = M.H, s = M.scale, ox = W / 2 - M.cx * s, oy = H / 2 + M.cy * s;
   ctx.setTransform(M.dpr, 0, 0, M.dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
   if (WH.on) { whDraw(); M.lastDrawMs = performance.now() - t0; M.draws++; return; }
+  if (RO.on) { roDraw(); M.lastDrawMs = performance.now() - t0; M.draws++; return; } /* 0.17.114 */
   for (let i = 0; i < N; i++) { SX[i] = curX[i] * s + ox; SY[i] = oy - curY[i] * s; }
 
   /* M2 setup: origin / hide-out-of-range flags */
@@ -258,6 +261,7 @@ function drawFx(now) {
   fxc.setTransform(M.dpr, 0, 0, M.dpr, 0, 0);
   fxc.clearRect(0, 0, M.W, M.H);
   if (WH.on) { whFx(); drawHoles(now); drawMe(now); return; }
+  if (RO.on) { roFx(); drawPins(); drawMe(now); return; }
   const r = Math.min(7, 1 + M.scale * 0.05);
   if (M.hover >= 0 && M.hover !== M.marker) ring(toScreenX(curX[M.hover]), toScreenY(curY[M.hover]), r + 4, 'rgba(120,225,255,0.95)', 1.5);
   if (RG.origin >= 0) { /* origin marker: ring with four ticks */
@@ -357,6 +361,7 @@ function zoomAt(px, py, factor) {
   M.scale = s2; M.cx = wx - (px - M.W / 2) / s2; M.cy = wy + (py - M.H / 2) / s2; M.fitted = false; clampCam(); invalidate();
 }
 function focusSystem(i, keepPanel) {
+  if (RO.on) { roPick(i); return; } /* 0.17.114: the ROAM view shows it in its own way */
   if (WH.on) whShow(false); else if (WH.sel) { WH.sel = 0; renderWh(); } /* it is on the other map, or behind the lines of the open holes */
   if (tipOpen()) hideTip();
   if (!keepPanel && window.innerWidth <= 700 && !rpEl.body.hidden) setPanelOpen(false); /* 0.17.98: on a phone the panel hid the very system you pressed */
@@ -383,10 +388,11 @@ const rel = (e) => { const rc = stage.getBoundingClientRect(); return { x: e.cli
 function hitRadius(e) { return e.pointerType === 'touch' ? 22 : 11; }
 function hitTest(p, e) {
   if (WH.on) return -1; /* wh.js has its own */
-  const b = hoHit(p, hitRadius(e)); if (b >= 0) return b;
+  if (RO.on) { const h = roAt(p.x, p.y); if (h >= 0) return h; } else { const b = hoHit(p, hitRadius(e)); if (b >= 0) return b; }
   return nearest(toWorldX(p.x), toWorldY(p.y), hitRadius(e) / M.scale); /* greyed-out systems stay clickable */
 }
 function setHover(i, p) {
+  if (RO.on) { roTip(i, p); return; }
   if (tipOpen()) { /* a system card is open: the hover ring still follows the mouse, the card stays put */
     if (i !== M.hover) { M.hover = i; stage.classList.toggle('over', i >= 0); invalidateFx(); }
     return;
@@ -443,6 +449,7 @@ function bindInput() {
       const i = hitTest(p, e);
       onMapClick();
       if (WH.on) whTap(p, hitRadius(e));
+      else if (RO.on) roTap(i);
       else if (RG.pick) pickAt(i);
       else if (TG.pick) pickTargetAt(i);
       else if (i >= 0) { M.hover = i; stage.classList.add('over'); showTip(i, toScreenX(curX[i]), toScreenY(curY[i]), true); invalidateFx(); } /* click or tap: system card with "Set as origin" */

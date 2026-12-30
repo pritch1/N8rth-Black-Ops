@@ -67,7 +67,7 @@ async function kbTick() {
   KB.busy = false; kbPrune(); kbChanged();
   if (UI.open.has('system') && (IN.started || KB.at)) loadHistory();
 }
-function kbChanged() { opsOnKills(); renderBr(); renderBrWin(); if (UI.open.has('kills')) renderKills(); if (UI.open.has('system')) renderSystem(); if (KB.me.open) renderStats(); invalidateFx(); }
+function kbChanged() { roNames(); opsOnKills(); renderBr(); renderBrWin(); if (UI.open.has('kills')) renderKills(); if (UI.open.has('system')) renderSystem(); if (KB.me.open) renderStats(); invalidateFx(); }
 function kbStart(look) { /* look: a pilot is looking at it now, so nothing older than a minute */ if (!KB.busy && (!KB.timer || ((look || UI.open.has('kills') || KB.me.open) && Date.now() - (KB.tried || 0) > 60000))) kbTick(); } /* 0.17.99: since the last try, not the last answer: a server in trouble was asked without a pause */
 
 /* ---------- names (characters, corporations, alliances, ship types) via ESI /universe/names ---------- */

@@ -144,6 +144,9 @@
           </div></details>
       </div>
     </section>
+    <div id="roViews" hidden></div>
+    <div id="roKey" hidden></div>
+    <aside id="roSide" aria-label="Live kills and open holes" hidden><h2>Live<span id="roClock"></span><button id="roSideX" type="button" class="wx" aria-label="Close Live">✕</button></h2><div id="roFeedSeg"></div><div id="roFeed"></div><h2 class="h2b">Thera and Turnur</h2><div id="roHoles"></div></aside>
     <div id="strip"><button id="hud" type="button"></button><ul id="pins" aria-label="Pinned systems"></ul></div>
     <div id="ctx" role="menu" hidden></div>
     <button id="locBtn" class="fab" type="button" hidden aria-label="Back to my location" title="Back to my location">
@@ -162,6 +165,7 @@
         <span id="rpTitle" class="pt">Jump range</span><span id="rpSum" class="sum"></span><span class="chev" aria-hidden="true"></span>
       </button>
       <div id="rpBody" class="pb">
+      <div class="sp" data-page="roam" id="roBody" hidden></div>
       <div class="sp" data-page="range">
         <div id="rgFromRow" class="fld" hidden><label for="rgFrom">Range from (your characters)</label><select id="rgFrom"></select></div>
         <div class="fld"><label for="origin">Origin</label>
