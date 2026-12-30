@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jZH16KtReX98lEVNJrAkKaA/RX5DmpwreNoRNbWeWFQ='; style-src 'unsafe-inline'; img-src 'self' data: blob: https://images.evetech.net https://go.northblackops.com; font-src data:; connect-src 'self' https://esi.evetech.net https://login.eveonline.com https://zkillboard.com https://r2z2.zkillboard.com https://go.northblackops.com https://intel.northblackops.com; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sUEAtDRpt8F/1JI5G9L+TNUa/gJZexo/LaJyMjuz9QY='; style-src 'unsafe-inline'; img-src 'self' data: blob: https://images.evetech.net https://go.northblackops.com; font-src data:; connect-src 'self' https://esi.evetech.net https://login.eveonline.com https://zkillboard.com https://r2z2.zkillboard.com https://go.northblackops.com https://intel.northblackops.com; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#05080d">
@@ -8676,7 +8676,7 @@ function roDraw() {
   const next = []; if (me >= 0) { if (!ADJ.s) buildAdj(); ctx.strokeStyle = '#4fd1e8'; ctx.lineWidth = 2.2; ctx.beginPath(); for (let e = ADJ.s[me]; e < ADJ.s[me + 1]; e++) { const n = ADJ.l[e]; next.push(n); ctx.moveTo(X[me], Y[me]); ctx.lineTo(X[n], Y[n]); } ctx.stroke(); } /* the gates you can take now */
   const L = vis.map((i) => [i, roVal(i)]).filter((a) => a[1]).sort((a, b) => a[1][0] - b[1][0]), quiet = (i) => sHigh[i] && !RO.edge[i];
   for (const q of [true, false]) { ctx.fillStyle = q ? '#2c3a48' : '#53687c'; ctx.beginPath(); const z = q ? r * 0.7 : r; for (const i of vis) if (!!quiet(i) === q) { if (z < 1.8) ctx.rect(X[i] - z, Y[i] - z, z * 2, z * 2); else { ctx.moveTo(X[i] + z, Y[i]); ctx.arc(X[i], Y[i], z, 0, 6.2832); } } ctx.fill(); }
-  ctx.globalCompositeOperation = 'lighter'; for (const [i, v] of L) { const g = (5 + 17 * roHeat(v)) * clamp(s / 13, 0.2, 2.1); ctx.globalAlpha = 0.8; ctx.drawImage(glowSprite(roShade(v).css), X[i] - g, Y[i] - g, g * 2, g * 2); } ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  ctx.globalCompositeOperation = 'lighter'; for (const [i, v] of L) { const g = (5 + 17 * roHeat(v)) * clamp(s / 13, 0.42, 2.1); ctx.globalAlpha = 0.8; ctx.drawImage(glowSprite(roShade(v).css), X[i] - g, Y[i] - g, g * 2, g * 2); } ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   const hole = new Map(); for (const o of HO.l) { const i = idById.get(o.id); if (i !== undefined && !hole.has(i)) hole.set(i, o); }
   for (const [i, o] of hole) { const q = clamp(s * 0.16, 4.5, 9); ctx.strokeStyle = HUBS[o.hub][1]; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X[i], Y[i], q, 0, 6.2832); ctx.stroke(); ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(X[i], Y[i], q + 4, 0, 6.2832); ctx.stroke(); ctx.globalAlpha = 1; }
   if (s < 26) { /* region names */
@@ -8759,6 +8759,7 @@ function roCapBuild() {
 }
 const roBiteWord = (n) => n + (n === 1 ? ' bite' : ' bites'), roNowH = () => new Date().getUTCHours();
 const roUsual = (o) => { const h = roNowH(); return o.hours[h] + o.hours[(h + 1) % 24] + o.hours[(h + 23) % 24]; }; /* bites within an hour of this time of day */
+const roNowish = (o) => o.b.length > 2 && roUsual(o) > 1;
 const roTook = (o) => o.took.map((c, k) => [k, c]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]);
 const roNearest = (o) => o.where.reduce((m, [i]) => { const d = roFar(i); return d >= 0 && d < m[0] ? [d, i] : m; }, [999, -1]);
 const roSeen = (o) => { const a = roAge(roMins(o.last.t)); return a === 'now' ? 'Seen now' : 'Seen ' + a + ' ago'; };
@@ -8769,18 +8770,18 @@ function roCapVal(i) { /* the Capitals view of the map */
 }
 
 /* ---------- the list, by what you bring ---------- */
-function roPilotRow(o, sub) { const b = btn('', undefined, () => roPickPilot(o.id)), us = roUsual(o) >= 2, s = el('span', 's', kbName(o.id, 'Pilot…')); if (roWatched(o.id)) s.append(el('em', '', ' watched')); b.className = 'two'; b.append(s, el('span', 'rtag' + (us ? ' on' : ''), roBiteWord(o.b.length) + (us ? ', around now' : '')), el('span', 'w', sub)); const li = el('li'); li.append(b); return li; }
+function roPilotRow(o, sub) { const b = btn('', undefined, () => roPickPilot(o.id)), us = roNowish(o), s = el('span', 's', kbName(o.id, 'Pilot…')); if (roWatched(o.id)) s.append(el('em', '', ' watched')); b.className = 'two'; b.append(s, el('span', 'rtag' + (us ? ' on' : ''), roBiteWord(o.b.length) + (us ? ', around now' : '')), el('span', 'w', sub)); const li = el('li'); li.append(b); return li; }
 const roSays = (o) => kbName(o.ships[0][0]) + '. Takes ' + roTook(o).slice(0, 2).map((x) => RO_CLASS[x[0]].toLowerCase()).join(', ') + '. ';
 function roPilotList() {
   const c = RO.cfg, l = [roHead('What are you bringing?')], s = el('select'); s.id = 'roBait'; s.setAttribute('aria-label', 'What you bring as bait');
   [['-1', 'Any ship'], ...RO_CLASS.map((n, k) => [String(k), n])].forEach(([v, t]) => { const x = el('option', '', t); x.value = v; s.append(x); }); s.value = String(c.bait); s.addEventListener('change', () => { roCfg({ bait: +s.value }); roPanel(); });
   l.push(s, roSeg([['10', '10 jumps'], ['20', '20 jumps'], ['all', 'All']], c.reach, (k) => { roCfg({ reach: k }); roPanel(); }));
   if (!RO.cAt) { l.push(el('p', 'sub', 'Loading…')); return l; }
-  const fit = RC.l.filter((o) => (c.bait < 0 || o.took[c.bait]) && (c.reach === 'all' || roNearest(o)[0] <= +c.reach)).map((o) => [o, (c.bait < 0 ? o.few.length : o.took[c.bait]) + (roUsual(o) >= 2 ? 1.5 : 0) + (roWatched(o.id) ? 50 : 0) - Math.min(3, roMins(o.last.t) / 10080)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+  const fit = RC.l.filter((o) => (c.bait < 0 || o.took[c.bait]) && (c.reach === 'all' || roNearest(o)[0] <= +c.reach)).map((o) => [o, (c.bait < 0 ? o.few.length : o.took[c.bait]) + (roNowish(o) ? 1.5 : 0) + (roWatched(o.id) ? 50 : 0) - Math.min(3, roMins(o.last.t) / 10080)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
   l.push(roHead(c.bait < 0 ? 'Capital pilots who bite' : 'Have bitten ' + RO_CLASS[c.bait].toLowerCase(), String(fit.length))); if (!fit.length) l.push(el('p', 'sub', RC.l.length ? 'Nobody on record for that, this close.' : 'Nobody on record yet.'));
   const u = el('ul', 'rkl'); for (const o of fit.slice(0, 25)) { const d = roNearest(o); u.append(roPilotRow(o, roSays(o) + (d[1] >= 0 ? sName[d[1]] + ', ' + roAway(d[1]) + '. ' : '') + roSeen(o))); } l.push(u);
   if (fit.length > 25) l.push(el('p', 'sub', 'The first 25 of ' + fit.length + '.'));
-  l.push(el('p', 'sub', '30 days of public killmails, without our own and blues. In the list: who bit with at most four others. "Around now": two or more bites within an hour of this time of day.')); return l;
+  l.push(el('p', 'sub', '30 days of public killmails, without our own and blues. In the list: who bit with at most four others. "Around now": at least three bites, two of them within an hour of this time of day.')); return l;
 }
 
 /* ---------- one pilot ---------- */
@@ -8794,7 +8795,7 @@ function roPilotCard(o) {
   for (const [k, c] of roTook(o)) { const w = o.b.flatMap((x) => x.v.filter((q) => q[1] === k).map((q) => q[2])).sort((a, b) => a - b), r = el('div'), b = el('i'), z = el('span', 'bx'); b.style.width = c / m * 100 + '%'; z.append(b); r.append(el('span', '', RO_CLASS[k]), z, el('b', '', String(c)), el('small', '', 'about ' + roIsk(w[w.length >> 1]))); u.append(r); } l.push(u);
   l.push(roHead('When', 'EVE time, orange = this hour')); const mh = Math.max(...o.hours), hv = el('div', 'rhrs'); hv.setAttribute('role', 'img'); hv.setAttribute('aria-label', 'Bites by hour: ' + o.hours.map((c, h) => (c ? h + ':00 ' + c : '')).filter(Boolean).join(', '));
   o.hours.forEach((c, h) => { const b = el('i', h === roNowH() ? 'nw' : ''); b.style.height = (c ? 8 + c / mh * 30 : 2) + 'px'; b.title = h + ':00, ' + roBiteWord(c); hv.append(b); }); const ax = el('div', 'rhax'); for (const x of ['00', '06', '12', '18', '24']) ax.append(el('span', '', x)); l.push(hv, ax);
-  l.push(roHead('Where')); const tb = el('table', 'rgt'); for (const [i, c] of o.where.slice(0, 6)) { const w = tb.insertRow(); w.insertCell().append(...roSysName(i)); w.insertCell().textContent = roAway(i) || '–'; w.insertCell().textContent = roBiteWord(c); w.addEventListener('click', () => roFocus(i)); } l.push(tb);
+  l.push(roHead('Where', HO.l.length ? 'w = by wormhole' : '')); const tb = el('table', 'rgt'); for (const [i, c] of o.where.slice(0, 6)) { const w = tb.insertRow(); w.insertCell().append(...roSysName(i)); { const a = w.insertCell(); a.textContent = roAwayShort(i) === '–' ? '–' : roAwayShort(i) + ' j'; a.title = roAway(i); } w.insertCell().textContent = roBiteWord(c); w.addEventListener('click', () => roFocus(i)); } l.push(tb);
   l.push(roHead('Latest bites')); const q = el('ul', 'rkl'); for (const x of o.b.slice(-6).reverse()) { const b = btn('', undefined, () => roFocus(x.i)); b.append(el('span', 'a', roAge(roMins(x.t))), el('span', 's', kbName(x.v[0][0]) + ', ' + roIsk(x.v[0][2]) + (x.v.length > 1 ? ' and ' + (x.v.length - 1) + ' more' : '')), roSize(x.n), el('span', 'w', sName[x.i] + ', in a ' + kbName(x.ship))); const li = el('li'); li.append(b); q.append(li); } l.push(q);
   const zk = el('a', 'btn sm', 'This pilot on zKillboard'); zk.href = 'https://zkillboard.com/character/' + o.id + '/'; zk.target = '_blank'; zk.rel = 'noopener noreferrer'; l.push(zk);
   l.push(el('p', 'sub', 'Only fights where somebody died: a bite that failed leaves no trace.')); return l;
@@ -8804,7 +8805,7 @@ function roPickPilot(id) { RC.sel = id; RO.sel = -1; if (RO.cfg.v !== 'caps') ro
 return { roCapTake, roCapBuild, roCapVal, roPilots, roPilot, roPilotList, roPilotCard, roPickPilot, roPilotRow, roSays, roSeen, roBitesHere, RC };
 })();
 /* ===== roampan.js ===== */
-const { roAll, roPanel, roPick, roTap, roTip, roHead, roSeg, roNums, roSize, roSysName, roNames, bindRoam } = (() => {
+const { roAll, roPanel, roPick, roTap, roTip, roHead, roSeg, roNums, roSize, roSysName, roAwayShort, roNames, bindRoam } = (() => {
 /* roampan: the panels of the ROAM view (0.17.114): the bar over the map, the panel on the left (you or the system you picked, the next gates, what is hot near you, capital
    pilots, Local) and the list on the right (kills as they come in, the open Thera and Turnur holes). */
 const roHead = (a, b) => { const e = el('p', 'rhd', a); if (b) e.append(el('span', '', b)); return e; };
@@ -8953,7 +8954,7 @@ function bindRoam() {
   $('roSideX').addEventListener('click', () => { roCfg({ side: false }); roAll(); invalidate(); });
 }
 
-return { roAll, roPanel, roPick, roTap, roTip, roHead, roSeg, roNums, roSize, roSysName, roNames, bindRoam };
+return { roAll, roPanel, roPick, roTap, roTip, roHead, roSeg, roNums, roSize, roSysName, roAwayShort, roNames, bindRoam };
 })();
 /* ===== roamwin.js ===== */
 const { roPipCan, roPipOpen, roPipClose, roPipDraw } = (() => {

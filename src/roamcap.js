@@ -36,6 +36,7 @@ function roCapBuild() {
 }
 const roBiteWord = (n) => n + (n === 1 ? ' bite' : ' bites'), roNowH = () => new Date().getUTCHours();
 const roUsual = (o) => { const h = roNowH(); return o.hours[h] + o.hours[(h + 1) % 24] + o.hours[(h + 23) % 24]; }; /* bites within an hour of this time of day */
+const roNowish = (o) => o.b.length > 2 && roUsual(o) > 1;
 const roTook = (o) => o.took.map((c, k) => [k, c]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]);
 const roNearest = (o) => o.where.reduce((m, [i]) => { const d = roFar(i); return d >= 0 && d < m[0] ? [d, i] : m; }, [999, -1]);
 const roSeen = (o) => { const a = roAge(roMins(o.last.t)); return a === 'now' ? 'Seen now' : 'Seen ' + a + ' ago'; };
@@ -46,18 +47,18 @@ function roCapVal(i) { /* the Capitals view of the map */
 }
 
 /* ---------- the list, by what you bring ---------- */
-function roPilotRow(o, sub) { const b = btn('', undefined, () => roPickPilot(o.id)), us = roUsual(o) >= 2, s = el('span', 's', kbName(o.id, 'Pilot…')); if (roWatched(o.id)) s.append(el('em', '', ' watched')); b.className = 'two'; b.append(s, el('span', 'rtag' + (us ? ' on' : ''), roBiteWord(o.b.length) + (us ? ', around now' : '')), el('span', 'w', sub)); const li = el('li'); li.append(b); return li; }
+function roPilotRow(o, sub) { const b = btn('', undefined, () => roPickPilot(o.id)), us = roNowish(o), s = el('span', 's', kbName(o.id, 'Pilot…')); if (roWatched(o.id)) s.append(el('em', '', ' watched')); b.className = 'two'; b.append(s, el('span', 'rtag' + (us ? ' on' : ''), roBiteWord(o.b.length) + (us ? ', around now' : '')), el('span', 'w', sub)); const li = el('li'); li.append(b); return li; }
 const roSays = (o) => kbName(o.ships[0][0]) + '. Takes ' + roTook(o).slice(0, 2).map((x) => RO_CLASS[x[0]].toLowerCase()).join(', ') + '. ';
 function roPilotList() {
   const c = RO.cfg, l = [roHead('What are you bringing?')], s = el('select'); s.id = 'roBait'; s.setAttribute('aria-label', 'What you bring as bait');
   [['-1', 'Any ship'], ...RO_CLASS.map((n, k) => [String(k), n])].forEach(([v, t]) => { const x = el('option', '', t); x.value = v; s.append(x); }); s.value = String(c.bait); s.addEventListener('change', () => { roCfg({ bait: +s.value }); roPanel(); });
   l.push(s, roSeg([['10', '10 jumps'], ['20', '20 jumps'], ['all', 'All']], c.reach, (k) => { roCfg({ reach: k }); roPanel(); }));
   if (!RO.cAt) { l.push(el('p', 'sub', 'Loading…')); return l; }
-  const fit = RC.l.filter((o) => (c.bait < 0 || o.took[c.bait]) && (c.reach === 'all' || roNearest(o)[0] <= +c.reach)).map((o) => [o, (c.bait < 0 ? o.few.length : o.took[c.bait]) + (roUsual(o) >= 2 ? 1.5 : 0) + (roWatched(o.id) ? 50 : 0) - Math.min(3, roMins(o.last.t) / 10080)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+  const fit = RC.l.filter((o) => (c.bait < 0 || o.took[c.bait]) && (c.reach === 'all' || roNearest(o)[0] <= +c.reach)).map((o) => [o, (c.bait < 0 ? o.few.length : o.took[c.bait]) + (roNowish(o) ? 1.5 : 0) + (roWatched(o.id) ? 50 : 0) - Math.min(3, roMins(o.last.t) / 10080)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
   l.push(roHead(c.bait < 0 ? 'Capital pilots who bite' : 'Have bitten ' + RO_CLASS[c.bait].toLowerCase(), String(fit.length))); if (!fit.length) l.push(el('p', 'sub', RC.l.length ? 'Nobody on record for that, this close.' : 'Nobody on record yet.'));
   const u = el('ul', 'rkl'); for (const o of fit.slice(0, 25)) { const d = roNearest(o); u.append(roPilotRow(o, roSays(o) + (d[1] >= 0 ? sName[d[1]] + ', ' + roAway(d[1]) + '. ' : '') + roSeen(o))); } l.push(u);
   if (fit.length > 25) l.push(el('p', 'sub', 'The first 25 of ' + fit.length + '.'));
-  l.push(el('p', 'sub', '30 days of public killmails, without our own and blues. In the list: who bit with at most four others. "Around now": two or more bites within an hour of this time of day.')); return l;
+  l.push(el('p', 'sub', '30 days of public killmails, without our own and blues. In the list: who bit with at most four others. "Around now": at least three bites, two of them within an hour of this time of day.')); return l;
 }
 
 /* ---------- one pilot ---------- */
@@ -71,7 +72,7 @@ function roPilotCard(o) {
   for (const [k, c] of roTook(o)) { const w = o.b.flatMap((x) => x.v.filter((q) => q[1] === k).map((q) => q[2])).sort((a, b) => a - b), r = el('div'), b = el('i'), z = el('span', 'bx'); b.style.width = c / m * 100 + '%'; z.append(b); r.append(el('span', '', RO_CLASS[k]), z, el('b', '', String(c)), el('small', '', 'about ' + roIsk(w[w.length >> 1]))); u.append(r); } l.push(u);
   l.push(roHead('When', 'EVE time, orange = this hour')); const mh = Math.max(...o.hours), hv = el('div', 'rhrs'); hv.setAttribute('role', 'img'); hv.setAttribute('aria-label', 'Bites by hour: ' + o.hours.map((c, h) => (c ? h + ':00 ' + c : '')).filter(Boolean).join(', '));
   o.hours.forEach((c, h) => { const b = el('i', h === roNowH() ? 'nw' : ''); b.style.height = (c ? 8 + c / mh * 30 : 2) + 'px'; b.title = h + ':00, ' + roBiteWord(c); hv.append(b); }); const ax = el('div', 'rhax'); for (const x of ['00', '06', '12', '18', '24']) ax.append(el('span', '', x)); l.push(hv, ax);
-  l.push(roHead('Where')); const tb = el('table', 'rgt'); for (const [i, c] of o.where.slice(0, 6)) { const w = tb.insertRow(); w.insertCell().append(...roSysName(i)); w.insertCell().textContent = roAway(i) || '–'; w.insertCell().textContent = roBiteWord(c); w.addEventListener('click', () => roFocus(i)); } l.push(tb);
+  l.push(roHead('Where', HO.l.length ? 'w = by wormhole' : '')); const tb = el('table', 'rgt'); for (const [i, c] of o.where.slice(0, 6)) { const w = tb.insertRow(); w.insertCell().append(...roSysName(i)); { const a = w.insertCell(); a.textContent = roAwayShort(i) === '–' ? '–' : roAwayShort(i) + ' j'; a.title = roAway(i); } w.insertCell().textContent = roBiteWord(c); w.addEventListener('click', () => roFocus(i)); } l.push(tb);
   l.push(roHead('Latest bites')); const q = el('ul', 'rkl'); for (const x of o.b.slice(-6).reverse()) { const b = btn('', undefined, () => roFocus(x.i)); b.append(el('span', 'a', roAge(roMins(x.t))), el('span', 's', kbName(x.v[0][0]) + ', ' + roIsk(x.v[0][2]) + (x.v.length > 1 ? ' and ' + (x.v.length - 1) + ' more' : '')), roSize(x.n), el('span', 'w', sName[x.i] + ', in a ' + kbName(x.ship))); const li = el('li'); li.append(b); q.append(li); } l.push(q);
   const zk = el('a', 'btn sm', 'This pilot on zKillboard'); zk.href = 'https://zkillboard.com/character/' + o.id + '/'; zk.target = '_blank'; zk.rel = 'noopener noreferrer'; l.push(zk);
   l.push(el('p', 'sub', 'Only fights where somebody died: a bite that failed leaves no trace.')); return l;
