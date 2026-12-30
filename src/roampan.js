@@ -1,4 +1,4 @@
-/* offers: roAll, roPanel, roPick, roTap, roTip, roHead, roSeg, roNums, roSize, roSysName, roNames, bindRoam */
+/* offers: roAll, roPanel, roPick, roTap, roTip, roHead, roSeg, roNums, roSize, roSysName, roAwayShort, roNames, bindRoam */
 /* roampan: the panels of the ROAM view (0.17.114): the bar over the map, the panel on the left (you or the system you picked, the next gates, what is hot near you, capital
    pilots, Local) and the list on the right (kills as they come in, the open Thera and Turnur holes). */
 const roHead = (a, b) => { const e = el('p', 'rhd', a); if (b) e.append(el('span', '', b)); return e; };
