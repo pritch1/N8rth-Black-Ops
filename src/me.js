@@ -104,7 +104,7 @@ function locateMe() {
     flash(LG.loc.kind === 'none' ? (LG.msg && LG.msg.src === 'poll' ? LG.msg.text : 'Still waiting for your location from EVE.') : (LG.msg ? LG.msg.text : 'Your location is not on this map.'));
     return;
   }
-  if (WH.on) whShow(false);
+  if (WH.on) whShow(false); else if (WH.sel) { WH.sel = 0; renderWh(); }
   const i = LG.loc.sys;
   finishAnims(); hideTip(); M.hover = -1; M.fitted = false;
   const { padL, padB } = viewPads(), sc = clamp(Math.max(M.scale, 60), M.minScale, 200);

@@ -1,9 +1,9 @@
-/* offers: HO, HUBS, holeTo, holeSize, holeLeft, hoAt, hoLine, hoRows, hoAway, hoNear, hoAnim, hoHit, hoStart, hoStop, drawHoles, holeTrips, holePlan, bindHoles */
+/* offers: HO, HUBS, hoLed, hoFit, holeTo, holeSize, holeLeft, hoAt, hoLine, hoRows, hoAway, hoNear, hoAnim, hoHit, hoStart, hoStop, drawHoles, holeTrips, holePlan, bindHoles */
 /* holes: open Thera and Turnur holes, live (0.17.112). EVE-Scout's scouts find them; our server reads their list and passes it on (worker/holes.js). A system with one gets a
    beacon on both maps. Also here: what a hole takes, and how to close it. */
-const HUBS = { 31000005: ['Thera', '#c9a6ff'], 30002086: ['Turnur', '#ff8ad8'] };
+const HUBS = { 31000005: ['Thera', '#ffffff'], 30002086: ['Turnur', '#ff5fb4'] }; /* 0.17.113: no purple, that is the trouble makers' colour */
 const HO_TYPE = new Map(WH.data.holes.map((h) => [h[0], h])), HO_SIZE = { s: 5, m: 62, l: 375, x: 1000, c: 2000 };
-const HO_TO = { hs: ['High-sec', '#38dcf5'], ls: ['Low-sec', '#f39a3d'], ns: ['Null-sec', '#ff5252'], thera: ['Thera', '#c9a6ff'] };
+const HO_TO = { hs: ['High-sec', '#38dcf5'], ls: ['Low-sec', '#f39a3d'], ns: ['Null-sec', '#ff5252'], thera: ['Thera', '#ffffff'] };
 const holeTo = (d) => HO_TO[d] || [d.toUpperCase(), WH_COL[d.toUpperCase()] || '#fff'];
 const holeSize = (h) => (h[2] >= 1310 ? 'capitals' : h[2] >= 960 ? 'freighters and smaller' : h[2] >= 160 ? 'battleships and smaller' : h[2] >= 20 ? 'battlecruisers and smaller' : 'frigates and destroyers');
 const holeLeft = (end) => { const m = Math.max(0, Math.round((end - Date.now()) / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m < 300 && m % 60 ? ' ' + (m % 60) + ' min' : ''); };
@@ -44,16 +44,43 @@ const hoNear = (id) => { const a = hoAway(id); return a >= 0 && a <= WH.cfg.near
 const hoLine = (id) => { const l = hoAt(id); return !l.length ? '' : HUBS[id] ? l.length + ' holes open now' : 'Open to ' + HUBS[l[0].hub][0] + ', ' + holeLeft(l[0].end) + ' left'; };
 function hoRows(i, kv) { const id = DATA.systems[i][0]; for (const o of HUBS[id] ? [] : hoAt(id)) kv('Hole to ' + HUBS[o.hub][0], holeLeft(o.end) + ' left'); if (HUBS[id] && hoAt(id).length) kv('Open holes', String(hoAt(id).length)); }
 
-/* ---------- beacons: near you (Pulse, Ring or Dot, your choice) with where it leads; farther off a small mark. Picking one draws lines to the other ways out ---------- */
+/* ---------- Thera or Turnur by itself (0.17.113): the rest of the map steps back, and a line runs from it to every way out ---------- */
+const THERA = 31000005;
+function hoLed() { const l = WH.on || !WH.sel ? [] : hoAt(WH.sel); return !l.length ? 0 : HUBS[WH.sel] ? +WH.sel : l[0].hub; } /* whose ways out New Eden shows now, 0 = none */
+const SPOT = { t: -1, x: 0, y: 0 };
+function hoSpot() { /* Thera is not in New Eden: it gets an empty place near the middle, where it hides no system */
+  if (SPOT.t === M.t || (M.t > 0 && M.t < 1 && SPOT.t >= 0)) return SPOT;
+  let a = 1e9, b = -1e9, c = 1e9, d = -1e9, best = -1e9; const n = curX.length; for (let i = 0; i < n; i++) { a = Math.min(a, curX[i]); b = Math.max(b, curX[i]); c = Math.min(c, curY[i]); d = Math.max(d, curY[i]); }
+  const mx = (a + b) / 2, my = (c + d) / 2, w = Math.max(b - a, d - c), want = (w * 0.035) ** 2;
+  for (let p = -12; p <= 12; p++) for (let q = -12; q <= 12; q++) { const x = mx + p * w * 0.025, y = my + q * w * 0.025; let e = 1e9; for (let i = 0; i < n && e > 0; i++) { const k = (curX[i] - x) ** 2 + (curY[i] - y) ** 2; if (k < e) e = k; } const v = Math.min(e, want) / want - Math.hypot(p, q) * 0.03; if (v > best) { best = v; SPOT.x = x; SPOT.y = y; } }
+  SPOT.t = M.t; return SPOT;
+}
+function hoFit(hub) { /* it and all its ways out, in the part of the map that no window covers */
+  const at = (id) => { const i = idById.get(id); return i === undefined ? null : [curX[i], curY[i]]; }, l = hoAt(hub).map((o) => at(o.id)).filter(Boolean), me = hoFrom(), mid = hub === THERA ? (l.length ? [hoSpot().x, hoSpot().y] : null) : at(hub);
+  if (mid) l.push(mid); if (!l.length) return; if (me >= 0) l.push([curX[me], curY[me]]);
+  const xs = l.map((p) => p[0]), ys = l.map((p) => p[1]), a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...ys), d = Math.max(...ys), f = whFree(); finishAnims(); M.fitted = false;
+  animateTo(whAt((a + b) / 2, (c + d) / 2, clamp(Math.min((f.r - f.l) / ((b - a) * 1.16 + 1e-6), (f.b - f.t) / ((d - c) * 1.16 + 1e-6)), M.minScale * 0.75, 30)), 650);
+}
+
+/* ---------- beacons: near you (Pulse, Ring or Dot, your choice) with where it leads; farther off a small mark ---------- */
 const hoAnim = () => HO.anim && !REDUCED;
 function drawHoles(now) {
-  HO.anim = false; HO.spots = []; if (!LY.holes || !HO.l.length) return;
-  const place = (id) => { const j = WH.byId.get(id), i = idById.get(id); return WH.on ? (j ? [toScreenX(j.x), toScreenY(j.y)] : null) : i === undefined ? null : [toScreenX(curX[i]), toScreenY(curY[i])]; };
-  const sel = hoAt(WH.sel).length && place(WH.sel) ? WH.sel : 0, lead = new Set(), style = WH.cfg.style, me = whHere() ? whHere().id : hereSys() >= 0 ? DATA.systems[hereSys()][0] : 0;
-  if (sel) { const [x, y] = place(sel); for (const o of hoAt(sel)) for (const e of HO.l) if (e.hub === o.hub && e.id !== sel) { const q = place(e.id); if (!q) continue; lead.add(e.id); const [a, b] = q;
-    fxc.beginPath(); fxc.moveTo(x, y); fxc.quadraticCurveTo((x + a) / 2 - (b - y) * 0.14, (y + b) / 2 + (a - x) * 0.14, a, b); fxc.setLineDash([4, 6]); fxc.lineDashOffset = REDUCED || style !== 'pulse' ? 0 : -(now / 45) % 10; fxc.lineWidth = 1.6; fxc.strokeStyle = HUBS[o.hub][1] + 'b0'; fxc.stroke(); fxc.setLineDash([]); } }
-  const rank = (id) => (id === sel ? 0 : HUBS[id] ? 1 : hoNear(id) ? 2 : lead.has(id) ? 3 : 4), ids = [...new Set(HO.l.map((o) => o.id).concat(HO.l.map((o) => o.hub)))].map((id) => [id, place(id), rank(id)]).filter((e) => e[1]).sort((a, b) => a[2] - b[2]);
-  const box = [], names = [], put = (a, b, c, d) => { for (const q of box) if (a < q[2] && c > q[0] && b < q[3] && d > q[1]) return false; box.push([a, b, c, d]); return true; };
+  HO.anim = false; HO.spots = []; if (!HO.l.length || (!LY.holes && !hoLed())) return;
+  const place = (id) => { const j = WH.byId.get(id), i = idById.get(id); return WH.on ? (j ? [toScreenX(j.x), toScreenY(j.y)] : null) : i !== undefined ? [toScreenX(curX[i]), toScreenY(curY[i])] : id === THERA && hoLed() === THERA ? [toScreenX(hoSpot().x), toScreenY(hoSpot().y)] : null; };
+  const sel = hoAt(WH.sel).length && place(WH.sel) ? WH.sel : 0, lead = new Set(), style = WH.cfg.style, me = whHere() ? whHere().id : hereSys() >= 0 ? DATA.systems[hereSys()][0] : 0, led = hoLed();
+  if (sel) {
+    if (!WH.on) { fxc.fillStyle = 'rgba(5,8,13,.58)'; fxc.fillRect(0, 0, M.W, M.H); }
+    const hubs = HUBS[sel] ? [+sel] : [...new Set(hoAt(sel).map((o) => o.hub))], ways = [];
+    for (const h of hubs) { const q = place(h); if (!q) continue; lead.add(h); for (const e of hoAt(h)) { const z = place(e.id); if (z) { lead.add(e.id); ways.push([q, z, HUBS[h][1], e.id === sel]); } } }
+    fxc.lineDashOffset = REDUCED || style !== 'pulse' ? 0 : -(now / 45) % 12;
+    for (const wide of [true, false]) for (const [[x, y], [a, b], c, mine] of ways) { /* a dark edge first: the lines stay clear over everything */
+      fxc.beginPath(); fxc.moveTo(x, y); fxc.quadraticCurveTo((x + a) / 2 - (b - y) * 0.1, (y + b) / 2 + (a - x) * 0.1, a, b);
+      if (wide) { fxc.lineWidth = mine ? 7 : 4.5; fxc.strokeStyle = 'rgba(5,8,13,.75)'; } else { fxc.lineWidth = mine ? 3.4 : 1.8; fxc.strokeStyle = c + (mine || HUBS[sel] ? 'e6' : '80'); if (!mine) fxc.setLineDash([7, 5]); }
+      fxc.stroke(); fxc.setLineDash([]);
+    }
+  }
+  const rank = (id) => (id === sel ? 0 : HUBS[id] ? (led && id !== led ? 4 : 1) : hoNear(id) ? 2 : lead.has(id) ? 3 : 4), ids = [...new Set(HO.l.map((o) => o.id).concat(HO.l.map((o) => o.hub)))].map((id) => [id, place(id), rank(id)]).filter((e) => e[1] && (!led || e[2] < 2 || lead.has(e[0]))).sort((a, b) => a[2] - b[2]);
+  const box = [], names = [], end = led ? whFree().r + 12 : M.W - 3, put = (a, b, c, d) => { for (const q of box) if (a < q[2] && c > q[0] && b < q[3] && d > q[1]) return false; box.push([a, b, c, d]); return true; };
   for (const [id, [x, y], k] of ids) if (k < 4) box.push([x - 9, y - 9, x + 9, y + 9]);
   { const q = me && place(me); if (q) box.push([q[0] - 20, q[1] - 66, q[0] + 20, q[1] + 10]); }
   fxc.lineJoin = 'round'; fxc.textBaseline = 'middle'; fxc.textAlign = 'left';
@@ -66,9 +93,9 @@ function drawHoles(now) {
       fxc.beginPath(); fxc.arc(x, y, big ? 8 : 5, 0, 6.2832); fxc.fillStyle = 'rgba(5,8,13,.8)'; fxc.fill(); fxc.lineWidth = big ? 2.2 : 1.6; fxc.strokeStyle = c; fxc.stroke(); fxc.beginPath(); fxc.arc(x, y, big ? 4 : 2, 0.6, 5.2); fxc.stroke();
     }
     if (M.scale < 24 && (!big || (style === 'dot' && k > 0 && !lead.has(id)))) continue;
-    const a = hoAway(id), t1 = whName(id) + (HUBS[id] ? '' : ' → ' + HUBS[hub][0]), t2 = HUBS[id] ? l.length + (l.length === 1 ? ' hole open' : ' holes open') : holeLeft(l[0].end) + ' left' + (a > 0 && hoNear(id) ? ' · ' + jumpsWord(a) : '');
+    const a = hoAway(id), i = idById.get(id), t1 = whName(id) + (HUBS[id] || led ? '' : ' → ' + HUBS[hub][0]), t2 = led && !HUBS[id] ? REGIONS[sReg[i]] + ' · ' + holeLeft(l[0].end) + (a > 0 && hoNear(id) ? ' · ' + jumpsWord(a) : '') : HUBS[id] ? l.length + (l.length === 1 ? ' hole open' : ' holes open') : holeLeft(l[0].end) + ' left' + (a > 0 && hoNear(id) ? ' · ' + jumpsWord(a) : '');
     fxc.font = '600 ' + FONT.replace('11px', '12px'); const w = Math.max(fxc.measureText(t1).width, fxc.measureText(t2).width) + 12;
-    const spot = [[x + 13, y], [x - 13 - w, y], [x - w / 2, y - 31], [x - w / 2, y + 31], [x + 11, y - 28], [x + 11, y + 28], [x - 11 - w, y - 28], [x - 11 - w, y + 28]].find(([p, q]) => p > 3 && p + w < M.W - 3 && put(p, q - 17, p + w, q + 17));
+    const spot = [[x + 13, y], [x - 13 - w, y], [x - w / 2, y - 31], [x - w / 2, y + 31], [x + 11, y - 28], [x + 11, y + 28], [x - 11 - w, y - 28], [x - 11 - w, y + 28]].find(([p, q]) => p > 3 && p + w < end && put(p, q - 17, p + w, q + 17));
     if (spot) names.push([spot[0], spot[1], w, c, t1, t2]);
   }
   if (sel && lead.size && style === 'pulse' && !REDUCED) HO.anim = true;

@@ -50,7 +50,7 @@ function openTool(id) {
   if (id === 'settings') { if (OP.bound) renderOps(); statusCheck(false); if (LG.state === 'in' && !SH.loaded) { SH.gen = -1; shLoad(); } } /* 0.17.16: retry the alliance load (Admin parts) */ /* M16: server status, only when Settings opens */
   $('win-' + id).scrollIntoView({ block: 'nearest' });
 }
-function closeTool(id) { UI.open.delete(id); renderTools(); }
+function closeTool(id) { UI.open.delete(id); renderTools(); if (id === 'wh') whClosed(); }
 function pressTool(id) {
   if (UI.open.has(id)) { closeTool(id); return; }
   if (id === 'system') UI.sys = UI.sel >= 0 ? UI.sel : hudSys(); /* 0.17.98: the system you tapped comes first */

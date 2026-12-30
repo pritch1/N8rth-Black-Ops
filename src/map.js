@@ -357,7 +357,7 @@ function zoomAt(px, py, factor) {
   M.scale = s2; M.cx = wx - (px - M.W / 2) / s2; M.cy = wy + (py - M.H / 2) / s2; M.fitted = false; clampCam(); invalidate();
 }
 function focusSystem(i, keepPanel) {
-  if (WH.on) whShow(false); /* it is on the other map */
+  if (WH.on) whShow(false); else if (WH.sel) { WH.sel = 0; renderWh(); } /* it is on the other map, or behind the lines of the open holes */
   if (tipOpen()) hideTip();
   if (!keepPanel && window.innerWidth <= 700 && !rpEl.body.hidden) setPanelOpen(false); /* 0.17.98: on a phone the panel hid the very system you pressed */
   select(i); finishAnims(); M.fitted = false; M.marker = i; pulses.length = 0; if (!REDUCED) pulses.push(performance.now());
