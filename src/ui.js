@@ -21,7 +21,7 @@ function showTip(i, x, y, sticky) {
     td.hidden = false;
   } else td.hidden = true;
   const w8 = dangerOf(i), wl = tip.querySelector('.tw'); wl.hidden = !w8; wl.textContent = w8 ? FLAG_NAME[w8.type] + ' · ' + w8.text : '';
-  const hl = hoLine(DATA.systems[i][0]), th = tip.querySelector('.th'); th.hidden = !hl; th.textContent = hl; $('tipHole').hidden = !hl; if (hl && tipSticky) ta.hidden = false; /* 0.17.112 */
+  const hl = hoLine(DATA.systems[i][0]), th = tip.querySelector('.th'); th.hidden = !hl; th.textContent = hl; if (hl) th.style.color = HUBS[HUBS[DATA.systems[i][0]] ? DATA.systems[i][0] : hoAt(DATA.systems[i][0])[0].hub][1]; $('tipHole').hidden = !hl; if (hl && tipSticky) ta.hidden = false; /* 0.17.112 */
   tipPlace(x, y, sticky);
 }
 function showTipText(name, line, more, x, y) { /* the same card with other words: a system of wormhole space */
@@ -124,7 +124,7 @@ function bindUi() {
   });
   $('m2d').addEventListener('click', () => setMode('2d'));
   $('m3d').addEventListener('click', () => setMode('3d'));
-  const goFit = () => { hideTip(); clearMarker(); fitView(true); }, goHome = () => { if (WH.on) whShow(false); goFit(); };
+  const goFit = () => { hideTip(); clearMarker(); fitView(true); }, goHome = () => { if (WH.on) whShow(false); WH.sel = 0; renderWh(); goFit(); };
   $('fitBtn').addEventListener('click', goFit);
   $('homeBtn').addEventListener('click', goHome);
   /* The Northerners logo comes from CCP's image server; if it cannot load, the small route icon is shown instead */

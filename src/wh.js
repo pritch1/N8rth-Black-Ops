@@ -1,10 +1,10 @@
-/* offers: WH, WH_COL, WH_MARGIN, whHere, whName, whMatches, whExact, whCfg, whShow, whFit, whInView, whFocus, whDraw, whFx, whHover, whTap, whEnter, whLeave, whForget, bindWh */
+/* offers: WH, WH_COL, WH_MARGIN, whHere, whName, whMatches, whExact, whCfg, whShow, whFree, whAt, whFit, whInView, whFocus, whDraw, whFx, whHover, whTap, whEnter, whLeave, whForget, bindWh */
 /* wh: the map of wormhole space (0.17.112): all 2,604 systems at their real places, seen from above. It has no gates, so it is dots. It takes the place of New Eden on the
    same canvas while WH.on; the camera (M) is shared. What a system is and where its statics lead comes with the page (data/jspace.json); nothing here asks a server. */
 const WJ = JSON.parse($('nbo-jspace').textContent), WH_MARGIN = 60;
-const WH_COL = { C1: '#8fd8ff', C2: '#5b9dff', C3: '#4fdc8c', C4: '#eadb5f', C5: '#ff9a4d', C6: '#ff5f5f', Thera: '#ffffff', C13: '#c58bff', Drifter: '#ff6fd0' };
+const WH_COL = { C1: '#8fd8ff', C2: '#5b9dff', C3: '#4fdc8c', C4: '#eadb5f', C5: '#ff9a4d', C6: '#ff5f5f', Thera: '#ffffff', C13: '#c2a58a', Drifter: '#2fd6c3' };
 const WH_CLASS = { A: 'C1', B: 'C2', C: 'C3', D: 'C4', E: 'C5', F: 'C6', G: 'Thera', H: 'C13', K: 'Drifter' }; /* the first letter of the region's name says it */
-const WH = { on: false, data: WJ, sys: [], byId: new Map(), names: new Map(), regs: [], box: null, hover: 0, sel: 0, back: null, byItself: false, trail: [], f: { cls: new Set(), fx: '', to: '' }, cfg: { auto: true, style: 'pulse', near: 10 } };
+const WH = { on: false, data: WJ, sys: [], byId: new Map(), names: new Map(), regs: [], box: null, hover: 0, sel: 0, back: null, cam: null, byItself: false, trail: [], f: { cls: new Set(), fx: '', to: '' }, cfg: { auto: true, style: 'pulse', near: 10 } };
 for (const [d, n, r, e, s, x, y, u] of WJ.systems) {
   const reg = WJ.regions[r], o = { id: 31000000 + d, n: /^\d{6}$/.test(n) ? 'J' + n : n, reg, cls: WH_CLASS[reg[0]], fx: e < 0 ? '' : WJ.effects[e], st: WJ.statics[s].map((k) => WJ.holes[k]), x, y, unsure: !!u };
   WH.sys.push(o); WH.byId.set(o.id, o); WH.names.set(o.n.toLowerCase(), o);
@@ -28,7 +28,7 @@ function whShow(on, then) {
   if (WH.on !== on) {
     finishAnims(); hideTip(); closeCtx(); clearMarker(); M.hover = -1; WH.hover = 0;
     if (on) { WH.back = { open: !rpEl.body.hidden, cx: M.cx, cy: M.cy, scale: M.scale, fitted: M.fitted }; WH.on = true; setPanelOpen(false); } /* Range and Route say nothing about wormhole space: they wait, folded */
-    else { WH.on = WH.byItself = false; WH.sel = 0; if (WH.back.open && innerWidth > 700) setPanelOpen(true); }
+    else { WH.on = WH.byItself = false; WH.sel = 0; WH.cam = null; if (WH.back.open && innerWidth > 700) setPanelOpen(true); }
     $('wrap').classList.toggle('whmap', on); updateMinScale();
     if (on || WH.back.fitted) fitView(false); else { M.cx = WH.back.cx; M.cy = WH.back.cy; M.scale = WH.back.scale; M.fitted = false; }
     if (!REDUCED && cMain.animate) for (const c of [cMain, cFx]) c.animate([{ opacity: 0 }, { opacity: 1 }], 320);
@@ -38,7 +38,7 @@ function whShow(on, then) {
 }
 function whFree() { /* the part of the map that no window covers */
   const sr = stage.getBoundingClientRect(), w = $('win-wh'), wr = w.hidden ? null : w.getBoundingClientRect(), { padL, padB } = viewPads();
-  if (innerWidth <= 700) { const b = Math.min(M.H - padB, rpEl.panel.getBoundingClientRect().top - sr.top) - 8, t = wr ? wr.bottom - sr.top + 8 : 118; return { l: 14, r: M.W - 14, t: Math.max(0, Math.min(t, b - 110)), b }; }
+  if (innerWidth <= 700) { const b = Math.min(M.H - padB, rpEl.panel.getBoundingClientRect().top - sr.top) - 8, t = wr ? wr.bottom - sr.top + 8 : $('whBack').hidden ? 118 : 172; return { l: 14, r: M.W - 14, t: Math.max(0, Math.min(t, b - 110)), b }; }
   return { l: Math.max(20, padL), r: wr ? wr.left - sr.left - 16 : M.W - 20, t: 88, b: M.H - 56 };
 }
 function whAt(x, y, scale) { const f = whFree(); return { cx: x - ((f.l + f.r) / 2 - M.W / 2) / scale, cy: y + ((f.t + f.b) / 2 - M.H / 2) / scale, scale }; }
@@ -58,9 +58,13 @@ function whEnter(id, from, first) { /* EVE says you are in a wormhole system. fr
 }
 function whLeave(id) { /* back in known space */
   if (WH.byId.has(WH.trail[WH.trail.length - 1])) { WH.trail = WH.trail.concat(id).slice(-30); whKeep(); }
-  if (WH.on && WH.cfg.auto) whShow(false); renderWh(); flash('You are now in ' + whName(id));
+  if (WH.on && WH.cfg.auto) { /* the view you had, moved to where you came out if that is not on it */
+    whShow(false); const i = idById.get(id), f = whFree(), x = i === undefined ? 0 : toScreenX(curX[i]), y = i === undefined ? 0 : toScreenY(curY[i]);
+    if (i !== undefined && !(x > f.l && x < f.r && y > f.t && y < f.b)) { finishAnims(); M.fitted = false; animateTo(whAt(curX[i], curY[i], Math.max(M.scale, 24)), 650); }
+  }
+  renderWh(); flash('You are now in ' + whName(id));
 }
-function whForget() { WH.trail = []; WH.sel = 0; }
+function whForget() { WH.trail = []; WH.sel = 0; WH.cam = null; }
 
 /* ---------- drawing ---------- */
 const whOnly = () => WH.f.cls.size || WH.f.fx || WH.f.to;

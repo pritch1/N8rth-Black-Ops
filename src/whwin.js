@@ -1,4 +1,4 @@
-/* offers: renderWh, whPick, whOpen, bindWhWin */
+/* offers: renderWh, whClosed, whPick, whOpen, bindWhWin */
 /* whwin: the Wormholes window (0.17.112), behind the WH button: which map, the open holes near you and how they look, the system you picked, finding systems. */
 const WW = { ship: false, close: false, fx: false, find: false, own: {} };
 const whTag = (c) => { const t = el('span', 'whc', c); t.style.setProperty('--c', WH_COL[c]); return t; };
@@ -8,13 +8,19 @@ const opt = (v, t) => { const o = el('option', '', t); o.value = v; return o; };
 const mkg = (n) => Math.round(n).toLocaleString('en') + 'm kg';
 
 /* ---------- picking ---------- */
+const whTab = () => (WH.on ? 'j' : hoLed() || 'map');
+const camNow = () => ({ cx: M.cx, cy: M.cy, scale: M.scale, fitted: M.fitted });
+const camTo = (c) => { finishAnims(); if (!c || c.fitted) fitView(true); else { M.fitted = false; animateTo(c, 500); } };
+function whLed(id, hub) { /* New Eden with the ways out of Thera or Turnur: id is it, or one of them. Map brings back the view you had before */
+  const was = whTab(), cam = was === 'map' ? camNow() : WH.cam || (WH.on ? WH.back : null); whShow(false); WH.cam = cam; WH.sel = id;
+  hideTip(); clearMarker(); openTool('wh'); renderWh(); $('wins').scrollTop = $('whBody').scrollTop = 0; if (was !== hub) hoFit(hub); invalidate();
+}
+function whClosed() { renderWh(); if (innerWidth <= 700 && hoLed()) hoFit(hoLed()); } /* a phone: the lines get the room the window took */
+function whMap() { if (whTab() === 'map') { WH.sel = 0; renderWh(); return; } const cam = WH.cam; whShow(false); WH.sel = 0; WH.cam = null; if (cam) camTo(cam); renderWh(); invalidate(); }
 function whPick(id, still) { /* a system of either map: its card, and the map that has it */
-  WH.sel = id; const j = WH.byId.has(id);
-  whShow(j, () => {
-    WH.sel = id; openTool('wh'); renderWh(); $('wins').scrollTop = 0;
-    if (hoAt(id).length && !still) fitView(true); else if (j) { if (!still || !whInView(id)) whFocus(id, still ? M.scale : 0); } else focusSystem(idById.get(id), true);
-    invalidate();
-  });
+  const j = WH.byId.has(id), o = !j && hoAt(id)[0]; if (o) { whLed(id, HUBS[id] ? +id : o.hub); return; }
+  if (!j) { whShow(false); openTool('wh'); focusSystem(idById.get(id), true); return; }
+  WH.sel = id; whShow(true, () => { WH.sel = id; openTool('wh'); renderWh(); $('wins').scrollTop = $('whBody').scrollTop = 0; if (!still || !whInView(id)) whFocus(id, still ? M.scale : 0); invalidate(); });
 }
 function whOpen(id) { whShow(true, () => { WH.sel = id; openTool('wh'); renderWh(); $('wins').scrollTop = 0; whFocus(id, 48); }); }
 
@@ -53,6 +59,14 @@ function exits(list, via) { /* the ways out of Thera or Turnur, nearest to Jita 
   const far = (id) => { const n = toJita(id); return n < 0 ? 999 : n; };
   return list.sort((a, b) => far(a.id) - far(b.id)).map((o) => holeRow(o.id, (o.hs ? o.hs + ' in ' + HUBS[o.hub][0] + ' · ' : '') + holeSize(via && via.h[2] < o.h[2] ? via.h : o.h) + ' · ' + holeLeft(via ? Math.min(via.end, o.end) : o.end) + ' left', toJita(o.id) >= 0 ? 'Jita ' + toJita(o.id) : ''));
 }
+const upTo = (h) => 'up to ' + holeSize(h).replace(/ and smaller|frigates and /, '');
+function hubCard(id, box) { /* Thera or Turnur on New Eden: every way out, nearest to you first */
+  const l = hoAt(id), h = el('div', 'whn'), i = idById.get(id), far = (n) => (n < 0 ? 999 : n), kn = l.filter((o) => !WH.byId.has(o.id)).sort((a, b) => far(hoAway(a.id)) - far(hoAway(b.id)) || far(toJita(a.id)) - far(toJita(b.id))), wh = l.filter((o) => WH.byId.has(o.id));
+  h.append(el('b', '', HUBS[id][0])); if (i !== undefined) h.append(sec(i)); h.append(el('em', '', l.length + (l.length === 1 ? ' hole' : ' holes') + ' open now')); h.firstChild.style.color = HUBS[id][1];
+  box.append(h, el('p', 'sub', i === undefined ? 'Not a place in New Eden: on the map it stands in an empty spot.' : REGIONS[sReg[i]] + (hoAway(id) > 0 ? ' · ' + jumpsWord(hoAway(id)) + ' from you' : '')));
+  for (const o of kn) { const a = hoAway(o.id), n = toJita(o.id); box.append(holeRow(o.id, REGIONS[sReg[idById.get(o.id)]] + ' · ' + holeLeft(o.end) + ' left' + (n >= 0 ? ' · Jita ' + n : '') + ' · ' + upTo(o.h), a >= 0 ? (a ? jumpsWord(a) : 'here') : '')); }
+  if (wh.length) box.append(el('h3', 'whh', 'Into wormhole space'), ...wh.map((o) => holeRow(o.id, holeLeft(o.end) + ' left · ' + upTo(o.h))));
+}
 function openHere(id, box) {
   const l = hoAt(id); if (!l.length) return;
   if (HUBS[id]) { box.append(el('h3', 'whh', l.length + (l.length === 1 ? ' hole' : ' holes') + ' open now'), ...exits(l.slice())); return; }
@@ -65,8 +79,10 @@ function listHoles(box) {
     if (me) box.append(el('p', 'sub', 'You are in a wormhole: there are no gate jumps to count.')); else if (!from) box.append(el('p', 'sub', 'Log your location in, or set an origin, to see what is near.'));
     else if (!near.length) { const x = seen.find(([a]) => a >= 0); box.append(el('p', 'sub', x ? 'None. The nearest is ' + whName(x[1]) + ', ' + jumpsWord(x[0]) + ' away.' : 'None open right now.')); }
     for (const [a, id] of near) { const o = hoAt(id)[0] || {}; box.append(HUBS[id] ? holeRow(id, hoLine(id), a ? jumpsWord(a) : 'here') : holeRow(id, 'To ' + HUBS[o.hub][0] + ' · ' + holeSize(o.h) + ' · ' + holeLeft(o.end) + ' left', a ? jumpsWord(a) : 'here')); }
-    const r = el('div', 'row'); for (const id of Object.keys(HUBS)) if (hoAt(+id).length) r.append(btn('btn sm', HUBS[id][0] + ': ' + hoAt(+id).length + ' open', () => whPick(+id))); box.append(r);
   }
+  ageLine(box);
+}
+function ageLine(box) {
   const age = HO.at ? Math.max(0, Math.round((Date.now() - HO.at) / 60000)) : -1;
   box.append(el('p', 'sub' + (HO.err || age > 20 ? ' warnl' : ''), (HO.err && (LG.state === 'in' ? HO.err + ' ' : '')) + (LG.state !== 'in' ? 'Log in to see the open holes.' : age < 0 ? (HO.err ? '' : 'Reading the list…') : 'Found by EVE-Scout (Signal Cartel). List of ' + (age < 1 ? 'just now' : age + ' min ago') + '. A hole somebody closed early can still be on it.')));
 }
@@ -97,16 +113,21 @@ function finder() {
 
 /* ---------- the window ---------- */
 function renderWh(soft) { /* soft: the minute's round; never under your hands */
-  $('whK').setAttribute('aria-pressed', String(!WH.on)); $('whJ').setAttribute('aria-pressed', String(WH.on)); $('whStyle').hidden = !LY.holes; $('whAuto').checked = WH.cfg.auto;
+  const tab = whTab(), open = UI.open.has('wh'); $('whK').setAttribute('aria-pressed', String(tab === 'map')); $('whJ').setAttribute('aria-pressed', String(WH.on)); $('whStyle').hidden = !LY.holes; $('whAuto').checked = WH.cfg.auto;
+  for (const b of $('whTabs').querySelectorAll('[data-hub]')) { const id = +b.dataset.hub, n = hoAt(id).length; b.style.setProperty('--c', HUBS[id][1]); b.setAttribute('aria-pressed', String(tab === id)); b.textContent = HUBS[id][0]; if (n) b.append(el('b', '', String(n))); }
+  $('win-wh').classList.toggle('led', typeof tab === 'number'); $('whAuto').parentNode.hidden = typeof tab === 'number';
+  $('whBack').hidden = open || typeof tab !== 'number'; /* the window is closed, the lines are still there */
   for (const b of $('whStyle').querySelectorAll('[data-hs]')) b.setAttribute('aria-pressed', String(b.dataset.hs === WH.cfg.style));
-  if (!UI.open.has('wh')) return; const a = document.activeElement; if (soft && a && /^(INPUT|SELECT)$/.test(a.tagName) && $('whBody').contains(a)) return;
-  const top = $('wins').scrollTop, box = $('whSel'), list = $('whList'), more = $('whMore'), p = WH.byId.get(WH.sel), i = idById.get(WH.sel); for (const e of [box, list, more]) e.textContent = '';
-  if (p) sysCard(p, box); else if (i !== undefined && hoAt(WH.sel).length) { const h = el('div', 'whn'), n = hoAway(WH.sel); h.append(el('b', '', sName[i]), sec(i)); if (n >= 0) h.append(el('em', '', n ? jumpsWord(n) + ' away' : 'You are here')); box.append(h, el('p', 'sub', REGIONS[sReg[i]])); openHere(WH.sel, box); }
-  if (box.firstChild) box.append(btn('btn sm', 'Back to the list', () => { WH.sel = 0; renderWh(); $('wins').scrollTop = 0; invalidate(); })); else listHoles(list);
-  $('whLive').hidden = !!box.firstChild; if (WH.on || whHere()) wayIn(more); if (WH.on) more.append(fold('Find systems', 'find', ...finder())); $('wins').scrollTop = top;
+  if (!open) return; const a = document.activeElement; if (soft && a && /^(INPUT|SELECT)$/.test(a.tagName) && $('whBody').contains(a)) return;
+  const top = $('wins').scrollTop, in2 = $('whBody').scrollTop, box = $('whSel'), list = $('whList'), more = $('whMore'), p = WH.on && WH.byId.get(WH.sel), i = idById.get(WH.sel); for (const e of [box, list, more]) e.textContent = '';
+  if (p) sysCard(p, box); else if (tab === WH.sel) { hubCard(tab, box); ageLine(box); } else if (typeof tab === 'number') { const h = el('div', 'whn'), n = hoAway(WH.sel); h.append(el('b', '', sName[i]), sec(i)); if (n >= 0) h.append(el('em', '', n ? jumpsWord(n) + ' away' : 'You are here')); box.append(h, el('p', 'sub', REGIONS[sReg[i]])); openHere(WH.sel, box); }
+  else if (tab === 'map') listHoles(list);
+  $('whLive').hidden = tab !== 'map'; if (WH.on || (whHere() && tab === 'map')) wayIn(more); if (WH.on) more.append(fold('Find systems', 'find', ...finder())); $('wins').scrollTop = top; $('whBody').scrollTop = in2;
 }
 function bindWhWin() {
-  $('whK').addEventListener('click', () => whShow(false)); $('whJ').addEventListener('click', () => whShow(true, () => { const h = whHere(); if (h) whPick(h.id); }));
+  $('whK').addEventListener('click', whMap); $('whBack').addEventListener('click', whMap);
+  $('whJ').addEventListener('click', () => { const h = whHere(), again = WH.on; WH.sel = 0; whShow(true, () => { if (h && !again) whPick(h.id); else { renderWh(); invalidate(); } }); });
+  $('whTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-hub]'); if (!b) return; const id = +b.dataset.hub; if (hoAt(id).length) whLed(id, id); else flash(LG.state !== 'in' ? 'Log in to see the open holes.' : HO.at ? 'No open holes of ' + HUBS[id][0] + ' right now.' : 'Still reading the list of open holes.'); });
   $('whStyle').addEventListener('click', (e) => { const b = e.target.closest('[data-hs]'); if (!b) return; whCfg({ style: b.dataset.hs }); renderWh(); invalidateFx(); });
   $('whAuto').addEventListener('change', () => whCfg({ auto: $('whAuto').checked })); renderWh();
 }
