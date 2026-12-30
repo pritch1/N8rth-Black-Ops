@@ -1,4 +1,4 @@
-/* offers: OP, opNow, opBlue, opShare, opFleetKeyReturn, opReadyList, opsAfterRoster, opsOnKills, opRead, renderOps, drawOps, bindOps */
+/* offers: OP, opNow, opBlue, opShare, opFleetKeyReturn, opReadyList, opsAfterRoster, opsOnKills, opRead, opWatch, renderOps, drawOps, bindOps */
 /* ops: the fleet record, ready check and shared op in BLOPS › Fleet, watchlist and Local reader in BLOPS › Intel, Discord in Settings (0.17.80; before: BLOPS › Ops, M17). Everything that needs the room rides on the existing 10-second HUNTERS sync: no new polling loops.
    - Shared op: FC/Admin share their target and planned jump route through the relay; every member sees it (map, Route, Ops).
    - Ready check: each pilot's blue-timer end goes with their report (only with the Jump fatigue permission); "fleet ready at".
@@ -222,6 +222,11 @@ function opsAfterRoster() {
 }
 
 /* ---------- watchlist ---------- */
+function opWatch(kind, id, name) { /* 0.17.114: on or off, from the ROAM view */
+  const had = OP.cfg.watch.some((w) => w.kind === kind && w.id === id); if (!had && OP.cfg.watch.length >= 100) { flash('The watchlist is full (100).'); return; }
+  if (had) OP.cfg.watch = OP.cfg.watch.filter((w) => !(w.kind === kind && w.id === id)); else OP.cfg.watch.push({ kind, id, name: String(name || id).slice(0, 60) });
+  saveOps(); renderOps(); flash(had ? name + ' is off your watchlist.' : name + ' is on your watchlist: you hear of a kill within ' + OP.cfg.watchN + ' jumps of you.'); if (!had) { kbStart(); opsOnKills(); }
+}
 async function opWatchAdd() {
   const kind = $('opWKind').value, name = $('opWName').value.trim();
   if (!name) return;
@@ -286,7 +291,7 @@ async function opRead() {
       let G = groups.get(gid); if (!G) groups.set(gid, G = { id: gid, kind, name: nm.get(gid) || '#' + gid, blue: blues.has(gid) || gid === own.corp, pilots: [], kills: 0 });
       G.pilots.push(byId.get(a.character_id) || '#' + a.character_id); G.kills += seen.get(a.character_id) || 0;
     }
-    OP.local = { kind: 'local', n: names.length, found: chars.length, missing: Math.min(names.length, 500) - chars.length, over: Math.max(0, names.length - 500), groups: [...groups.values()].sort((a, b) => b.pilots.length - a.pilots.length || b.kills - a.kills) };
+    OP.local = { kind: 'local', ids: chars.map((c) => c.id), n: names.length, found: chars.length, missing: Math.min(names.length, 500) - chars.length, over: Math.max(0, names.length - 500), groups: [...groups.values()].sort((a, b) => b.pilots.length - a.pilots.length || b.kills - a.kills) };
   } catch (e) { OP.local = { kind: 'local', err: 'EVE (ESI) could not be reached to look up the names (' + (e && e.message || e) + ').' }; }
   OP.busy = false; renderOps();
 }

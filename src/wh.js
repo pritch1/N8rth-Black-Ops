@@ -25,6 +25,7 @@ function whCfg(o) { Object.assign(WH.cfg, o); store.set('nbo.wh', JSON.stringify
 
 /* ---------- from one map to the other ---------- */
 function whShow(on, then) {
+  if (on && RO.on) roShow(false);
   if (WH.on !== on) {
     finishAnims(); hideTip(); closeCtx(); clearMarker(); M.hover = -1; WH.hover = 0;
     if (on) { WH.back = { open: !rpEl.body.hidden, cx: M.cx, cy: M.cy, scale: M.scale, fitted: M.fitted }; WH.on = true; setPanelOpen(false); } /* Range and Route say nothing about wormhole space: they wait, folded */
@@ -54,7 +55,7 @@ function whEnter(id, from, first) { /* EVE says you are in a wormhole system. fr
   const last = WH.trail[WH.trail.length - 1];
   if (last !== id) { if (from && last !== from) WH.trail = [from]; else if (!from && !WH.byId.has(last)) WH.trail = []; WH.trail = WH.trail.concat(id).slice(-30); whKeep(); }
   if (!first) flash('You are now in ' + whName(id)); mePulses.push(performance.now());
-  if (WH.cfg.auto) { whOpen(id); WH.byItself = true; } else renderWh();
+  if (WH.cfg.auto) { const roam = RO.on; whOpen(id); WH.byItself = true; WH.roam = roam || WH.roam; } else renderWh(); /* 0.17.114: out of the hole again, the ROAM view comes back */
 }
 function whLeave(id) { /* back in known space */
   if (WH.byId.has(WH.trail[WH.trail.length - 1])) { WH.trail = WH.trail.concat(id).slice(-30); whKeep(); }
@@ -62,9 +63,9 @@ function whLeave(id) { /* back in known space */
     whShow(false); const i = idById.get(id), f = whFree(), x = i === undefined ? 0 : toScreenX(curX[i]), y = i === undefined ? 0 : toScreenY(curY[i]);
     if (i !== undefined && !(x > f.l && x < f.r && y > f.t && y < f.b)) { finishAnims(); M.fitted = false; animateTo(whAt(curX[i], curY[i], Math.max(M.scale, 24)), 650); }
   }
-  renderWh(); flash('You are now in ' + whName(id));
+  renderWh(); if (WH.roam) { WH.roam = false; roShow(true); } flash('You are now in ' + whName(id));
 }
-function whForget() { WH.trail = []; WH.sel = 0; WH.cam = null; }
+function whForget() { WH.roam = false; WH.trail = []; WH.sel = 0; WH.cam = null; }
 
 /* ---------- drawing ---------- */
 const whOnly = () => WH.f.cls.size || WH.f.fx || WH.f.to;

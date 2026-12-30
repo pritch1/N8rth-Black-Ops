@@ -77,7 +77,7 @@ function renderAcct() {
   meEl.fab.classList.toggle('nofix', LG.loc.sys < 0 && !whHere());
   meEl.followRow.hidden = !inn; meEl.follow.checked = LG.follow;
   renderPerms(); renderShipFollow();
-  if (meEl.lastState !== LG.state + LG.verified) { meEl.lastState = LG.state + LG.verified; renderHunters(); renderIntel(); huLoginChanged(); if (LG.state !== 'in') { lcOff(); hoStop(); } if (LG.state === 'in') { shLoad(); chResume(); } else if (SH.loaded || SH.gen !== -1) { SH.loaded = false; SH.gen = -1; SH.admin = false; shApply(); } renderStatus(); } /* 0.17.16: Admin parts of Settings follow the login */ /* v0.15.1: HUNTERS showed "log in first" (fields locked) after you had logged in */
+  if (meEl.lastState !== LG.state + LG.verified) { meEl.lastState = LG.state + LG.verified; renderHunters(); renderIntel(); huLoginChanged(); if (LG.state !== 'in') { roGone(); lcOff(); hoStop(); } if (LG.state === 'in') { shLoad(); chResume(); } else if (SH.loaded || SH.gen !== -1) { SH.loaded = false; SH.gen = -1; SH.admin = false; shApply(); } renderStatus(); } /* 0.17.16: Admin parts of Settings follow the login */ /* v0.15.1: HUNTERS showed "log in first" (fields locked) after you had logged in */
   if (!inn) { meHide(); meEl.fab.classList.remove('pulse'); LG.off = false; }
   landSync(); renderShell();
   invalidateFx();
@@ -104,6 +104,7 @@ function locateMe() {
     flash(LG.loc.kind === 'none' ? (LG.msg && LG.msg.src === 'poll' ? LG.msg.text : 'Still waiting for your location from EVE.') : (LG.msg ? LG.msg.text : 'Your location is not on this map.'));
     return;
   }
+  if (RO.on) { RO.who = 0; RO.sel = -1; roWalk(); roAll(); roGoMe(); mePulses.push(performance.now()); return; }
   if (WH.on) whShow(false); else if (WH.sel) { WH.sel = 0; renderWh(); }
   const i = LG.loc.sys;
   finishAnims(); hideTip(); M.hover = -1; M.fitted = false;
@@ -138,13 +139,14 @@ function drawMe(now) {
   if (on) {
     if (edgeVis) { meEl.edge.hidden = true; edgeVis = false; }
     const r = Math.min(7, 1 + M.scale * 0.05), isO = RG.origin === i;
-    if (!isO) ring(x, y, r + 5, 'rgba(79,209,232,0.95)', 1.8);
+    const plate = RO.on && M.scale >= 22 ? 17 : 0; /* 0.17.114: in the ROAM view the system is a plate with its name; the portrait stands on it */
+    if (!isO && !plate) ring(x, y, r + 5, 'rgba(79,209,232,0.95)', 1.8);
     for (const t0 of mePulses) {
       const age = (now - t0) / 2600;
       for (let k = 0; k < 2; k++) { const a = age - k * 0.3; if (a > 0 && a < 1) ring(x, y, r + 5 + a * 38, 'rgba(79,209,232,' + (0.8 * (1 - a)).toFixed(3) + ')', 1.6); }
     }
     const flip = y - r - 44 - 19 < v.t + 2, dir = flip ? 1 : -1, cy = y + dir * (r + 44);
-    fxc.beginPath(); fxc.moveTo(x, y + dir * (r + (isO ? 15 : 7))); fxc.lineTo(x, cy - dir * 19);
+    fxc.beginPath(); fxc.moveTo(x, y + dir * (plate || r + (isO && !RO.on ? 15 : 7))); fxc.lineTo(x, cy - dir * 19);
     fxc.strokeStyle = 'rgba(79,209,232,0.9)'; fxc.lineWidth = 1.6; fxc.stroke();
     meEl.pin.style.transform = 'translate(' + (x - 19).toFixed(1) + 'px,' + (cy - 19).toFixed(1) + 'px)';
     if (!pinVis) { meEl.pin.hidden = false; pinVis = true; }

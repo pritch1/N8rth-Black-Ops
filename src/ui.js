@@ -58,7 +58,7 @@ function updateModeUi() {
   const is2d = M.mode === '2d';
   $('m2d').setAttribute('aria-pressed', String(is2d));
   $('m3d').setAttribute('aria-pressed', String(!is2d));
-  $('note').textContent = WH.on ? 'Wormhole space · real positions, no gates' : is2d ? '2D schematic · layout is not to scale' : 'True space · real positions seen from above';
+  $('note').textContent = RO.on ? '' : WH.on ? 'Wormhole space · real positions, no gates' : is2d ? '2D schematic · layout is not to scale' : 'True space · real positions seen from above';
   renderLegend();
 }
 

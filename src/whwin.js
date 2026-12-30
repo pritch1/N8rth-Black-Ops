@@ -16,7 +16,7 @@ function whLed(id, hub) { /* New Eden with the ways out of Thera or Turnur: id i
   hideTip(); clearMarker(); openTool('wh'); renderWh(); $('wins').scrollTop = $('whBody').scrollTop = 0; if (was !== hub) hoFit(hub); invalidate();
 }
 function whClosed() { renderWh(); if (innerWidth <= 700 && hoLed()) hoFit(hoLed()); } /* a phone: the lines get the room the window took */
-function whMap() { if (whTab() === 'map') { WH.sel = 0; renderWh(); return; } const cam = WH.cam; whShow(false); WH.sel = 0; WH.cam = null; if (cam) camTo(cam); renderWh(); invalidate(); }
+function whMap() { WH.roam = false; if (whTab() === 'map') { WH.sel = 0; renderWh(); return; } const cam = WH.cam; whShow(false); WH.sel = 0; WH.cam = null; if (cam) camTo(cam); renderWh(); invalidate(); }
 function whPick(id, still) { /* a system of either map: its card, and the map that has it */
   const j = WH.byId.has(id), o = !j && hoAt(id)[0]; if (o) { whLed(id, HUBS[id] ? +id : o.hub); return; }
   if (!j) { whShow(false); openTool('wh'); focusSystem(idById.get(id), true); return; }
