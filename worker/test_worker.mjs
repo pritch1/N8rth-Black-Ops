@@ -48,7 +48,7 @@ const r = await W.collect(DB, minute);
 check('collector reads packets up to the live edge (old and new "esi" packet shape) and stores ONE row for the minute', r.read === 12 && r.stored === 12 && sq.prepare('SELECT COUNT(*) n FROM kill_min').get().n === 1, JSON.stringify(r));
 const row = JSON.parse(sq.prepare('SELECT data FROM kill_min').get().data)[0];
 check('compact kill keeps id, system, attackers, sides, primary org', row[0] === 1 && row[2] === 30002537 && row[7].length === 4 && row[8].includes(99) && row[8].includes(77) && row[9] === 99, JSON.stringify(row));
-check('compact kill (0.11) keeps victim corp/alliance, attacker ships and corps', row.length === 14 && Array.isArray(row[12]) && Array.isArray(row[13]), JSON.stringify(row.slice(10, 14)));
+check('compact kill (0.11) keeps victim corp/alliance, attacker ships and corps', row.length === 15 && Array.isArray(row[12]) && Array.isArray(row[13]), JSON.stringify(row.slice(10, 14)));
 await W.refreshIntel(DB, minute);
 { /* 0.17.1: our kills (battle reports) */
   check('before our alliance is known, nothing is kept as ours', sq.prepare('SELECT COUNT(*) n FROM our_kill').get().n === 0);
