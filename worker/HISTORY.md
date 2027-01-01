@@ -46,3 +46,5 @@ recordings). Open to anyone with the report, like /ours/full; putting one in nee
   killed somebody with a capital ship, in gangs of up to 15, without our own; one row of text a day in the new table cap_day, 90 days. Schema 4 adds only that table.
   /api/v1/recent: every kill of the last 70 minutes. /api/v1/hours: EVE's numbers of this hour and the last; with ?sys= the last 48 of one system.
 - 0.17.26: /api/v1/battles for the map: every battle of the last 48 hours in New Eden, put together from the kills as they come in (battles.js). Two rows of collector_state, no new table.
+- 0.17.27: every kill in kill_min now carries its hash (15th value), and /api/v1/battle gives the numbers and hashes of the kills of a fight, so that a report of a fight without us
+  does not depend on zKillboard. Open without a login, as /ours/full is: the same is on zKillboard for everybody.

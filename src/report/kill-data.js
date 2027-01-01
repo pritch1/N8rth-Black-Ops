@@ -9,6 +9,11 @@ async function serverWindow(from, to) { /* our kills between from and to (second
   const w = await read(Math.max(from, cut), to); if (from >= cut) return w;
   const seen = new Set(w.kills.map((k) => +k.id)); try { w.kills = (await read(from, cut)).kills.filter((k) => !seen.has(+k.id)).concat(w.kills); } catch (_) { /* the big part is here; only its first minutes are missing */ } return w; /* 0.17.78: a full 12 hours plus its minute on either side */
 }
+async function feedKills(sys, from, to, known) { /* 0.17.115: kills without us, out of our server's feed of every kill: it has their numbers and hashes for 7 days, EVE gives the rest. whole = nothing is missing */
+  const u = (CFG.intelUrl || '').replace(/\/$/, ''); if (!u || to - from > 21600) return { list: [], whole: false };
+  const j = await jget(u + '/api/v1/battle?sys=' + sys.join('.') + '&from=' + from + '&to=' + to), want = (Array.isArray(j.kills) ? j.kills : []).filter((k) => Array.isArray(k) && !known.has(+k[0]));
+  const list = await esiKills(want.slice(0, 500).map((k) => [+k[0], String(k[1]), +k[2] || 0, null, 0])); return { list, whole: list.length > 0 && !(+j.without > 0) && list.length >= want.length * 0.9 };
+}
 function droppedItems(items, out) { for (const x of Array.isArray(items) ? items : []) { if (+x.quantity_dropped > 0 && x.singleton !== 2) out.set(+x.item_type_id, (out.get(+x.item_type_id) || 0) + +x.quantity_dropped); droppedItems(x.items, out); } return out; }
 /* 0.17.29: what was fitted (slots 11-34, rigs 92-99, subsystems 125-132), dropped or not, for the Modules tile */
 const fittedItems = (items) => (Array.isArray(items) ? items : []).filter((x) => x.singleton !== 2 && ((x.flag >= 11 && x.flag <= 34) || (x.flag >= 92 && x.flag <= 99) || (x.flag >= 125 && x.flag <= 132))).map((x) => [+x.item_type_id, (+x.quantity_dropped || 0) + (+x.quantity_destroyed || 0), x.flag, +x.quantity_dropped || 0]); /* [type, how many, slot, how many dropped] */

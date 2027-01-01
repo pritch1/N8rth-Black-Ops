@@ -29,8 +29,10 @@ async function loadReal(kind, arg) {
     let w; try { w = await serverWindow(t0 - 60, t1 + 60); } catch (e) { throw new Error('our intel server could not be read (' + (e.message || e) + ')'); }
     ours = w.alliance; oldNote(t0); const set = new Set(sysIds); raw = w.kills.filter((k) => !set.size || set.has(+k.s));
     if (new URLSearchParams(Q).get('all') === '1' && sysIds.length) { /* 0.17.42: also the kills without us, from zKillboard */
-      try { const extra = await zkWindowKills(sysIds, t0, t1, new Set(raw.map((k) => +k.id))); raw = raw.concat(extra); notes.push(extra.length ? extra.length + ' kill' + (extra.length === 1 ? '' : 's') + ' without us added from zKillboard' : 'zKillboard had no further kills in these systems and times'); }
-      catch (e) { notes.push('kills without us are missing (' + (e && e.message || e) + ')'); }
+      const added = (l, from) => { raw = raw.concat(l); notes.push(l.length + ' kill' + (l.length === 1 ? '' : 's') + ' without us added from ' + from); }; let feed = [], whole = false;
+      try { const f = await feedKills(sysIds, t0, t1, new Set(raw.map((k) => +k.id))); feed = f.list; whole = f.whole; } catch (_) { /* then zKillboard */ } /* 0.17.115: our own server's feed first */
+      if (whole) added(feed, 'our kill feed'); else try { const extra = await zkWindowKills(sysIds, t0, t1, new Set(raw.map((k) => +k.id))); if (extra.length || !feed.length) { raw = raw.concat(extra); notes.push(extra.length ? extra.length + ' kill' + (extra.length === 1 ? '' : 's') + ' without us added from zKillboard' : 'zKillboard had no further kills in these systems and times'); } else added(feed, 'our kill feed'); }
+      catch (e) { if (feed.length) added(feed, 'our kill feed'); else if (!raw.length) throw new Error('we were not in this fight, and ' + (e && e.message || e) + '. Try again in a minute'); notes.push((feed.length ? 'some kills' : 'kills without us') + ' are missing (' + (e && e.message || e) + ')'); }
     }
     if (!raw.length) throw new Error('no kills found for that window');
     if (new URLSearchParams(Q).get('all') === '1') { const o = biggest(raw, ours); ours = o.ours; neutral = o.neutral; } /* 0.17.115: a battle of others, opened from the map */

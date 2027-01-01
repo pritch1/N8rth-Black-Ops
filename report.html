@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-report-version" content="0.17.115">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OYA/4Q1zYW3mAOcvi1Sw6niEnTy/jp5r3tnhKvzXsj0='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://go.northblackops.com https://intel.northblackops.com; media-src https://intel.northblackops.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-report-version" content="0.17.116">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-G8tLAw14diipX09Ug6xv+8d2+v7n+KgLiFFOiMqT2So='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://go.northblackops.com https://intel.northblackops.com; media-src https://intel.northblackops.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -459,7 +459,7 @@ body.look-hunt .vo,body.look-hunt .ksheet{font-family:"NBO Barlow",system-ui,san
 <body>
 <header class="top"><div class="wrap">
   <div class="brand"><a class="home" href="index.html" title="Back to the map" aria-label="Back to the map"><img id="logo" alt="" width="32" height="32" decoding="async" referrerpolicy="no-referrer" src="https://images.evetech.net/corporations/98335809/logo?size=64" srcset="https://images.evetech.net/corporations/98335809/logo?size=64 1x, https://images.evetech.net/corporations/98335809/logo?size=128 2x"></a><div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div></div>
-  <div><a class="chip back" href="index.html">← Map</a> <button type="button" class="chip back" id="lsTop" data-listen>Listen</button> <a class="chip back" id="toBuild" href="build.html">＋ Build a report</a> <span class="seg lookseg" id="lookSeg" role="group" aria-label="How the report looks"><button type="button" data-look="classic" aria-pressed="true">Classic</button><button type="button" data-look="hunt" aria-pressed="false">The hunt</button></span> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.115</span></div>
+  <div><a class="chip back" href="index.html">← Map</a> <button type="button" class="chip back" id="lsTop" data-listen>Listen</button> <a class="chip back" id="toBuild" href="build.html">＋ Build a report</a> <span class="seg lookseg" id="lookSeg" role="group" aria-label="How the report looks"><button type="button" data-look="classic" aria-pressed="true">Classic</button><button type="button" data-look="hunt" aria-pressed="false">The hunt</button></span> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.116</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
   <a href="#hero">Result</a><a href="#sides">Sides</a><a href="#trophies">Trophies</a><a href="#roam" id="navRoam" hidden>Roam</a><a href="#fight">Fight</a><a href="#ships">Ships</a><a href="#bridge">Bridge</a><a href="#camp">Campaign</a><a href="#share">Share</a>
@@ -586,7 +586,7 @@ body.look-hunt .vo,body.look-hunt .ksheet{font-family:"NBO Barlow",system-ui,san
   <div class="sub warn" style="margin-top:6px">Pilots seen = in the fleet record or on a public killmail. A pilot who was OFF or HIDDEN shows only if a killmail names them.</div>
 </section>
 
-<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.115 · ship and pilot pictures © CCP Games.</footer>
+<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.116 · ship and pilot pictures © CCP Games.</footer>
 </main>
 <div class="ksheet" id="ksheet" role="dialog" aria-label="Kill card" hidden><button class="btn ksx" id="ksX" type="button" aria-label="Close the kill card">✕</button><div id="kcard"></div></div>
 <div class="vo" id="vo" role="region" aria-label="The report, read to you" hidden><div class="vwait" id="voWait" role="status" hidden><span class="vring"><svg viewBox="0 0 400 400" aria-hidden="true"></svg><img alt="" src="art/phoenix.webp"></span><span id="voWaitT"></span></div><p id="voText"></p>
@@ -798,6 +798,11 @@ async function serverWindow(from, to) { /* our kills between from and to (second
   const w = await read(Math.max(from, cut), to); if (from >= cut) return w;
   const seen = new Set(w.kills.map((k) => +k.id)); try { w.kills = (await read(from, cut)).kills.filter((k) => !seen.has(+k.id)).concat(w.kills); } catch (_) { /* the big part is here; only its first minutes are missing */ } return w; /* 0.17.78: a full 12 hours plus its minute on either side */
 }
+async function feedKills(sys, from, to, known) { /* 0.17.115: kills without us, out of our server's feed of every kill: it has their numbers and hashes for 7 days, EVE gives the rest. whole = nothing is missing */
+  const u = (CFG.intelUrl || '').replace(/\/$/, ''); if (!u || to - from > 21600) return { list: [], whole: false };
+  const j = await jget(u + '/api/v1/battle?sys=' + sys.join('.') + '&from=' + from + '&to=' + to), want = (Array.isArray(j.kills) ? j.kills : []).filter((k) => Array.isArray(k) && !known.has(+k[0]));
+  const list = await esiKills(want.slice(0, 500).map((k) => [+k[0], String(k[1]), +k[2] || 0, null, 0])); return { list, whole: list.length > 0 && !(+j.without > 0) && list.length >= want.length * 0.9 };
+}
 function droppedItems(items, out) { for (const x of Array.isArray(items) ? items : []) { if (+x.quantity_dropped > 0 && x.singleton !== 2) out.set(+x.item_type_id, (out.get(+x.item_type_id) || 0) + +x.quantity_dropped); droppedItems(x.items, out); } return out; }
 /* 0.17.29: what was fitted (slots 11-34, rigs 92-99, subsystems 125-132), dropped or not, for the Modules tile */
 const fittedItems = (items) => (Array.isArray(items) ? items : []).filter((x) => x.singleton !== 2 && ((x.flag >= 11 && x.flag <= 34) || (x.flag >= 92 && x.flag <= 99) || (x.flag >= 125 && x.flag <= 132))).map((x) => [+x.item_type_id, (+x.quantity_dropped || 0) + (+x.quantity_destroyed || 0), x.flag, +x.quantity_dropped || 0]); /* [type, how many, slot, how many dropped] */
@@ -891,8 +896,10 @@ async function loadReal(kind, arg) {
     let w; try { w = await serverWindow(t0 - 60, t1 + 60); } catch (e) { throw new Error('our intel server could not be read (' + (e.message || e) + ')'); }
     ours = w.alliance; oldNote(t0); const set = new Set(sysIds); raw = w.kills.filter((k) => !set.size || set.has(+k.s));
     if (new URLSearchParams(Q).get('all') === '1' && sysIds.length) { /* 0.17.42: also the kills without us, from zKillboard */
-      try { const extra = await zkWindowKills(sysIds, t0, t1, new Set(raw.map((k) => +k.id))); raw = raw.concat(extra); notes.push(extra.length ? extra.length + ' kill' + (extra.length === 1 ? '' : 's') + ' without us added from zKillboard' : 'zKillboard had no further kills in these systems and times'); }
-      catch (e) { notes.push('kills without us are missing (' + (e && e.message || e) + ')'); }
+      const added = (l, from) => { raw = raw.concat(l); notes.push(l.length + ' kill' + (l.length === 1 ? '' : 's') + ' without us added from ' + from); }; let feed = [], whole = false;
+      try { const f = await feedKills(sysIds, t0, t1, new Set(raw.map((k) => +k.id))); feed = f.list; whole = f.whole; } catch (_) { /* then zKillboard */ } /* 0.17.115: our own server's feed first */
+      if (whole) added(feed, 'our kill feed'); else try { const extra = await zkWindowKills(sysIds, t0, t1, new Set(raw.map((k) => +k.id))); if (extra.length || !feed.length) { raw = raw.concat(extra); notes.push(extra.length ? extra.length + ' kill' + (extra.length === 1 ? '' : 's') + ' without us added from zKillboard' : 'zKillboard had no further kills in these systems and times'); } else added(feed, 'our kill feed'); }
+      catch (e) { if (feed.length) added(feed, 'our kill feed'); else if (!raw.length) throw new Error('we were not in this fight, and ' + (e && e.message || e) + '. Try again in a minute'); notes.push((feed.length ? 'some kills' : 'kills without us') + ' are missing (' + (e && e.message || e) + ')'); }
     }
     if (!raw.length) throw new Error('no kills found for that window');
     if (new URLSearchParams(Q).get('all') === '1') { const o = biggest(raw, ours); ours = o.ours; neutral = o.neutral; } /* 0.17.115: a battle of others, opened from the map */
