@@ -1,6 +1,10 @@
 /* Opening a real report: reading its kills, what dropped and the prices. */
 let GOT = null; const NAMES = new Map();
 async function namesFor(ids) { const want = ids.filter((id) => id > 0 && !NAMES.has(+id)); if (want.length) for (const [id, n] of await esiNames(want)) NAMES.set(id, n); return NAMES; }
+function biggest(raw, ours) { /* a fight without us: the biggest side is drawn as "us", and the page says so */
+  const cnt = new Map(); for (const k of raw) for (const x of [k.v, ...k.a]) { const g = gOf(x[1], x[2]); if (g) cnt.set(g, (cnt.get(g) || 0) + 1); }
+  return ours && cnt.has(ours) ? { ours, neutral: false } : { ours: [...cnt.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0])[0] || 0, neutral: true };
+}
 async function loadReal(kind, arg) {
   evLate = 0; evMiss.clear(); prog('Opening the report…');
   CFG = await jget('data/config.json'); const sj = await jget('data/ships.json');
@@ -29,6 +33,7 @@ async function loadReal(kind, arg) {
       catch (e) { notes.push('kills without us are missing (' + (e && e.message || e) + ')'); }
     }
     if (!raw.length) throw new Error('no kills found for that window');
+    if (new URLSearchParams(Q).get('all') === '1') { const o = biggest(raw, ours); ours = o.ours; neutral = o.neutral; } /* 0.17.115: a battle of others, opened from the map */
   } else if (kind === 'roam') { /* 0.17.48: a roam: every kill and loss of these pilots in the window, wherever it was */
     const m = /^(\d{9,11})-(\d{9,11})-([\d.]+)$/.exec(arg); if (!m) throw new Error('that is not a valid roam link');
     t0 = +m[1]; t1 = +m[2]; roamIds = [...new Set(m[3].split('.').filter((x) => /^\d{1,12}$/.test(x) && +x > 0).map(Number))].slice(0, 60);
@@ -76,8 +81,7 @@ async function loadReal(kind, arg) {
     cl.sort((a, b) => b.length - a.length); const main = cl[0]; if (cl.length > 1) notes.push('the busiest stretch is shown (' + main.length + ' of ' + raw.length + ' kills); other kills in the hour were separate');
     raw = main; brArg = (raw[0].t - 60) + '-' + (raw[raw.length - 1].t + 60) + '-' + z.sys;
     try { const w = await serverWindow(z.t - 60, z.t + 60); ours = w.alliance; } catch (_) {}
-    const cnt = new Map(); for (const k of raw) for (const x of [k.v, ...k.a]) { const g = gOf(x[1], x[2]); if (g) cnt.set(g, (cnt.get(g) || 0) + 1); }
-    if (!ours || !cnt.has(ours)) { ours = [...cnt.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0])[0] || 0; neutral = true; }
+    { const o = biggest(raw, ours); ours = o.ours; neutral = o.neutral; }
   }
   raw = raw.filter((k) => k && k.v && Array.isArray(k.a)).sort((a, b) => a.t - b.t);
   if (LITE) { notes.push('lite mode (your browser restarted the page while opening it): no pictures' + (raw.length > 60 ? ', and only the biggest 60 of ' + raw.length + ' kills' : '')); if (raw.length > 60) raw = raw.sort((a, b) => b.isk - a.isk).slice(0, 60).sort((a, b) => a.t - b.t); }

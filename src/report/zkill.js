@@ -11,7 +11,7 @@ async function zkWindowKills(sysList, t0, t1, known) {
   const now = Math.floor(Date.now() / 1000), tails = [];
   if (now - t0 <= 604800 - 3600) tails.push('pastSeconds/' + Math.min(604800, Math.ceil((now - t0 + 60) / 3600) * 3600) + '/');
   else { const a = new Date(t0 * 1000), b = new Date(t1 * 1000); tails.push('year/' + a.getUTCFullYear() + '/month/' + (a.getUTCMonth() + 1) + '/'); if (b.getUTCMonth() !== a.getUTCMonth()) tails.push('year/' + b.getUTCFullYear() + '/month/' + (b.getUTCMonth() + 1) + '/'); }
-  const out = []; let first = true;
+  const out = [], most = sysList.length === 1 ? 400 : 200; let first = true;
   for (let si = 0; si < sysList.length && out.length < 400; si++) {
     prog('zKillboard: system ' + (si + 1) + ' of ' + sysList.length + '…');
     const allRef = new Map(), refMap = new Map();
@@ -25,7 +25,7 @@ async function zkWindowKills(sysList, t0, t1, known) {
     let lo = 0, hi = list.length; const tOf = timeFinder(list);
     while (lo < hi) { const m = (lo + hi) >> 1, e = await tOf(m); if (!e || e.t < t0) lo = m + 1; else hi = m; } /* kill ids rise with time: halve to the first kill in the window */
     let past = 0, got = 0;
-    for (let i = lo; i < list.length && got < 200 && past < 3; i += 5) { const part = await esiKills(list.slice(i, i + 5)); for (const k of part) { if (k.t > t1) past++; else if (k.t >= t0) { out.push(k); got++; known.add(k.id); } } }
+    for (let i = lo; i < list.length && got < most && past < 3; i += 5) { const part = await esiKills(list.slice(i, i + 5)); for (const k of part) { if (k.t > t1) past++; else if (k.t >= t0) { out.push(k); got++; known.add(k.id); } } if (got) prog('Reading kills from EVE: ' + got + '…', 0.06 + 0.76 * got / (got + 40), [String(got), 'kills read']); } /* 0.17.115: says how far it is */
   }
   return out;
 }

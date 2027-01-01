@@ -130,6 +130,8 @@ const hh = (s) => new Date(s * 1000).toISOString().slice(11, 16);
   const nAll = await page.evaluate(() => ({ n: D.K.length, ids: D.K.map((k) => k.id) }));
   check('the extra kill is in the report: 5 kills instead of 4, and it is the one from zKillboard', nPlain === 4 && nAll.n === 5 && nAll.ids.includes(9001), nPlain + ' -> ' + nAll.n);
   check('0.17.46: a report with &all=1 gets a card link that keeps &all=1', (await page.evaluate(() => cardSrcNow())) === 'br=' + KILLS[0].t + '-' + KILLS[3].t + '-' + PZ + '.' + VL + '&all=1', await page.evaluate(() => cardSrcNow()));
+  await page.goto(url + 'report.html?br=' + (EXTRA.t - 30) + '-' + (EXTRA.t + 30) + '-' + PZ + '&all=1', { waitUntil: 'load' }); await until(async () => /not in this fight/.test(await txt(page, '#banner')), 25000);
+  check('0.17.115: a battle of others (from the map): it opens, the biggest side is drawn as "us", and the page says so', (await page.evaluate(() => D.neutral && D.K.length === 1 && D.K[0].id === 9001)) && /Our alliance is not in this fight.*Third Alliance/.test(await txt(page, '#banner')), await txt(page, '#banner'));
   S.zkDown = true; S.zk.length = 0;
   await page.goto(base + '&all=1', { waitUntil: 'load' }); await until(async () => /missing|could not/.test(await txt(page, '#notes')), 60000);
   check('zKillboard down: the report still opens with our kills, and a note says kills without us are missing', /kills without us are missing/.test(await txt(page, '#notes')) && /P-ZMZV|V-LEKM/.test(await txt(page, '#kick')), await txt(page, '#notes'));

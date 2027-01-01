@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="nbo-report-version" content="0.17.114">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-WJ6fb7TdSa1hx7TFwe1Qodz6HTkagKIup6uyYeX2zC8='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://go.northblackops.com https://intel.northblackops.com; media-src https://intel.northblackops.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="nbo-report-version" content="0.17.115">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OYA/4Q1zYW3mAOcvi1Sw6niEnTy/jp5r3tnhKvzXsj0='; style-src 'unsafe-inline'; img-src 'self' data: https://images.evetech.net; font-src 'self' data:; connect-src 'self' https://esi.evetech.net https://zkillboard.com https://login.eveonline.com https://go.northblackops.com https://intel.northblackops.com; media-src https://intel.northblackops.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>NØRTH-BLACK-OPS</title>
 <link rel="icon" type="image/png" sizes="64x64" href="https://images.evetech.net/corporations/98335809/logo?size=64">
 <style>[hidden]{display:none!important}
@@ -459,7 +459,7 @@ body.look-hunt .vo,body.look-hunt .ksheet{font-family:"NBO Barlow",system-ui,san
 <body>
 <header class="top"><div class="wrap">
   <div class="brand"><a class="home" href="index.html" title="Back to the map" aria-label="Back to the map"><img id="logo" alt="" width="32" height="32" decoding="async" referrerpolicy="no-referrer" src="https://images.evetech.net/corporations/98335809/logo?size=64" srcset="https://images.evetech.net/corporations/98335809/logo?size=64 1x, https://images.evetech.net/corporations/98335809/logo?size=128 2x"></a><div><h1>NØRTH<i>-</i>BLACK<i>-</i>OPS</h1><div class="sub" id="subline">Battle report</div></div></div>
-  <div><a class="chip back" href="index.html">← Map</a> <button type="button" class="chip back" id="lsTop" data-listen>Listen</button> <a class="chip back" id="toBuild" href="build.html">＋ Build a report</a> <span class="seg lookseg" id="lookSeg" role="group" aria-label="How the report looks"><button type="button" data-look="classic" aria-pressed="true">Classic</button><button type="button" data-look="hunt" aria-pressed="false">The hunt</button></span> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.114</span></div>
+  <div><a class="chip back" href="index.html">← Map</a> <button type="button" class="chip back" id="lsTop" data-listen>Listen</button> <a class="chip back" id="toBuild" href="build.html">＋ Build a report</a> <span class="seg lookseg" id="lookSeg" role="group" aria-label="How the report looks"><button type="button" data-look="classic" aria-pressed="true">Classic</button><button type="button" data-look="hunt" aria-pressed="false">The hunt</button></span> <span class="chip demo" id="chipMode">DEMO DATA</span> <span class="chip" id="chipVer">report page v0.17.115</span></div>
 </div></header>
 <nav class="mini" aria-label="Report sections"><div class="wrap" id="mini">
   <a href="#hero">Result</a><a href="#sides">Sides</a><a href="#trophies">Trophies</a><a href="#roam" id="navRoam" hidden>Roam</a><a href="#fight">Fight</a><a href="#ships">Ships</a><a href="#bridge">Bridge</a><a href="#camp">Campaign</a><a href="#share">Share</a>
@@ -586,7 +586,7 @@ body.look-hunt .vo,body.look-hunt .ksheet{font-family:"NBO Barlow",system-ui,san
   <div class="sub warn" style="margin-top:6px">Pilots seen = in the fleet record or on a public killmail. A pilot who was OFF or HIDDEN shows only if a killmail names them.</div>
 </section>
 
-<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.114 · ship and pilot pictures © CCP Games.</footer>
+<footer>Not affiliated with Fenris Creations (formerly CCP Games). NØRTH-BLACK-OPS · report page v0.17.115 · ship and pilot pictures © CCP Games.</footer>
 </main>
 <div class="ksheet" id="ksheet" role="dialog" aria-label="Kill card" hidden><button class="btn ksx" id="ksX" type="button" aria-label="Close the kill card">✕</button><div id="kcard"></div></div>
 <div class="vo" id="vo" role="region" aria-label="The report, read to you" hidden><div class="vwait" id="voWait" role="status" hidden><span class="vring"><svg viewBox="0 0 400 400" aria-hidden="true"></svg><img alt="" src="art/phoenix.webp"></span><span id="voWaitT"></span></div><p id="voText"></p>
@@ -843,7 +843,7 @@ async function zkWindowKills(sysList, t0, t1, known) {
   const now = Math.floor(Date.now() / 1000), tails = [];
   if (now - t0 <= 604800 - 3600) tails.push('pastSeconds/' + Math.min(604800, Math.ceil((now - t0 + 60) / 3600) * 3600) + '/');
   else { const a = new Date(t0 * 1000), b = new Date(t1 * 1000); tails.push('year/' + a.getUTCFullYear() + '/month/' + (a.getUTCMonth() + 1) + '/'); if (b.getUTCMonth() !== a.getUTCMonth()) tails.push('year/' + b.getUTCFullYear() + '/month/' + (b.getUTCMonth() + 1) + '/'); }
-  const out = []; let first = true;
+  const out = [], most = sysList.length === 1 ? 400 : 200; let first = true;
   for (let si = 0; si < sysList.length && out.length < 400; si++) {
     prog('zKillboard: system ' + (si + 1) + ' of ' + sysList.length + '…');
     const allRef = new Map(), refMap = new Map();
@@ -857,12 +857,16 @@ async function zkWindowKills(sysList, t0, t1, known) {
     let lo = 0, hi = list.length; const tOf = timeFinder(list);
     while (lo < hi) { const m = (lo + hi) >> 1, e = await tOf(m); if (!e || e.t < t0) lo = m + 1; else hi = m; } /* kill ids rise with time: halve to the first kill in the window */
     let past = 0, got = 0;
-    for (let i = lo; i < list.length && got < 200 && past < 3; i += 5) { const part = await esiKills(list.slice(i, i + 5)); for (const k of part) { if (k.t > t1) past++; else if (k.t >= t0) { out.push(k); got++; known.add(k.id); } } }
+    for (let i = lo; i < list.length && got < most && past < 3; i += 5) { const part = await esiKills(list.slice(i, i + 5)); for (const k of part) { if (k.t > t1) past++; else if (k.t >= t0) { out.push(k); got++; known.add(k.id); } } if (got) prog('Reading kills from EVE: ' + got + '…', 0.06 + 0.76 * got / (got + 40), [String(got), 'kills read']); } /* 0.17.115: says how far it is */
   }
   return out;
 }
 let GOT = null; const NAMES = new Map();
 async function namesFor(ids) { const want = ids.filter((id) => id > 0 && !NAMES.has(+id)); if (want.length) for (const [id, n] of await esiNames(want)) NAMES.set(id, n); return NAMES; }
+function biggest(raw, ours) { /* a fight without us: the biggest side is drawn as "us", and the page says so */
+  const cnt = new Map(); for (const k of raw) for (const x of [k.v, ...k.a]) { const g = gOf(x[1], x[2]); if (g) cnt.set(g, (cnt.get(g) || 0) + 1); }
+  return ours && cnt.has(ours) ? { ours, neutral: false } : { ours: [...cnt.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0])[0] || 0, neutral: true };
+}
 async function loadReal(kind, arg) {
   evLate = 0; evMiss.clear(); prog('Opening the report…');
   CFG = await jget('data/config.json'); const sj = await jget('data/ships.json');
@@ -891,6 +895,7 @@ async function loadReal(kind, arg) {
       catch (e) { notes.push('kills without us are missing (' + (e && e.message || e) + ')'); }
     }
     if (!raw.length) throw new Error('no kills found for that window');
+    if (new URLSearchParams(Q).get('all') === '1') { const o = biggest(raw, ours); ours = o.ours; neutral = o.neutral; } /* 0.17.115: a battle of others, opened from the map */
   } else if (kind === 'roam') { /* 0.17.48: a roam: every kill and loss of these pilots in the window, wherever it was */
     const m = /^(\d{9,11})-(\d{9,11})-([\d.]+)$/.exec(arg); if (!m) throw new Error('that is not a valid roam link');
     t0 = +m[1]; t1 = +m[2]; roamIds = [...new Set(m[3].split('.').filter((x) => /^\d{1,12}$/.test(x) && +x > 0).map(Number))].slice(0, 60);
@@ -938,8 +943,7 @@ async function loadReal(kind, arg) {
     cl.sort((a, b) => b.length - a.length); const main = cl[0]; if (cl.length > 1) notes.push('the busiest stretch is shown (' + main.length + ' of ' + raw.length + ' kills); other kills in the hour were separate');
     raw = main; brArg = (raw[0].t - 60) + '-' + (raw[raw.length - 1].t + 60) + '-' + z.sys;
     try { const w = await serverWindow(z.t - 60, z.t + 60); ours = w.alliance; } catch (_) {}
-    const cnt = new Map(); for (const k of raw) for (const x of [k.v, ...k.a]) { const g = gOf(x[1], x[2]); if (g) cnt.set(g, (cnt.get(g) || 0) + 1); }
-    if (!ours || !cnt.has(ours)) { ours = [...cnt.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0])[0] || 0; neutral = true; }
+    { const o = biggest(raw, ours); ours = o.ours; neutral = o.neutral; }
   }
   raw = raw.filter((k) => k && k.v && Array.isArray(k.a)).sort((a, b) => a.t - b.t);
   if (LITE) { notes.push('lite mode (your browser restarted the page while opening it): no pictures' + (raw.length > 60 ? ', and only the biggest 60 of ' + raw.length + ' kills' : '')); if (raw.length > 60) raw = raw.sort((a, b) => b.isk - a.isk).slice(0, 60).sort((a, b) => a.t - b.t); }

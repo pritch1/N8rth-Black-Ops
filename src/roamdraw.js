@@ -23,11 +23,17 @@ function roDraw() {
   ctx.globalCompositeOperation = 'lighter'; for (const [i, v] of L) { const g = (5 + 17 * roHeat(v)) * clamp(s / 13, 0.42, 2.1); ctx.globalAlpha = 0.8; ctx.drawImage(glowSprite(roShade(v).css), X[i] - g, Y[i] - g, g * 2, g * 2); } ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   const hole = new Map(); for (const o of HO.l) { const i = idById.get(o.id); if (i !== undefined && !hole.has(i)) hole.set(i, o); }
   for (const [i, o] of hole) { const q = clamp(s * 0.16, 4.5, 9); ctx.strokeStyle = HUBS[o.hub][1]; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X[i], Y[i], q, 0, 6.2832); ctx.stroke(); ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(X[i], Y[i], q + 4, 0, 6.2832); ctx.stroke(); ctx.globalAlpha = 1; }
+  const afar = RO.cfg.v === 'war' && s < RO_PLATE; if (afar) { /* battles from afar: a ring for each, and what the biggest cost; they go before the names of regions */
+    const l = L.slice().reverse(), z = W < 500 ? 11 : 12; for (const [i, v] of l) { ctx.beginPath(); ctx.arc(X[i], Y[i], 5 + 5 * roHeat(v), 0, 6.2832); ctx.lineWidth = v[2] < 0 ? 3 : 1.8; ctx.strokeStyle = v[2] < 0 ? '#ffffff' : '#ffd08a'; ctx.stroke(); roHits.push([X[i] - 11, Y[i] - 11, X[i] + 11, Y[i] + 11, i]); }
+    ctx.font = '700 ' + z + 'px ' + RO_SANS; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; let n = 0;
+    for (const [i, v] of l) { if (n >= (W < 500 ? 7 : 14)) break; const t = sName[i] + ' · ' + v[1], w = ctx.measureText(t).width / 2 + 7, x = clamp(X[i], w + 4, W - w - 4), y = Y[i] + 21; if (X[i] < 0 || X[i] > W || y < 10 || y > H - 10 || !free(x - w, y - 10, x + w, y + 10)) continue; n++; ctx.beginPath(); ctx.roundRect(x - w, y - 10, w * 2, 20, 6); ctx.fillStyle = 'rgba(12,10,8,.92)'; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = v[2] < 0 ? '#ffffff' : '#ffd08a'; ctx.stroke(); ctx.fillStyle = '#ffe2b4'; ctx.fillText(t, x, y + 0.5); roHits.push([x - w, y - 10, x + w, y + 10, i]); }
+  }
   if (s < 26) { /* region names */
     ctx.globalAlpha = s <= 14 ? 1 : 1 - (s - 14) / 14; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(5,8,13,.85)'; ctx.font = (W < 500 ? 11 : 13) + 'px "NBO Nord",' + RO_SANS;
     for (let n = 0; n < R; n++) { const [x, y] = regionSpot(regionOrder[n]), t = REGIONS[regionOrder[n]].toUpperCase(), w = ctx.measureText(t).width / 2 + 4; if (x - w < 2 || x + w > W - 2 || y < 10 || y > H - 10 || !free(x - w, y - 8, x + w, y + 8)) continue; ctx.strokeText(t, x, y); ctx.fillStyle = 'rgba(170,196,218,.8)'; ctx.fillText(t, x, y); } ctx.globalAlpha = 1;
   }
   const marks = new Map([...RO.marks].filter(([, m]) => m.t > Date.now() / 1000 - 21600));
+  if (afar) return;
   if (s < RO_PLATE) { for (const [i, m] of marks) roMark(ctx, m, X[i] + 5, Y[i] - 5, W < 500 ? 6.5 : 8); return; }
   /* plates: what must be there, then the hottest, then the rest while there is room */
   const hv = new Map(L), first = [me, RO.sel].filter((i) => i >= 0), done = new Set(), big = s >= 34, px = big ? 12 : 11; let n = 0; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

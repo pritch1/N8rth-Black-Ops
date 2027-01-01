@@ -3,15 +3,16 @@
    It takes the place of the Black Ops drawing on the same canvas while RO.on; the camera (M) is shared. This file: what is known and what each system is worth in the
    view that is on. Drawing: roamdraw.js. The panel: roampan.js. Capital pilots: roamcap.js. The small window: roamwin.js.
    Everything comes from our server (worker/): /recent every kill of the last 70 minutes, /hours EVE's hourly numbers, /capitals for Hunters, FCs and Admins. */
-const RO_VIEWS = { hunt: 'Hunting', live: 'Kills', npc: 'NPC kills', jumps: 'Jumps', caps: 'Capitals' };
-const RO_SUB = { live: [['5', '5 min'], ['15', '15 min'], ['60', '1 hour']], npc: [['1', 'Last hour'], ['d', 'Up or down']] };
-const RO_KEY = { hunt: 'NPC kills, and nobody died there. ▲ rising ▼ falling. Blue: a busy way out of high-sec', live: 'Kills by pilots, and how long ago the last one was', npc: 'NPC kills in the last hour: who is ratting', jumps: 'Ships through the gates in the last hour', caps: 'Where pilots in capitals killed somebody, 30 days, and how many such pilots' };
+const RO_VIEWS = { hunt: 'Hunting', war: 'Battles', live: 'Kills', npc: 'NPC kills', jumps: 'Jumps', caps: 'Capitals' };
+const RO_SUB = { war: [['3', '3 hours'], ['12', '12 hours'], ['24', '24 hours']], live: [['5', '5 min'], ['15', '15 min'], ['60', '1 hour']], npc: [['1', 'Last hour'], ['d', 'Up or down']] };
+const RO_KEY = { hunt: 'NPC kills, and nobody died there. ▲ rising ▼ falling. Blue: a busy way out of high-sec', war: 'Battles in low and null, by what was lost. Press one to open its battle report', live: 'Kills by pilots, and how long ago the last one was', npc: 'NPC kills in the last hour: who is ratting', jumps: 'Ships through the gates in the last hour', caps: 'Where pilots in capitals killed somebody, 30 days, and how many such pilots' };
 const RO = {
   on: false, back: null, bound: false, sel: -1, who: 0, pip: null, held: false,
-  cfg: { v: 'hunt', live: '60', npc: '1', near: 10, feed: '20', side: true, hub: 31000005, bait: -1, reach: 'all' },
+  cfg: { v: 'hunt', war: '24', sort: 'isk', live: '60', npc: '1', near: 10, feed: '20', side: true, hub: 31000005, bait: -1, reach: 'all' },
   k: [], kAt: 0, kErr: '', kTry: 0, at: new Map(),                          /* kills of the last 70 minutes, newest first; by system */
   hAt: 0, hTry: 0, hErr: '', j: null, npc: null, dead: null, up: null,      /* EVE's last hour by system; up = change of NPC kills against the hour before, null = not known */
   rows: new Map(), cTry: 0, cAt: 0, may: null, marks: new Map(),            /* capital kills by kill and pilot; may: false = the server says this pilot may not see them */
+  wars: [], wAt: 0, wTry: 0, wErr: '',                           /* battles of two days, as the server found them */
   t: 0, dist: null, holes: null, later: false, sig: '', last: -1, edge: null,
 };
 const RO_LIVE_MS = 30000, RO_CAP_MS = 120000, RO_BUSY = 150, RO_RATS = 40; /* RO_BUSY: jumps an hour that make high-sec beside low or null worth a look */
@@ -37,7 +38,7 @@ function roShow(on) {
   if (!REDUCED && cMain.animate) for (const c of [cMain, cFx]) c.animate([{ opacity: 0 }, { opacity: 1 }], 320);
   renderTabs(); renderTools(); renderShell(); updateModeUi(); invalidate();
 }
-function roGone() { roShow(false); roPipClose(); clearTimeout(RO.t); RO.t = 0; Object.assign(RO, { k: [], kAt: 0, kTry: 0, kErr: '', hAt: 0, hTry: 0, hErr: '', j: null, npc: null, dead: null, up: null, cTry: 0, cAt: 0, may: null, who: 0, dist: null, holes: null }); RO.at = new Map(); RO.rows = new Map(); RO.marks = new Map(); roCapBuild(); } /* logged out: nothing of it stays */
+function roGone() { roShow(false); roPipClose(); clearTimeout(RO.t); RO.t = 0; Object.assign(RO, { k: [], kAt: 0, kTry: 0, kErr: '', hAt: 0, hTry: 0, hErr: '', j: null, npc: null, dead: null, up: null, cTry: 0, cAt: 0, may: null, who: 0, dist: null, holes: null }); RO.at = new Map(); RO.rows = new Map(); RO.marks = new Map(); Object.assign(RO, { wars: [], wAt: 0, wTry: 0, wErr: '' }); roCapBuild(); } /* logged out: nothing of it stays */
 const roNeed = () => (RO.on || !!RO.pip) && LG.state === 'in' && !loggedOut();
 /* high-sec that touches low or null: the only high-sec that says anything here */
 function roEdges() { const e = new Uint8Array(N); for (let k = 0; k < G; k++) { const a = gA[k], b = gB[k]; if (sHigh[a] && !sHigh[b]) e[a] = 1; if (sHigh[b] && !sHigh[a]) e[b] = 1; } return e; }
@@ -92,6 +93,7 @@ function roHour(h) { /* the newest hour and the one before */
 async function roLoad() { /* what is due, side by side; one that fails does not hold up the others */
   const now = Date.now(), me = LG.id, due = [], same = () => LG.id === me && roNeed(); if (!CONFIG.intelUrl) return;
   if (now - RO.kTry >= RO_LIVE_MS - 2000) { RO.kTry = now; due.push(roAsk('recent').then((j) => { if (!same()) return; roTake(Array.isArray(j.kills) ? j.kills : []); RO.kAt = +j.at || now; RO.kErr = ''; }).catch((e) => { RO.kErr = String(e.message); })); }
+  if (now - RO.wTry >= 118000) { RO.wTry = now; due.push(roAsk('battles').then((j) => { if (!same()) return; roWarTake(j); RO.wErr = ''; }).catch((e) => { RO.wErr = String(e.message); })); }
   const old = now - RO.hAt > 3660000; /* a new hour is there; one that does not come (the server's hour was missed) is asked for more rarely */
   if (old && now - RO.hTry >= (RO.hAt && now - RO.hAt > 4500000 ? 600000 : 60000)) { RO.hTry = now; due.push(roAsk('hours').then((j) => { if (same()) { roHour(j); RO.hErr = ''; } }).catch((e) => { RO.hErr = String(e.message); })); }
   if (now - RO.cTry >= (RO.may === false ? 600000 : RO_CAP_MS) - 2000) { RO.cTry = now; due.push(roAsk('capitals?days=' + (RO.cAt && now - RO.cAt < 80000000 ? 2 : 30)).then((j) => { if (!same()) return; RO.may = true; RO.cAt = now; roCapTake(j.rows || []); }).catch((e) => { if (e.status === 403) { RO.may = false; RO.rows = new Map(); roCapBuild(); if (RO.cfg.v === 'caps') RO.cfg.v = 'hunt'; } })); }
@@ -108,6 +110,7 @@ function roStart() { /* every 5 seconds: has somebody jumped? every 30: anything
 function roVal(i) {
   const edge = !!RO.edge[i], c = RO.cfg; if (sHigh[i] && !edge) return null;
   if (c.v === 'caps') return roCapVal(i);
+  if (c.v === 'war') return roWarVal(i);
   if (c.v === 'live') { const l = roKillsAt(i, +c.live); return l.length ? [l.length, l.length + ' · ' + roAge(roMins(l[0].t)), roMins(l[0].t)] : null; }
   if (!RO.npc) return null; const npc = RO.npc[i], up = RO.up ? RO.up[i] : 0, j = RO.j[i];
   if (c.v === 'jumps') return j ? [j, roNum(j)] : null;
@@ -116,7 +119,7 @@ function roVal(i) {
   if (c.npc === 'd') return RO.up && Math.abs(up) > 9 ? [Math.abs(up), (up > 0 ? '+' : '−') + roNum(Math.abs(up)), up, up < 0 ? 1 : 0] : null;
   return npc ? [npc, roNum(npc)] : null;
 }
-const RO_FULL = { hunt: 900, live: 6, npc: 900, jumps: 400, caps: 8 }; /* what counts as full heat */
+const RO_FULL = { war: 60000, hunt: 900, live: 6, npc: 900, jumps: 400, caps: 8 }; /* what counts as full heat */
 function roHeat(v) { const c = RO.cfg; if (c.v === 'live') return v[2] < 5 ? 1 : v[2] < 15 ? 0.72 : 0.42; return clamp(Math.sqrt(v[0] / (RO_FULL[c.v] * (c.v === 'npc' && c.npc === 'd' ? 0.5 : 1))), 0.06, 1); }
 
 /* ---------- capitals that killed somebody in the last 6 hours: by system { t, pilot: a player's, big: 1 capital 2 super 3 titan, l } ---------- */
