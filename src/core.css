@@ -678,3 +678,4 @@ h3.sh{margin:8px 0 2px;font:600 11.5px var(--mono);letter-spacing:.06em;text-tra
   #wrap.roam #strip,#roKey{display:none}#wrap.roam #msg{top:156px}#wrap.roam .fab,#wrap.roam:has(#roSide:not([hidden])) .fab{top:156px;right:8px;bottom:auto}#wrap.roam .pb{max-height:38vh}
   #wrap.roam:has(#roSide:not([hidden])) #rangePanel{display:none}#roSide{left:8px;right:8px;top:auto;bottom:8px;width:auto;height:52%}.rgs button{min-height:40px}.rgt td,.rgt button{height:40px;min-height:40px}#roBody textarea{font-size:16px}
 }
+.rwar{display:grid;gap:5px;padding:9px 10px;border:1px solid #6b5230;border-radius:8px;background:#12100d;font-size:13px}.rwar.on{border-color:#fff}.rwar p{color:var(--muted)}.rwar .rl b{font-size:18px;color:#ffe2b4}#roBody .rwar a.btn{align-self:stretch;justify-content:center;color:#fff}

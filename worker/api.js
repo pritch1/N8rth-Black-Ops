@@ -92,6 +92,7 @@ export async function route0(request, env) {
     const l = (await db.prepare("SELECT data FROM kill_min WHERE minute>? ORDER BY minute").bind(Math.floor(Date.now() / 60000) - 70).all()).results || [];
     return '{"at":' + Date.now() + ',"kills":[' + l.map((r) => r.data.slice(1, -1)).filter(Boolean).join(",") + "]}";
   }), 20);
+  if (path === "/api/v1/battles") return text(await cached("battles", 30000, async () => await stateGet(db, "battles") || '{"at":0,"list":[]}'), 30); /* 0.17.26: see battles.js */
   if (path === "/api/v1/hours") { /* EVE's numbers of this hour and the one before, for every system; with ?sys= the last 48 hours of one */
     const q = new URL(request.url).searchParams; if (!q.has("sys")) return text(await cached("hours", 120000, () => hours(db)), 120);
     const s = safeInt(q.get("sys"), 30000000, 32999999); if (s === null) return reply(request, { error: "bad_system" }, 400);

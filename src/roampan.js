@@ -74,12 +74,14 @@ function roBody() {
   const c = RO.cfg, o = [], chars = roChars(), me = roWhere(), pick = RO.sel >= 0 && RO.sel !== me ? RO.sel : -1, show = pick >= 0 ? pick : me;
   for (const t of roOld()) o.push(el('p', 'rwarn', t));
   if (chars.length > 1) { const s = el('div', 'rgs chars'); for (const x of chars) { const b = btn('', undefined, () => { RO.who = x.id; RO.sel = -1; RC.sel = 0; roWalk(); roAll(); roGoMe(M.scale < 24 ? 0 : M.scale); invalidate(); }); b.append(el('b', '', x.name), el('span', '', x.sys >= 0 ? sName[x.sys] : x.wh || 'not known')); b.setAttribute('aria-pressed', String(x.id === roChar().id)); s.append(b); } o.push(s); }
+  if (c.v === 'war' && pick < 0) return o.concat(roWarList());
   if (c.v === 'caps' && pick < 0) return o.concat(roPilot(RC.sel) ? roPilotCard(roPilot(RC.sel)) : roPilotList());
   const two = el('div', 'rtwo'), mini = roPipCan() ? btn('btn', RO.pip ? 'Close small window' : 'Small window', () => roPipOpen()) : null;
   if (pick >= 0) { o.push(...roCard(pick)); two.append(btn('btn pri', 'Set destination', () => roDest(pick)), btn('btn', 'Close', () => { RO.sel = -1; roAll(); invalidate(); })); o.push(two); }
   else if (me >= 0) { o.push(...roCard(me, true)); if (mini) { two.append(mini); o.push(two); } o.push(roHead('Next gates')); if (!ADJ.s) buildAdj(); o.push(roTable([...ADJ.l.slice(ADJ.s[me], ADJ.s[me + 1])], false)); }
   else { const w = roChar() && roChar().wh; o.push(el('p', 'sub', w ? 'You are in ' + w + ': there are no gates from here. The numbers of New Eden are on the map.' : 'Waiting for your location from EVE. Press a system on the map to see it here.')); if (mini) { two.append(mini); o.push(two); } }
   if (show >= 0) {
+    const wars = roWarsAt(show, 24); if (wars.length) o.push(roHead(wars.length > 1 ? 'Battles here, 24 hours' : 'Battle here, 24 hours'), ...wars.slice(0, 4).map(roWarCard));
     const m = roCapsAt(show), here = roBitesHere(show); if (m) o.push(roHead('Capitals here, last 6 hours'), roKills(m.l.slice(0, 5), false));
     for (const h of HO.l.filter((x) => x.id === DATA.systems[show][0])) { const d = el('div', 'rhl'); d.style.setProperty('--c', HUBS[h.hub][1]); d.append(el('b', '', 'Open hole to ' + HUBS[h.hub][0]), el('span', '', [h.sig, holeSize(h.h), holeLeft(h.end) + ' left'].filter(Boolean).join(', '))); o.push(d); }
     if (here.length) { const u = el('ul', 'rkl'); for (const p of here.slice(0, 5)) u.append(roPilotRow(p, roSays(p) + roSeen(p))); o.push(roHead('Capital pilots who bit here'), u); }
@@ -88,7 +90,7 @@ function roBody() {
   }
   if (RO.dist || RO.holes) {
     const hot = []; for (let i = 0; i < N; i++) { const a = roFar(i); if (a < 0 || a > c.near) continue; const v = roVal(i); if (v && !(v[3] && c.v === 'hunt')) hot.push([i, v]); }
-    hot.sort((a, b) => (c.v === 'live' ? a[1][2] - b[1][2] : b[1][0] - a[1][0])); o.push(roHead(RO_VIEWS[c.v] + ' near you'), roSeg([[5, '5 jumps'], [10, '10 jumps'], [15, '15 jumps']], c.near, (k) => { roCfg({ near: k }); roPanel(); }), hot.length ? roTable(hot.slice(0, 7).map((x) => x[0]), true) : el('p', 'sub', RO.npc || c.v === 'live' ? 'Nothing within ' + c.near + ' jumps in this view.' : 'Loading…'));
+    if (c.v !== 'war') hot.sort((a, b) => (c.v === 'live' ? a[1][2] - b[1][2] : b[1][0] - a[1][0])); if (c.v !== 'war') o.push(roHead(RO_VIEWS[c.v] + ' near you'), roSeg([[5, '5 jumps'], [10, '10 jumps'], [15, '15 jumps']], c.near, (k) => { roCfg({ near: k }); roPanel(); }), hot.length ? roTable(hot.slice(0, 7).map((x) => x[0]), true) : el('p', 'sub', RO.npc || c.v === 'live' ? 'Nothing within ' + c.near + ' jumps in this view.' : 'Loading…'));
     const edge = []; if (RO.j) for (let i = 0; i < N; i++) if (RO.edge[i] && RO.j[i] >= RO_BUSY && roFar(i) >= 0 && roFar(i) <= c.near) edge.push(i); if (edge.length) o.push(roHead('Busy ways out of high-sec', RO_BUSY + ' jumps or more'), roTable(edge.sort((a, b) => RO.j[b] - RO.j[a]).slice(0, 4), true));
     if (HO.l.length) o.push(el('p', 'sub', 'w = by wormhole, through Thera or Turnur.'));
   }
@@ -140,7 +142,7 @@ function roTip(i, p) { /* under the mouse */
   const k = roKillsAt(i), d = roAway(i); showTipText(sName[i], REGIONS[sReg[i]] + ' · ' + secText(sSec[i]) + (d ? ' · ' + d : ''), [RO.j ? roNum(RO.j[i]) + ' jumps, ' + roNum(RO.npc[i]) + ' NPC kills' : '', k.length ? k.length + (k.length === 1 ? ' kill, ' : ' kills, last ') + roAge(roMins(k[0].t)) : ''].filter(Boolean).join(' · '), p.x, p.y); invalidateFx();
 }
 function bindRoam() {
-  const c = readJson('nbo.roam'); if (c && typeof c === 'object') { const has = (v, l, d) => (l.includes(v) ? v : d), f = RO.cfg; RO.cfg = { v: has(c.v, Object.keys(RO_VIEWS), 'hunt'), live: has(c.live, ['5', '15', '60'], '60'), npc: has(c.npc, ['1', 'd'], '1'), near: has(c.near, [5, 10, 15], 10), feed: has(c.feed, ['10', '20', 'all', 'cap'], '20'), side: c.side === undefined ? f.side : !!c.side, hub: has(c.hub, [31000005, 30002086], 31000005), bait: has(c.bait, [-1, 0, 1, 2, 3, 4, 5, 6, 7], -1), reach: has(c.reach, ['10', '20', 'all'], 'all') }; } else if (innerWidth <= 1180) RO.cfg.side = false;
+  const c = readJson('nbo.roam'); if (c && typeof c === 'object') { const has = (v, l, d) => (l.includes(v) ? v : d), f = RO.cfg; RO.cfg = { v: has(c.v, Object.keys(RO_VIEWS), 'hunt'), war: has(c.war, ['3', '12', '24'], '24'), sort: has(c.sort, ['isk', 'new', 'near'], 'isk'), live: has(c.live, ['5', '15', '60'], '60'), npc: has(c.npc, ['1', 'd'], '1'), near: has(c.near, [5, 10, 15], 10), feed: has(c.feed, ['10', '20', 'all', 'cap'], '20'), side: c.side === undefined ? f.side : !!c.side, hub: has(c.hub, [31000005, 30002086], 31000005), bait: has(c.bait, [-1, 0, 1, 2, 3, 4, 5, 6, 7], -1), reach: has(c.reach, ['10', '20', 'all'], 'all') }; } else if (innerWidth <= 1180) RO.cfg.side = false;
   if (RO.cfg.v === 'caps') RO.cfg.v = 'hunt'; /* shown once the server has said yes */
   for (const id of ['roBody', 'roSide', 'roViews']) $(id).addEventListener('pointerdown', () => { RO.held = true; });
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { if (RO.held) setTimeout(() => { RO.held = false; if (RO.later) { RO.later = false; roAll(); } }, 60); }, true);

@@ -1,5 +1,6 @@
 /* The runs Cloudflare starts by itself: every minute (live kill feed, camps) and every hour (EVE's numbers, clean-up). */
 import { campaign } from "./api.js";
+import { refreshBattles } from "./battles.js";
 import { TRACK_CORP, collect, refreshTrack, trackAlliance } from "./feed.js";
 import { collectEsi } from "./hourly.js";
 import { refreshIntel } from "./intel.js";
@@ -27,6 +28,7 @@ async function cron0(db, cronText, minute, env) {
       if (e) fault = e;
     }
     if (minute % 5 === 0) await refreshIntel(db, minute); /* 0.17.22: also when the feed had a fault */
+    if (minute % 5 === 0) try { await refreshBattles(db, minute); } catch (x) { fault = fault || x; } /* 0.17.26 */
     if (fault) throw fault;
   } catch (e) {
     try { await stateSet(db, "last_error", new Date().toISOString() + " " + String(e && e.message || e).slice(0, 300)); } catch (_) { /* D1 unavailable (e.g. daily limit): nothing else to do */ }
