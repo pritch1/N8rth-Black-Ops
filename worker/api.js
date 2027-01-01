@@ -67,7 +67,7 @@ async function killList(env, db, q) {
 export async function route(request, env) { /* 0.17.6: the corporation lock in front of everything but the open paths */
   useSite(env);
   const path = new URL(request.url).pathname;
-  if (request.method === "OPTIONS" || path === "/api/v1/health" || path === "/api/v1/ours/full" || path === "/api/v1/story" || path.startsWith("/api/v1/voice/")) return route0(request, env);
+  if (request.method === "OPTIONS" || path === "/api/v1/health" || path === "/api/v1/ours/full" || path === "/api/v1/battle" || path === "/api/v1/story" || path.startsWith("/api/v1/voice/")) return route0(request, env);
   const no = await refused(request, env, path === "/api/v1/ours" || path === "/api/v1/ours/classes" || path === "/api/v1/ours/kills" ? "fights" : path === "/api/v1/capitals" ? "capitals" : "intel");
   return no ? reply(request, { error: no[1] }, no[0]) : priv(await route0(request, env));
 }
@@ -130,6 +130,16 @@ export async function route0(request, env) {
     const kl = [...memo.keys()].filter((k) => k.startsWith("ourskills:")); if (kl.length > 15 && !fresh(l.key, 300000)) memo.delete(kl[0]); /* they are large */
     let text; try { text = await cached(l.key, 300000, () => l.make(() => busyList(request))); } catch (e) { if (!e.busy) throw e; return reply(request, { error: "busy", retry: e.busy }, 429); }
     return new Response(text, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=300", ...cors(request) } });
+  }
+  if (path === "/api/v1/battle") { /* 0.17.26: for a report of a fight without us: the numbers and hashes of every kill in these systems between from and to (seconds, at most 6 h, within the 7-day store). Open like a report. The page gets the killmails from EVE with them */
+    const q = new URL(request.url).searchParams, now = Math.floor(Date.now() / 1000), from = safeInt(q.get("from"), now - 7 * 86400, now + 3600), to = safeInt(q.get("to"), now - 7 * 86400, now + 3600), sys = [...new Set(String(q.get("sys") || "").split("."))].map((x) => safeInt(x, 30000000, 32999999));
+    if (from === null || to === null || !(to > from) || to - from > 21600 || sys.length > 10 || sys.includes(null)) return reply(request, { error: "bad_window", max: "6 hours, last 7 days, 10 systems" }, 400);
+    const k = "battle:" + from + ":" + to + ":" + sys.join("."); if (!fresh(k, 60000) && busy(request)) return reply(request, { error: "busy", retry: 60 }, 429);
+    return reply(request, await cached(k, 60000, async () => {
+      const rows = spent(await db.prepare("SELECT data FROM kill_min WHERE minute>=? AND minute<=? ORDER BY minute").bind(Math.floor(from / 60), Math.floor(to / 60) + 60).all()), seen = new Map(); /* a killmail can reach us a while after the kill: an hour more is read */
+      for (const r of rows) try { for (const x of JSON.parse(r.data)) if (x[1] >= from && x[1] <= to && sys.includes(x[2])) seen.set(x[0], [x[0], x[14] || "", Math.round(x[5] * 1e6)]); } catch (_) { /* that minute is lost */ }
+      const all = [...seen.values()], kills = all.filter((x) => x[1]); return { from, to, sys, kills: kills.slice(0, 600), without: all.length - kills.length }; /* without: recorded before the hashes were kept */
+    }), 200, 60);
   }
   if (path === "/api/v1/ours/full") { /* 0.17.1: full kills (all attackers) between from and to (seconds; at most 12 h). 0.17.23: from any time; older than 90 days only our corporation's are there */
     const q = new URL(request.url).searchParams, now = Math.floor(Date.now() / 1000);

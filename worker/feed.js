@@ -62,7 +62,7 @@ export function compact(doc) {
   const prim = [...org.entries()].sort((a, b) => b[1] - a[1])[0];
   return [+k.killmail_id, Math.floor(Date.parse(k.killmail_time) / 1000), +k.solar_system_id, +v.character_id || 0, +v.ship_type_id || 0,
     Math.round((+z.totalValue || 0) / 1e4) / 100, att.length, chars, [...sides].slice(0, 8), prim ? prim[0] : 0,
-    +v.corporation_id || 0, +v.alliance_id || 0, [...ships], [...corps]];
+    +v.corporation_id || 0, +v.alliance_id || 0, [...ships], [...corps], /^[0-9a-f]{40}$/.test(z.hash) ? z.hash : ""]; /* 0.17.26: the hash, with which EVE gives out the whole killmail */
 }
 /* 0.17.7: a private binding (env.ROOMS) to the relay's store. It says which pilots to look out for; killmails with one of them on it are sent there.
    The list is asked for each minute and never written to this database. No binding, or the relay not answering: the feed runs on without it. */

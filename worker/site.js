@@ -1,5 +1,5 @@
 /* Settings and small helpers: which page may read, answers, checks of numbers. */
-export const VERSION = "0.17.26";
+export const VERSION = "0.17.27";
 export const USER_AGENT = "NORTH-BLACK-OPS-collector/" + VERSION + " (+https://github.com/pritch1/N8rth-Black-Ops)";
 export const fault = (where, e) => console.error("nbo-intel " + where + ": " + String((e && e.name) || "") + " " + String((e && e.message) || e).slice(0, 200)); /* for Cloudflare's log. Only the error itself: never a request or a token */
 export const LIVE_PAGE = "https://northblackops.com/", LIVE_ALSO = ["https://pritch1.github.io"]; let siteOrigin = new URL(LIVE_PAGE).origin, also = LIVE_ALSO; /* also: the address of before, for pages that are still open there */ /* 0.17.9: the one page that may read; the test copy sets PAGE_URL */
