@@ -314,7 +314,7 @@ function frame(now) {
   if (fxDirty || (fxAnim && now - lastFx >= 32)) { drawFx(now); lastFx = now; fxDirty = false; }
   M.busy = !!(cam || modeAnim || pulses.length || mePulses.length || huAnim() || brAnim());
   if (M.busy) { dirty = !!(cam || modeAnim) || dirty; kick(); }
-  else if (hoAnim() && !slow) slow = setTimeout(() => { slow = 0; invalidateFx(); }, 70);
+  else if ((hoAnim() || roAnim()) && !slow) slow = setTimeout(() => { slow = 0; invalidateFx(); }, 70);
 }
 
 /* ---------- camera animation ---------- */

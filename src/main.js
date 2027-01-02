@@ -64,7 +64,7 @@ try {
     locator: { LC, load: lcLoad, draw: drawLocator, show: (id) => { LC.sel = id; const i = lcSys(LC.T.find((x) => x.id === id)); focusSystem(i); M.cx = curX[i]; M.cy = curY[i]; } },
     send: { SO, poll: () => { SO.t = 0; const go = $('soTabs').querySelector('[data-so="send"]'); go.click(); } },
     wh: { WH, HO, show: whShow, pick: whPick, enter: whEnter, trips: holeTrips, plan: holePlan, load: hoStart, at: hoAt, away: hoAway, near: hoNear, colours: Object.values(WH_COL).concat(Object.values(HUBS).map((h) => h[1])), matches: (t) => whMatches(t, 8).map((p) => p.n), row: (n) => WH.data.holes.find((h) => h[0] === n) },
-    roam: { RO, RC, show: roShow, val: (n) => roVal(nameIdx.get(n.toLowerCase())), far: (n) => roFar(nameIdx.get(n.toLowerCase())), byHole: (n) => roByHole(nameIdx.get(n.toLowerCase())), pick: (n) => roPick(nameIdx.get(n.toLowerCase())), load: () => { RO.kTry = RO.hTry = RO.cTry = 0; return roLoad(); }, start: roStart, all: roAll },
+    roam: { RB, PK, tip: (n) => roTip(nameIdx.get(n.toLowerCase()), { x: 400, y: 400 }), open: plOpen, RO, RC, show: roShow, val: (n) => roVal(nameIdx.get(n.toLowerCase())), far: (n) => roFar(nameIdx.get(n.toLowerCase())), byHole: (n) => roByHole(nameIdx.get(n.toLowerCase())), pick: (n) => roPick(nameIdx.get(n.toLowerCase())), load: () => { RO.kTry = RO.hTry = RO.cTry = 0; return roLoad(); }, start: roStart, all: roAll },
     foe: { FOE, of: (n) => foeOf(nameIdx.get(n.toLowerCase())).map((i) => sName[i]) },
     shared: { SH, load: shLoad, apply: shApply, pingMs: (ms) => { SH.pingMs = ms; shPing(); } },
     br: { BR, load: brLoad, group: brGroup, open: brOpen, build: brBuild, text: brText, share: brShareUrl, play: brPlay, anim: brAnim },
