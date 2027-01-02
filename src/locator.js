@@ -172,7 +172,7 @@ function lcDetail(T) {
   const kv = (a, v, cls) => { const r = el('div', 'lckv'); r.append(el('span', 'sub', a), el('span', cls || '', v)); B.append(r); return r; };
   if (st) B.append(el('div', 'lcst big ' + st[1], st[0]));
   if (T.at) kv('Last seen', (i !== undefined ? sName[i] : 'unknown system') + ' · ' + lcAgo(T.at)); else kv('Last seen', 'not seen yet');
-  if (T.at) kv('How', T.how === 'locate' ? 'locator agent' + (T.st ? ', docked' : ', not docked') : T.how === 'loss' ? 'lost a ship there' : 'on a kill there');
+  if (T.at) kv('How', T.how === 'locate' ? 'locator agent' + (T.st ? ', docked' : ', not docked') : T.how === 'loss' ? 'lost a ship there' : T.how === 'hand' ? 'seen by ' + (T.seenBy || 'one of us') : 'on a kill there');
   const r = kv('Ship seen', T.ship ? lcShip(T.ship) + (lcType(T.ship) ? ' (' + lcType(T.ship) + ')' : '') : 'unknown');
   if (T.ship) { const im = el('img', 'lcicon'); im.alt = ''; im.src = 'https://images.evetech.net/types/' + T.ship + '/icon?size=32'; im.addEventListener('error', () => im.remove()); r.lastChild.prepend(im); kv('Seen in it', (T.shipHow === 'hand' ? 'set by ' + (T.shipBy || 'hand') : 'killmail') + ' · ' + lcAgo(T.shipAt)); }
   if (lcDue(T)) B.append(el('div', 'fm', T.at ? 'More than a day old: due a fresh locate.' : 'Not seen yet: due a locate.'));
@@ -188,11 +188,17 @@ function lcDetail(T) {
   };
   ship('Ship we want', lcShip(T.want), 'lcWant', (id) => lcDo({ op: 'want', id: T.id, ship: id }));
   ship('Correct the ship seen', '', 'lcSeen', (id) => lcDo({ op: 'ship', id: T.id, ship: id }));
+  { /* 0.17.119: a pilot sees them somewhere else than the map says */
+    const f = el('form', 'row'), n = el('input'), s = el('button', 'btn sm', 'Set'), me = hereSys(), put = (k) => lcDo({ op: 'place', id: T.id, sys: DATA.systems[k][0] }).then((ok) => { if (!ok) return; lcHist(true); flash(T.name + ': now in ' + sName[k] + '. Everybody with Locator sees it.'); });
+    n.type = 'text'; n.id = 'lcPlace'; n.dataset.sys = 'fill'; n.placeholder = 'Type a system'; n.autocomplete = 'off'; n.spellcheck = false; n.setAttribute('aria-label', 'Correct the last known location'); s.type = 'submit'; f.append(n, s); B.append(el('div', 'kbh', 'Correct the last known location'), f); bindSysBox(n);
+    f.addEventListener('submit', (e) => { e.preventDefault(); const k = nameIdx.get(n.value.trim().toLowerCase()); if (k === undefined) { flash('Pick a system from the list.'); return; } n.blur(); put(k); });
+    if (me >= 0) { const b = btn('btn sm', 'They are here, in ' + sName[me], () => put(me)); b.id = 'lcHere'; B.append(b); }
+  }
   lcHabits(T, B, kv);
   B.append(el('div', 'kbh', 'History (90 days)'));
   const H = LC.hFor === T.id ? LC.h : null;
   if (!H) B.append(el('div', 'sub', 'Loading…')); else if (!H.length) B.append(el('div', 'sub', 'Nothing yet.'));
-  else for (const [t, s, how, sh, dock] of H.slice(0, 30)) { const k = idById.get(+s); kv(k !== undefined ? sName[k] : '#' + s, (how === 'locate' ? 'locate' + (dock ? ', docked' : '') : (how === 'loss' ? 'lost ' : 'kill in ') + (sh ? lcShip(sh) : 'a pod')) + ' · ' + lcAgo(t)); }
+  else for (const [t, s, how, sh, dock, by] of H.slice(0, 30)) { const k = idById.get(+s); kv(k !== undefined ? sName[k] : '#' + s, (how === 'locate' ? 'locate' + (dock ? ', docked' : '') : how === 'hand' ? 'seen by ' + (by || 'one of us') : (how === 'loss' ? 'lost ' : 'kill in ') + (sh ? lcShip(sh) : 'a pod')) + ' · ' + lcAgo(t)); }
   const del = btn('btn sm warn', LC.ask === T.id ? 'Yes, remove ' + T.name : 'Remove target', () => { if (LC.ask === T.id) { LC.ask = 0; lcDo({ op: 'remove', id: T.id }); } else { LC.ask = T.id; lcDetail(T); } }); del.id = 'lcDel'; B.append(del);
 }
 

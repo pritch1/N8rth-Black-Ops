@@ -148,3 +148,4 @@ What each part does and why. Newest rules win over older lines.
   show the Discord card page inside its own.
 - 0.17.35: the role table has a row for Hunter ("capitals", used by the intel server only). The answer other rooms get about the roles now names the owner too, so that
   the intel server can ask it through its private link. Nothing else changes. Must go up before or together with intel 0.17.25.
+- 0.17.36: Locator, { op: "place", id, sys }: a holder says where a target is now. Kept in the history with who said it; the same pilot again within ten minutes replaces his own. Not counted as activity in the usual hours.

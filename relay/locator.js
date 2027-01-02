@@ -8,7 +8,7 @@ import { esiNames } from "./names.js";
 import { DAY_MS, ESI, UA, bodyOf, nothing, okInt, okSys, passOn, plain, tooBig } from "./site.js";
 
 export const LOC_ROOM = "__locator", LOC_SCOPE = "esi-characters.read_notifications.v1", LOC_EVERY_MS = 600000, LOC_KEEP_MS = 90 * 86400000, LOC_TARGETS = 100, LOC_KEYS = 40, LOC_KEYS_EACH = 5, LOC_HIST = 300; /* 0.17.20 */
-export const LOC_FRESH_MS = 3600000, LOC_SAME_MS = 30 * 60000, LOC_ALERTS = 20, LOC_POSTS = 30, LOC_BACK = 200, LOC_BACK_RUN = 25, LOC_GANG = 60; /* 0.17.21: newest sightings only; the same ship in the same system again within 30 min is no new alert; Discord posts an hour; old killmails read per target / per run (free plan: 50 requests a run); biggest gang that counts as company */
+export const LOC_FRESH_MS = 3600000, LOC_SAME_MS = 30 * 60000, LOC_ALERTS = 20, LOC_POSTS = 30, LOC_BACK = 200, LOC_BACK_RUN = 25, LOC_GANG = 60, LOC_HAND_MS = 600000; /* 0.17.21: newest sightings only; the same ship in the same system again within 30 min is no new alert; Discord posts an hour; old killmails read per target / per run (free plan: 50 requests a run); biggest gang that counts as company */
 export const PODS = [670, 33328]; /* a capsule says where a pilot is, not what they fly */
 /* ---------- 0.17.20: locator (holders of the role only) ---------- */
 export async function locator(request, env, fetcher) { /* GET: targets and my locator characters; GET ?h=<id>: one target's sightings; POST { op, ... } */
@@ -32,18 +32,18 @@ export const LocatorStore = (Base) => class extends Base {
   async locLoad() { if (!this.loc) { this.loc = (await this.state.storage.get("loc")) || { t: {} }; this.lk = (await this.state.storage.get("lk")) || {}; } }
   async locSave() { await this.state.storage.put("loc", this.loc); }
   async lkSave() { await this.state.storage.put("lk", this.lk); }
-  async locSeen(id, x, now) { /* one sighting { t (ms), sys, how: locate | kill | loss, ship, st, mates } of a listed target. true = something new */
+  async locSeen(id, x, now) { /* one sighting { t (ms), sys, how: locate | kill | loss | hand (0.17.36: a pilot saw them, by = who), ship, st, mates } of a listed target. true = something new */
     const T = this.loc.t[id]; if (!T || !okSys(x.sys) || !(x.t > now - LOC_KEEP_MS && x.t < now + 600000)) return false;
-    const h = ((await this.state.storage.get("h:" + id)) || []).filter((e) => e[0] > now - LOC_KEEP_MS);
+    const h = ((await this.state.storage.get("h:" + id)) || []).filter((e) => e[0] > now - LOC_KEEP_MS && !(x.how === "hand" && e[2] === "hand" && e[5] === x.by && e[0] > x.t - LOC_HAND_MS)); /* the same pilot again at once: the first one was a slip */
     if (h.some((e) => e[0] === x.t && e[1] === x.sys)) return false;
     const ship = okInt(x.ship, 1, 2147483647) && !PODS.includes(+x.ship) ? +x.ship : 0;
-    h.push([x.t, +x.sys, x.how, ship, x.st ? 1 : 0]); h.sort((a, b) => b[0] - a[0]); h.length = Math.min(h.length, LOC_HIST);
+    h.push([x.t, +x.sys, x.how, ship, x.st ? 1 : 0, ...(x.by ? [x.by] : [])]); h.sort((a, b) => b[0] - a[0]); h.length = Math.min(h.length, LOC_HIST);
     await this.state.storage.put("h:" + id, h);
     if (Array.isArray(x.mates) && x.mates.length) { /* 0.17.21: who was on that kill with them */
       const m = ((await this.state.storage.get("m:" + id)) || []).filter((e) => e[0] > now - LOC_KEEP_MS); m.push([x.t, [...new Set(x.mates.map(Number))].filter((c) => okInt(c, 1, 2147483647) && c !== +id).slice(0, LOC_GANG)]);
       m.sort((a, b) => b[0] - a[0]); m.length = Math.min(m.length, LOC_HIST); await this.state.storage.put("m:" + id, m);
     }
-    if (x.t > (T.at || 0)) { T.at = x.t; T.sys = +x.sys; T.how = x.how; T.st = x.st ? 1 : 0; }
+    if (x.t > (T.at || 0)) { T.at = x.t; T.sys = +x.sys; T.how = x.how; T.st = x.st ? 1 : 0; if (x.by) T.seenBy = x.by; else delete T.seenBy; }
     if (ship && x.t > (T.shipAt || 0)) { T.ship = ship; T.shipAt = x.t; T.shipHow = x.how; }
     if (ship && ship === T.want) { if (x.how === "loss" && x.t > (T.dead || 0) && x.t >= T.shipAt - (T.shipHow === "hand" ? LOC_FRESH_MS : 0)) T.dead = x.t; else if (x.how !== "loss" && T.dead && x.t > T.dead) T.dead = 0; } /* seen in a new one: hunt on */
     return true;
@@ -84,7 +84,7 @@ export const LocatorStore = (Base) => class extends Base {
     const hours = new Array(24).fill(0), slots = new Set(), days = new Map(), n = new Map(); let kills = 0;
     for (const [t, sys, how] of h) {
       const day = Math.floor(t / DAY_MS); if (!days.has(sys)) days.set(sys, new Set()); days.get(sys).add(day);
-      if (how === "locate") continue; kills++; const s = Math.floor(t / 3600000); if (!slots.has(s)) { slots.add(s); hours[s % 24]++; }
+      if (how === "locate" || how === "hand") continue; kills++; const s = Math.floor(t / 3600000); if (!slots.has(s)) { slots.add(s); hours[s % 24]++; }
     }
     const M = ((await this.state.storage.get("m:" + id)) || []).filter((e) => e[0] > now - LOC_KEEP_MS); for (const [, ids] of M) for (const c of ids) n.set(c, (n.get(c) || 0) + 1);
     const top = [...n].filter((e) => e[1] > 1).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 6), nm = await this.locNames(top.map((e) => e[0]));
@@ -225,9 +225,12 @@ export const LocatorStore = (Base) => class extends Base {
       } else if (!this.loc.hook) return this.out({ error: "no_webhook" }, 400);
       else await this.locPost([{ test: true }], now);
       await this.locSave();
-    } else if (!t) return this.out({ error: ["remove", "want", "ship"].includes(op) ? "not_listed" : "bad_op" }, 400);
+    } else if (!t) return this.out({ error: ["remove", "want", "ship", "place"].includes(op) ? "not_listed" : "bad_op" }, 400);
     else if (op === "remove") { delete T[id]; for (const k of ["h:", "m:", "q:"]) await this.state.storage.delete(k + id); this.loc.al = (this.loc.al || []).filter((a) => a.id !== id); await this.locSave(); }
-    else if (op === "want" || op === "ship") {
+    else if (op === "place") { /* 0.17.36: a pilot sees the target there now. What comes in later from before this moment does not move the marker back */
+      if (!okSys(b.sys)) return this.out({ error: "bad_system" }, 400);
+      await this.locSeen(id, { t: now, sys: +b.sys, how: "hand", ship: 0, by: who.name }, now); await this.locSave();
+    } else if (op === "want" || op === "ship") {
       const ship = +b.ship === 0 && op === "want" ? 0 : okInt(b.ship, 1, 2147483647) ? +b.ship : -1; if (ship < 0) return this.out({ error: "bad_ship" }, 400);
       if (op === "want") { if (t.want !== ship) { t.want = ship; t.dead = 0; } } else { t.ship = ship; t.shipAt = now; t.shipHow = "hand"; t.shipBy = who.name; if (ship === t.want) t.dead = 0; }
       await this.locSave();
