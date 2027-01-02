@@ -48,3 +48,4 @@ recordings). Open to anyone with the report, like /ours/full; putting one in nee
 - 0.17.26: /api/v1/battles for the map: every battle of the last 48 hours in New Eden, put together from the kills as they come in (battles.js). Two rows of collector_state, no new table.
 - 0.17.27: every kill in kill_min now carries its hash (15th value), and /api/v1/battle gives the numbers and hashes of the kills of a fight, so that a report of a fight without us
   does not depend on zKillboard. Open without a login, as /ours/full is: the same is on zKillboard for everybody.
+- 0.17.28: smartbombs (bombs.js): who killed with them, where the victim died and what lies nearest (a gate), two days, one row of collector_state. /api/v1/bombs, for every pilot of ours.

@@ -1,6 +1,6 @@
 /* offers: roAll, roPanel, roPick, roTap, roTip, roHead, roSeg, roNums, roSize, roSysName, roAwayShort, roNames, bindRoam */
 /* roampan: the panels of the ROAM view (0.17.114): the bar over the map, the panel on the left (you or the system you picked, the next gates, what is hot near you, capital
-   pilots, Local) and the list on the right (kills as they come in, the open Thera and Turnur holes). */
+   pilots) and the list on the right (kills as they come in, the open Thera and Turnur holes). */
 const roHead = (a, b) => { const e = el('p', 'rhd', a); if (b) e.append(el('span', '', b)); return e; };
 function roSeg(list, cur, fn) { const s = el('div', 'rgs'); for (const [k, t, col] of list) { const b = btn('', t, () => fn(k)); b.setAttribute('aria-pressed', String(String(k) === String(cur))); if (col) b.style.color = col; s.append(b); } return s; }
 const roNums = (l) => { const n = el('div', 'rnum'); for (const [v, t, x] of l) { const d = el('div'), b = el('b', '', String(v)); if (x) b.append(x); d.append(b, el('span', '', t)); n.append(d); } return n; };
@@ -8,7 +8,7 @@ const roSize = (n) => el('span', 'rtag' + (!n ? ' npc' : n < 6 ? ' solo' : n < 1
 const roSecEl = (i) => { const s = el('i', '', secText(sSec[i])); s.style.color = SEC_COLORS[sBand[i]]; return s; };
 const RO_CAPS = ['capital', 'supercarrier', 'titan'];
 function roCapTag(m) { const s = el('span', 'rcap' + (m.pilot ? '' : ' npc')), i = el('img'); s.title = (m.pilot ? 'A pilot in a ' + RO_CAPS[m.big - 1] : 'An NPC capital') + ' killed somebody here, ' + roAge(roMins(m.t)) + (roMins(m.t) < 1 ? '' : ' ago'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', s.title); i.src = 'art/c' + RO_CAPS[m.big - 1] + '.png'; i.alt = ''; s.append(i); return s; }
-function roSysName(i) { const b = btn('', sName[i], (e) => { e.stopPropagation(); roPick(i); }), m = roCapsAt(i), w = dangerOf(i), l = [b, roSecEl(i)]; if (m) l.push(roCapTag(m)); if (w) { const d = el('span', 'rflag', FLAG_NAME[w.type]); d.title = w.text; l.push(d); } return l; }
+function roSysName(i) { const b = btn('', sName[i], (e) => { e.stopPropagation(); roPick(i); }), m = roCapsAt(i), w = dangerOf(i), l = [b, roSecEl(i)]; if (m) l.push(roCapTag(m)); { const b = roBombTag(i); if (b) l.push(b); } if (w) { const d = el('span', 'rflag', FLAG_NAME[w.type]); d.title = w.text; l.push(d); } return l; }
 const roUp = (i) => { const d = RO.up ? RO.up[i] : 0; return RO.up ? el('i', d > 9 ? 'up' : d < -9 ? 'dn' : 'q', d > 9 ? '▲' + roNum(d) : d < -9 ? '▼' + roNum(-d) : '=') : ''; };
 const roLast = (i) => { const l = roKillsAt(i); return l.length ? roAge(roMins(l[0].t)) : '–'; };
 const roAwayShort = (i) => { const d = roFar(i); return d < 0 ? '–' : d + (roByHole(i) ? ' w' : ''); };
@@ -36,7 +36,7 @@ function roKills(list, sys) {
 }
 
 /* ---------- the panel on the left ---------- */
-const RP = { hist: new Map(), open: false, paste: '' };
+const RP = { hist: new Map(), open: false };
 function roHist(i) { /* 48 hours of one system, asked for when the fold is open */
   const id = DATA.systems[i][0], h = RP.hist.get(id); if (h && (h.busy || Date.now() - h.at < 1200000)) return h;
   const n = { busy: true, at: Date.now(), l: h ? h.l : null }; RP.hist.set(id, n); if (RP.hist.size > 60) RP.hist.delete(RP.hist.keys().next().value);
@@ -57,15 +57,6 @@ async function roDest(i) { /* the autopilot of the character this panel follows 
   if (!(c.alt.scopes || []).includes('esi-ui.write_waypoint.v1')) { flash(c.name + '\'s login has no Waypoints permission.'); return; }
   try { const r = await fetch(ESI_BASE + '/ui/autopilot/waypoint?compatibility_date=' + CONFIG.esiDate + '&add_to_beginning=false&clear_other_waypoints=true&destination_id=' + DATA.systems[i][0], { method: 'POST', headers: { Authorization: 'Bearer ' + await altToken(c.alt, false) } }); flash(r.ok ? 'Destination of ' + c.name + ': ' + sName[i] : 'EVE refused the waypoint (HTTP ' + r.status + ').'); } catch (_) { flash('Could not reach EVE (ESI) to set the waypoint.'); }
 }
-function roLocal() { /* names out of Local. The lookup is the Local reader of BLOPS, Intel; here the capital pilots among them are named first */
-  const o = [roHead('Who is in Local')], t = el('textarea'), L = OP.local; t.id = 'roPaste'; t.rows = 2; t.placeholder = 'Copy the names in Local, paste them here'; t.setAttribute('aria-label', 'Names from Local'); t.value = RP.paste; t.addEventListener('input', () => { RP.paste = t.value; });
-  o.push(t, btn('btn', 'Look them up', async () => { RP.paste = t.value; t.blur(); $('opPaste').value = RP.paste; await opRead(); roPanel(); }));
-  if (!L || L.kind !== 'local') return o; if (L.busy) return [...o, el('p', 'sub', 'Asking EVE about ' + L.n + ' names…')]; if (L.err) return [...o, el('p', 'sub', L.err)];
-  const cap = (L.ids || []).map((id) => roPilot(id)).filter(Boolean), blue = L.groups.filter((g) => g.blue).reduce((n, g) => n + g.pilots.length, 0);
-  o.push(el('p', 'sub', L.found + (L.found === 1 ? ' pilot' : ' pilots') + ', ' + blue + ' blue' + (L.missing ? ', ' + L.missing + ' names not known' : '') + '.'));
-  if (cap.length) { const u = el('ul', 'rkl'); for (const p of cap) u.append(roPilotRow(p, roSays(p) + 'Capital pilot.')); o.push(u); }
-  const u = el('ul', 'rkl'); for (const g of L.groups.filter((x) => !x.blue).slice(0, 6)) { const li = el('li', 'row2'); li.append(el('span', 's', g.name), el('span', 'rtag', g.pilots.length === 1 ? '1 pilot' : g.pilots.length + ' pilots'), el('span', 'w', g.pilots.slice(0, 4).join(', ') + (g.pilots.length > 4 ? '…' : '') + (g.kills ? '. On ' + g.kills + (g.kills === 1 ? ' kill' : ' kills') + ' we saw today' : ''))); u.append(li); } o.push(u); return o;
-}
 function roOld() { /* says so when the numbers stand still */
   const l = [], n = RO.k[0]; if (RO.kErr && !RO.kAt) l.push('The kills could not be loaded (' + RO.kErr + ').'); else if (RO.kAt && (!n || roMins(n.t) > 20)) l.push('No kill has come in for ' + (n ? roAge(roMins(n.t)) : 'over an hour') + ': the kill feed seems to stand still.');
   if (RO.hErr && !RO.hAt) l.push('EVE\'s hourly numbers could not be loaded (' + RO.hErr + ').'); else if (RO.hAt && Date.now() - RO.hAt > 7800000) l.push('Jumps and NPC kills are ' + roAge(roMins(RO.hAt / 1000)) + ' old.'); return l;
@@ -73,14 +64,17 @@ function roOld() { /* says so when the numbers stand still */
 function roBody() {
   const c = RO.cfg, o = [], chars = roChars(), me = roWhere(), pick = RO.sel >= 0 && RO.sel !== me ? RO.sel : -1, show = pick >= 0 ? pick : me;
   for (const t of roOld()) o.push(el('p', 'rwarn', t));
+  if (RO.look) return o.concat(plPage());
   if (chars.length > 1) { const s = el('div', 'rgs chars'); for (const x of chars) { const b = btn('', undefined, () => { RO.who = x.id; RO.sel = -1; RC.sel = 0; roWalk(); roAll(); roGoMe(M.scale < 24 ? 0 : M.scale); invalidate(); }); b.append(el('b', '', x.name), el('span', '', x.sys >= 0 ? sName[x.sys] : x.wh || 'not known')); b.setAttribute('aria-pressed', String(x.id === roChar().id)); s.append(b); } o.push(s); }
   if (c.v === 'war' && pick < 0) return o.concat(roWarList());
+  if (c.v === 'bomb' && pick < 0) return o.concat(roBombList());
   if (c.v === 'caps' && pick < 0) return o.concat(roPilot(RC.sel) ? roPilotCard(roPilot(RC.sel)) : roPilotList());
   const two = el('div', 'rtwo'), mini = roPipCan() ? btn('btn', RO.pip ? 'Close small window' : 'Small window', () => roPipOpen()) : null;
   if (pick >= 0) { o.push(...roCard(pick)); two.append(btn('btn pri', 'Set destination', () => roDest(pick)), btn('btn', 'Close', () => { RO.sel = -1; roAll(); invalidate(); })); o.push(two); }
-  else if (me >= 0) { o.push(...roCard(me, true)); if (mini) { two.append(mini); o.push(two); } o.push(roHead('Next gates')); if (!ADJ.s) buildAdj(); o.push(roTable([...ADJ.l.slice(ADJ.s[me], ADJ.s[me + 1])], false)); }
+  else if (me >= 0) { o.push(...roCard(me, true), ...roBombWarn(me)); if (mini) { two.append(mini); o.push(two); } o.push(roHead('Next gates')); if (!ADJ.s) buildAdj(); o.push(roTable([...ADJ.l.slice(ADJ.s[me], ADJ.s[me + 1])], false)); }
   else { const w = roChar() && roChar().wh; o.push(el('p', 'sub', w ? 'You are in ' + w + ': there are no gates from here. The numbers of New Eden are on the map.' : 'Waiting for your location from EVE. Press a system on the map to see it here.')); if (mini) { two.append(mini); o.push(two); } }
   if (show >= 0) {
+    { const b = roBombsAt(show, 24); if (b.length) o.push(roHead('Smartbombs on a gate here, 24 hours'), ...b.slice(0, 3).map(roBombCard)); }
     const wars = roWarsAt(show, 24); if (wars.length) o.push(roHead(wars.length > 1 ? 'Battles here, 24 hours' : 'Battle here, 24 hours'), ...wars.slice(0, 4).map(roWarCard));
     const m = roCapsAt(show), here = roBitesHere(show); if (m) o.push(roHead('Capitals here, last 6 hours'), roKills(m.l.slice(0, 5), false));
     for (const h of HO.l.filter((x) => x.id === DATA.systems[show][0])) { const d = el('div', 'rhl'); d.style.setProperty('--c', HUBS[h.hub][1]); d.append(el('b', '', 'Open hole to ' + HUBS[h.hub][0]), el('span', '', [h.sig, holeSize(h.h), holeLeft(h.end) + ' left'].filter(Boolean).join(', '))); o.push(d); }
@@ -94,21 +88,22 @@ function roBody() {
     const edge = []; if (RO.j) for (let i = 0; i < N; i++) if (RO.edge[i] && RO.j[i] >= RO_BUSY && roFar(i) >= 0 && roFar(i) <= c.near) edge.push(i); if (edge.length) o.push(roHead('Busy ways out of high-sec', RO_BUSY + ' jumps or more'), roTable(edge.sort((a, b) => RO.j[b] - RO.j[a]).slice(0, 4), true));
     if (HO.l.length) o.push(el('p', 'sub', 'w = by wormhole, through Thera or Turnur.'));
   }
-  o.push(...roLocal(), el('p', 'sub', (RO.hAt ? 'Jumps and NPC kills: EVE\'s numbers of ' + new Date(RO.hAt).toISOString().slice(11, 16) + ' for the hour before. ' : '') + 'Kills come in 2 to 4 minutes after they happen.')); return o;
+  o.push(el('p', 'sub', (RO.hAt ? 'Jumps and NPC kills: EVE\'s numbers of ' + new Date(RO.hAt).toISOString().slice(11, 16) + ' for the hour before. ' : '') + 'Kills come in 2 to 4 minutes after they happen.')); return o;
 }
 /* new content without losing the place, the keyboard focus or a press that is under way */
 function roSwap(box, nodes) {
-  if (RO.held) { RO.later = true; return; } const top = box.scrollTop, a = document.activeElement, all = () => [...box.querySelectorAll('button,summary,select,a')], n = a && box.contains(a) ? all().indexOf(a) : -1;
-  box.replaceChildren(...nodes); box.scrollTop = top; if (n >= 0) { const b = all()[n]; if (b && b.textContent.slice(0, 12) === a.textContent.slice(0, 12)) b.focus({ preventScroll: true }); }
+  if (RO.held) { RO.later = true; return; } const top = box.scrollTop, tabs = box.querySelector('.pltabs'), ty = tabs ? tabs.scrollTop : 0, a = document.activeElement, all = () => [...box.querySelectorAll('button,summary,select,a')], n = a && box.contains(a) ? all().indexOf(a) : -1;
+  box.replaceChildren(...nodes); box.scrollTop = top; if (ty && box.querySelector('.pltabs')) box.querySelector('.pltabs').scrollTop = ty; if (n >= 0) { const b = all()[n]; if (b && b.textContent.slice(0, 12) === a.textContent.slice(0, 12)) b.focus({ preventScroll: true }); }
 }
 function roPanel() { if (!RO.on) return; const b = $('roBody'), a = document.activeElement; if (a && a.id === 'roPaste' && b.contains(a) && a.value) return; const s = rpEl.body.scrollTop; roSwap(b, roBody()); rpEl.body.scrollTop = s; }
 
 /* ---------- the bar over the map, and the list on the right ---------- */
 function roBar() {
-  const c = RO.cfg, set = (o) => { roCfg(o); RO.sel = o.v ? -1 : RO.sel; if (o.v && o.v !== 'caps') RC.sel = 0; if (o.v) hideTip(); roAll(); invalidate(); }, may = Object.entries(RO_VIEWS).filter(([k]) => k !== 'caps' || RO.may);
-  const l = [roSeg(may, c.v, (v) => set({ v }))]; l[0].id = 'roV'; l[0].setAttribute('aria-label', 'What the map shows');
+  const c = RO.cfg, set = (o) => { roCfg(o); RO.look = false; RO.sel = o.v ? -1 : RO.sel; if (o.v && o.v !== 'caps') RC.sel = 0; if (o.v) hideTip(); roAll(); invalidate(); }, may = Object.entries(RO_VIEWS).filter(([k]) => k !== 'caps' || RO.may);
+  const l = [roSeg(innerWidth > 700 ? may : may.map(([k, t]) => [k, { hunt: 'Hunt', npc: 'NPC', bomb: 'Bombs', caps: 'Caps' }[k] || t]), RO.look ? '' : c.v, (v) => set({ v }))]; l[0].id = 'roV'; l[0].setAttribute('aria-label', 'What the map shows');
   if (RO_SUB[c.v]) l.push(roSeg(RO_SUB[c.v], c[c.v], (k) => set({ [c.v]: k })));
-  l.push(roSeg([['1', innerWidth <= 700 ? 'Live' : 'Live and Thera']], c.side ? '1' : '', () => { roCfg({ side: !c.side }); roAll(); invalidate(); })); for (const x of l) x.setAttribute('role', 'group'); roSwap($('roViews'), l); $('roKey').textContent = RO_KEY[c.v];
+  l.push(roSeg([['1', innerWidth <= 1400 ? 'Pilots' : 'Pilot look-up']], RO.look ? '1' : '', () => { RO.look = !RO.look; setPanelOpen(true); if (RO.look && innerWidth <= 700) roCfg({ side: false }); hideTip(); roAll(); rpEl.body.scrollTop = 0; })); /* 0.17.117 */
+  l.push(roSeg([['1', innerWidth <= 1400 ? 'Live' : 'Live and Thera']], c.side ? '1' : '', () => { roCfg({ side: !c.side }); roAll(); invalidate(); })); for (const x of l) x.setAttribute('role', 'group'); roSwap($('roViews'), l); $('roKey').textContent = RO_KEY[c.v];
 }
 const roMass = (h) => (h[2] ? holeSize(h).replace(' and smaller', '') : 'size not known');
 let near5 = { sig: '', m: new Map() };
@@ -132,17 +127,25 @@ function roSide() {
   roSwap($('roHoles'), o);
 }
 function roAll() { $('roViews').hidden = $('roKey').hidden = !RO.on; if (RO.on) { roBar(); roPanel(); } roSide(); roPipDraw(); }
-function roNames() { if (RO.on || RO.pip) { roPanel(); roSide(); } } /* names have come from EVE */
+function roNames() { if (RO.on || RO.pip) { roPanel(); roSide(); if (RT.i >= 0 && RT.i === M.hover && !$('tip').hidden) { M.hover = -1; roTip(RT.i, RT.p); } } } /* names have come from EVE */
 
 /* ---------- presses ---------- */
-function roPick(i) { RO.sel = i; RC.sel = RO.cfg.v === 'caps' ? RC.sel : 0; setPanelOpen(true); hideTip(); roAll(); rpEl.body.scrollTop = 0; roFocus(i); invalidate(); }
-function roTap(i) { hideTip(); if (i < 0) return; select(i); RO.sel = i === roWhere() ? -1 : i; setPanelOpen(true); roAll(); rpEl.body.scrollTop = 0; invalidate(); }
+function roPick(i) { RO.look = false; RO.sel = i; RC.sel = RO.cfg.v === 'caps' ? RC.sel : 0; setPanelOpen(true); hideTip(); roAll(); rpEl.body.scrollTop = 0; roFocus(i); invalidate(); }
+function roTap(i) { hideTip(); if (i < 0) return; RO.look = false; select(i); RO.sel = i === roWhere() ? -1 : i; setPanelOpen(true); roAll(); rpEl.body.scrollTop = 0; invalidate(); }
+const RT = { i: -1, p: null };
+function roTipWho(i) { /* 0.17.117: what each sign on the system stands for, and the pilots behind it */
+  const l = [], ago = (t) => roAge(roMins(t)) + (roMins(t) < 1 ? '' : ' ago'), m = roCapsAt(i), mine = roChars().filter((c) => c.sys === i && c.id !== LG.id).map((c) => c.name); if (mine.length) l.push('Yours: ' + mine.join(', '));
+  for (const c of roBombNow(i)) l.push(roBombTip(c));
+  if (m) { const seen = new Set(); for (const x of m.l) { const who = x.who ? kbName(x.who, 'Pilot…') : x.npc ? '' : 'A pilot', ship = x.caps.length ? kbName(x.caps[0], 'capital') : x.npc ? kbName(x.npc, 'capital') + ' (NPC)' : 'capital', k = x.who || ship; if (seen.has(k)) continue; seen.add(k); if (seen.size > 4) { l.push('and more'); break; } l.push((who ? who + ' in a ' : '') + ship + ', ' + ago(x.t)); } }
+  for (const w of roWarsAt(i, 24).slice(0, 2)) if (w.on || RO.cfg.v === 'war') l.push('Battle, ' + roIsk(w.isk) + ', started ' + ago(w.a) + (w.on ? ', still going on' : ''));
+  for (const h of HO.l.filter((x) => x.id === DATA.systems[i][0])) l.push('Hole to ' + HUBS[h.hub][0] + ', ' + holeLeft(h.end) + ' left'); return l;
+}
 function roTip(i, p) { /* under the mouse */
-  if (i === M.hover) return; M.hover = i; stage.classList.toggle('over', i >= 0); if (i < 0) { hideTip(); invalidateFx(); return; }
-  const k = roKillsAt(i), d = roAway(i); showTipText(sName[i], REGIONS[sReg[i]] + ' · ' + secText(sSec[i]) + (d ? ' · ' + d : ''), [RO.j ? roNum(RO.j[i]) + ' jumps, ' + roNum(RO.npc[i]) + ' NPC kills' : '', k.length ? k.length + (k.length === 1 ? ' kill, ' : ' kills, last ') + roAge(roMins(k[0].t)) : ''].filter(Boolean).join(' · '), p.x, p.y); invalidateFx();
+  RT.i = i; RT.p = p; if (i === M.hover) return; M.hover = i; stage.classList.toggle('over', i >= 0); if (i < 0) { hideTip(); invalidateFx(); return; }
+  const k = roKillsAt(i), d = roAway(i); showTipText(sName[i], REGIONS[sReg[i]] + ' · ' + secText(sSec[i]) + (d ? ' · ' + d : ''), [[RO.j ? roNum(RO.j[i]) + ' jumps, ' + roNum(RO.npc[i]) + ' NPC kills' : '', k.length ? k.length + (k.length === 1 ? ' kill, ' : ' kills, last ') + roAge(roMins(k[0].t)) : ''].filter(Boolean).join(' · '), ...roTipWho(i)].filter(Boolean).join('\n'), p.x, p.y); invalidateFx();
 }
 function bindRoam() {
-  const c = readJson('nbo.roam'); if (c && typeof c === 'object') { const has = (v, l, d) => (l.includes(v) ? v : d), f = RO.cfg; RO.cfg = { v: has(c.v, Object.keys(RO_VIEWS), 'hunt'), war: has(c.war, ['3', '12', '24'], '24'), sort: has(c.sort, ['isk', 'new', 'near'], 'isk'), live: has(c.live, ['5', '15', '60'], '60'), npc: has(c.npc, ['1', 'd'], '1'), near: has(c.near, [5, 10, 15], 10), feed: has(c.feed, ['10', '20', 'all', 'cap'], '20'), side: c.side === undefined ? f.side : !!c.side, hub: has(c.hub, [31000005, 30002086], 31000005), bait: has(c.bait, [-1, 0, 1, 2, 3, 4, 5, 6, 7], -1), reach: has(c.reach, ['10', '20', 'all'], 'all') }; } else if (innerWidth <= 1180) RO.cfg.side = false;
+  const c = readJson('nbo.roam'); if (c && typeof c === 'object') { const has = (v, l, d) => (l.includes(v) ? v : d), f = RO.cfg; RO.cfg = { v: has(c.v, Object.keys(RO_VIEWS), 'hunt'), war: has(c.war, ['3', '12', '24'], '24'), bomb: has(c.bomb, ['1', '6', '24'], '6'), sort: has(c.sort, ['isk', 'new', 'near'], 'isk'), live: has(c.live, ['5', '15', '60'], '60'), npc: has(c.npc, ['1', 'd'], '1'), near: has(c.near, [5, 10, 15], 10), feed: has(c.feed, ['10', '20', 'all', 'cap'], '20'), side: c.side === undefined ? f.side : !!c.side, hub: has(c.hub, [31000005, 30002086], 31000005), bait: has(c.bait, [-1, 0, 1, 2, 3, 4, 5, 6, 7], -1), reach: has(c.reach, ['10', '20', 'all'], 'all') }; } else if (innerWidth <= 1180) RO.cfg.side = false;
   if (RO.cfg.v === 'caps') RO.cfg.v = 'hunt'; /* shown once the server has said yes */
   for (const id of ['roBody', 'roSide', 'roViews']) $(id).addEventListener('pointerdown', () => { RO.held = true; });
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { if (RO.held) setTimeout(() => { RO.held = false; if (RO.later) { RO.later = false; roAll(); } }, 60); }, true);

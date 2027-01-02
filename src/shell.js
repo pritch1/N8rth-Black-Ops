@@ -9,8 +9,8 @@ const ICON = {
   pin: '<path d="M12 21.500s7-6.400 7-11.700A7 7 0 0 0 5 9.800c0 5.300 7 11.700 7 11.700z"/><circle cx="12" cy="9.800" r="2.500"/>',
   settings: '<circle cx="12" cy="12" r="3.200"/><path d="M12 2.800l1.200 2.900 3-1.100 1 3.100 3.100 1-1.100 3 2.900 1.200-2.900 1.200 1.100 3-3.100 1-1 3.100-3-1.100-1.200 2.900-1.200-2.900-3 1.100-1-3.100-3.100-1 1.100-3L1.900 12.900l2.900-1.200-1.100-3 3.100-1 1-3.100 3 1.100z" transform="translate(0 -.9)"/>',
 };
-/* 0.17.114: Roam is a view of the map, not a window. 0.17.81: five tools, with WH six (they were eight; 2D/3D, Layers and Links are one window, "Me" is the round portrait button). Each closes when pressed again */
-const TOOLS = [['roam', 'Roam'], ['wh', 'WH'], ['layers', 'Map'], ['kills', 'Kills'], ['system', 'System'], ['pin', 'Pins'], ['settings', 'Settings']];
+/* 0.17.117: Map, WH, Roam first, in that order (the owner's). 0.17.114: Roam is a view of the map, not a window. 0.17.81: five tools, with WH six (they were eight; 2D/3D, Layers and Links are one window, "Me" is the round portrait button). Each closes when pressed again */
+const TOOLS = [['layers', 'Map'], ['wh', 'WH'], ['roam', 'Roam'], ['kills', 'Kills'], ['system', 'System'], ['pin', 'Pins'], ['settings', 'Settings']];
 const UI = { open: new Set(), tab: 'blops', sub: 'range', sel: -1, sys: -1 };
 const PINS = [];
 const toolEl = {};

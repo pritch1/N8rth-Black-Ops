@@ -21,6 +21,7 @@ function roPipDraw() {
     if (c.sys >= 0) {
       const s = el('i', '', secText(sSec[c.sys])); s.style.color = SEC_COLORS[sBand[c.sys]]; t.append(s); const d = gateHops(c.sys), k = RO.k.find((x) => roMins(x.t) < 60 && d[x.i] >= 0 && d[x.i] <= 5), n = roPilots().filter((o) => o.where.some(([i]) => d[i] >= 0 && d[i] <= 5)).length;
       b.append(t, el('div', k ? 'k' : 'q', k ? kbName(k.ship, 'A structure') + ' died ' + (d[k.i] ? jumpsWord(d[k.i]) + ' away' : 'here') + ', ' + roAge(roMins(k.t)) + ', ' + (k.n === 1 ? 'one pilot' : k.n + ' pilots') : RO.kAt ? 'No kills within 5 jumps' : 'Loading…')); if (n) b.append(el('div', 'cp', n + (n === 1 ? ' capital pilot bites' : ' capital pilots bite') + ' within 5 jumps'));
+      const q = RB.l.filter((x) => roMins(x.b) < 60 && d[x.i] >= 0 && d[x.i] <= 5).sort((x, y) => d[x.i] - d[y.i])[0]; if (q) b.append(el('div', 'bm', 'Smartbombs in ' + sName[q.i] + (q.to >= 0 ? ', gate to ' + sName[q.to] : '') + ', ' + (d[q.i] ? jumpsWord(d[q.i]) + ' away' : 'here') + ', ' + roAge(roMins(q.b))));
     } else b.append(t);
     l.push(b);
   }

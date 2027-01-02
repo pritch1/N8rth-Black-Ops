@@ -1,4 +1,4 @@
-/* offers: OP, opNow, opBlue, opShare, opFleetKeyReturn, opReadyList, opsAfterRoster, opsOnKills, opRead, opWatch, renderOps, drawOps, bindOps */
+/* offers: OP, opNow, opBlue, opShare, opFleetKeyReturn, opReadyList, opsAfterRoster, opsOnKills, opRead, opPost2, opWatch, renderOps, drawOps, bindOps */
 /* ops: the fleet record, ready check and shared op in BLOPS › Fleet, watchlist and Local reader in BLOPS › Intel, Discord in Settings (0.17.80; before: BLOPS › Ops, M17). Everything that needs the room rides on the existing 10-second HUNTERS sync: no new polling loops.
    - Shared op: FC/Admin share their target and planned jump route through the relay; every member sees it (map, Route, Ops).
    - Ready check: each pilot's blue-timer end goes with their report (only with the Jump fatigue permission); "fleet ready at".
@@ -291,7 +291,7 @@ async function opRead() {
       let G = groups.get(gid); if (!G) groups.set(gid, G = { id: gid, kind, name: nm.get(gid) || '#' + gid, blue: blues.has(gid) || gid === own.corp, pilots: [], kills: 0 });
       G.pilots.push(byId.get(a.character_id) || '#' + a.character_id); G.kills += seen.get(a.character_id) || 0;
     }
-    OP.local = { kind: 'local', ids: chars.map((c) => c.id), n: names.length, found: chars.length, missing: Math.min(names.length, 500) - chars.length, over: Math.max(0, names.length - 500), groups: [...groups.values()].sort((a, b) => b.pilots.length - a.pilots.length || b.kills - a.kills) };
+    OP.local = { kind: 'local', list: aff.map((a) => ({ id: a.character_id, name: byId.get(a.character_id) || '#' + a.character_id, corp: +a.corporation_id || 0, ally: +a.alliance_id || 0, blue: blues.has(a.alliance_id || a.corporation_id) || a.corporation_id === own.corp })), ids: chars.map((c) => c.id), n: names.length, found: chars.length, missing: Math.min(names.length, 500) - chars.length, over: Math.max(0, names.length - 500), groups: [...groups.values()].sort((a, b) => b.pilots.length - a.pilots.length || b.kills - a.kills) };
   } catch (e) { OP.local = { kind: 'local', err: 'EVE (ESI) could not be reached to look up the names (' + (e && e.message || e) + ').' }; }
   OP.busy = false; renderOps();
 }
@@ -395,6 +395,7 @@ function renderOps() {
   } else if (X && X.busy) L.append(opMk('div', 'sub', 'Looking up ' + X.n + ' names at EVE…'));
   else if (X && X.err) L.append(opMk('div', 'sub warnl', X.err));
   else if (X) {
+    L.append(...plNodes()); /* 0.17.117: each pilot a tab */
     L.append(opMk('div', 'tgs', X.found + ' pilots in ' + X.groups.length + ' groups' + (X.missing > 0 ? ' · ' + X.missing + ' names not found' : '') + (X.over ? ' · ' + X.over + ' over the 500 limit skipped' : '')));
     for (const G of X.groups.slice(0, 25)) {
       const [lvl, col] = opThreat(G.kills), r = opMk('div', 'opr' + (G.blue ? ' ok' : ''));
@@ -426,7 +427,7 @@ function bindOps() {
   $('opWName').addEventListener('keydown', (e) => { if (e.key === 'Enter') opWatchAdd(); });
   $('opWN').value = String(OP.cfg.watchN); $('opWN').addEventListener('change', () => { const n = parseInt($('opWN').value, 10); if (n >= 0 && n <= 30) { OP.cfg.watchN = n; saveOps(); } else $('opWN').value = String(OP.cfg.watchN); });
   $('opWOn').checked = OP.cfg.watchOn; $('opWOn').addEventListener('change', () => { OP.cfg.watchOn = $('opWOn').checked; saveOps(); });
-  $('opRead').addEventListener('click', opRead);
+  $('opRead').addEventListener('click', () => plAsk($('opPaste').value)); /* 0.17.117 */
   $('opPasteClear').addEventListener('click', () => { $('opPaste').value = ''; OP.local = null; renderOps(); });
   if (OP.cfg.watch.length) kbStart();
   OP.bound = true; renderOps();

@@ -1,4 +1,5 @@
 /* The live kill feed (zKillboard R2Z2), read every minute: one compact row per minute, and our own kills in full. */
+import { bombRow, bombStmt } from "./bombs.js";
 import { capRows, capStmt } from "./capitals.js";
 import { USER_AGENT } from "./site.js";
 import { KEEP_MIN, OURS_DAYS, stateGet, stateSet, stateStmt } from "./store.js";
@@ -99,10 +100,10 @@ export async function collect(db, minute, env, o = {}) {
     if (!p || !Number.isSafeInteger(+p.sequence)) throw new Error("R2Z2 sequence pointer unavailable");
     seq = +p.sequence - 5; asks++;
   }
-  const kills = [], late = [], ours = [], caps = [], hits = [], ally = await trackAlliance(db), ids = env && env.ROOMS ? await watchIds(env) : new Set();
+  const kills = [], late = [], ours = [], caps = [], bombs = [], hits = [], ally = await trackAlliance(db), ids = env && env.ROOMS ? await watchIds(env) : new Set();
   const take = (doc, to) => {
     const c = compact(doc); if (c) to.push(c);
-    hits.push(...watchHits(doc, ids)); caps.push(...capRows(doc, { corp, ally })); /* 0.17.25 */
+    hits.push(...watchHits(doc, ids)); caps.push(...capRows(doc, { corp, ally })); /* 0.17.25 */ const b = bombRow(doc, { corp, ally }); if (b) bombs.push(b); /* 0.17.28 */
     if (c) { const f = fullKill(doc, pickAtt(corp, OURS_ATT)), own = f && (f.v[1] === corp || f.a.some((x) => x[1] === corp)); if (own || (f && ally && f.t > now / 1000 - OURS_DAYS * 86400 && (f.v[2] === ally || f.a.some((x) => x[2] === ally)))) ours.push(f); } /* 0.17.1. 0.17.23: our corporation's of any age, from any alliance */
   };
   let aside = await asideGet(db), read = 0, back = 0, old = 0, edge = false, moved = false;
@@ -142,7 +143,7 @@ export async function collect(db, minute, env, o = {}) {
     const m = Math.floor(c[1] / 60); if (m <= minute - KEEP_MIN || m > minute) continue;
     stmts.push(db.prepare("INSERT INTO kill_min(minute,n,data) VALUES(?1,1,json_array(json(?2))) ON CONFLICT(minute) DO UPDATE SET n=n+1,data=json_insert(CASE WHEN json_valid(data) THEN data ELSE '[]' END,'$[#]',json(?2))").bind(m, JSON.stringify(c)));
   }
-  const cap = capStmt(db, caps, now); if (cap) stmts.push(cap);
+  const cap = capStmt(db, caps, now); if (cap) stmts.push(cap); const bomb = bombs.length ? await bombStmt(db, bombs, now) : null; if (bomb) stmts.push(bomb);
   if (minute % 15 === 0) stmts.push(stateStmt(db, "r2z2_status", JSON.stringify({ at: Date.now(), read, stored: kills.length, sequence: seq, aside: aside.reduce((n, x) => n + x.to - x.from + 1, 0) })));
   await db.batch(stmts);
   if (hits.length) await watchSend(env, hits);
