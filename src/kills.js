@@ -136,7 +136,7 @@ function kbTiles(A) {
     T.biggest = { i: big.s, value: kbName(big.vs, 'a ship') + ' · ' + iskText(big.isk), sub: sName[big.s] + ', ' + agoText(big.t), src: 'live feed' };
     T.isk = { value: iskText(live.reduce((a, b) => a + b.isk, 0)), sub: live.length + ' killmail' + (live.length === 1 ? '' : 's') + ', last hour', src: 'live feed' };
     const caps = live.filter((r) => isCap(r.vs) || r.as.some(isCap));
-    T.caps = caps.length ? { i: caps[0].s, value: String(caps.length), sub: 'latest ' + sName[caps.sort((a, b) => b.t - a.t)[0].s] + ', ' + agoText(caps[0].t), src: 'live feed' } : { value: '0', sub: 'no capitals on killmails, last hour', src: 'live feed' };
+    T.caps = caps.length ? { i: caps[0].s, value: String(caps.length), sub: 'latest ' + sName[caps.sort((a, b) => b.t - a.t)[0].s] + ', ' + agoText(caps[0].t), src: 'live feed' } : { value: '0', sub: 'none, last hour', src: 'live feed' };
   } else for (const k of ['biggest', 'isk', 'caps']) T[k] = { value: '—', sub: liveNA, src: 'live feed' };
   const f = A.f;
   if (f < 0) T.quiet = { value: '—', sub: 'set an origin or log in', src: 'ESI hourly' };
@@ -182,6 +182,26 @@ function kbRow(parent, i, main, sub) {
   const b = el('button', 'kbr'); b.type = 'button'; if (i >= 0) b.dataset.i = i;
   b.append(el('b', '', main)); if (sub) b.append(el('span', '', sub)); parent.append(b); return b;
 }
+/* 0.17.118: the tiles in three groups, each kind of thing its own colour (his pick of three mock-ups): red = people die, green = targets, blue = traffic, gold = ISK, pink = capitals as on the map */
+const KB_GROUPS = [['dg', 'Danger', 'danger', ['active', 'pod', 'caps']], ['hn', 'Hunting', '', ['ratting', 'gate', 'quiet']], ['ik', 'ISK', 'isk', ['biggest']]];
+const KB_LOOK = { active: ['Most active', 'M12 3c-4.7 0-8 3.2-8 7.4 0 2.6 1.3 4.6 3.2 5.8V20h9.6v-3.8c1.9-1.2 3.2-3.2 3.2-5.8C20 6.200 16.700 3 12 3zM9 11h.01M15 11h.01'], pod: ['Pod alley', 'M12 3c4 3 5 7 5 10s-2 6-5 8c-3-2-5-5-5-8s1-7 5-10zM12 10v4'], caps: ['Capitals', 'M12 2l3 7 6 4-6 2-3 7-3-7-6-2 6-4z'],
+  ratting: ['Ratting', 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 1v6M12 17v6M1 12h6M17 12h6'], gate: ['Busiest gate', 'M5 21V9a7 7 0 0 1 14 0v12M9 21v-9a3 3 0 0 1 6 0v9'], quiet: ['Quietest', 'M20 14A8 8 0 1 1 10 4a6.500 6.500 0 0 0 10 10z'], biggest: ['Biggest kill', 'M12 3l2.700 5.800 6.300.700-4.700 4.300 1.300 6.200L12 16.900 6.400 20l1.300-6.200L3 9.500l6.300-.700z'] };
+function kbIcon(d) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.append(p); return s; }
+function kbTip(id, t) { return KB_TILES.find((x) => x[0] === id)[1] + ': ' + t.value + ', ' + t.sub + ' (' + t.src + ')'; }
+function kbGroups(T) {
+  const out = [];
+  for (const [cls, name, head, ids] of KB_GROUPS) {
+    const on = ids.filter(kbOn), top = head && kbOn(head) ? T[head] : null; if (!on.length && !top) continue;
+    const g = el('section', 'kg ' + cls), h = el('div', 'kgh'); h.append(el('h3', '', name)); g.append(h);
+    if (top) { /* the number of the whole group stands in its heading */
+      const v = el('b', 'kgv' + (top.lvl ? ' ' + top.lvl : ''), top.value + (head === 'isk' && top.value !== '—' ? ' destroyed' : '')); v.dataset.tile = head; v.title = kbTip(head, top); h.append(v);
+      if (head === 'danger' && top.lvl) { const m = el('div', 'kgm ' + top.lvl), b = el('i'); b.style.width = clamp(parseInt(top.value, 10) || 0, 2, 100) + '%'; m.append(b); g.append(m); } g.append(el('p', 'kgs', top.sub));
+    }
+    if (on.length) { const r = el('div', 'kgt'); for (const id of on) { const t = T[id], b = el('button', 'tile k-' + id); b.type = 'button'; b.dataset.tile = id; if (t.i >= 0) b.dataset.i = t.i; b.title = kbTip(id, t); b.append(kbIcon(KB_LOOK[id][1]), el('span', 'tl', KB_LOOK[id][0]), el('b', '', t.value), el('span', 'ts', t.sub)); r.append(b); } g.append(r); }
+    out.push(g);
+  }
+  if (out.length) out.push(el('p', 'sub', 'ISK, biggest kill and capitals come from the live kills, the rest from EVE\'s hourly numbers.')); return out;
+}
 function renderKills() {
   const { body, stat } = kbEl(); if (!body) return;
   for (const b of $('kbTabs').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.kt === KB.cfg.tab));
@@ -192,16 +212,7 @@ function renderKills() {
   stat.textContent = 'Area: ' + A.label + '. ' + (KB.src ? 'Live killmails from ' + KB.src + ' (' + liveN + ' in the last hour).' : 'Live killmails: not available' + (KB.err ? ' (our server: ' + KB.err + ')' : '') + '; hourly ESI only.');
   $('kbTileSet').hidden = KB.cfg.tab !== 'overview'; $('kbArea').parentElement.hidden = KB.cfg.tab === 'me' || KB.cfg.tab === 'corp';
   if (KB.cfg.tab === 'overview') {
-    const T = kbTiles(A), grid = el('div', 'kbt');
-    let shown = 0;
-    for (const [id, label] of KB_TILES) {
-      if (!kbOn(id)) continue;
-      shown++;
-      const t = T[id], b = el('button', 'tile' + (t.lvl ? ' ' + t.lvl : '')); b.type = 'button'; b.dataset.tile = id; if (t.i >= 0) b.dataset.i = t.i;
-      b.append(el('span', 'tl', label), el('b', '', t.value), el('span', 'ts', t.sub), el('span', 'src', t.src));
-      grid.append(b);
-    }
-    body.append(shown ? grid : el('p', 'soon', 'All tiles are switched off. Open "Tiles" below to switch some on.'));
+    const l = kbGroups(kbTiles(A)); body.append(...(l.length ? l : [el('p', 'soon', 'All tiles are switched off. Open "Tiles" below to switch some on.')]));
     const box = $('kbTileChk'); box.textContent = '';
     for (const [id, label] of KB_TILES) { const l = el('label', 'chk sm'), c = el('input'); c.type = 'checkbox'; c.checked = kbOn(id); c.dataset.tileOn = id; l.append(c, document.createTextNode(' ' + label)); box.append(l); }
     return;
